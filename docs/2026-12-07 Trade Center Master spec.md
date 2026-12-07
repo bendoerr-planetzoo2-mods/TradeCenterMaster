@@ -101,7 +101,7 @@ The game's right panel otherwise stays as the game draws it.
 
 | Rule | Price | Today in PZ2QoL |
 |---|---|---|
-| Recommended ±% | Each animal's recommended price, moved by a % (default ±0%). **One Recommended price on both desks:** the player's own live listings are left out of the comparables, and his past sales stay in (11.1 e) | Sales Desk: Recommended, with Price vs recommended (`lister.js:246`). The Trades Desk's Fair is the same price at ±0%, with the player's own listings left out of the comparables (`repricecore.js:146`; 3.9) |
+| Recommended ±% | Each animal's recommended price, moved by a % (default ±0%), then rounded and clamped to the game's limits again. **One Recommended price on both desks:** the player's own live listings are left out of the comparables, and his past sales stay in (11.1 e) | Sales Desk: Recommended, with Price vs recommended (`lister.js:246`). The Trades Desk's Fair is the same price at ±0%, with the player's own listings left out of the comparables (`repricecore.js:146`; 3.9) |
 | Suggested | 2% under the cheapest comparable listing now on the market, to be first in line; never above the recommended price, never under 85% of it. On the Trades Desk it also keeps a listing that is in line with the market, and raises an underpriced one to the recommended price | Trades Desk (`repricecore.js:108-127`) |
 | Match cheapest | The cheapest comparable listing | Trades Desk |
 | Undercut by % | The cheapest comparable listing, less X% | Trades Desk |
@@ -267,7 +267,7 @@ Vitality and Longevity need each listing's own genes. PZ2QoL's price book keeps 
 | Part | Shows |
 |---|---|
 | Card | Sex, age, medal, gene score, V, L, F, I, colour morph, the game's price |
-| Price steps | Why this price, as numbers, no sentence, in 3.9's order: comparables (how many, which group; medal and colour morph scaling) → median → gene fit → within 0.75 × the cheapest and 1.25 × the dearest → the game's price blend (its weight) → rounding and the game's limits → Recommended; then the default's % → the default price |
+| Price steps | Why this price, as numbers, no sentence, in 3.9's order: comparables (how many, which group; medal and colour morph scaling) → median → gene fit → within 0.75 × the cheapest and 1.25 × the dearest → the game's price blend (its weight) → rounding and the game's limits → Recommended; then the default's % → rounded and clamped to the game's limits again → the default price |
 | Comparables | The listings the price stands on, highlighted on the chart |
 | Every price | Recommended, Suggested, Match cheapest, Undercut by %, the default, what Quick trade and Quick release pay; each with the place in line it takes |
 | Confidence | Its level and drivers: comparables, how close a match, a scaled price, a guessed step (3.10) |
@@ -279,7 +279,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 - **Which zoo:** a selector of the zoos with a stored park fetch, the last one open first, with each fetch's age (proposed, 11.2 c). Market Insights runs in the trade centre, a start-screen hub mode, where no park tick runs (phase 4 plan 3.12), so E5 can't fetch there. TCM keeps each zoo's last fetch (E5, run in that park) per zoo (E6). With none stored, Bargains is the under-the-curve filter alone.
 - **Buy** (owner: from the pane, in release 1): one click for the player. A lister engine job, `buy`, for one listing:
   1. select it with the game's own `api.planetHub.MarketUISelectItem` (`startscreen.globe.animalmarkethubmode.lua:274-277`);
-  2. wait for the game's market actions context (`HUB_ANIMALS_MARKET_ACTIONS_CONTEXT`) to fill for it;
+  2. wait for the game's market actions context (`HUB_ANIMALS_MARKET_ACTIONS_CONTEXT`) to fill for it, at most 10 s, as the quick jobs wait for the server. If it hasn't, the buy fails, sends nothing, and the button says so (7.2);
   3. go on only if the game's own button would: `adoptAllowed`, researched, not adopted, time left, and the player can afford the **live** `auctionPrice` in its own currency (`AnimalMarketInfoPanel.js:197-202`, `:256`). Otherwise the button shows the game's reason;
   4. buy with the game's own `api.planetHub.MarketUIBuyAnimal` (`startscreen.globe.animalmarkethubmode.lua:279-281`), confirmed when the listing shows adopted.
 - **The button** shows the live price once the listing is selected, never the price book's. It is disabled while a run is going, as Quick List is (5.3), and from the click until the game answers, so a double click is not two buys. Buy is paced by BEAST's global pause (8.2), and a refusal goes through E7. The animal then waits in the trade centre, as one bought from the game's Market does.
@@ -312,7 +312,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 |---|---|---|
 | V, L, F, I per listing, as fields | The chart's axes, which genes pay (6.3). PZ2QoL's book holds them only inside each key (`pricing.js:85`, × 10,000), so an import of it (BEAST plan section 12, T1) recovers them. PZ2QoL's `size` is the game's own name for the gene shown as Vitality (`GenealogySchema.js`, label `InfoPanel_Animal_Stat_Size`); the first session confirms the label | 1 |
 | One book for the franchise, not per zoo | The market is the same from every zoo. Needs BEAST's franchise-wide store (8.1, 11.3) | 1 |
-| The game's own listing ID, as a field, last seen | Buy (6.5). Not the key, so the book works whether or not the ID is stable between sightings | 1 |
+| The game's own listing ID, as a field, last seen | Buy (6.5). Not the key, so the book works whether or not the ID is stable between sightings. The key holds the price, so a listing its seller reprices counts twice until the old price ages out (12 h), as in PZ2QoL. If the first session finds the ID stable (11.4), the book dedupes on it | 1 |
 | Daily summaries per species | Trends | 2 |
 | First sighting and time left per listing | Sold | Later |
 
@@ -439,3 +439,11 @@ Made in BEAST when this spec merges:
 | Lilith 6 | `rename` | 7.1: dropped |
 | Lilith 7 | Where the global pause shows | 8.2: BEAST's settings page |
 | Kitten 3, Old Man 3 | The pause's floor | 8.2: never under 1 s |
+
+14.2. **On draft 4 (`8400ff5`):** approved by all three, with these notes:
+
+| Reviewer | Note | Fix |
+|---|---|---|
+| Kitten, inline | The default's −3% can land under the game's lower limit | 3.8, 6.4: rounded and clamped again after the % |
+| Lilith 2, Kitten +1 | Buy's wait for the actions context needs a limit | 6.5 step 2: at most 10 s, then the buy fails and sends nothing |
+| Lilith 1 | A repriced listing counts twice | 6.8: as in PZ2QoL; dedupe on the ID if the first session finds it stable |
