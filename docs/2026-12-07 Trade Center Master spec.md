@@ -1,6 +1,6 @@
 # Trade Center Master: spec (2026-12-07)
 
-Status: draft 2. Collects the owner's requirements (2026-12-07, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk; his answers to the earlier questions. What Market Insights adds waits for his markup (11.2). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
+Status: draft 3. Collects the owner's requirements (2026-12-07, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified; one proposal is open (11.2). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
 
 ## 1. Bottom line
 
@@ -13,7 +13,7 @@ Status: draft 2. Collects the owner's requirements (2026-12-07, sections 11 and 
 | Sales Desk | Lists, quick-trades, quick-releases and quick-rehomes storage animals in bulk | Mod page | Market desk, "Sell from storage" |
 | Trades Desk | The player's own live listings: how stale each one is; Reprice and Unlist | Mod page | Market desk, "My listings" |
 | Quick List | The fast way to list: the selected animal at the default price | Native storage panel, one button | Market lister |
-| Market Insights | The Market Lister's market detail, much expanded | Mod page | Market lister, price book |
+| Market Insights | A species' market and one animal's price in detail; bargains | Mod page | Market lister, price book |
 
 1.3. **Style rules** (owner):
 - The game's own screens keep looking native: the game's components and styles, no custom styles.
@@ -219,16 +219,81 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 
 ## 6. Market Insights (mod page)
 
-6.1. **It takes over the Market Lister's panel** (owner: "These are the things I want to move to the market insights page"):
-- the selected animal: name, gene score, medal, colour morph, V, L, F, I;
-- the species' live market: listings and median price by sex, with the price range and gene score;
-- by medal and by colour morph: counts and median prices;
-- the price strip: every listing on a scale, with the Recommended price and the game's price marked;
-- the closest listings;
-- the Recommended price with its confidence, and its inputs as numbers: the comparables, their median and gene score, the game's price and its weight;
-- Refresh prices, and what the last check read.
+6.1. **Layout, as the desks:** title "Trade Center Master - Market Insights", the X, Esc closes the page only.
 
-6.2. What it adds waits for the owner's markup (11.2).
+| Area | Holds |
+|---|---|
+| Left | The species list: listings known, median price, how long ago checked |
+| Top left | The Market pane: the species (6.2, 6.3) |
+| Top right | The Animal pane: one animal (6.4) |
+| Bottom | The animal list (6.6) |
+
+Everything the Market Lister's panel showed is in it (5.4): the live market by sex, medal and colour morph; the price strip, now the chart (6.3); the closest listings; the Recommended price, its confidence and its inputs; Refresh prices.
+
+6.2. **Market pane** (owner: all of it):
+
+| Part | Shows |
+|---|---|
+| Stats table | One row per segment: all, each sex and age group, each medal, each colour morph. Columns: count, min, P25, median, average, P75, max, median gene score |
+| Chart | 6.3 |
+| Premiums | Multipliers: each medal against the one below, each colour morph against normal, female against male, juvenile against adult. PZ2QoL already works out the medal steps (`ratioGroups`, `pricing.js`) and never shows them |
+| Price ladder | A histogram of asking prices with a running count: the place in line at any price |
+| Your footprint | Your live listings and their share of the market; your past sales of the species (count, average, last price) against the market median |
+| Freshness | Listings known, how long ago checked, Refresh prices |
+
+6.3. **Chart** (owner):
+- every listing is a dot, coloured by medal; price up the side;
+- across: **Gene score, Vitality or Longevity**, a selector;
+- a median line per band, and its slope as CC per point;
+- on Gene score, the medal bands shaded;
+- the Animal pane's animal ringed; its comparables highlighted;
+- a click on a dot puts that listing in the Animal pane.
+
+Vitality and Longevity need each listing's own genes. PZ2QoL's price book keeps only the gene score (`pricebook.js` `toListing`), though the market rows carry V, L, F and I. TCM's keeps all four (6.8).
+
+**Which genes pay** (owner: Vitality and Longevity should pay most): in release 1, from asking prices, as the slopes on the Vitality and Longevity axes against the gene score's. From sales later (6.7).
+
+6.4. **Animal pane** (owner: all of it):
+
+| Part | Shows |
+|---|---|
+| Card | Sex, age, medal, gene score, V, L, F, I, colour morph, the game's price |
+| Price steps | Why this price, as numbers, no sentence: comparables median (how many, which group) → gene fit → medal scaling → colour morph factor → the game's price blend (its weight) → limits → Recommended |
+| Comparables | The listings the price stands on, highlighted on the chart |
+| Every price | Recommended, Suggested, Match cheapest, Undercut by %, the default, what Quick trade and Quick release pay; each with the place in line it takes |
+| Confidence | Its level and drivers: comparables, how close a match, a scaled price, a guessed step (3.10) |
+
+For a market listing (a dot, or the Market tab): the card, its price against the curve (in %), and Buy (6.5).
+
+6.5. **Bargains** (owner; buying):
+- A Bargains filter on the chart and in the Market tab: listings priced under the curve for their axis value, and listings better than the zoo's best of the species. The zoo's best needs its park animals (E5) and storage.
+- **Buy** in the Animal pane opens the game's Market on the species and marks the listing when its page is on screen; the game's own Buy and its confirmation do the rest. PZ2QoL never buys (`marketpicks.js:6-7`); it opens the hub's Market for a species (`tradejump.js`) and marks rows on its pages (`marketpicks.js`). The market shows 12 listings a page.
+- A direct buy from the pane is proposed for later (11.2 a).
+
+6.6. **Animal list:** three tabs, each row opening in the Animal pane:
+
+| Tab | Rows | Columns |
+|---|---|---|
+| Storage | Your storage animals of the species | The Sales Desk's (3.5), with what Quick trade pays |
+| My listings | Your live listings of it | The Sales Desk's, with Asking and vs Recommended |
+| Market | Every listing known | As My listings; the Bargains filter |
+
+6.7. **Releases** (owner):
+
+| Release | Adds |
+|---|---|
+| 1 | 6.1 to 6.6 |
+| 2 | **Trends:** a daily summary per species (count; median, P25 and P75 per medal), kept past the price book's 12 h; a 30-day median line in the Market pane |
+| Later | **Sold, not just asked:** each listing's first sighting and time left. One gone with time left counts as likely sold, or withdrawn. Then time to sell, how often a price sells against Recommended, and which genes pay, from sales |
+
+6.8. **TCM's price book**, against PZ2QoL's (which keeps species, sex, age group, gene score, medal, colour morph, price and last seen, for 12 h, at most 3,000):
+
+| Adds | For | Release |
+|---|---|---|
+| V, L, F, I per listing | The chart's axes, which genes pay (6.3) | 1 |
+| One book for the franchise, not per zoo | The market is the same from every zoo | 1 |
+| Daily summaries per species | Trends | 2 |
+| First sighting and time left per listing | Sold | Later |
 
 ## 7. Kept from PZ2QoL
 
@@ -254,8 +319,10 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 | E1 mod pages | The Sales Desk, the Trades Desk and Market Insights. The page takes Esc and closes itself without leaving the trade centre (3.1) |
 | E2, E3 manifest and APIs | Gene Lens Master's maths: gene scores, V, L, F, I (3.5) |
 | E4 settings | TCM's settings, global across its screens: the default price, Duration and If refused (5.2) |
+| E5 park fetch | Bargains: the zoo's best of a species (6.5) |
 | E7 server errors | Listing refusals |
 | E8 component hooks | Quick List's row in the game's storage panel (5) |
+| A store for the whole franchise | The price book (6.8). E6 is per zoo; part B settles where it lives |
 | Phase 2's hooks and hub tick | The lister engine |
 
 8.2. **A global action pause in BEAST** (owner): one setting for the pause between actions that reach the game's servers, used by every mod. Default **1.5 s** (PZ2QoL's was 3 s; the owner finds 1–2 s works). The pause also follows a refusal. No explanation text. This changes phase 4 plan 3.10 ("pauses are each mod's call"); it goes in that plan's section 9.
@@ -287,8 +354,18 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | k | Quick List? | The fast way to list, at the default price: one global setting, the same on every screen. The dot is the confidence; the refresh icon is Refresh prices, its tooltip how long ago; the magnifier opens Market Insights for the animal (5) |
 | l | Duration and If refused? | Global defaults too, beside the default price (5.2) |
 | m | The Confidence column on the Trades Desk? | Yes, for consistency (4.4) |
+| n | Market Insights' Market and Animal panes? | All of the proposed parts (6.2, 6.4) |
+| o | Sold, not just asked? | Wanted, but not in release 1: fiddly (6.7) |
+| p | Which genes pay? | Vitality and Longevity should pay most. From asking prices in release 1, from sales later (6.3) |
+| q | Trends? | Release 2, the next after release 1 (6.7) |
+| r | Bargains? | In release 1: a dot on the chart opens the listing in the Animal pane, with Buy there (6.5) |
+| s | The chart's axis? | Selectable: Gene score, Vitality, Longevity (6.3) |
 
-11.2. **Waiting for the owner's markup:** what Market Insights adds (6.2).
+11.2. **Proposed, to confirm:**
+
+| # | Proposal |
+|---|---|
+| a | Buy opens the game's Market at the listing, and the game's own Buy confirms (6.5). A direct buy from the pane comes later, once the game's buy call is known offline and tested in a session |
 
 ## 12. Changes for BEAST's docs
 
@@ -311,3 +388,4 @@ Made in BEAST when this spec merges:
 | 2026-12-07 | Owner's markup of the Market Lister: its panel to Market Insights, one Quick List button, the confidence on the Sales Desk |
 | 2026-12-07 | Owner's note on Quick List: the default price as one global setting; the dot, the refresh icon and the magnifier |
 | 2026-12-07 | Owner: Duration and If refused global too; Confidence on the Trades Desk (11.1 l, m) |
+| 2026-12-07 | Owner's notes on Market Insights: the layout, the panes, the releases, bargains, the chart's axis (11.1 n–s) |
