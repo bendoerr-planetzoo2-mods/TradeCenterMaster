@@ -87,8 +87,8 @@ The game's right panel otherwise stays as the game draws it.
 | List on market, Quick trade, Quick release | Kept, and **Quick rehome** added (3.12) |
 | Ticked count | Kept, without the "Tick animals in the list" hint |
 | Price | The price rules both desks share (3.8) |
-| Duration (Longest, Game default) | Kept |
-| If refused (Leave it, Quick trade, Release) | Kept |
+| Duration (Longest, Game default) | Kept. Opens on the global default (5.2) |
+| If refused (Leave it, Quick trade, Release) | Kept. Opens on the global default (5.2) |
 | Price vs recommended (±%) | Kept, as the Recommended rule's % (3.8). It is not Undercut by %: it moves the recommended price, where Undercut moves the cheapest comparable listing's |
 | Pause between listings | Moves out of the desk to BEAST's global action pause (8.2) |
 | "Tick animals, then check their market prices" | Dropped |
@@ -108,7 +108,7 @@ The game's right panel otherwise stays as the game draws it.
 | Fixed | One typed price for every ticked animal; the game's price limits still apply | Sales Desk (`d9e56bf`); new on the Trades Desk |
 | Cut mine by % | The listing's own price, less X%. Trades Desk only: a new listing has no price yet | Trades Desk |
 
-Both desks open on the default price, a global setting (5.2).
+Both desks open on the global defaults: the price rule, Duration and If refused (5.2).
 
 3.9. **How PZ2QoL prices today** (offline, `d9e56bf`). Both desks use one formula, `recommendPrice` (`pricing.js:443`):
 - comparable listings from the price book, scaled to this animal's gene score, medal and colour morph;
@@ -186,7 +186,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 | Reprice, Unlist | The tabs. Quick trade and Quick release are removed: they are the Sales Desk's, after an Unlist |
 | Ticked count | As the Sales Desk |
 | Price | Reprice only: the price rules (3.8), all six |
-| Duration | Reprice only: as the Sales Desk |
+| Duration | Reprice only: as the Sales Desk, opening on the global default (5.2) |
 | Preview | Reprice: asking now and after, in totals |
 | Reprice N listings | Kept: takes each off, waits for it to settle, lists it again at the new price |
 | Unlist N listings | New: takes each off the market, back to storage. The engine's `unlist` job, Reprice's first phase |
@@ -205,7 +205,13 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 | Refresh icon | Refresh prices: reads the species' market listings again. Tooltip: how long ago the prices were refreshed |
 | Magnifier icon | Opens Market Insights for the animal |
 
-5.2. **The default price: one global setting** (owner), so every screen agrees: the price rule (3.8) Quick List lists at and both desks open on. Any rule but Cut mine by %, which needs a listing; Recommended ±0% to start. Duration and If refused: global settings beside it (proposed, 11.2 a).
+5.2. **Global defaults** (owner), so every screen agrees. Quick List lists with them, and both desks open on them:
+
+| Setting | Values | To start |
+|---|---|---|
+| Default price | A price rule (3.8), any but Cut mine by %, which needs a listing | Recommended ±0% |
+| Duration | Longest, Game default | Longest |
+| If refused | Leave it, Quick trade, Release | Leave it |
 
 5.3. Quick List is Franchise only, and disabled while a desk run is going. The button shows its own run: working, then listed or refused. No status panel.
 
@@ -247,7 +253,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 |---|---|
 | E1 mod pages | The Sales Desk, the Trades Desk and Market Insights. The page takes Esc and closes itself without leaving the trade centre (3.1) |
 | E2, E3 manifest and APIs | Gene Lens Master's maths: gene scores, V, L, F, I (3.5) |
-| E4 settings | TCM's settings, global across its screens: the default price (5.2) |
+| E4 settings | TCM's settings, global across its screens: the default price, Duration and If refused (5.2) |
 | E7 server errors | Listing refusals |
 | E8 component hooks | Quick List's row in the game's storage panel (5) |
 | Phase 2's hooks and hub tick | The lister engine |
@@ -279,13 +285,13 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | i | The Market Lister toggle? | Removed: one Quick List button in the game's storage panel; the rest goes to Market Insights (5, 6) |
 | j | The confidence? | Shown on the Sales Desk (3.10) |
 | k | Quick List? | The fast way to list, at the default price: one global setting, the same on every screen. The dot is the confidence; the refresh icon is Refresh prices, its tooltip how long ago; the magnifier opens Market Insights for the animal (5) |
+| l | Duration and If refused? | Global defaults too, beside the default price (5.2) |
 
 11.2. **Proposed, to confirm:**
 
 | # | Proposal |
 |---|---|
-| a | Duration and If refused become global settings too, beside the default price (5.2) |
-| b | The Confidence column on the Trades Desk too, for consistency (4.4) |
+| a | The Confidence column on the Trades Desk too, for consistency (4.4) |
 
 11.3. **Waiting for the owner's markup:** what Market Insights adds (6.2).
 
@@ -309,3 +315,4 @@ Made in BEAST when this spec merges:
 | 2026-12-07 | Owner's notes: the Trades Desk (Reprice and Unlist), quick prices before the run, Quick rehome |
 | 2026-12-07 | Owner's markup of the Market Lister: its panel to Market Insights, one Quick List button, the confidence on the Sales Desk |
 | 2026-12-07 | Owner's note on Quick List: the default price as one global setting; the dot, the refresh icon and the magnifier |
+| 2026-12-07 | Owner: Duration and If refused global too (11.1 l) |
