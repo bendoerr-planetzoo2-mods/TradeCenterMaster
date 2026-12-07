@@ -98,12 +98,28 @@ The game's right panel otherwise stays as the game draws it.
 
 | Rule | Price | Today in PZ2QoL |
 |---|---|---|
-| Recommended ±% | Each animal's recommended price, moved by a % (default ±0%) | Sales Desk: Recommended, with Price vs recommended. The Trades Desk's Fair is this at ±0% (`repricecore.js:223`) |
-| Suggested | Just under the cheapest comparable listing; never above the recommended price, never under 85% of it | Trades Desk |
+| Recommended ±% | Each animal's recommended price, moved by a % (default ±0%) | Sales Desk: Recommended, with Price vs recommended (`lister.js:246`). The Trades Desk's Fair is the same price at ±0%, with the player's own listings left out of the comparables (`repricecore.js:146`; 3.9) |
+| Suggested | 2% under the cheapest comparable listing now on the market, to be first in line; never above the recommended price, never under 85% of it. On the Trades Desk it also keeps a listing that is in line with the market, and raises an underpriced one to the recommended price | Trades Desk (`repricecore.js:108-127`) |
 | Match cheapest | The cheapest comparable listing | Trades Desk |
 | Undercut by % | The cheapest comparable listing, less X% | Trades Desk |
 | Fixed | One typed price for every ticked animal; the game's price limits still apply | Sales Desk (`d9e56bf`); new on the Trades Desk |
 | Cut mine by % | The listing's own price, less X%. Trades Desk only: a new listing has no price yet | Trades Desk |
+
+3.9. **How PZ2QoL prices today** (offline, `d9e56bf`). Both desks use one formula, `recommendPrice` (`pricing.js:443`):
+- comparable listings from the price book, scaled to this animal's gene score, medal and colour morph;
+- with few comparables, blended toward the game's own price for the species;
+- rounded, then clamped to the game's limits when it knows them.
+
+The two desks feed it differently:
+
+| | Sales Desk "Recommended" | Trades Desk "Fair" |
+|---|---|---|
+| Comparables | The whole price book | The price book less the player's own listings (`marketPools`, `repricecore.js:67-71`) |
+| Offset | The player's ±% | None |
+
+So the two differ only when the player has comparable animals listed. Then the Sales Desk's price is pulled toward the player's own asking prices.
+
+**Suggested is a different price.** It starts from Fair and the cheapest live comparable, so it is at or under Fair. The only exception is an underpriced listing, which it raises to Fair.
 
 ## 4. Kept from PZ2QoL
 
@@ -153,7 +169,7 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | c | Find a habitat: TCM or Zoo Breeding Master? | Zoo Breeding Master (2.3). TCM needs no park moves (E9) |
 | d | Gene names and Rename? | Gene Lens Master, added later (2.3) |
 
-8.2. **Proposed, for the owner:** the Trades Desk's "Fair" and the Sales Desk's "Recommended" are the same price, so both desks call it **Recommended** (3.8).
+8.2. **Proposed, for the owner:** one **Recommended** price on both desks, computed as the Trades Desk's Fair is today: the player's own listings left out of the comparables (3.9). Then a new listing isn't priced against the player's own asking prices, and "Fair" and "Recommended" become one name. Suggested stays a separate rule.
 
 8.3. **Waiting for the owner's markup and ideas:**
 - the Trades Desk (PZ2QoL's My listings);
