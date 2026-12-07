@@ -1,6 +1,6 @@
 # Trade Center Master: spec (2026-12-07)
 
-Status: draft 3. Collects the owner's requirements (2026-12-07, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified; one proposal is open (11.2). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
+Status: draft 3. Collects the owner's requirements (2026-12-07, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified; no questions are open. BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
 
 ## 1. Bottom line
 
@@ -267,8 +267,9 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 
 6.5. **Bargains** (owner; buying):
 - A Bargains filter on the chart and in the Market tab: listings priced under the curve for their axis value, and listings better than the zoo's best of the species. The zoo's best needs its park animals (E5) and storage.
-- **Buy** in the Animal pane opens the game's Market on the species and marks the listing when its page is on screen; the game's own Buy and its confirmation do the rest. PZ2QoL never buys (`marketpicks.js:6-7`); it opens the hub's Market for a species (`tradejump.js`) and marks rows on its pages (`marketpicks.js`). The market shows 12 listings a page.
-- A direct buy from the pane is proposed for later (11.2 a).
+- **Buy** (owner: from the pane, in release 1): one click buys the listing, as the game's own Adopt does; its price tag buys with no confirmation. TCM sends the game's own `AnimalMarket_Adopt` event with the listing's ID, which the game hands to `api.planetHub.MarketUIBuyAnimal` (`AnimalMarketInfoPanel.js:272-273`, `MarketAnimalListItem.js:464`, `startscreen.globe.animalmarkethubmode.lua:279-281`, build 27037565). The button shows the price, and the game's can't-afford state (`canAffordCash`, `canAffordConservationCredits`). The animal then waits in the trade centre, as one bought from the game's Market does.
+- **Not the jump:** the game's Market shows 12 listings a page, so opening it at one listing means paging to it. The buy is one call. PZ2QoL never bought (`marketpicks.js:6-7`).
+- **Offline facts the first session checks:** that the buy works for a listing not on the game's current Market page, and that a listing keeps its ID between sightings. If the game refuses a listing that is off its page, Buy opens the game's Market on the species instead (as `tradejump.js`).
 
 6.6. **Animal list:** three tabs, each row opening in the Animal pane:
 
@@ -292,6 +293,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 |---|---|---|
 | V, L, F, I per listing | The chart's axes, which genes pay (6.3) | 1 |
 | One book for the franchise, not per zoo | The market is the same from every zoo | 1 |
+| The game's own listing ID | Buy (6.5). PZ2QoL keys a listing by its species, name, sex, age, genes and price (`listingKey`, `pricing.js:79-87`) | 1 |
 | Daily summaries per species | Trends | 2 |
 | First sighting and time left per listing | Sold | Later |
 
@@ -320,7 +322,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 | E2, E3 manifest and APIs | Gene Lens Master's maths: gene scores, V, L, F, I (3.5) |
 | E4 settings | TCM's settings, global across its screens: the default price, Duration and If refused (5.2) |
 | E5 park fetch | Bargains: the zoo's best of a species (6.5) |
-| E7 server errors | Listing refusals |
+| E7 server errors | Listing and buy refusals |
 | E8 component hooks | Quick List's row in the game's storage panel (5) |
 | A store for the whole franchise | The price book (6.8). E6 is per zoo; part B settles where it lives |
 | Phase 2's hooks and hub tick | The lister engine |
@@ -333,7 +335,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 
 ## 10. Grades
 
-Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56bf`) unless marked.
+Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56bf`, and from the game's UI and Lua of build 27037565) unless marked.
 
 ## 11. Open
 
@@ -360,12 +362,9 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | q | Trends? | Release 2, the next after release 1 (6.7) |
 | r | Bargains? | In release 1: a dot on the chart opens the listing in the Animal pane, with Buy there (6.5) |
 | s | The chart's axis? | Selectable: Gene score, Vitality, Longevity (6.3) |
+| t | Buy from Market Insights? | Yes, from the pane, in release 1, unless the jump is easier. It isn't: the buy is one call, the jump means paging (6.5) |
 
-11.2. **Proposed, to confirm:**
-
-| # | Proposal |
-|---|---|
-| a | Buy opens the game's Market at the listing, and the game's own Buy confirms (6.5). A direct buy from the pane comes later, once the game's buy call is known offline and tested in a session |
+11.2. **Open:** none. The first session checks Buy's two offline facts (6.5).
 
 ## 12. Changes for BEAST's docs
 
@@ -389,3 +388,4 @@ Made in BEAST when this spec merges:
 | 2026-12-07 | Owner's note on Quick List: the default price as one global setting; the dot, the refresh icon and the magnifier |
 | 2026-12-07 | Owner: Duration and If refused global too; Confidence on the Trades Desk (11.1 l, m) |
 | 2026-12-07 | Owner's notes on Market Insights: the layout, the panes, the releases, bargains, the chart's axis (11.1 n–s) |
+| 2026-12-07 | Owner: Buy from the pane in release 1 (11.1 t) |
