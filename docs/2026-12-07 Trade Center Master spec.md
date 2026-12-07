@@ -275,8 +275,9 @@ Vitality and Longevity need each listing's own genes. PZ2QoL's price book keeps 
 For a market listing (a dot, or the Market tab): the card, its price against the curve (in %), and Buy (6.5).
 
 6.5. **Bargains** (owner; buying):
-- **A Bargains filter** on the chart and in the Market tab (owner, 11.1 w): outliers priced well under what the market expects for them, where buying to resell may pay, or a cheap animal with high genes. A listing is a bargain when its price is at least **30%** under its own Recommended price (3.9), a TCM setting (E4), and that price's confidence is Medium or High, so a thin market makes no false bargains.
-- **Its margin:** what it would list at under the default price (5.2), less its asking price, in CC and %. The Market tab sorts by it. A cheap animal with high genes shows as a large margin, since the curve rises with genes.
+- **A Bargains filter** on the chart and in the Market tab (owner, 11.1 w): outliers priced well under what the market expects for them, where buying to resell may pay, or a cheap animal with high genes. A listing is a bargain when its price is at least **30%** under its own Recommended price, a TCM setting (E4), and that price's confidence is Medium or High, so a thin market makes no false bargains. Its own Recommended price is 3.9's formula applied to the listing's animal, with the listing itself not among its comparables, as PZ2QoL's `comparablesIn` already does (`pricing.js:304-306`).
+- **Never the player's own:** his live listings are never bargains, and the Market tab leaves them out (My listings has them). The game marks them through the seller's own-profile flag (`AnimalMarketInfoPanel.js:156-163`, `:315-316`), and 3.8 already leaves them out of the Recommended price.
+- **Its margin:** what it would list at under the default price (5.2), less its asking price, in CC and %. The Market tab sorts by it. A cheap animal with high genes shows as a large margin, since the curve rises with genes. The margin assumes a bought animal can be listed again at once, with no fee on the sale; the first session checks both (11.4).
 - No zoo comes into it, so TCM needs no park data (E5, E6).
 - **Buy** (owner: from the pane, in release 1): one click for the player. A lister engine job, `buy`, for one listing:
   1. select it with the game's own `api.planetHub.MarketUISelectItem` (`startscreen.globe.animalmarkethubmode.lua:274-277`);
@@ -297,7 +298,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 |---|---|---|
 | Storage | Your storage animals of the species | The Sales Desk's (3.5), with what Quick trade pays |
 | My listings | Your live listings of it | The Sales Desk's, with Asking and vs Recommended |
-| Market | Every listing known (CC, players' only, 6.2) | As My listings, with the margin; the Bargains filter |
+| Market | Every listing known (CC, players' only, 6.2), less your own (in My listings) | As My listings, with the margin; the Bargains filter |
 
 6.7. **Releases** (owner):
 
@@ -391,7 +392,7 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 
 11.3. **Waits on BEAST:** the franchise-wide store for the price book (8.1). Part B builds it before the mod; release 1 has no per-zoo fallback.
 
-11.4. **The first session checks:** Buy's offline facts (6.5); what Rehome pays (3.12); that `size` is the gene shown as Vitality (6.8); how a row names Frontier Zoo as its source (6.8).
+11.4. **The first session checks:** Buy's offline facts (6.5); what Rehome pays (3.12); that `size` is the gene shown as Vitality (6.8); how a row names Frontier Zoo as its source (6.8); whether a market sale costs a fee or cut, and whether a bought animal can be listed again at once (6.5).
 
 ## 12. Changes for BEAST's docs
 
@@ -448,3 +449,12 @@ Made in BEAST when this spec merges:
 | Lilith 1 | A repriced listing counts twice | 6.8: as in PZ2QoL; dedupe on the ID if the first session finds it stable |
 
 14.3. **Draft 5:** the owner answered draft 4's proposals, 11.2 a–c in 14.1, as 11.1 u–w. Bargains no longer uses a zoo, so E5 and E6 left 8.1.
+
+14.4. **On draft 5 (`30c28e8`):** approved by all three, with these notes:
+
+| Reviewer | Note | Fix |
+|---|---|---|
+| Old Man, Lilith 1, Kitten | A listing's own Recommended: say it's 3.9 applied to its animal, itself left out | 6.5, with PZ2QoL's `comparablesIn` kept |
+| Old Man, Lilith 2, Kitten | The margin assumes a free, immediate resale | 6.5; 11.4 checks a sale fee and relisting at once |
+| Kitten, inline | The player's own listings as bargains | 6.5, 6.6: left out, by the seller's own-profile flag |
+| Lilith 3 | Game refs drift per file between builds | The spec's 27037565 refs were read from that build's export (2026-12-07), not offset |
