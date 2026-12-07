@@ -1,6 +1,6 @@
 # Trade Center Master: spec (2026-12-07)
 
-Status: draft 2. Collects the owner's requirements (2026-12-07, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk; his answers to the earlier questions. What Market Insights adds waits for his markup (11.3). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
+Status: draft 2. Collects the owner's requirements (2026-12-07, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk; his answers to the earlier questions. What Market Insights adds waits for his markup (11.2). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
 
 ## 1. Bottom line
 
@@ -228,7 +228,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 - the Recommended price with its confidence, and its inputs as numbers: the comparables, their median and gene score, the game's price and its weight;
 - Refresh prices, and what the last check read.
 
-6.2. What it adds waits for the owner's markup (11.3).
+6.2. What it adds waits for the owner's markup (11.2).
 
 ## 7. Kept from PZ2QoL
 
@@ -286,14 +286,9 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | j | The confidence? | Shown on the Sales Desk (3.10) |
 | k | Quick List? | The fast way to list, at the default price: one global setting, the same on every screen. The dot is the confidence; the refresh icon is Refresh prices, its tooltip how long ago; the magnifier opens Market Insights for the animal (5) |
 | l | Duration and If refused? | Global defaults too, beside the default price (5.2) |
+| m | The Confidence column on the Trades Desk? | Yes, for consistency (4.4) |
 
-11.2. **Proposed, to confirm:**
-
-| # | Proposal |
-|---|---|
-| a | The Confidence column on the Trades Desk too, for consistency (4.4) |
-
-11.3. **Waiting for the owner's markup:** what Market Insights adds (6.2).
+11.2. **Waiting for the owner's markup:** what Market Insights adds (6.2).
 
 ## 12. Changes for BEAST's docs
 
@@ -315,4 +310,4 @@ Made in BEAST when this spec merges:
 | 2026-12-07 | Owner's notes: the Trades Desk (Reprice and Unlist), quick prices before the run, Quick rehome |
 | 2026-12-07 | Owner's markup of the Market Lister: its panel to Market Insights, one Quick List button, the confidence on the Sales Desk |
 | 2026-12-07 | Owner's note on Quick List: the default price as one global setting; the dot, the refresh icon and the magnifier |
-| 2026-12-07 | Owner: Duration and If refused global too (11.1 l) |
+| 2026-12-07 | Owner: Duration and If refused global too; Confidence on the Trades Desk (11.1 l, m) |
