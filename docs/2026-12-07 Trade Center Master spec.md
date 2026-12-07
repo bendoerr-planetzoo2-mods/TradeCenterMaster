@@ -1,6 +1,6 @@
 # Trade Center Master: spec (2026-12-07)
 
-Status: draft 1. Collects the owner's requirements: his markup of the Storage tab and the Sales Desk, and his answers to draft 0's questions (2026-12-07, sections 8 and 10). The Trades Desk, the Market Lister and Market Insights wait for his next markup and ideas (8.3). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
+Status: draft 1. Collects the owner's requirements: his markup of the Storage tab and the Sales Desk, and his answers to draft 0's questions (2026-12-07, sections 8 and 10). The Trades Desk, the Market Lister and Market Insights wait for his next markup and ideas (8.2). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
 
 ## 1. Bottom line
 
@@ -98,7 +98,7 @@ The game's right panel otherwise stays as the game draws it.
 
 | Rule | Price | Today in PZ2QoL |
 |---|---|---|
-| Recommended ±% | Each animal's recommended price, moved by a % (default ±0%) | Sales Desk: Recommended, with Price vs recommended (`lister.js:246`). The Trades Desk's Fair is the same price at ±0%, with the player's own listings left out of the comparables (`repricecore.js:146`; 3.9) |
+| Recommended ±% | Each animal's recommended price, moved by a % (default ±0%). **One Recommended price on both desks:** the player's own live listings are left out of the comparables, and his past sales stay in (8.1 e) | Sales Desk: Recommended, with Price vs recommended (`lister.js:246`). The Trades Desk's Fair is the same price at ±0%, with the player's own listings left out of the comparables (`repricecore.js:146`; 3.9) |
 | Suggested | 2% under the cheapest comparable listing now on the market, to be first in line; never above the recommended price, never under 85% of it. On the Trades Desk it also keeps a listing that is in line with the market, and raises an underpriced one to the recommended price | Trades Desk (`repricecore.js:108-127`) |
 | Match cheapest | The cheapest comparable listing | Trades Desk |
 | Undercut by % | The cheapest comparable listing, less X% | Trades Desk |
@@ -168,10 +168,9 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | b | Drop Price vs recommended (±%)? | No: it moves the recommended price, where Undercut by % moves the cheapest listing's (3.8) |
 | c | Find a habitat: TCM or Zoo Breeding Master? | Zoo Breeding Master (2.3). TCM needs no park moves (E9) |
 | d | Gene names and Rename? | Gene Lens Master, added later (2.3) |
+| e | Recommended and Fair: one price? With the player's own listings in or out? | One Recommended on both desks; the player's own live listings left out, his past sales kept. His asking prices would otherwise feed back into his next price (3.9) |
 
-8.2. **Proposed, for the owner:** one **Recommended** price on both desks, computed as the Trades Desk's Fair is today: the player's own listings left out of the comparables (3.9). Then a new listing isn't priced against the player's own asking prices, and "Fair" and "Recommended" become one name. Suggested stays a separate rule.
-
-8.3. **Waiting for the owner's markup and ideas:**
+8.2. **Waiting for the owner's markup and ideas:**
 - the Trades Desk (PZ2QoL's My listings);
 - the Market Lister (what it shows, and where);
 - Market Insights (what it expands on).
@@ -192,4 +191,4 @@ Made in BEAST when this spec merges:
 |---|---|
 | 2026-12-07 | Owner's markup of the Storage tab: the toolbar's four controls, the filter bar removed |
 | 2026-12-07 | Owner's markup of the Market desk (as "Trade Center Master - Sales Desk"): header, columns, price options, pause, check buttons, narration removed |
-| 2026-12-07 | Owner's answers to draft 0's 8.1 a–d |
+| 2026-12-07 | Owner's answers to draft 0's 8.1 a–d, and to the Recommended price (8.1 e) |
