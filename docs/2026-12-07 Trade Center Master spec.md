@@ -1,6 +1,6 @@
 # Trade Center Master: spec (2026-12-07)
 
-Status: draft 0. Collects the owner's requirements: his markup of the Storage tab and the Sales Desk (2026-12-07, section 9). The Trades Desk, the Market Lister and Market Insights wait for his next markup and ideas (section 8). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
+Status: draft 1. Collects the owner's requirements: his markup of the Storage tab and the Sales Desk, and his answers to draft 0's questions (2026-12-07, sections 8 and 10). The Trades Desk, the Market Lister and Market Insights wait for his next markup and ideas (8.3). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
 
 ## 1. Bottom line
 
@@ -38,7 +38,12 @@ Each button gets its own game icon (the markup shows one icon three times).
 - the summary line (counts, pairs, average gene);
 - Gene names, and the Market lister and Market desk entries.
 
-2.3. **Not TCM's:** the row badges are Gene Lens Master's. The game's right panel stays as the game draws it; Find a habitat's place is open (8.1 c).
+2.3. **Not TCM's** (owner):
+- the row badges: Gene Lens Master's;
+- **Find a habitat** (the storage panel's button): Zoo Breeding Master's;
+- **Gene names and Rename** (in the removed bar): Gene Lens Master's, added later.
+
+The game's right panel otherwise stays as the game draws it.
 
 ## 3. Sales Desk (mod page)
 
@@ -78,16 +83,27 @@ Each button gets its own game icon (the markup shows one icon three times).
 |---|---|
 | List on market, Quick trade, Quick release | Kept |
 | Ticked count | Kept, without the "Tick animals in the list" hint |
-| Price | The Trades Desk's options: Suggested, Fair, Match cheapest, Undercut by %. Fixed stays (8.1 a) |
+| Price | The price rules both desks share (3.8) |
 | Duration (Longest, Game default) | Kept |
 | If refused (Leave it, Quick trade, Release) | Kept |
-| Price vs recommended (±%) | Dropped: Undercut by % takes its place (8.1 b) |
+| Price vs recommended (±%) | Kept, as the Recommended rule's % (3.8). It is not Undercut by %: it moves the recommended price, where Undercut moves the cheapest comparable listing's |
 | Pause between listings | Moves out of the desk to BEAST's global action pause (5.2) |
 | "Tick animals, then check their market prices" | Dropped |
 | List N animals | Kept |
 | Check storage, Read storage again | Icon buttons at the bottom (3.2) |
 
 3.7. **Dropped:** every explanation line, including the Quick trade note above the table and the footer text.
+
+3.8. **Price rules, the same on both desks** (owner: "the exact same options"; Fixed on both, for consistency):
+
+| Rule | Price | Today in PZ2QoL |
+|---|---|---|
+| Recommended ±% | Each animal's recommended price, moved by a % (default ±0%) | Sales Desk: Recommended, with Price vs recommended. The Trades Desk's Fair is this at ±0% (`repricecore.js:223`) |
+| Suggested | Just under the cheapest comparable listing; never above the recommended price, never under 85% of it | Trades Desk |
+| Match cheapest | The cheapest comparable listing | Trades Desk |
+| Undercut by % | The cheapest comparable listing, less X% | Trades Desk |
+| Fixed | One typed price for every ticked animal; the game's price limits still apply | Sales Desk (`d9e56bf`); new on the Trades Desk |
+| Cut mine by % | The listing's own price, less X%. Trades Desk only: a new listing has no price yet | Trades Desk |
 
 ## 4. Kept from PZ2QoL
 
@@ -114,7 +130,6 @@ Each button gets its own game icon (the markup shows one icon three times).
 | E2, E3 manifest and APIs | Gene Lens Master's maths: gene scores, V, L, F, I (3.5) |
 | E4 settings | TCM's settings |
 | E7 server errors | Listing refusals |
-| E9 park moves | Only if TCM keeps Find a habitat (8.1 c) |
 | Phase 2's hooks and hub tick | The lister engine |
 
 5.2. **A global action pause in BEAST** (owner): one setting for the pause between actions that reach the game's servers, used by every mod. Default **1.5 s** (PZ2QoL's was 3 s; the owner finds 1–2 s works). The pause also follows a refusal. No explanation text. This changes phase 4 plan 3.10 ("pauses are each mod's call"); it goes in that plan's section 9.
@@ -129,20 +144,36 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 
 ## 8. Open
 
-8.1. **For the owner:**
-- a. Sales Desk price: keep Fixed beside the Trades Desk's four options? Proposed: yes.
-- b. Price vs recommended (±%): dropped, as Undercut by % does its job? Proposed: yes.
-- c. **Find a habitat** (the storage panel's button): TCM, with BEAST's park moves (E9) in part B, or Zoo Breeding Master? Proposed: Zoo Breeding Master. It moves animals into the park, and the park engine and Auto mode's gate both live there.
-- d. Gene names and Rename (in the removed bar): dropped, or a home elsewhere?
+8.1. **Decided** (owner, 2026-12-07):
 
-8.2. **Waiting for the owner's markup and ideas:**
+| # | Question | Answer |
+|---|---|---|
+| a | Keep Fixed on the Sales Desk? | Yes, and add it to the Trades Desk too, for consistency (3.8) |
+| b | Drop Price vs recommended (±%)? | No: it moves the recommended price, where Undercut by % moves the cheapest listing's (3.8) |
+| c | Find a habitat: TCM or Zoo Breeding Master? | Zoo Breeding Master (2.3). TCM needs no park moves (E9) |
+| d | Gene names and Rename? | Gene Lens Master, added later (2.3) |
+
+8.2. **Proposed, for the owner:** the Trades Desk's "Fair" and the Sales Desk's "Recommended" are the same price, so both desks call it **Recommended** (3.8).
+
+8.3. **Waiting for the owner's markup and ideas:**
 - the Trades Desk (PZ2QoL's My listings);
 - the Market Lister (what it shows, and where);
 - Market Insights (what it expands on).
 
-## 9. Sources
+## 9. Changes for BEAST's docs
+
+Made in BEAST when this spec merges:
+
+| Doc | Change |
+|---|---|
+| Phase 4 plan, section 9 | 3.10's "pauses are each mod's call" becomes BEAST's global action pause, default 1.5 s (5.2) |
+| Phase 4 plan, A2 | Its two questions answered: park moves and Find a habitat go to Zoo Breeding Master; Auto mode's UI mode is Zoo Breeding Master's (its own hook or E10), never TCM's |
+| Spec, section 8 | Find a habitat: Zoo Breeding Master. The storage bar's Gene names and Rename: Gene Lens Master, later |
+
+## 10. Sources
 
 | Date | Source |
 |---|---|
 | 2026-12-07 | Owner's markup of the Storage tab: the toolbar's four controls, the filter bar removed |
 | 2026-12-07 | Owner's markup of the Market desk (as "Trade Center Master - Sales Desk"): header, columns, price options, pause, check buttons, narration removed |
+| 2026-12-07 | Owner's answers to draft 0's 8.1 a–d |
