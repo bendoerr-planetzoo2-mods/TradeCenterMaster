@@ -1,6 +1,6 @@
 # Trade Center Master: spec (2026-12-07)
 
-Status: draft 4. Collects the owner's requirements (2026-12-07, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified. Draft 4 takes the reviews of draft 3 (section 14); three proposals wait for the owner (11.2). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
+Status: draft 5. Collects the owner's requirements (2026-12-07, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified. Draft 4 took the reviews of draft 3 (section 14); draft 5 takes the owner's answers to its three proposals (11.1 u–w). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
 
 ## 1. Bottom line
 
@@ -111,7 +111,7 @@ The game's right panel otherwise stays as the game draws it.
 Both desks open on the global defaults: the price rule, Duration and If refused (5.2).
 
 3.9. **How PZ2QoL prices today** (offline, `d9e56bf`). Both desks use one formula, `recommendPrice` (`pricing.js:443`):
-1. comparable listings from the price book, CC listings only (`pricing.js:124`), scaled to this animal's medal and colour morph when needed;
+1. comparable listings from the price book, CC listings only (`pricing.js:124`); TCM also leaves out Frontier Zoo's own listings (6.2); scaled to this animal's medal and colour morph when needed;
 2. their median, fitted to this animal's gene score;
 3. kept within 0.75 × the cheapest and 1.25 × the dearest comparable (`pricing.js:470`);
 4. **3% off** (`PRICING_DEFAULTS.undercut`, `:420`, applied at `:471`);
@@ -120,7 +120,7 @@ Both desks open on the global defaults: the price rule, Duration and If refused 
 
 So PZ2QoL's "Recommended ±0%" is already 3% under the fitted market price.
 
-**TCM: Recommended is the fitted price, without the hidden 3%** (steps 1–3, 5, 6). The default price starts at Recommended −3%, which keeps about today's prices; exactly, once the blend's weight is 1 at 6 comparables (5.2; proposed, 11.2 a). Suggested's cap and floor then sit on the fitted price. The curve (6.3), vs Recommended (4.4), the premiums (6.2) and Bargains (6.5) all use it.
+**TCM: Recommended is the fitted price, without the hidden 3%** (steps 1–3, 5, 6). The default price starts at Recommended −3%, which keeps about today's prices; exactly, once the blend's weight is 1 at 6 comparables (5.2; 11.1 u). Suggested's cap and floor then sit on the fitted price. The curve (6.3), vs Recommended (4.4), the premiums (6.2) and Bargains (6.5) all use it.
 
 The two desks feed it differently:
 
@@ -217,7 +217,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 
 | Setting | Values | To start |
 |---|---|---|
-| Default price | A price rule (3.8), any but Cut mine by %, which needs a listing | Recommended −3% (3.9; proposed, 11.2 a) |
+| Default price | A price rule (3.8), any but Cut mine by %, which needs a listing | Recommended −3% (3.9; 11.1 u) |
 | Duration | Longest, Game default | Longest |
 | If refused | Leave it, Quick trade, Release | Leave it |
 
@@ -242,7 +242,7 @@ Everything the Market Lister's panel showed is in it (5.4): the live market by s
 
 | Part | Shows |
 |---|---|
-| Currency | A CC / Cash switch for the pane, the chart, Bargains and the Market tab; CC to start. Prices of the two are never mixed. The Recommended price and both desks stay CC only, as PZ2QoL (`pricing.js:124`) (proposed, 11.2 b) |
+| Listings | **CC listings from players only** (owner, 11.1 v). Left out everywhere, from the price book on: cash listings, and Frontier Zoo's own listings, CC ones included (its starter animals). So the stats, the chart, Bargains, the Market tab and the Recommended price never see them |
 | Stats table | One row per segment: all, each sex and age group, each medal, each colour morph. Columns: count, min, P25, median, average, P75, max, median gene score |
 | Chart | 6.3 |
 | Premiums | Multipliers: each medal against the one below, each colour morph against normal, female against male, juvenile against adult. PZ2QoL already works out the medal steps (`ratioGroups`, `pricing.js`) and never shows them |
@@ -275,8 +275,9 @@ Vitality and Longevity need each listing's own genes. PZ2QoL's price book keeps 
 For a market listing (a dot, or the Market tab): the card, its price against the curve (in %), and Buy (6.5).
 
 6.5. **Bargains** (owner; buying):
-- A Bargains filter on the chart and in the Market tab, in the shown currency: listings priced under the curve for their axis value, and listings better than a zoo's best of the species.
-- **Which zoo:** a selector of the zoos with a stored park fetch, the last one open first, with each fetch's age (proposed, 11.2 c). Market Insights runs in the trade centre, a start-screen hub mode, where no park tick runs (phase 4 plan 3.12), so E5 can't fetch there. TCM keeps each zoo's last fetch (E5, run in that park) per zoo (E6). With none stored, Bargains is the under-the-curve filter alone.
+- **A Bargains filter** on the chart and in the Market tab (owner, 11.1 w): outliers priced well under what the market expects for them, where buying to resell may pay, or a cheap animal with high genes. A listing is a bargain when its price is at least **30%** under its own Recommended price (3.9), a TCM setting (E4), and that price's confidence is Medium or High, so a thin market makes no false bargains.
+- **Its margin:** what it would list at under the default price (5.2), less its asking price, in CC and %. The Market tab sorts by it. A cheap animal with high genes shows as a large margin, since the curve rises with genes.
+- No zoo comes into it, so TCM needs no park data (E5, E6).
 - **Buy** (owner: from the pane, in release 1): one click for the player. A lister engine job, `buy`, for one listing:
   1. select it with the game's own `api.planetHub.MarketUISelectItem` (`startscreen.globe.animalmarkethubmode.lua:274-277`);
   2. wait for the game's market actions context (`HUB_ANIMALS_MARKET_ACTIONS_CONTEXT`) to fill for it, at most 10 s, as the quick jobs wait for the server. If it hasn't, the buy fails, sends nothing, and the button says so (7.2);
@@ -296,7 +297,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 |---|---|---|
 | Storage | Your storage animals of the species | The Sales Desk's (3.5), with what Quick trade pays |
 | My listings | Your live listings of it | The Sales Desk's, with Asking and vs Recommended |
-| Market | Every listing known, in the shown currency | As My listings; the Bargains filter |
+| Market | Every listing known (CC, players' only, 6.2) | As My listings, with the margin; the Bargains filter |
 
 6.7. **Releases** (owner):
 
@@ -306,10 +307,11 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 | 2 | **Trends:** a daily summary per species (count; median, P25 and P75 per medal), kept past the price book's 12 h; a 30-day median line in the Market pane |
 | Later | **Sold, not just asked:** each listing's first sighting and time left. One gone with time left counts as likely sold, or withdrawn. Then time to sell, how often a price sells against Recommended, and which genes pay, from sales |
 
-6.8. **TCM's price book**, against PZ2QoL's (which keeps species, sex, age group, gene score, medal, colour morph, price, currency (`isCC`, `pricebook.js:58`) and last seen, for 12 h, at most 3,000). Its key stays PZ2QoL's `listingKey` (`pricing.js:79-87`):
+6.8. **TCM's price book**, against PZ2QoL's (which keeps species, sex, age group, gene score, medal, colour morph, price, currency (`isCC`, `pricebook.js:58`) and last seen, for 12 h, at most 3,000, cash and Frontier Zoo listings included). Its key stays PZ2QoL's `listingKey` (`pricing.js:79-87`):
 
 | Adds | For | Release |
 |---|---|---|
+| Records CC listings from players only | 6.2. A listing is Frontier Zoo's when the row's source (`auctionSource`) names Frontier Zoo and no seller player is attached (`auctionSourcePlayerContext`; `AnimalMarketAndStorageSchema.js:932-933`, `AnimalMarketInfoPanel.js:95-120`). The first session checks the exact value | 1 |
 | V, L, F, I per listing, as fields | The chart's axes, which genes pay (6.3). PZ2QoL's book holds them only inside each key (`pricing.js:85`, × 10,000), so an import of it (BEAST plan section 12, T1) recovers them. PZ2QoL's `size` is the game's own name for the gene shown as Vitality (`GenealogySchema.js`, label `InfoPanel_Animal_Stat_Size`); the first session confirms the label | 1 |
 | One book for the franchise, not per zoo | The market is the same from every zoo. Needs BEAST's franchise-wide store (8.1, 11.3) | 1 |
 | The game's own listing ID, as a field, last seen | Buy (6.5). Not the key, so the book works whether or not the ID is stable between sightings. The key holds the price, so a listing its seller reprices counts twice until the old price ages out (12 h), as in PZ2QoL. If the first session finds the ID stable (11.4), the book dedupes on it | 1 |
@@ -339,9 +341,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 |---|---|
 | E1 mod pages | The Sales Desk, the Trades Desk and Market Insights. The page takes Esc and closes itself without leaving the trade centre (3.1) |
 | E2, E3 manifest and APIs | Gene Lens Master's maths: gene scores, V, L, F, I (3.5) |
-| E4 settings | TCM's settings, global across its screens: the default price, Duration and If refused (5.2) |
-| E5 park fetch | Bargains: each zoo's animals, fetched in that park (6.5) |
-| E6 per-zoo store | Each zoo's last fetch, for Bargains (6.5) |
+| E4 settings | TCM's settings, global across its screens: the default price, Duration and If refused (5.2); Bargains' threshold (6.5) |
 | E7 server errors | Listing and buy refusals |
 | E8 component hooks | Quick List's row in the game's storage panel (5) |
 | A store for the whole franchise | New: the price book (6.8). E6 is per zoo. Part B builds it before the mod; release 1 needs it (11.3) |
@@ -383,18 +383,15 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | r | Bargains? | In release 1: a dot on the chart opens the listing in the Animal pane, with Buy there (6.5) |
 | s | The chart's axis? | Selectable: Gene score, Vitality, Longevity (6.3) |
 | t | Buy from Market Insights? | Yes, from the pane, in release 1, unless the jump is easier. It isn't: the buy is one call, the jump means paging (6.5) |
+| u | Recommended without the hidden 3%? | Yes: Recommended is the fitted market price; the default price starts at Recommended −3% (3.9, 5.2) |
+| v | A CC / Cash switch? | No. Cash listings are only Frontier Zoo's starter animals. CC listings from players only, everywhere; Frontier Zoo's CC listings left out too (6.2, 6.8) |
+| w | Bargains against a zoo's best? | No. Bargains are outliers well under what the market expects: buying to resell, or a cheap animal with high genes. No zoo, no park data (6.5) |
 
-11.2. **Proposed, to confirm** (from the reviews of draft 3, section 14):
-
-| # | Proposal |
-|---|---|
-| a | Recommended is the fitted market price, with no hidden 3%; the default price starts at Recommended −3%, which keeps about today's prices (3.9, 5.2) |
-| b | A CC / Cash switch on Market Insights, CC to start; the desks stay CC only (6.2) |
-| c | Bargains' zoo: a selector of the zoos with a stored park fetch, the last one open first, with each fetch's age (6.5) |
+11.2. **Proposed:** none.
 
 11.3. **Waits on BEAST:** the franchise-wide store for the price book (8.1). Part B builds it before the mod; release 1 has no per-zoo fallback.
 
-11.4. **The first session checks:** Buy's offline facts (6.5); what Rehome pays (3.12); that `size` is the gene shown as Vitality (6.8).
+11.4. **The first session checks:** Buy's offline facts (6.5); what Rehome pays (3.12); that `size` is the gene shown as Vitality (6.8); how a row names Frontier Zoo as its source (6.8).
 
 ## 12. Changes for BEAST's docs
 
@@ -405,6 +402,7 @@ Made in BEAST when this spec merges:
 | Phase 4 plan, section 9 | 3.10's "pauses are each mod's call" becomes BEAST's global action pause, default 1.5 s (8.2) |
 | Phase 4 plan, A2 | Its two questions answered: park moves and Find a habitat go to Zoo Breeding Master; Auto mode's UI mode is Zoo Breeding Master's (its own hook or E10), never TCM's |
 | Spec, section 8 | Find a habitat: Zoo Breeding Master. The storage bar's Gene names and Rename: Gene Lens Master, later |
+| Phase 4 plan, 5b | Draft 5: E5 and E6 leave the spec's list; Bargains needs no zoo (11.1 w) |
 
 ## 13. Sources
 
@@ -419,6 +417,7 @@ Made in BEAST when this spec merges:
 | 2026-12-07 | Owner: Duration and If refused global too; Confidence on the Trades Desk (11.1 l, m) |
 | 2026-12-07 | Owner's notes on Market Insights: the layout, the panes, the releases, bargains, the chart's axis (11.1 n–s) |
 | 2026-12-07 | Owner: Buy from the pane in release 1 (11.1 t) |
+| 2026-12-07 | Owner's answers to draft 4's proposals: the 3%, no cash or Frontier Zoo listings, Bargains as outliers (11.1 u–w) |
 
 ## 14. Reviews
 
@@ -447,3 +446,5 @@ Made in BEAST when this spec merges:
 | Kitten, inline | The default's −3% can land under the game's lower limit | 3.8, 6.4: rounded and clamped again after the % |
 | Lilith 2, Kitten +1 | Buy's wait for the actions context needs a limit | 6.5 step 2: at most 10 s, then the buy fails and sends nothing |
 | Lilith 1 | A repriced listing counts twice | 6.8: as in PZ2QoL; dedupe on the ID if the first session finds it stable |
+
+14.3. **Draft 5:** the owner answered draft 4's proposals, 11.2 a–c in 14.1, as 11.1 u–w. Bargains no longer uses a zoo, so E5 and E6 left 8.1.
