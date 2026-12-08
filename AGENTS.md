@@ -6,7 +6,7 @@ Read this first. Updated: 2026-12-08.
 
 1.1. Trade Center Master (TCM) is a Planet Zoo 2 mod: the Market mod, loaded through BEAST. Spec: `docs/2026-12-07 Trade Center Master spec.md`. Build plan: `docs/2026-12-08 Trade Center Master release 1 plan.md`. Work the plan's steps in order; each step is one PR.
 
-1.2. Sister repos: `bendoerr/BEAST` (the loader; its phase 4 plan points to this plan for part B), `bendoerr/planet-zoo-2-mods` (PZ2QoL, the code TCM ports, at `d9e56bf`), `bendoerr/GeneLensMaster` (TCM copies its gene score and read, never imports them; spec 8.3).
+1.2. Sister repos: `bendoerr/BEAST` (the loader; its phase 4 plan points to this plan for part B), `bendoerr/planet-zoo-2-mods` (PZ2QoL at `d9e56bf`: the reference for what the game allows; read, never copied, plan 3.9), `bendoerr/GeneLensMaster` (TCM matches its gene score and read, never imports them; spec 8.3).
 
 1.3. If the codebase or the game contradicts a step, stop, record the deviation and its reason in the plan's section 9, then continue.
 
@@ -23,6 +23,8 @@ Read this first. Updated: 2026-12-08.
 2.5. Docs: NATO style. Bottom line first, numbered paragraphs, tables. Grade facts **proven** (seen in game), **offline** (read from game files or tested outside the game) or **guess**.
 
 2.6. Do not change Windows security settings; the owner sets them.
+
+2.7. Never copy PZ2QoL's code, comments or tests: it has no licence. Read it for facts (game calls, event names, data paths, timings, guards) and write TCM's own (plan 3.9).
 
 ## 3. Environment
 

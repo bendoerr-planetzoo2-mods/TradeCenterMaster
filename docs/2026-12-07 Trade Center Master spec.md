@@ -1,6 +1,6 @@
 # Trade Center Master: spec (2026-12-07)
 
-Status: draft 7. Collects the owner's requirements (2026-12-07 and 2026-12-08, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified. Draft 4 took the reviews of draft 3 (section 14); draft 5 the owner's answers to its three proposals (11.1 u–w); draft 6 his decisions on the price book and thin markets (11.1 x, y); draft 7 his decision that TCM stands alone (11.1 z). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
+Status: draft 8. Collects the owner's requirements (2026-12-07 and 2026-12-08, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified. Draft 4 took the reviews of draft 3 (section 14); draft 5 the owner's answers to its three proposals (11.1 u–w); draft 6 his decisions on the price book and thin markets (11.1 x, y); draft 7 his decision that TCM stands alone (11.1 z); draft 8 that TCM's code is written, not ported (11.1 aa). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
 
 ## 1. Bottom line
 
@@ -351,17 +351,17 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 
 8.2. **A global action pause in BEAST** (owner): one setting for the pause between actions that reach the game's servers, used by every mod. Default **1.5 s** (PZ2QoL's was 3 s; the owner finds 1–2 s works), and never under **1 s**, the lister engine's floor (`Lister.nPaceMin = 1000` ms, `pz2qol.lister.lua:80`). It shows on BEAST's own settings page (E4), not on a mod's. The pause also follows a refusal. No explanation text. This changes phase 4 plan 3.10 ("pauses are each mod's call"); it goes in that plan's section 9.
 
-8.3. **No other mod** (owner, 11.1 z): TCM needs no other mod installed, Gene Lens Master included, so it uses neither E2's dependencies nor E3's APIs between mods. It copies what it would otherwise take from other mods' code:
+8.3. **No other mod** (owner, 11.1 z): TCM needs no other mod installed, Gene Lens Master included, so it uses neither E2's dependencies nor E3's APIs between mods. It writes its own versions of what it would otherwise take from other mods' code (11.1 aa), matching them where it says:
 
-| Copy | From | Why |
+| TCM's own | Matching | Why |
 |---|---|---|
-| **The gene score:** the mean of the genes that count, × 100, rounded; V, L, F and I; L and F only for exhibit animals; none for shoals, which have no score | Gene Lens Master at `e81445e`: `isNum`, `relevantGenes` and `geneScore` (`scores.js:9-33`), ported unchanged from PZ2QoL. **Not** PZ2QoL's other `geneScore` (`kincull.js:174`): 0 to 1, with no exhibit or shoal rule | 3.5, 3.9, 6.3, 6.8 |
+| **The gene score:** the mean of the genes that count, × 100, rounded; V, L, F and I; L and F only for exhibit animals; none for shoals, which have no score | Gene Lens Master's numbers at `e81445e` (`scores.js:9-33`). **Not** PZ2QoL's other `geneScore` (`kincull.js:174`): 0 to 1, with no exhibit or shoal rule | 3.5, 3.9, 6.3, 6.8 |
 | **The gene read:** each gene is the row's `genetics.<id>.value`; a value outside 0 to 1 is unknown and left out of the mean | Gene Lens Master's `readAnimal` (`badge.js:29-44`; GeneLens#1) | With the formula, it gives an animal the same score as Gene Lens Master's badge |
-| `Gender`, `Maturity`, `isInfertileElderly` | PZ2QoL's `scores.js` (`lister.js:22`, `marketdesk.js:39`, `marketreprice.js:31`) | The desks' sex, age and fertility |
-| `makeScroll`, `restoreScroll`, `trunc` | PZ2QoL's `kinpanel.js` (`marketreprice.js:33`) | The Trades Desk's table |
-| **Species names:** the game's own, in the player's language; the internal name if the lookup fails. No setting: PZ2QoL's default (Kin's `gameSpeciesNames`, `kin.js:42`) | PZ2QoL's `speciesnames.js`, `speciesnamecore.js` (`marketdesk.js:890`, `marketreprice.js:33`, `lister.js:37`), with the `gameSpeciesNames` check fixed at true and the error report sent to TCM's own, so Kin's settings (`kin.js`) and `errors.js` don't come along | The Species column (3.5) |
+| The sex and age groups, and an elderly animal's fertility | PZ2QoL's `scores.js` | The desks' sex, age and fertility |
+| The tables' scrolling | PZ2QoL's `kinpanel.js` | The desks' tables |
+| **Species names:** the game's own, in the player's language; the internal name if the lookup fails. No setting: PZ2QoL's default (Kin's `gameSpeciesNames`, `kin.js:42`) | PZ2QoL's `speciesnamecore.js` lookup | The Species column (3.5) |
 
-`lister.js:36`'s import of `kinpanel.js`'s `panelApi` is unused and not ported. TCM's tests pin the gene score on fixed raw rows, read through TCM's own read (most animals, an exhibit animal, a shoal, a gene missing, a gene outside 0 to 1), to the numbers Gene Lens Master gives the same rows at `e81445e`, so a change to either copy, read or formula, shows.
+TCM's tests pin the gene score on fixed raw rows, read through TCM's own read (most animals, an exhibit animal, a shoal, a gene missing, a gene outside 0 to 1), to the numbers Gene Lens Master gives the same rows at `e81445e`, so a change to either side, read or formula, shows.
 
 ## 9. Sessions
 
@@ -373,7 +373,7 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 
 ## 11. Open
 
-11.1. **Decided** (owner, 2026-12-07; x to z 2026-12-08):
+11.1. **Decided** (owner, 2026-12-07; x to aa 2026-12-08):
 
 | # | Question | Answer |
 |---|---|---|
@@ -402,7 +402,8 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | w | Bargains against a zoo's best? | No. Bargains are outliers well under what the market expects: buying to resell, or a cheap animal with high genes. No zoo, no park data (6.5) |
 | x | Save the price book? | No: memory only, as PZ2QoL's. Prices are refreshed before a sale (6.8) |
 | y | Recommended on a thin market? | Fewer than 6 comparable listings, once step 1 has widened as far as the whole species: Recommended is 0, and nothing is listed at it. No blend toward the game's price (3.8, 3.9). Shown quietly: 0 CC, Quick List greyed out, Refresh prices beside it; no text saying why, to keep the UX clean. More Low confidence is fine (3.10) |
-| z | Gene Lens Master's maths through BEAST? | No: TCM stands alone and needs no other mod. It copies the gene score (8.3) |
+| z | Gene Lens Master's maths through BEAST? | No: TCM stands alone and needs no other mod. It has its own gene score, matching Gene Lens Master's (8.3) |
+| aa | Port PZ2QoL's code? | No: TCM's code is written new. PZ2QoL is the reference for what the game allows (1.1, 7), never copied: it has no licence. "That was the intent at the beginning" (8.3; release 1 plan 3.9) |
 
 11.2. **Proposed:** none.
 
@@ -440,6 +441,7 @@ Made in BEAST when this spec merges:
 | 2026-12-08 | Owner: the price book in memory only; Recommended 0 under 6 comparables, no blend (11.1 x, y) |
 | 2026-12-08 | Owner: the 6 counted after widening as far as the whole species; the 0 shown quietly, with no text saying why; more Low confidence is fine (11.1 y) |
 | 2026-12-08 | Owner: TCM stands alone, no dependency on Gene Lens Master; copying the maths is fine (11.1 z) |
+| 2026-12-08 | Owner: rewrite TCM so it isn't PZ2QoL ported verbatim; that was the intent from the start (11.1 aa) |
 
 ## 14. Reviews
 
@@ -515,3 +517,5 @@ Made in BEAST when this spec merges:
 |---|---|---|
 | Kitten, inline | `speciesnames.js` imports Kin's settings and `errors.js` | 8.3: the check fixed at true, errors sent to TCM's own |
 | Lilith, correcting her approval | The pinned tests must feed raw rows, so they cover the read too | 8.3: raw rows through TCM's read |
+
+14.11. **Draft 8:** the owner's decision of 2026-12-08, 11.1 aa: TCM's code is written, not ported. 8.3, 11.1, 13.
