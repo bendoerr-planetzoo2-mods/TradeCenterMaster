@@ -1,7 +1,7 @@
 // An animal from a row: node --test tests/animal.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ANIMAL_FIELDS, isInfertileElderly, Maturity, readAnimal, Sex, Stage, stageOf } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
+import { ANIMAL_FIELDS, isInfertileElderly, Maturity, medalOf, readAnimal, Sex, Stage, stageOf } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 import { row, genesOf } from './rows.mjs';
 
 const LISTING = {
@@ -62,4 +62,12 @@ test('ANIMAL_FIELDS names every field readAnimal reads', () => {
     };
     readAnimal(spy);
     assert.deepEqual([...read].sort(), [...ANIMAL_FIELDS].sort());
+});
+
+test('medalOf: the Rating column\'s medal, lower case; none for a shoal or an unknown value', () => {
+    assert.equal(medalOf({ medal: 'Gold' }), 'gold');
+    assert.equal(medalOf({ medal: ' none ' }), 'none');
+    assert.equal(medalOf({ medal: 'Platinum' }), undefined);
+    assert.equal(medalOf({ medal: 3 }), undefined);
+    assert.equal(medalOf({ medal: 'silver', isShoal: true }), undefined);
 });

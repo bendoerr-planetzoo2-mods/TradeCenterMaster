@@ -1,6 +1,6 @@
 # Trade Center Master: spec (2026-12-07)
 
-Status: draft 8. Collects the owner's requirements (2026-12-07 and 2026-12-08, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified. Draft 4 took the reviews of draft 3 (section 14); draft 5 the owner's answers to its three proposals (11.1 u–w); draft 6 his decisions on the price book and thin markets (11.1 x, y); draft 7 his decision that TCM stands alone (11.1 z); draft 8 that TCM's code is written, not ported (11.1 aa). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
+Status: draft 9. Collects the owner's requirements (2026-12-07 and 2026-12-08, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified. Draft 4 took the reviews of draft 3 (section 14); draft 5 the owner's answers to its three proposals (11.1 u–w); draft 6 his decisions on the price book and thin markets (11.1 x, y); draft 7 his decision that TCM stands alone (11.1 z); draft 8 that TCM's code is written, not ported (11.1 aa); draft 9 that prices come only from explicit refreshes (11.1 bb). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
 
 ## 1. Bottom line
 
@@ -101,7 +101,7 @@ The game's right panel otherwise stays as the game draws it.
 
 | Rule | Price | Today in PZ2QoL |
 |---|---|---|
-| Recommended ±% | Each animal's recommended price, moved by a % (default ±0%), then rounded and clamped to the game's limits again. **One Recommended price on both desks:** the player's own live listings are left out of the comparables, and his past sales stay in (11.1 e) | Sales Desk: Recommended, with Price vs recommended (`lister.js:246`). The Trades Desk's Fair is the same price at ±0%, with the player's own listings left out of the comparables (`repricecore.js:146`; 3.9) |
+| Recommended ±% | Each animal's recommended price, moved by a % (default ±0%), then rounded and clamped to the game's limits again. **One Recommended price on both desks:** the player's own live listings are left out of the comparables (11.1 e). The comparables are the species' last refresh only (6.8, 11.1 bb) | Sales Desk: Recommended, with Price vs recommended (`lister.js:246`). The Trades Desk's Fair is the same price at ±0%, with the player's own listings left out of the comparables (`repricecore.js:146`; 3.9) |
 | Suggested | 2% under the cheapest comparable listing now on the market, to be first in line; never above the recommended price, never under 85% of it. On the Trades Desk it also keeps a listing that is in line with the market, and raises an underpriced one to the recommended price | Trades Desk (`repricecore.js:108-127`) |
 | Match cheapest | The cheapest comparable listing | Trades Desk |
 | Undercut by % | The cheapest comparable listing, less X% | Trades Desk |
@@ -249,7 +249,7 @@ Everything the Market Lister's panel showed is in it (5.4): the live market by s
 | Chart | 6.3 |
 | Premiums | Multipliers: each medal against the one below, each colour morph against normal, female against male, juvenile against adult. PZ2QoL already works out the medal steps (`ratioGroups`, `pricing.js`) and never shows them |
 | Price ladder | A histogram of asking prices with a running count: the place in line at any price |
-| Your footprint | Your live listings and their share of the market; your past sales of the species (count, average, last price) against the market median |
+| Your footprint | Your live listings and their share of the market; your past sales of the species (count, average, last price), read from the game's trade history when shown, against the market median |
 | Freshness | Listings known, how long ago checked, Refresh prices |
 
 6.3. **Chart** (owner):
@@ -307,7 +307,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 | Release | Adds |
 |---|---|
 | 1 | 6.1 to 6.6 |
-| 2 | **Trends:** a daily summary per species (count; median, P25 and P75 per medal), kept past the price book's 12 h; a 30-day median line in the Market pane |
+| 2 | **Trends:** a daily summary per species (count; median, P25 and P75 per medal), kept across refreshes; a 30-day median line in the Market pane |
 | Later | **Sold, not just asked:** each listing's first sighting and time left. One gone with time left counts as likely sold, or withdrawn. Then time to sell, how often a price sells against Recommended, and which genes pay, from sales |
 
 6.8. **TCM's price book**, against PZ2QoL's (which keeps species, sex, age group, gene score, medal, colour morph, price, currency (`isCC`, `pricebook.js:58`) and last seen, for 12 h, at most 3,000, cash and Frontier Zoo listings included). Its key stays PZ2QoL's `listingKey` (`pricing.js:79-87`):
@@ -316,11 +316,12 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 |---|---|---|
 | Records CC listings from players only | 6.2. A listing is Frontier Zoo's when the row's source (`auctionSource`) names Frontier Zoo and no seller player is attached (`auctionSourcePlayerContext`; `AnimalMarketAndStorageSchema.js:932-933`, `AnimalMarketInfoPanel.js:95-120`). The first session checks the exact value | 1 |
 | V, L, F, I per listing, as fields | The chart's axes, which genes pay (6.3). PZ2QoL's book holds them only inside each key (`pricing.js:85`, × 10,000), so an import of it (BEAST plan section 12, T1) recovers them. PZ2QoL's `size` is the game's own name for the gene shown as Vitality (`GenealogySchema.js`, label `InfoPanel_Animal_Stat_Size`); the first session confirms the label | 1 |
-| The game's own listing ID, as a field, last seen | Buy (6.5). Not the key, so the book works whether or not the ID is stable between sightings. The key holds the price, so a listing its seller reprices counts twice until the old price ages out (12 h), as in PZ2QoL. If the first session finds the ID stable (11.4), the book dedupes on it | 1 |
+| The game's own listing ID, as a field | Buy (6.5). Not the key: a listing seen twice in one refresh (the list shifting while it pages) is one entry by its key. The key also merges two listings equal in every field it holds, which is rare; if the first session finds the ID stable (11.4), the book keys on it instead | 1 |
+| **Filled only by Refresh prices** (owner, 11.1 bb) | Each refresh replaces its species' listings with what it read; a refresh that stopped early changes nothing. Nothing is recorded from browsing the Market or from the trade history. No age limit and no cap: a species' prices are as old as its last refresh, which the refresh icon's tooltip shows (4.5, 5.1, 6.2), and the player decides. A species not refreshed since the game started has no prices: Recommended is 0 (3.8, 11.1 y) | 1 |
 | Daily summaries per species | Trends | 2 |
 | First sighting and time left per listing | Sold | Later |
 
-**Kept in memory only** (owner, 11.1 x): empty after a restart. Prices are refreshed before a sale anyway (PZ2QoL's Sales Desk asks for a refresh within 30 min, `marketdesk.js:732`), so a saved book would add nothing. The time each species was last refreshed is kept the same way. PZ2QoL's book is empty after a restart too, though it writes to `localStorage` (`pricebook.js:33-39`): Gameface keeps `localStorage` in memory only (`storecore.js:10`, `userstore.js:2`), so writing there saves nothing. Whether the book lasts across a zoo load and the return to the hub is a first-session check (11.4).
+**Kept in memory only** (owner, 11.1 x): empty after a restart. PZ2QoL recorded every listing on screen and kept each 12 h; TCM keeps only each species' last refresh (11.1 bb). Prices are refreshed before a sale anyway (PZ2QoL's Sales Desk asks for a refresh within 30 min, `marketdesk.js:732`), so a saved book would add nothing. The time each species was last refreshed is kept the same way. PZ2QoL's book is empty after a restart too, though it writes to `localStorage` (`pricebook.js:33-39`): Gameface keeps `localStorage` in memory only (`storecore.js:10`, `userstore.js:2`), so writing there saves nothing. Whether the book lasts across a zoo load and the return to the hub is a first-session check (11.4).
 
 ## 7. Kept from PZ2QoL
 
@@ -373,7 +374,7 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 
 ## 11. Open
 
-11.1. **Decided** (owner, 2026-12-07; x to aa 2026-12-08):
+11.1. **Decided** (owner, 2026-12-07; x to bb 2026-12-08):
 
 | # | Question | Answer |
 |---|---|---|
@@ -381,7 +382,7 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | b | Drop Price vs recommended (±%)? | No: it moves the recommended price, where Undercut by % moves the cheapest listing's (3.8) |
 | c | Find a habitat: TCM or Zoo Breeding Master? | Zoo Breeding Master (2.3). TCM needs no park moves (E9) |
 | d | Gene names and Rename? | Gene Lens Master, added later (2.3) |
-| e | Recommended and Fair: one price? With the player's own listings in or out? | One Recommended on both desks; the player's own live listings left out, his past sales kept. His asking prices would otherwise feed back into his next price (3.9) |
+| e | Recommended and Fair: one price? With the player's own listings in or out? | One Recommended on both desks; the player's own live listings left out (past sales left out too since 11.1 bb). His asking prices would otherwise feed back into his next price (3.9) |
 | f | The Trades Desk's actions? | Reprice and Unlist. Quick trade and Quick release leave it (4.5) |
 | g | Quick prices before the run? | On the Sales Desk too, as My listings shows them (3.11) |
 | h | Rehome? | Quick rehome on the Sales Desk (3.12) |
@@ -404,12 +405,13 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | y | Recommended on a thin market? | Fewer than 6 comparable listings, once step 1 has widened as far as the whole species: Recommended is 0, and nothing is listed at it. No blend toward the game's price (3.8, 3.9). Shown quietly: 0 CC, Quick List greyed out, Refresh prices beside it; no text saying why, to keep the UX clean. More Low confidence is fine (3.10) |
 | z | Gene Lens Master's maths through BEAST? | No: TCM stands alone and needs no other mod. It has its own gene score, matching Gene Lens Master's (8.3) |
 | aa | Port PZ2QoL's code? | No: TCM's code is written new. PZ2QoL is the reference for what the game allows (1.1, 7), never copied: it has no licence. "That was the intent at the beginning" (8.3; release 1 plan 3.9) |
+| bb | The price book's 12 h? | No ageing at all: prices come only from explicit Refresh prices, each refresh replacing its species. Nothing kept from browsing or the trade history, no cap, no age rule: the tooltip shows how old a species' prices are and the player decides. "Only collect prices from explicit refreshes. That way there isn't a keep what we saw this session" (3.8, 6.8) |
 
 11.2. **Proposed:** none.
 
 11.3. **Waits on BEAST:** nothing beyond 8.1. The price book is kept in memory (6.8).
 
-11.4. **The first session checks:** Buy's offline facts (6.5); what Rehome pays (3.12); that `size` is the gene shown as Vitality (6.8); how a row names Frontier Zoo as its source (6.8); whether a market sale costs a fee or cut, and whether a bought animal can be listed again at once (6.5); whether the in-memory price book lasts across a zoo load and the return to the hub (6.8).
+11.4. **The first session checks:** Buy's offline facts (6.5); what Rehome pays (3.12); that `size` is the gene shown as Vitality (6.8); how a row names Frontier Zoo as its source, and what its seller context holds then (6.8); whether a market sale costs a fee or cut, and whether a bought animal can be listed again at once (6.5); whether the in-memory price book lasts across a zoo load and the return to the hub (6.8).
 
 ## 12. Changes for BEAST's docs
 
@@ -442,6 +444,7 @@ Made in BEAST when this spec merges:
 | 2026-12-08 | Owner: the 6 counted after widening as far as the whole species; the 0 shown quietly, with no text saying why; more Low confidence is fine (11.1 y) |
 | 2026-12-08 | Owner: TCM stands alone, no dependency on Gene Lens Master; copying the maths is fine (11.1 z) |
 | 2026-12-08 | Owner: rewrite TCM so it isn't PZ2QoL ported verbatim; that was the intent from the start (11.1 aa) |
+| 2026-12-08 | Owner: prices only from explicit refreshes, each replacing its species; no ageing, no age rule (11.1 bb) |
 
 ## 14. Reviews
 
@@ -519,3 +522,5 @@ Made in BEAST when this spec merges:
 | Lilith, correcting her approval | The pinned tests must feed raw rows, so they cover the read too | 8.3: raw rows through TCM's read |
 
 14.11. **Draft 8:** the owner's decision of 2026-12-08, 11.1 aa: TCM's code is written, not ported. 8.3, 11.1, 13.
+
+14.12. **Draft 9:** the owner's decision of 2026-12-08, 11.1 bb: prices come only from explicit refreshes. 3.8, 6.2, 6.7, 6.8, 11.1, 13.
