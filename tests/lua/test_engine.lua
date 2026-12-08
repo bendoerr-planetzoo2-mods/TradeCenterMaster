@@ -1314,6 +1314,80 @@ G.DS["hubAnimalsData/animalStorageData/list/animal_1"].name = "Someone else now"
 run(3)
 check(count("list") == 0 and statusOf("animal_1") == "skipped" and has(state(), '"kind":"changed"'), "the row changed after the select: changed, nothing listed")
 
+-- a Stop or a close with a listing in flight: the next run's listing still waits the whole pause (Lilith, Old Man on #13)
+for _, sHow in ipairs({ "stop", "close" }) do
+	boot()
+	G.nPause = 5
+	animal("animal_1")
+	animal("animal_2")
+	oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
+	runUntil(function() return count("list") > 0 end, 10)
+	run(0.2)
+	if sHow == "stop" then
+		oView.tListeners.TCM_EngineStop()
+	else
+		Engine.OnStorageOut(oMode)
+		Engine.OnStorageIn(oMode)
+	end
+	G.fnOnList = function(sKey) G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5 end
+	oView.tListeners.TCM_EngineStart("R2", job("list", { line("animal_2", 500) }))
+	runUntil(function() return count("list animal_2") > 0 end, 20)
+	local nGap = (callAt("list animal_2") or 0) - (callAt("list animal_1") or 0)
+	check(nGap >= 5000, "a " .. sHow .. " in confirm, then a new run: the listings " .. nGap .. " ms apart, the whole pause")
+end
+
+-- If refused: a listing refused as Unknown that went through after all is never quick-traded (Old Man on #13)
+boot()
+G.nPause = 1
+animal("animal_1")
+animal("animal_2")
+animal("animal_3")
+G.fnOnList = function(sKey)
+	local tRow = G.DS["hubAnimalsData/animalStorageData/list/" .. sKey]
+	if sKey == "animal_1" then
+		G.fnErr(1, "Unknown", 42)
+		-- it lands after the animal is checked again and queued (about 5 s), before the call at the run's end (about 9 s)
+		G.tLater[#G.tLater + 1] = { at = G.nMs + 6000, fn = function() tRow.auctionTimerSeconds = 43000 end }
+	else
+		tRow.auctionTimerSeconds = 5
+	end
+end
+oView.tListeners.TCM_EngineStart(QREQ, "tcm1 list onrefused=quicktrade\n" .. line("animal_1", 500) .. "\n" .. line("animal_2", 600) .. "\n" .. line("animal_3", 700))
+runUntil(function() return not has(state(), '"phase":"running"') end, 60)
+check(count("select id_animal_1") == 2 and (callAt("select id_animal_1", 2) or 1e9) < (callAt("list animal_1") or 0) + 6000
+	and count("quicktrade") == 0 and statusOf("animal_1") == "refused" and has(state(), "on the market or moving now"),
+	"a refused (Unknown) listing that lands before the call: no quick trade, still refused")
+
+-- a quick action never sent for an animal moving now
+boot()
+animal("animal_1")
+animal("animal_2")
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1"), line("animal_2") }))
+runUntil(function() return Engine.State().tRun ~= nil and Engine.State().tRun.sStep == "batchsend" end, 20)
+G.DS["hubAnimalsData/animalStorageData/list/animal_1"].isMoving = true
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+check(count("quicktrade") == 0 and has(state(), '"phase":"stopped"'), "an animal moving at the call: nothing sent")
+
+-- twins at the call: which row is ours can't be told, nothing goes
+boot()
+animal("animal_1")
+animal("animal_2", { name = "W animal_1" })
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1") }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+check(count("quicktrade") == 0 and has(state(), '"kind":"ambiguous"'), "two rows alike at the call: ambiguous, nothing sent")
+
+-- the game's own quick trade while the run sits in clear: no row read, no select (Old Man on #13)
+boot()
+animal("animal_1")
+oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1") }))
+G.bPageAnswers = false
+runUntil(function() return Engine.State().tRun ~= nil and Engine.State().tRun.sStep == "clear" end, 10)
+Engine.OnGameRemoves()
+local nAt = G.nMs
+G.bPageAnswers = true
+run(9.5)
+check(readsBetween(nAt, nAt + 9500) == 0 and count("select") == 0, "the game's own quick trade during clear: no row read, no select")
+
 -----------------------------------------------------------------------
 -- 13. needsBEAST, by BEAST's own VersionProblem
 -----------------------------------------------------------------------

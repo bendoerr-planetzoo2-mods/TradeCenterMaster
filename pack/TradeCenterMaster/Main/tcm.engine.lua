@@ -747,6 +747,11 @@ local function finish(tRun, sPhase, sMessage)
 	tRun.sPhase = sPhase
 	tRun.sMessage = sMessage or tRun.sMessage
 	local tItem = tRun.tItems[tRun.nIndex]
+	-- something sent and cut off here (a listing in confirm, a Cancel, a quick call): the pause across runs
+	-- counts from now, as the reference's end does (:1744, :1763, :1781; Lilith and Old Man on #13)
+	if (tItem ~= nil and tItem.sStatus == "working" and tItem.bSent) or (tRun.tCall ~= nil and tRun.tCall.bSent) then
+		E.nLastServer = now()
+	end
 	if tItem ~= nil and tItem.sStatus == "working" then
 		if tItem.bSent then
 			-- an answer may still come (late errors): the next action waits for a quiet server (Old Man on #12)
@@ -1412,8 +1417,16 @@ tSteps.batchsend = function(tRun)
 	for _, b in ipairs(tCall.tItems) do
 		local sOnly, n = matches(tList, b.sPrint)
 		local sKey = samePrint(printOf(tList[b.sKey]), b.sPrint) and b.sKey or sOnly
-		if sKey == nil or tUsed[sKey] then
+		-- two rows alike: which one is ours can't be told, so nothing goes (Old Man on #13)
+		if sKey == nil or tUsed[sKey] or n > 1 then
 			batchStop(tRun, false, n > 1 and "ambiguous" or "changed", "the storage list changed before the call; nothing sent")
+			return
+		end
+		-- on the market or moving now (a listing that went through after all, the player's own move):
+		-- never quick-traded, released or rehomed (Old Man on #13)
+		local tRow = tList[sKey]
+		if (type(tRow.auctionTimerSeconds) == "number" and tRow.auctionTimerSeconds > 0) or tRow.isMoving == true then
+			batchStop(tRun, false, "changed", "an animal is on the market or moving now; nothing sent")
 			return
 		end
 		tUsed[sKey] = true
@@ -1454,6 +1467,9 @@ tSteps.batchgone = function(tRun)
 		end
 	end
 	local bAllOut = tCall.nPageRows ~= nil and tCall.nPageRows <= tCall.nRowsAtSend - #tCall.tItems
+	-- the settle (1.5 s from a report made after the call) is what keeps the first read late: the 1 s first
+	-- look and the quiet the call arms are second lines under it. Never shorten BATCH_SETTLE under 1 s on
+	-- their account: the reference's crash came at a 250 ms look (:98-102; Lilith on #13)
 	local bSettled = bMine and fresh(tSeen) and tCall.nStableSince ~= nil and nNow - tCall.nSentAt >= T.REMOVE_QUIET
 		and nNow - tCall.nStableSince >= (bAllOut and T.BATCH_SETTLE or T.BATCH_QUIET)
 	local tList = nil
