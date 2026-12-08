@@ -1,6 +1,6 @@
 # Trade Center Master: spec (2026-12-07)
 
-Status: draft 6. Collects the owner's requirements (2026-12-07 and 2026-12-08, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified. Draft 4 took the reviews of draft 3 (section 14); draft 5 the owner's answers to its three proposals (11.1 u–w); draft 6 his decisions on the price book and thin markets (11.1 x, y). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
+Status: draft 7. Collects the owner's requirements (2026-12-07 and 2026-12-08, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified. Draft 4 took the reviews of draft 3 (section 14); draft 5 the owner's answers to its three proposals (11.1 u–w); draft 6 his decisions on the price book and thin markets (11.1 x, y); draft 7 his decision that TCM stands alone (11.1 z). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
 
 ## 1. Bottom line
 
@@ -73,7 +73,7 @@ The game's right panel otherwise stays as the game draws it.
 | Species | New column (today it trails the name) |
 | Age | Kept |
 | Rating | Kept |
-| Genes | Kept: the overall gene score |
+| Genes | Kept: the overall gene score (8.3) |
 | V, L, F, I | New, if possible: Vitality, Longevity, Fertility, Immunity |
 | Colour morph | New |
 | Price | Kept: the Recommended price on List on market. In the quick tabs, what the game pays (3.11) |
@@ -344,13 +344,14 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 | Part | For |
 |---|---|
 | E1 mod pages | The Sales Desk, the Trades Desk and Market Insights. The page takes Esc and closes itself without leaving the trade centre (3.1) |
-| E2, E3 manifest and APIs | Gene Lens Master's maths: gene scores, V, L, F, I (3.5) |
 | E4 settings | TCM's settings, global across its screens: the default price, Duration and If refused (5.2); Bargains' threshold (6.5) |
 | E7 server errors | Listing and buy refusals |
 | E8 component hooks | Quick List's row in the game's storage panel (5) |
 | Phase 2's hooks and hub tick | The lister engine |
 
 8.2. **A global action pause in BEAST** (owner): one setting for the pause between actions that reach the game's servers, used by every mod. Default **1.5 s** (PZ2QoL's was 3 s; the owner finds 1–2 s works), and never under **1 s**, the lister engine's floor (`Lister.nPaceMin = 1000` ms, `pz2qol.lister.lua:80`). It shows on BEAST's own settings page (E4), not on a mod's. The pause also follows a refusal. No explanation text. This changes phase 4 plan 3.10 ("pauses are each mod's call"); it goes in that plan's section 9.
+
+8.3. **No other mod** (owner, 11.1 z): TCM needs no other mod installed, Gene Lens Master included, so it uses neither E2's dependencies nor E3's APIs between mods. It keeps its own copy of the one gene formula it needs, the gene score: the mean of the genes that count, × 100, rounded; V, L, F and I; L and F only for exhibit animals; none for shoals, which have no score. The copy is Gene Lens Master's `geneScore` (`scores.js:26-33`, ported unchanged from PZ2QoL), so an animal's gene score is the same in TCM and in Gene Lens Master's badges. V, L, F and I come from the game's rows.
 
 ## 9. Sessions
 
@@ -362,7 +363,7 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 
 ## 11. Open
 
-11.1. **Decided** (owner, 2026-12-07; x and y 2026-12-08):
+11.1. **Decided** (owner, 2026-12-07; x to z 2026-12-08):
 
 | # | Question | Answer |
 |---|---|---|
@@ -391,6 +392,7 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | w | Bargains against a zoo's best? | No. Bargains are outliers well under what the market expects: buying to resell, or a cheap animal with high genes. No zoo, no park data (6.5) |
 | x | Save the price book? | No: memory only, as PZ2QoL's. Prices are refreshed before a sale (6.8) |
 | y | Recommended on a thin market? | Fewer than 6 comparable listings, once step 1 has widened as far as the whole species: Recommended is 0, and nothing is listed at it. No blend toward the game's price (3.8, 3.9). Shown quietly: 0 CC, Quick List greyed out, Refresh prices beside it; no text saying why, to keep the UX clean. More Low confidence is fine (3.10) |
+| z | Gene Lens Master's maths through BEAST? | No: TCM stands alone and needs no other mod. It copies the gene score (8.3) |
 
 11.2. **Proposed:** none.
 
@@ -409,6 +411,7 @@ Made in BEAST when this spec merges:
 | Spec, section 8 | Find a habitat: Zoo Breeding Master. The storage bar's Gene names and Rename: Gene Lens Master, later |
 | Phase 4 plan, 5b | Draft 5: E5 and E6 leave the spec's list; Bargains needs no zoo (11.1 w) |
 | Phase 4 plan, 5b and E11 | Draft 6: E11, the store for the whole franchise, leaves the spec's list; the price book is kept in memory (11.1 x) |
+| Phase 4 plan, 3.6, 5b and E3 | Draft 7: E2 and E3 leave the spec's list; Gene Lens Master provides no maths to TCM, which copies the gene score (11.1 z) |
 
 ## 13. Sources
 
@@ -426,6 +429,7 @@ Made in BEAST when this spec merges:
 | 2026-12-07 | Owner's answers to draft 4's proposals: the 3%, no cash or Frontier Zoo listings, Bargains as outliers (11.1 u–w) |
 | 2026-12-08 | Owner: the price book in memory only; Recommended 0 under 6 comparables, no blend (11.1 x, y) |
 | 2026-12-08 | Owner: the 6 counted after widening as far as the whole species; the 0 shown quietly, with no text saying why; more Low confidence is fine (11.1 y) |
+| 2026-12-08 | Owner: TCM stands alone, no dependency on Gene Lens Master; copying the maths is fine (11.1 z) |
 
 ## 14. Reviews
 
@@ -482,3 +486,5 @@ Made in BEAST when this spec merges:
 | Old Man 2 | Does the book last across a zoo load? | 6.8, 11.4: a first-session check |
 
 14.7. **On `a72e56e`:** approved by all three, with two nits: the owner's quiet 0 belongs with the decisions (Lilith: 11.1 y, 13); the count of the 6 was Lilith's finding alone (Kitten: 14.6).
+
+14.8. **Draft 7:** the owner's decision of 2026-12-08, 11.1 z: TCM stands alone. 3.5, 8.1, 8.3, 12, 13.
