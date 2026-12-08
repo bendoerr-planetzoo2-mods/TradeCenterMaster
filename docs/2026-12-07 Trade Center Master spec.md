@@ -110,7 +110,7 @@ The game's right panel otherwise stays as the game draws it.
 
 Both desks open on the global defaults: the price rule, Duration and If refused (5.2).
 
-**A price of 0 is no price** (11.1 y): the animal is not listed. Recommended ±% and Suggested are 0 when Recommended is. The engine's fall-back to the game's default price for a job line without a price (`priceFor`, `pz2qol.lister.lua:1288`) is not used.
+**A price of 0 is no price** (11.1 y): the animal is not listed. Recommended ±% and Suggested are 0 when Recommended is. The engine's fall-back to the game's default price for a job line without a price (`priceFor`, `pz2qol.lister.lua:1288`) is not used. List N leaves the animal out. On the Trades Desk a listing whose new price is 0 is left as it is: it is not ticked for Reprice and never taken off, as PZ2QoL's `planReprice` splits `ready` from `noPrice` before the unlist (`repricecore.js:285-290`); its verdict is No data (4.3).
 
 3.9. **How PZ2QoL prices today** (offline, `d9e56bf`). Both desks use one formula, `recommendPrice` (`pricing.js:443`):
 1. comparable listings from the price book, CC listings only (`pricing.js:124`); TCM also leaves out Frontier Zoo's own listings (6.2); scaled to this animal's medal and colour morph when needed;
@@ -122,7 +122,7 @@ Both desks open on the global defaults: the price rule, Duration and If refused 
 
 So PZ2QoL's "Recommended ±0%" is already 3% under the fitted market price.
 
-**TCM: Recommended is the fitted price, without the hidden 3% and without the blend** (steps 1–3, 6). **It needs 6 comparable listings** (owner, 11.1 y): each group in step 1 must hold 6, not PZ2QoL's 3 (`MIN_COMPS`, `pricing.js:90`), so a narrow group widens to the next before it is used. With fewer than 6 in the whole species, Recommended is 0 (3.8). The default price starts at Recommended −3%, which keeps about today's prices (5.2; 11.1 u). Suggested's cap and floor then sit on the fitted price. The curve (6.3), vs Recommended (4.4), the premiums (6.2) and Bargains (6.5) all use it.
+**TCM: Recommended is the fitted price, without the hidden 3% and without the blend** (steps 1–3, 6). **It needs 6 comparable listings** (owner, 11.1 y): each group in step 1 must hold 6, not PZ2QoL's 3 (`MIN_COMPS`, `pricing.js:90`), so a narrow group widens to the next, as far as the whole species, before it is used; the scaling from other medals fills to 6 too (`scaledComparables`, `:342`). Recommended is 0 when step 1's final list, the one the median is taken from, holds fewer than 6 (3.8). Widening never crosses step 1's filters: the animal's colour-morph class, shoal or not, CC listings from players, not the animal itself nor the player's own live listings (`pricing.js:269-331`). The default price starts at Recommended −3%, which keeps about today's prices (5.2; 11.1 u). Suggested's cap and floor then sit on the fitted price. The curve (6.3), vs Recommended (4.4), the premiums (6.2) and Bargains (6.5) all use it.
 
 The two desks feed it differently:
 
@@ -141,9 +141,10 @@ So the two differ only when the player has comparable animals listed. Then the S
 |---|---|
 | High | 6 or more comparables of the animal's own medal and close to it: same sex and age group, or same age group |
 | Medium | 6 or more, from the whole species: any sex or age |
-| None | Fewer than 6: Recommended is 0 (3.9) |
+| Low | 6 or more, but a medal or colour-morph step was a default guess (`DEFAULT_MEDAL_VALUE`, `pricing.js:96`; `confidenceOf`, `:524-533`) |
+| None | Fewer than 6 in step 1's final list: Recommended is 0 (3.9) |
 
-A price scaled from other medals or colour morphs is at most Medium, and at most Low when the scaling step was a default guess.
+A price scaled from other medals or colour morphs is at most Medium, and at most Low when the scaling step was a default guess. With 6 the minimum, the scaling reaches two medals away more often, where a missing ratio falls back to the guess, so more prices are Low than in PZ2QoL. That is expected.
 
 Today the Sales Desk shows it only as a coloured dot after the price, named in its tooltip (`marketdesk.js:1394-1396`). TCM:
 - a Confidence column with the Market Lister's three-bar meter; its tooltip gives the level and the number of comparables;
@@ -181,7 +182,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 |---|---|
 | Animal, Species, Age, Rating, Genes, V, L, F, I, Colour morph | As the Sales Desk (3.5) |
 | Asking | Kept: the listing's price now |
-| vs Recommended | Was "vs fair": the asking price against the Recommended price (3.8), in % |
+| vs Recommended | Was "vs fair": the asking price against the Recommended price (3.8), in %; "–" when Recommended is 0 |
 | Confidence | New, as the Sales Desk (3.10) |
 | In line | Kept: its place among comparable listings, 1 = cheapest |
 | On market | Kept: time up and left |
@@ -319,7 +320,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 | Daily summaries per species | Trends | 2 |
 | First sighting and time left per listing | Sold | Later |
 
-**Kept in memory only, as PZ2QoL's** (owner, 11.1 x): one book for every zoo and the hub during a game session, empty after a restart. Prices are refreshed before a sale anyway (PZ2QoL's Sales Desk asks for a refresh within 30 min, `marketdesk.js:732`), so a saved book would add nothing. The time each species was last refreshed is kept the same way.
+**Kept in memory only** (owner, 11.1 x): empty after a restart. Prices are refreshed before a sale anyway (PZ2QoL's Sales Desk asks for a refresh within 30 min, `marketdesk.js:732`), so a saved book would add nothing. The time each species was last refreshed is kept the same way. PZ2QoL's book is empty after a restart too, though it writes to `localStorage` (`pricebook.js:33-39`): Gameface keeps `localStorage` in memory only (`storecore.js:10`, `userstore.js:2`), so writing there saves nothing. Whether the book lasts across a zoo load and the return to the hub is a first-session check (11.4).
 
 ## 7. Kept from PZ2QoL
 
@@ -389,13 +390,13 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | v | A CC / Cash switch? | No. Cash listings are only Frontier Zoo's starter animals. CC listings from players only, everywhere; Frontier Zoo's CC listings left out too (6.2, 6.8) |
 | w | Bargains against a zoo's best? | No. Bargains are outliers well under what the market expects: buying to resell, or a cheap animal with high genes. No zoo, no park data (6.5) |
 | x | Save the price book? | No: memory only, as PZ2QoL's. Prices are refreshed before a sale (6.8) |
-| y | Recommended on a thin market? | Fewer than 6 comparable listings in the whole species: Recommended is 0, and nothing is listed at it. Each group needs 6 before it is used, so a narrow group widens first. No blend toward the game's price (3.8, 3.9) |
+| y | Recommended on a thin market? | Fewer than 6 comparable listings, once step 1 has widened as far as the whole species: Recommended is 0, and nothing is listed at it. No blend toward the game's price (3.8, 3.9) |
 
 11.2. **Proposed:** none.
 
 11.3. **Waits on BEAST:** nothing beyond 8.1. The price book is kept in memory (6.8).
 
-11.4. **The first session checks:** Buy's offline facts (6.5); what Rehome pays (3.12); that `size` is the gene shown as Vitality (6.8); how a row names Frontier Zoo as its source (6.8); whether a market sale costs a fee or cut, and whether a bought animal can be listed again at once (6.5).
+11.4. **The first session checks:** Buy's offline facts (6.5); what Rehome pays (3.12); that `size` is the gene shown as Vitality (6.8); how a row names Frontier Zoo as its source (6.8); whether a market sale costs a fee or cut, and whether a bought animal can be listed again at once (6.5); whether the in-memory price book lasts across a zoo load and the return to the hub (6.8).
 
 ## 12. Changes for BEAST's docs
 
@@ -465,3 +466,16 @@ Made in BEAST when this spec merges:
 | Lilith 3 | Game refs drift per file between builds | The spec's 27037565 refs were read from that build's export (2026-12-07), not offset |
 
 14.5. **Draft 6:** the owner's decisions of 2026-12-08, 11.1 x and y. The book in memory: 6.8, 8.1, 11.3, 12. Recommended 0 under 6 comparables, no blend: 3.8, 3.9, 3.10, 5.3, 6.4.
+
+14.6. **On draft 6 (`d1b743a`):** changes requested by Old Man and Lilith; Kitten commented.
+
+| Reviewer | Note | Fix |
+|---|---|---|
+| Lilith 1, Kitten | Count the 6 on step 1's final list, not on the whole species: widening never crosses the colour-morph, shoal and own-listing filters | 3.9, 3.10, 11.1 y: 0 when the final list holds fewer than 6, after widening as far as the whole species (the owner's "whole species") |
+| Old Man, Lilith 2 | 3.10 lost its Low row, which the meter and Bargains use | 3.10: Low row |
+| Lilith 3 | A minimum of 6 brings in more guessed medal steps | 3.10: expected, more prices Low |
+| Lilith 4 | "vs Recommended" divides by 0 | 4.4: "–" when Recommended is 0 |
+| Lilith 5 | Quick List disabled after a restart should say why | Not taken: the owner asked for 0 "quietly"; the badge shows no price and Refresh prices sits beside it (5.1) |
+| Kitten, inline | A 0 on the Trades Desk must never take a listing off | 3.8: left as it is, PZ2QoL's `ready` / `noPrice` split |
+| Old Man 1 | PZ2QoL's book is written to `localStorage`, which Gameface keeps in memory | 6.8 says so |
+| Old Man 2 | Does the book last across a zoo load? | 6.8, 11.4: a first-session check |
