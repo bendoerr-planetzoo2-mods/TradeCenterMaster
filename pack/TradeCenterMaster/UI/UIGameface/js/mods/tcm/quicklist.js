@@ -7,8 +7,9 @@
 // The row goes in through BEAST's component hooks (E8) and is made of clones of the panel's own buttons (its Quick trade
 // button and a round one), so it looks native (spec 1.3). It shows only beside the game's own trade actions: not in the
 // rehome-only view, nor while the panel shows its trade options. Disabled (5.3): no single animal selected, a price of 0
-// (3.8), a run or a refresh going, or not in an online Franchise. The button shows its own run: working, then the
-// result. No status panel, no explanations. No game imports at the top, so Node tests it.
+// (3.8), a run or a refresh going, not in an online Franchise, or while the game greys out its own Send to Trading. The
+// button shows its own run: working, then the result. Its tooltips are drawn as the game's, as Gameface draws no `title`.
+// No status panel, no explanations. No game imports at the top, so Node tests it.
 import { readAnimal } from './animal.js';
 import { recommend, priceBy, withinLimits } from './pricing.js';
 import { speciesId } from './species.js';
@@ -21,7 +22,10 @@ export const ROW_CLASS = 'TradeCenterMaster_quickList';
 export const ICON_LIST = 'img/icons/IconTrade.svg';
 export const ICON_CC = 'img/icons/Icon_ConservationCutout.svg';
 export const ICON_REFRESH = 'img/icons/Icon_Cycle.svg';
+export const TRADE_ICON = 'IconTrade.svg';   // the game's Send to Trading, known by its icon
 export const HELLO_MS = 60000;      // how long the engine's "online" holds before it's asked again
+export const TIP_MS = 3000;         // a tooltip hides after this, as the game's (Tooltip.js TooltipAutoHide): a panel
+                                    // closed under the mouse sends no mouseleave
 const STORAGE = ['hubAnimalsData', 'animalStorageData'];
 const LISTING = ['animalTradeListingData'];
 const TRANSIENT = ['hover', 'down', 'focused', 'disabled', 'toggled'];
@@ -66,13 +70,6 @@ export function ago(ms) {
     return h < 24 ? `${h} h ago` : `${Math.floor(h / 24)} d ago`;
 }
 
-// a price the engine held to the game's limits, as the result's title says it (Kitten on #17)
-const CAPPED = Object.freeze({ min: 'minimum', max: 'maximum' });
-export function cappedText(r) {
-    if (!r || !Object.prototype.hasOwnProperty.call(CAPPED, r.capped)) return '';
-    return `held to the game's ${CAPPED[r.capped]}${typeof r.price === 'number' ? `, ${priceText(r.price)}` : ''}`;
-}
-
 // what the run's result shows on the button
 export const RESULT_LABEL = Object.freeze({ listed: 'Listed', refused: 'Refused', traded: 'Quick traded', released: 'Released' });
 export const LABEL = 'Quick List';
@@ -97,7 +94,8 @@ export function quickModel(i) {
         label = RESULT_LABEL[i.run.status] || NOT_LISTED;
         title = i.run.detail || '';
     }
-    const disabled = !animal || !(price > 0) || working || !!i.busy || !!i.refreshing || i.online === false;
+    // tradeOff: the game greys out its own Send to Trading (an infant, S26)
+    const disabled = !animal || !(price > 0) || working || !!i.busy || !!i.refreshing || i.online === false || !!i.tradeOff;
     const refreshTitle = typeof i.refreshedAt === 'number' ? `Refreshed ${ago(i.now - i.refreshedAt)}` : 'Not refreshed';
     return {
         price, ask, confidence, label, title, disabled,
@@ -114,10 +112,11 @@ function each(el, fn) {
     for (const c of Array.from(el.children || [])) each(c, fn);
 }
 
-// the panel's own buttons to copy: its first button with a value (Quick trade), and a round one; null when absent
+// the panel's own buttons to copy: its first button with a value (Quick trade), and a round one; null when absent.
+// Quick trade's value comes a moment after the panel opens, so it is copied only once it holds its value (S26)
 export function templates(host) {
     const buttons = Array.from(host.querySelectorAll('.Button_root'));
-    const value = buttons.find(b => b.querySelector('.ButtonWithValue_buttonInfo'));
+    const value = buttons.find(b => b.querySelector('.ButtonWithValue_buttonValue'));
     const round = buttons.find(b => b.classList.contains('round'));
     return value && round ? { value, round } : null;
 }
@@ -139,6 +138,13 @@ export function buildRow(doc, t) {
     const row = doc.createElement('div');
     row.className = `AnimalStorageInfoPanel_actionButtonsRow ${ROW_CLASS}`;
     const list = copy(t.value);
+    // beside a round button the game's wide button is `flex` (Send to Zoo's row), where Quick trade alone is `stretch`
+    each(list, e => {
+        if (e.classList && e.classList.contains('stretch')) {
+            e.classList.remove('stretch');
+            e.classList.add('flex');
+        }
+    });
     list.classList.add('TradeCenterMaster_quickListButton');
     const label = list.querySelector('.Button_label');
     if (label) label.textContent = LABEL;
@@ -146,15 +152,46 @@ export function buildRow(doc, t) {
     const value = list.querySelector('.ButtonWithValue_buttonValue');
     if (value) setIcon(value, '.StatItem_icon', ICON_CC);
     const valueText = value ? value.querySelector('.StatItem_value') : null;
+    // the dot left of the value, in the button's info row: inside the value's box it didn't show, and at its right the
+    // button's round end cut it (S26)
     const dot = doc.createElement('div');
     dot.className = 'TradeCenterMaster_dot';
-    if (value) value.appendChild(dot);
+    const info = list.querySelector('.ButtonWithValue_buttonInfo');
+    if (info) info.insertBefore(dot, info.firstChild);
     const refresh = copy(t.round);
     refresh.classList.add('TradeCenterMaster_refreshButton');
     setIcon(refresh, '.Button_icon', ICON_REFRESH);
     row.appendChild(list);
     row.appendChild(refresh);
     return { row, list, label, valueText, dot, refresh };
+}
+
+// el is inside own, looking up no further than host
+function inside(el, host, own) {
+    for (let e = el; e && e !== host; e = e.parentNode) if (e === own) return true;
+    return false;
+}
+
+// a tooltip as the game draws one (Tooltip.js TooltipContent, its classes), above a point: the row's own, as the game's
+// is a preact component
+export function buildTip(doc) {
+    const el = (tag, cls) => {
+        const e = doc.createElement(tag);
+        e.className = cls;
+        return e;
+    };
+    const root = el('div', 'TradeCenterMaster_tip');
+    const box = el('div', 'Tooltip_root positionTop hasBody');
+    const content = el('div', 'Tooltip_content positionTop hasBody');
+    const body = el('div', 'Tooltip_body positionTop hasBody');
+    const label = el('div', 'Tooltip_label');
+    content.appendChild(el('span', 'Tooltip_bg positionTop hasBody'));
+    content.appendChild(el('span', 'Tooltip_border positionTop hasBody'));
+    body.appendChild(label);
+    content.appendChild(body);
+    box.appendChild(content);
+    root.appendChild(box);
+    return { root, label };
 }
 
 // a button's disabled look, as the game marks it: the class on the button and its parts
@@ -171,7 +208,8 @@ function setDisabled(button, on) {
 export function createQuickList(env) {
     let ui = null;              // the built row
     let key = null;             // the selected animal's row key
-    let drawnFor = '';          // the selection and price limits the row was last worked out for
+    let drawnFor = '';          // the selection, price limits and Send to Trading's state the row was last worked out for
+    let tradeOff = false;       // the game's Send to Trading is greyed out
     let run = null;             // this row's run: { req, state, status, detail, key }
     let online;                 // the engine's last "online"
     let helloAt = -Infinity;
@@ -201,6 +239,7 @@ export function createQuickList(env) {
             run: run && run.key === key ? run : null,
             busy: busy(),
             refreshing: !!(env.market && env.market.busy()),
+            tradeOff,
             online,
             refreshedAt: species ? env.book.refreshedAt(species) : undefined,
             now: env.now(),
@@ -248,7 +287,8 @@ export function createQuickList(env) {
             const r = Array.isArray(s.results) ? s.results[0] : null;
             run.state = 'done';
             run.status = r ? r.status : '';
-            run.detail = r ? [r.kind, r.detail, cappedText(r)].filter(Boolean).join(': ') : '';
+            // a price held to a limit: the engine's detail says so ("held to the game's max", tcm.engine.lua)
+            run.detail = r ? [r.kind, r.detail].filter(Boolean).join(': ') : '';
         }
         schedule();
     }
@@ -284,15 +324,56 @@ export function createQuickList(env) {
         ui = buildRow(env.doc, t);
         ui.list.addEventListener('click', list);
         ui.refresh.addEventListener('click', refresh);
+        for (const b of [ui.list, ui.refresh]) {
+            b.addEventListener('mouseenter', () => hover(b, true));
+            b.addEventListener('mouseleave', () => hover(b, false));
+        }
         return true;
+    }
+
+    // a hovered button: the game's hover look, and its tooltip (the game draws no `title`, S26)
+    let tip = null;
+    let tipSeq = 0;
+    function hover(b, on) {
+        for (const x of ui ? [ui.list, ui.refresh] : []) {
+            each(x, e => {
+                if (e.classList && !e.classList.contains('TradeCenterMaster_dot')) {
+                    if (on && x === b) e.classList.add('hover');
+                    else e.classList.remove('hover');
+                }
+            });
+        }
+        if (on) render();
+        const text = on && b ? b.title : '';
+        const seq = ++tipSeq;
+        if (!text) {
+            if (tip) tip.root.style.display = 'none';
+            return;
+        }
+        if (!tip) tip = buildTip(env.doc);
+        tip.label.textContent = text;
+        const r = b.getBoundingClientRect();
+        tip.root.style.left = `${r.left + r.width}px`;
+        tip.root.style.top = `${r.top}px`;
+        tip.root.style.display = '';
+        if (tip.root.parentNode !== env.doc.body) env.doc.body.appendChild(tip.root);
+        env.setTimeout(() => {
+            if (seq === tipSeq) tip.root.style.display = 'none';
+        }, TIP_MS);
     }
 
     // the game's own trade actions are there: a button with a value that isn't in this row (its clone has one)
     function gameActions(host, own) {
-        return Array.from(host.querySelectorAll('.ButtonWithValue_buttonInfo')).some(b => {
-            for (let e = b; e && e !== host; e = e.parentNode) if (e === own) return false;
-            return true;
-        });
+        return Array.from(host.querySelectorAll('.ButtonWithValue_buttonInfo')).some(b => !inside(b, host, own));
+    }
+
+    // the game's own Send to Trading is greyed out: Quick List is too (S26: an infant)
+    function gameTradeOff(host, own) {
+        for (const b of Array.from(host.querySelectorAll('.Button_root'))) {
+            const icon = inside(b, host, own) ? null : b.querySelector('.Button_icon');
+            if (icon && String(icon.getAttribute('style') || '').includes(TRADE_ICON)) return b.classList.contains('disabled');
+        }
+        return false;
     }
 
     // the component hook's after(el): keep the row at the end of the panel's actions, shown only beside the game's own
@@ -300,6 +381,10 @@ export function createQuickList(env) {
     function keep(el) {
         const host = el.querySelector(ACTIONS);
         if (!host) return;
+        // the game's preact, unmounting the last panel, took the row apart: it removes an element without its mark from
+        // its parent, and that element's children too (preact.js:436-457, build 27123509). So the row is built again from
+        // this panel's buttons (a tooltip left showing hides on its timer)
+        if (ui && ui.list.parentNode !== ui.row) ui = null;
         const actions = gameActions(host, ui ? ui.row : null);
         if (!ui) {
             if (!actions || !build(host)) return;
@@ -310,7 +395,8 @@ export function createQuickList(env) {
         // the game fills the new animal's price limits a moment after the selection: their arrival redraws the badge too
         const k = selectedKey(env.read);
         const lim = limitsOf(env.read);
-        const shown = `${k}|${lim.min}|${lim.max}`;
+        tradeOff = gameTradeOff(host, ui.row);
+        const shown = `${k}|${lim.min}|${lim.max}|${tradeOff}`;
         if (shown !== drawnFor) {
             drawnFor = shown;
             key = k;
