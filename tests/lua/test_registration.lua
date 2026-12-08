@@ -1,0 +1,52 @@
+-----------------------------------------------------------------------
+--  The registration (release 1 plan, T0): the database file adds one
+--  BEAST entry, and its AddBEASTMod gives TCM's name, version and the
+--  BEAST it needs.
+--  Run from the repo root with Lua 5.3: lua5.3 tests/lua/test_registration.lua
+--  Grade: offline. module() below stands in for the game's.
+-----------------------------------------------------------------------
+local nFailed = 0
+local function check(bOk, sWhat)
+	if bOk then
+		print("ok   " .. sWhat)
+	else
+		nFailed = nFailed + 1
+		print("FAIL " .. sWhat)
+	end
+end
+
+-- the game's module(...): a table kept in package.loaded under the name
+function module(sName)
+	local t = package.loaded[sName] or {}
+	package.loaded[sName] = t
+	return t
+end
+
+local NAME = "Database.TradeCenterMasterLuaDatabase"
+local fnFile = assert(loadfile("pack/TradeCenterMaster/Main/database.tradecentermasterluadatabase.lua"))
+fnFile(NAME)
+local Database = package.loaded[NAME]
+check(type(Database) == "table" and type(Database.AddContentToCall) == "function", "AddContentToCall is defined")
+
+local tContent = {}
+Database.AddContentToCall(tContent)
+check(#tContent == 1, "one entry added")
+
+local tEntry = tContent[1] or {}
+local nKeys = 0
+for _ in pairs(tEntry) do
+	nKeys = nKeys + 1
+end
+check(nKeys == 1 and type(tEntry.AddBEASTMod) == "function", "the entry holds only AddBEASTMod")
+
+local tMods = {}
+tEntry.AddBEASTMod(function(t) tMods[#tMods + 1] = t end)
+check(#tMods == 1, "AddBEASTMod adds one mod")
+
+local tMod = tMods[1] or {}
+check(tMod.name == "TradeCenterMaster", "name is TradeCenterMaster")
+check(type(tMod.version) == "string" and string.find(tMod.version, "^%d+%.%d+%.%d+$") ~= nil, "version is x.y.z")
+check(tMod.needsBEAST == "0.1", "needs BEAST 0.1")
+
+print(nFailed == 0 and "all passed" or (nFailed .. " failed"))
+os.exit(nFailed == 0 and 0 or 1)
