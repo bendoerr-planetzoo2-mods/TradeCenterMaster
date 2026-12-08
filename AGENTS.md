@@ -41,6 +41,7 @@ Read this first. Updated: 2026-12-08.
 |---|---|
 | Build the pack | from a BEAST checkout: `C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe tools\build_pack.py --cobra-tools C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools --python <same python> --src <TradeCenterMaster>\pack\TradeCenterMaster --out <scratch>` |
 | Page tests (Node 22+) | `node --test "tests/**/*.test.mjs"` |
+| Parity (plan 3.10) | `GENELENS=<Gene Lens Master checkout at e81445e> node --test tests/genes.test.mjs`; later steps add `PZ2QOL=<PZ2QoL fork checkout at d9e56bf>`. A missing checkout is a counted skip; one at another commit fails |
 | Lua tests (Lua 5.3) | `<cobra-tools>\modules\formats\utils\luadec\lua.exe tests/lua/test_<name>.lua`; in CI, `lua5.3` |
 
 ## 5. Layout
