@@ -49,6 +49,11 @@ test('the player\'s own listing: the seller profile\'s flag, else its name again
     assert.equal(own({ [`${seller}/name`]: ' Glyph#36311 ' }), true, 'names compared trimmed');
     assert.equal(own({ [`${seller}/name`]: 'Mira#20417' }), false, 'another name');
     assert.equal(own({ [`${seller}/name`]: 'glyph#36311' }), false, 'names compared exactly');
+    assert.equal(own({ [`${seller}/name`]: 'Glyph' }), false, 'the discriminator kept');
+    assert.equal(own({ [`${seller}/name`]: '[STRING_LITERAL:Value=|Glyph#36311|]' }), true, 'the game\'s literal wrapper on one side (Old Man on #15)');
+    assert.equal(own({ [`${seller}/name`]: '[STRING_LITERAL:Value=|Glyph#36311|]', 'player/name': '[STRING_LITERAL:Value=|Glyph#36311|]' }), true, 'on both');
+    assert.equal(own({ [`${seller}/name`]: '[STRING_LITERAL:Value=|Mira#20417|]' }), false, 'a wrapped other name');
+    assert.equal(own({ [`${seller}/name`]: '[STRING_LITERAL:Value=||]' }), undefined, 'a wrapped empty name: unknown');
     assert.equal(own({ [`${seller}/name`]: '' }), undefined, 'no seller name: unknown');
     assert.equal(own({ [`${seller}/name`]: 'Mira#20417', 'player/name': undefined }), undefined, 'no own name: unknown');
     assert.equal(own({ [`${seller}/name`]: 'Mira#20417', 'player/name': '  ' }), undefined, 'a blank own name: unknown');

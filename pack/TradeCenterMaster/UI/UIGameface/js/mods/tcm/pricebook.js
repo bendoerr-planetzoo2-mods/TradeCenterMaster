@@ -43,7 +43,15 @@ export function isFrontierZoo(row) {
 // name is the player's display name (StartScreenHUD sets it).
 export const OWN_PLAYER = Object.freeze(['player']);
 
-const nameText = v => (typeof v === 'string' ? v.trim() : '');
+// a display name as compared: trimmed, without the game's literal wrapper ("[STRING_LITERAL:Value=|Glyph#36311|]"), so
+// a wrapper on one side only can't hide a match (Old Man on #15); case and the #discriminator kept
+const LITERAL = /^\[STRING_LITERAL:Value=\|(.*)\|\]$/;
+const nameText = v => {
+    if (typeof v !== 'string') return '';
+    const s = v.trim();
+    const m = LITERAL.exec(s);
+    return (m ? m[1] : s).trim();
+};
 
 // Whether the player is the listing's seller. The seller's profile, a DataStore path the row names
 // (auctionSourcePlayerContext), says isOwnProfile (the game's AnimalMarketInfoPanel.js:162); in game it
