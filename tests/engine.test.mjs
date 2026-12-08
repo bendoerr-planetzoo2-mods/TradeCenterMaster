@@ -182,6 +182,20 @@ test('the watch stops on an empty id, a state that is not running, and after a m
     assert.equal(p.seen().length, m);
 });
 
+test('a refused second Start leaves the running run\'s watch going (Kitten on #12)', () => {
+    const p = page();
+    const e = createEngine(p.env);
+    e.start();
+    p.lua(EVENTS.state, JSON.stringify({ phase: 'running' }));
+    p.lua(EVENTS.watch, 'w1_1', 'k');
+    p.lua(EVENTS.state, JSON.stringify({ phase: 'done', refused: true, message: 'a run is going' }));
+    assert.deepEqual(e.watching(), { id: 'w1_1', key: 'k' });
+    const n = p.seen().length;
+    p.advance(WATCH_MS * 2);
+    assert.ok(p.seen().length > n, 'still reporting');
+    assert.equal(e.state().phase, 'running');
+});
+
 test('hello: Lua\'s caps for its own request, or null when Lua does not answer', async () => {
     const p = page();
     const e = createEngine(p.env);

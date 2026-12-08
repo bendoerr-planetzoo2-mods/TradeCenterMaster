@@ -44,11 +44,11 @@
 --  Storage opening or closing ("closed": row keys mean nothing outside
 --  it), or when every animal is done. Franchise only, but for check.
 --
---  Crash guards (spec 7.3, as the reference applies them, plan deviation
---  8): the engine never reads the storage list as a table, only single
---  rows by key; it reads no row while the game reports the list loading,
---  within 1 s of a call that removes rows, or within 10 s of the game's
---  own quick trade, release or rehome.
+--  Crash guards (spec 7.3, plan deviation 9): the engine never reads the
+--  storage list as a table, only single rows by key; it reads no row
+--  while the game reports the list loading, within 1 s of a call of its
+--  own that removes rows (T5's jobs arm it: a listing keeps its row), or
+--  within 10 s of the game's own quick trade, release or rehome.
 --
 --  State lives in the global TCMState (BEAST spec 2.46).
 -----------------------------------------------------------------------
@@ -75,7 +75,8 @@ local T = {
 	CLEAR_WAIT = 1, SELECT_LIMIT = 5, SETTLE = 0.6, ACCEPT_SAME = 1.5, REPORT_FRESH = 0.6, RESETTLES = 3,
 	CONFIRM_POLL = 0.25, CONFIRM_TIMEOUT = 30, LATE_CONFIRM = 8, REFUSE_GRACE = 3,
 	CHECK_PACE = 0.15, WATCH_RESEND = 1, STATE_EVERY = 1,
-	REMOVE_QUIET = 1, GAME_REMOVE_QUIET = 10,
+	REMOVE_QUIET = 1,        -- after the engine's own row-removing calls: T5's jobs arm it (a listing keeps its row)
+	GAME_REMOVE_QUIET = 10,  -- after the game's own quick trade, release and Rehome
 }
 Engine.T = T
 Engine.LISTING_REQUEST = 42
@@ -105,7 +106,7 @@ local function now()
 	return (bOk and type(n) == "number") and n or 0
 end
 
--- no row read now: within 1 s of a call that removes rows, or 10 s of the game's own (plan deviation 8)
+-- no row read now: within 1 s of the engine's own row-removing call (T5), or 10 s of the game's (plan deviation 9)
 local function quiet()
 	return now() < E.nQuietUntil
 end

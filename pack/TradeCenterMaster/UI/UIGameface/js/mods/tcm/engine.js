@@ -145,8 +145,11 @@ export function createEngine(env) {
     function onState(arg) {
         const s = parse(arg);
         if (!s) return;
-        if (!s.refused) state = s;
-        if (s.phase !== 'running') stopWatch();
+        // a refused Start (a run already going) says nothing about the run: its watch goes on
+        if (!s.refused) {
+            state = s;
+            if (s.phase !== 'running') stopWatch();
+        }
         for (const fn of [...stateFns]) {
             try {
                 fn(s);
