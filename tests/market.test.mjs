@@ -145,22 +145,34 @@ test('a page that never shows: incomplete, nothing changed, the Market put back'
     assert.equal(w.count(EVENTS.release), 1);
 });
 
-test('when the game doesn\'t say how many pages: an unchanged page is the end, and the refresh is complete', async () => {
+test('without the game\'s page count the end can\'t be told from a slow page: never complete (Old Man on #14)', async () => {
     const w = world([pageOf(12), pageOf(4, 12)], { pagesUnknown: true });
+    w.book.replace(SPECIES, [{ key: 'k', species: SPECIES, price: 5 }]);
     const r = await w.market.refresh(SPECIES);
-    assert.equal(r.complete, true);
-    assert.equal(r.pages, 2);
-    assert.equal(w.book.forSpecies(SPECIES).length, 16);
+    assert.equal(r.complete, false);
+    assert.equal(r.reason, 'nocount');
+    assert.equal(w.book.forSpecies(SPECIES).length, 1);
+    assert.equal(w.count(EVENTS.release), 1);
 });
 
-test('at most 20 pages: what the Market\'s paginator shows (the game\'s fact, not the constant)', async () => {
+test('at most 20 pages: what the Market\'s paginator shows (the game\'s fact, not the constant); marked truncated', async () => {
     const pages = Array.from({ length: 25 }, (_, n) => pageOf(12, n * 12));
     const w = world(pages);
     const r = await w.market.refresh(SPECIES);
     assert.equal(MAX_PAGES, 20);
     assert.equal(r.pages, 20);
     assert.equal(r.complete, true);
+    assert.equal(r.truncated, true);
     assert.equal(w.count(EVENTS.page), 19);
+    const w2 = world([pageOf(12), pageOf(2, 12)]);
+    assert.equal((await w2.market.refresh(SPECIES)).truncated, false);
+});
+
+test('a seller profile that can\'t be read: counted as another player\'s, and counted (Old Man on #14)', async () => {
+    const w = world([[listing(0), listing(1, { auctionSourcePlayerContext: ['players', 'unread'] })]]);
+    const r = await w.market.refresh(SPECIES);
+    assert.equal(r.ownUnknown, 1);
+    assert.deepEqual(w.book.forSpecies(SPECIES).map(e => e.isOwn), [false, undefined]);
 });
 
 test('no answer from Lua: noanswer, the Market released, the book unchanged; one refresh at a time', async () => {

@@ -140,13 +140,15 @@ local function finish(sState, sDetail)
 			-- the Market tab opens on its first page again
 			pcall(h.MarketUISetPage, 0)
 		end
-		pcall(function()
-			if tRun.tSaved ~= nil and type(h.MarketUISetSortFilterSettings) == "function" then
-				h.MarketUISetSortFilterSettings(tRun.tSaved)
-			else
-				h.MarketUIResetFiltersToDefault()
-			end
-		end)
+		-- the settings back; if that fails, the filters reset, so the Market never opens filtered to one
+		-- species (the game reloads its own settings only once its tab has saved some; Old Man on #14)
+		local bRestored = false
+		if tRun.tSaved ~= nil and type(h.MarketUISetSortFilterSettings) == "function" then
+			bRestored = pcall(h.MarketUISetSortFilterSettings, tRun.tSaved)
+		end
+		if not bRestored then
+			pcall(h.MarketUIResetFiltersToDefault)
+		end
 		pcall(function() h.MarketUISetDisplayType(h.AnimalMarketDisplay_None) end)
 	end
 	log(sState == "done" and "info" or "warn", tostring(tRun.sReq) .. " " .. sState .. (sDetail ~= nil and sDetail ~= "" and (": " .. sDetail) or ""))

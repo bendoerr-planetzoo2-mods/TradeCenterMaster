@@ -232,6 +232,15 @@ check(select(2, last()) == "failed" and has("display 0") and not Peek.Busy(), "A
 oView.tListeners.TCM_PeekStart("P2", 77)
 check(select(2, last()) == "failed" and select(3, last()) == "Animal Storage isn't open", "Animal Storage closed: no refresh")
 
+-- the settings can't be put back: the filters reset, so the Market never opens on one species (Old Man on #14)
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77)
+api.planetHub.MarketUISetSortFilterSettings = function() call("set settings fails"); error("no") end
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+check(lastCalls(3) == "set settings fails; reset filters; display 0", "the settings refused at the end: the filters reset, then the display None")
+
 -- 8. The game's calls
 boot()
 api.planetHub.MarketUISetPage = nil

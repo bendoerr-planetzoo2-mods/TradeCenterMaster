@@ -124,6 +124,7 @@ export function createMarket(env) {
             const entries = [];
             let pagesRead = 0;
             let lastSig = null;
+            let known;
             for (let page = 0; ; page++) {
                 const prev = lastSig;
                 const { rows, fresh } = await readShown(species, () => {
@@ -131,13 +132,11 @@ export function createMarket(env) {
                     const index = env.read(MARKET_DATA, 'pageIndex');
                     return (typeof index !== 'number' || index === page) && signature() !== prev;
                 });
-                const known = env.read(MARKET_DATA, 'pages');
-                const pagesKnown = typeof known === 'number' && known > 0;
-                if (!fresh) {
-                    // past the end when the game didn't say how many; else a page that never showed
-                    if (pagesKnown) return { complete: false, reason: 'pagestale', pages: pagesRead };
-                    break;
-                }
+                known = env.read(MARKET_DATA, 'pages');
+                // without the game's page count, the end can't be told from a slow page: never complete (the
+                // schema declares it, AnimalMarketAndStorageSchema.js:491; Old Man on #14)
+                if (!(typeof known === 'number' && known > 0)) return { complete: false, reason: 'nocount', pages: pagesRead };
+                if (!fresh) return { complete: false, reason: 'pagestale', pages: pagesRead };
                 // nothing of the species read on page 0: the rows may not have come yet, or the Market may still
                 // show another filter's; taken as a page with none, a complete refresh would empty the species.
                 // So it changes nothing (spec 6.8): a species truly sold out keeps its last prices (Lilith on #14)
@@ -148,7 +147,7 @@ export function createMarket(env) {
                     const e = readListing(rowOf(ctx), { read: env.read });
                     if (e) entries.push(e);
                 }
-                if (page + 1 >= Math.min(MAX_PAGES, pagesKnown ? known : MAX_PAGES)) break;
+                if (page + 1 >= Math.min(MAX_PAGES, known)) break;
                 await sleep(PAGE_GAP_MS);
                 reply = answer(req, ['loading', 'ready', 'failed', 'busy'], ANSWER_MS);
                 env.engine.trigger(EVENTS.page, req, page + 1);
@@ -160,7 +159,12 @@ export function createMarket(env) {
                 }
             }
             const { kept, dropped } = book.replace(species, entries);
-            return { complete: true, kept, dropped, pages: pagesRead, listings: entries.length };
+            // truncated: the Market has more pages than its paginator shows (deviation 16); ownUnknown: listings
+            // whose seller profile couldn't be read, counted as other players' (Old Man on #14)
+            return {
+                complete: true, kept, dropped, pages: pagesRead, listings: entries.length, truncated: known > MAX_PAGES,
+                ownUnknown: entries.filter(e => e.isOwn === undefined).length,
+            };
         }
         finally {
             if (started && !luaDone) {
