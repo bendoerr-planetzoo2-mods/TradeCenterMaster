@@ -1,0 +1,239 @@
+// Trade Center Master: the page side of the listing engine (spec 7; release 1 plan T4). Written new;
+// PZ2QoL's lister (d9e56bf) is the reference for the game facts only (plan 3.9).
+//
+// The engine runs in Lua (tcm.engine.lua). In game Lua never sees the storage selection, so while the engine
+// watches a row (TCM_EngineWatch id, key) this page reports, every 100 ms, the selection, what the game allows
+// for it and the price limits (TCM_EngineSeen id, text). Starting and stopping a run, and its state, go through
+// the same events: TCM_EngineHello -> TCM_EngineCaps, TCM_EngineStart -> TCM_EngineState, TCM_EngineStop.
+// No game imports at the top: the game's DataStore is loaded only in the game, so Node tests this.
+
+export const EVENTS = Object.freeze({
+    hello: 'TCM_EngineHello', caps: 'TCM_EngineCaps', start: 'TCM_EngineStart', stop: 'TCM_EngineStop',
+    state: 'TCM_EngineState', watch: 'TCM_EngineWatch', seen: 'TCM_EngineSeen',
+});
+export const WATCH_MS = 100;        // how often a watched row is reported
+export const WATCH_LIMIT_MS = 60000; // a watch Lua doesn't renew stops after this
+export const ANSWER_MS = 2500;       // a hello Lua doesn't answer gives null
+
+const STORAGE = ['hubAnimalsData', 'animalStorageData'];
+const ACTIONS = ['hubAnimalsData', 'animalStorageData', 'actions'];
+const LISTING = ['animalTradeListingData'];
+const NETWORK = ['hubAnimalsData', 'network'];
+const GENES = ['size', 'longevity', 'fertility', 'immunity'];
+const rowPath = key => ['hubAnimalsData', 'animalStorageData', 'list', key];
+
+// a row's or field's value as text, as Lua writes it: whole numbers without a decimal point
+function text(v) {
+    if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '';
+    if (v === undefined || v === null) return '';
+    return String(v);
+}
+
+const flag = v => (v === true ? '1' : v === false ? '0' : '-');
+const num = v => (typeof v === 'number' && Number.isFinite(v) ? String(v) : '-');
+const enc = v => encodeURIComponent(text(v));
+
+// The row's fingerprint, as the engine checks it (tcm.engine.lua rowPrint): species, name, sex, maturity,
+// medal, colour morph, the four genes x 10,000. read(path, field) is the game's DataStore.
+export function fingerprint(read, key) {
+    const r = rowPath(key);
+    const parts = ['species', 'name', 'gender', 'maturity', 'ratings', 'colormorphLabel'].map(f => text(read(r, f)));
+    for (const g of GENES) {
+        const v = read([...r, 'genetics', g], 'value');
+        parts.push(typeof v === 'number' && Number.isFinite(v) ? String(Math.floor(v * 10000 + 0.5)) : '');
+    }
+    return parts.join('|');
+}
+
+// The job: "tcm1 <mode>", then "<key> <fingerprint%> <price|-> <hours>" per animal. items: [{ key, print,
+// price, hours }]; price 0 or none is "-" (spec 3.8: the engine never lists without a price). A key the
+// engine can't take is left out and named in skipped.
+export function encodeJob(mode, items) {
+    const lines = [`tcm1 ${mode}`];
+    const skipped = [];
+    for (const it of items) {
+        if (!it || typeof it.key !== 'string' || !/^[A-Za-z0-9_]+$/.test(it.key) || typeof it.print !== 'string') {
+            skipped.push(it && it.key);
+            continue;
+        }
+        const price = it.price > 0 ? String(Math.round(it.price)) : '-';
+        const hours = it.hours === 'default' || typeof it.hours === 'number' ? String(it.hours) : 'max';
+        lines.push(`${it.key} ${encodeURIComponent(it.print)} ${price} ${hours}`);
+    }
+    return { text: lines.join('\n'), skipped };
+}
+
+// The report on a watched row (tcm.engine.lua parseSeen: 17 fields).
+export function reportText(read, key, pageId, rows) {
+    const sel = read(STORAGE, 'selectedAnimalIDs');
+    const selText = Array.isArray(sel) ? sel.map(s => text(s).replace(/[|,\s]/g, '')).join(',') : '?';
+    const limits = ['tradePriceMin', 'tradePriceMax', 'tradePriceDefault', 'tradeDurationMin', 'tradeDurationMax', 'tradeDurationDefault']
+        .map(f => num(read(LISTING, f))).join(',');
+    const a = f => read(ACTIONS, f);
+    return [
+        'tcm1', text(key).replace(/[|,\s]/g, ''), selText,
+        flag(a('tradeAllowed')), limits, enc(a('tradeDisallowedReason')),
+        flag(a('quickTradeAllowed')), enc(a('quickTradeDisallowedReason')), enc(a('quickTradeValue')),
+        flag(a('quickReleaseAllowed')), enc(a('quickReleaseDisallowedReason')), enc(a('quickReleaseValue')),
+        flag(a('rehomeAllowed')),
+        `${num(read(LISTING, 'quickTradePrice'))},${num(read(LISTING, 'quickReleasePrice'))}`,
+        `${flag(read(NETWORK, 'connectingAction'))},${flag(read(NETWORK, 'loadingItems'))}`,
+        text(pageId).replace(/[|,\s]/g, ''), typeof rows === 'number' ? String(rows) : '-',
+    ].join('|');
+}
+
+// env: { engine: { on, trigger }, read(path, field), rows() (storage rows, optional), now(), setInterval,
+//        clearInterval, setTimeout, clearTimeout, pageId }
+export function createEngine(env) {
+    let watchTimer = null;
+    let watchId = '';
+    let watchKey = '';
+    let watchUntil = 0;
+    let nReq = 0;
+    let state = null;
+    const stateFns = new Set();
+    const asks = new Map(); // req -> resolve
+
+    function stopWatch() {
+        if (watchTimer !== null) env.clearInterval(watchTimer);
+        watchTimer = null;
+        watchId = '';
+        watchKey = '';
+    }
+
+    function report() {
+        if (!watchId) return;
+        if (env.now() > watchUntil) {
+            stopWatch();
+            return;
+        }
+        let rows;
+        try {
+            rows = typeof env.rows === 'function' ? env.rows() : undefined;
+        } catch (e) {
+            rows = undefined;
+        }
+        try {
+            env.engine.trigger(EVENTS.seen, watchId, reportText(env.read, watchKey, env.pageId, rows));
+        } catch (e) {
+            // the next report tries again
+        }
+    }
+
+    function onWatch(id, key) {
+        if (!id) {
+            stopWatch();
+            return;
+        }
+        watchId = String(id);
+        watchKey = String(key || '');
+        watchUntil = env.now() + WATCH_LIMIT_MS;
+        if (watchTimer === null) watchTimer = env.setInterval(report, WATCH_MS);
+        // not from inside the handler: Gameface loses a trigger started there (BEAST beast.js)
+        env.setTimeout(report, 0);
+    }
+
+    function parse(arg) {
+        if (typeof arg !== 'string') return arg && typeof arg === 'object' ? arg : null;
+        try {
+            return JSON.parse(arg);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function onState(arg) {
+        const s = parse(arg);
+        if (!s) return;
+        // a refused Start (a run already going) says nothing about the run: its watch goes on
+        if (!s.refused) {
+            state = s;
+            if (s.phase !== 'running') stopWatch();
+        }
+        for (const fn of [...stateFns]) {
+            try {
+                fn(s);
+            } catch (e) {
+                // one listener never stops another
+            }
+        }
+    }
+
+    function onCaps(req, arg) {
+        const resolve = asks.get(req);
+        if (resolve) {
+            asks.delete(req);
+            resolve(parse(arg));
+        }
+    }
+
+    function nextReq(prefix) {
+        nReq += 1;
+        return `${prefix}${env.pageId}_${nReq}`;
+    }
+
+    return {
+        start() {
+            env.engine.on(EVENTS.watch, onWatch);
+            env.engine.on(EVENTS.state, onState);
+            env.engine.on(EVENTS.caps, onCaps);
+        },
+        // what the engine can do now: { ok, missing, storage, online, running, version }, or null
+        hello() {
+            const req = nextReq('L');
+            return new Promise(resolve => {
+                asks.set(req, resolve);
+                env.setTimeout(() => {
+                    if (asks.has(req)) {
+                        asks.delete(req);
+                        resolve(null);
+                    }
+                }, ANSWER_MS);
+                env.engine.trigger(EVENTS.hello, req);
+            });
+        },
+        // a run: mode 'list' or 'check', items [{ key, print, price, hours }]; the req, and the keys left out
+        run(mode, items) {
+            const job = encodeJob(mode, items);
+            const req = nextReq('R');
+            env.engine.trigger(EVENTS.start, req, job.text);
+            return { req, skipped: job.skipped };
+        },
+        stop() {
+            env.engine.trigger(EVENTS.stop);
+        },
+        // fn(state) on each state Lua sends; returns its remover
+        onState(fn) {
+            stateFns.add(fn);
+            return () => stateFns.delete(fn);
+        },
+        state: () => state,
+        watching: () => (watchId ? { id: watchId, key: watchKey } : null),
+    };
+}
+
+// the page's engine, once BEAST has started the mod
+let current = null;
+export function tcmEngine() {
+    return current;
+}
+
+// BEAST calls it once the script has imported (beast.js): a rejection fails the mod, reported
+export async function start(mod) {
+    const DS = await import('/js/common/core/DataStore.js');
+    const read = (path, field) => {
+        try {
+            return DS.getValue(path, field);
+        } catch (e) {
+            return undefined;
+        }
+    };
+    current = createEngine({
+        engine: globalThis.engine, read, now: () => Date.now(),
+        setInterval: (fn, n) => globalThis.setInterval(fn, n), clearInterval: id => globalThis.clearInterval(id),
+        setTimeout: (fn, n) => globalThis.setTimeout(fn, n), clearTimeout: id => globalThis.clearTimeout(id),
+        pageId: Math.random().toString(36).slice(2, 7),
+    });
+    current.start();
+    return current;
+}

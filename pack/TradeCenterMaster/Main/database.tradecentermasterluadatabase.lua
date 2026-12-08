@@ -4,9 +4,10 @@
 --  Market Insights (docs/2026-12-07 Trade Center Master spec.md).
 --  Needs BEAST 0.1 and no other mod (spec 8.3).
 --
---  Release 1 plan step T0: the registration only. The engine, the pages
---  and the settings arrive in later steps
---  (docs/2026-12-08 Trade Center Master release 1 plan.md).
+--  Release 1 plan T4: the listing engine (TCM.Engine, tcm.engine.lua),
+--  reached only through BEAST: hooks on the storage mode, onPage for the
+--  hub page, the handle for server errors and the action pause. The page
+--  side (js/mods/tcm/engine.js) answers the engine's watch.
 --
 --  The game runs this file without catching errors (BEAST spec 2.55):
 --  every global is a local taken before module(...) (2.56), and the
@@ -18,17 +19,52 @@
 local global = _G
 local pcall  = global.pcall
 local table  = global.table
+local type   = global.type
 
 local Database = module(...)
+
+local STORAGE = "StartScreen.Globe.AnimalStorageHubMode"
+
+-- the engine, loaded on first use (never at this file's top level)
+local function engine()
+	local bOk, t = pcall(global.require, "TCM.Engine")
+	return (bOk and type(t) == "table") and t or nil
+end
+
+local function call(sName, ...)
+	local Engine = engine()
+	if Engine ~= nil then
+		return Engine[sName](...)
+	end
+end
 
 -- only BEAST's names (BEAST spec 4.1): the game calls every hook it finds here
 local BEASTEntry = {
 	AddBEASTMod = function(fnAdd)
-		fnAdd({
+		local handle = fnAdd({
 			name = "TradeCenterMaster",
 			version = "0.1.0",
 			needsBEAST = "0.1",
+			overlay = "TradeCenterMaster/UI/TradeCenterMasterUI",
+			hub = { scripts = { "js/mods/tcm/engine.js" } },
+			onPage = function(oView, sWhere)
+				if sWhere == "hub" then
+					call("Attach", oView)
+				end
+			end,
 		})
+		if type(handle) == "table" then
+			call("Setup", handle)
+		end
+	end,
+	-- the storage mode: the engine's frame, its opening and closing, and the game's own row-removing calls
+	AddBEASTHooks = function(fnAdd)
+		fnAdd({ module = STORAGE, func = "TransitionIn", before = function(oMode) call("OnStorageIn", oMode) end })
+		fnAdd({ module = STORAGE, func = "TransitionOut", before = function(oMode) call("OnStorageOut", oMode) end })
+		fnAdd({ module = STORAGE, func = "Advance", before = function(oMode) call("Tick", oMode) end })
+		for _, sFunc in global.ipairs({ "OnQuickTradeAnimals", "OnReleaseAnimalsToWild", "OnRehomeAnimals" }) do
+			fnAdd({ module = STORAGE, func = sFunc, before = function() call("OnGameRemoves") end })
+		end
 	end,
 }
 
