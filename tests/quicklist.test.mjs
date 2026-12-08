@@ -443,6 +443,21 @@ test('the result belongs to the animal it listed: another selection shows Quick 
     assert.equal(s.engine.runs.length, 1);
 });
 
+test('a click lists only the animal the row shows: a selection not yet redrawn is shown, not listed (Old Man on #17)', () => {
+    const s = setup();
+    s.keep();
+    const [list] = rowOf(s.p.host).children;
+    const before = list.querySelector('.StatItem_value').textContent;
+    s.data[`${STORE}/selectedAnimalIDs`] = ['animal_8'];
+    s.data[`${STORE}/list/animal_8/genetics/size/value`] = 0.9;
+    list.click();
+    assert.equal(s.engine.runs.length, 0);
+    assert.notEqual(list.querySelector('.StatItem_value').textContent, before, 'the new animal\'s price shows');
+    list.click();
+    assert.equal(s.engine.runs.length, 1);
+    assert.equal(s.engine.runs[0].items[0].key, 'animal_8');
+});
+
 test('during a refresh both are greyed out; a refresh needs an animal', () => {
     const s = setup();
     s.keep();

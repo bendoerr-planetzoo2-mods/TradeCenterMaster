@@ -240,7 +240,14 @@ export function createQuickList(env) {
         schedule();
     }
 
+    // the click lists only the animal the row shows: a selection the panel hasn't redrawn for yet is shown first
     function list() {
+        const k = selectedKey(env.read);
+        if (k !== key) {
+            key = k;
+            render();
+            return;
+        }
         const m = model();
         if (!ui || m.disabled || !key) return;
         const item = { key, print: fingerprint(env.read, key), price: m.price, hours: hoursOf(get) };
