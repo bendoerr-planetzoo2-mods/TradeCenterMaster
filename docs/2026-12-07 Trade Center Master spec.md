@@ -389,7 +389,7 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | v | A CC / Cash switch? | No. Cash listings are only Frontier Zoo's starter animals. CC listings from players only, everywhere; Frontier Zoo's CC listings left out too (6.2, 6.8) |
 | w | Bargains against a zoo's best? | No. Bargains are outliers well under what the market expects: buying to resell, or a cheap animal with high genes. No zoo, no park data (6.5) |
 | x | Save the price book? | No: memory only, as PZ2QoL's. Prices are refreshed before a sale (6.8) |
-| y | Recommended on a thin market? | Fewer than 6 comparable listings: Recommended is 0, and nothing is listed at it. No blend toward the game's price (3.8, 3.9) |
+| y | Recommended on a thin market? | Fewer than 6 comparable listings in the whole species: Recommended is 0, and nothing is listed at it. Each group needs 6 before it is used, so a narrow group widens first. No blend toward the game's price (3.8, 3.9) |
 
 11.2. **Proposed:** none.
 
