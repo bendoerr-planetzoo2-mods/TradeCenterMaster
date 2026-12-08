@@ -63,10 +63,12 @@ local T = {
 	CLOSE_TIMEOUT = 5,    -- for page 0's request at the end (S26a 4.4)
 }
 Peek.T = T
--- MarketUISetSortCategory's second argument for highest first. The game's header passes `not isUp`
--- (startscreen.globe.animalmarkethubmode.lua:314-319); true is taken as highest first, and the page's
--- result names the sort the Market then shows, so S26 can check it
-Peek.SORT_HIGHEST_FIRST = true
+-- MarketUISetSortCategory's second argument: the column's new isUp. The header sends its current isUp
+-- (ManagementListHeadingTab.js:65-69) and Lua passes `not` that (startscreen.globe.animalmarkethubmode.lua:
+-- 314-319); in the game's own sort isUp true is ascending (EditGroupModal.js: descending = !isUp). So
+-- highest first is false (Old Man on #16). The page keeps a capped species only when the Market shows
+-- this isUp (market.js SORT_IS_UP), so a wrong guess refuses the refresh rather than pricing the wrong 120
+Peek.SORT_IS_UP = false
 
 -- the calls a refresh needs (the others are used when the game has them)
 local REQUIRED = { "MarketUISetDisplayType", "MarketUIResetFiltersToDefault", "MarketUISetSpeciesFilter",
@@ -246,7 +248,7 @@ Peek.Start = function(sReq, vUid, vSort)
 			h.MarketUISetFilterValue(h.MarketFilterType_Currency, 0)
 		end
 		if sSort ~= nil and type(h.MarketUISetSortCategory) == "function" then
-			h.MarketUISetSortCategory(sSort, Peek.SORT_HIGHEST_FIRST)
+			h.MarketUISetSortCategory(sSort, Peek.SORT_IS_UP)
 			tRun.sSort = sSort
 		end
 		h.MarketUIApplyFilters()

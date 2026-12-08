@@ -145,9 +145,9 @@ check(sReq == "P1" and sState == "ready", "ready after 10 frames with nothing pe
 -- before the request, as the game's header does (OnCategorySelected); the player's settings back at the end
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID")
-check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; sort RatingsSortID true; apply; request",
+check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; sort RatingsSortID false; apply; request",
 	"Start with a column: sorted by it, highest first, before the filters are applied and the data asked for")
-check(Peek.SORT_HIGHEST_FIRST == true, "highest first is the game's second argument true (S26 checks it)")
+check(Peek.SORT_IS_UP == false, "highest first is isUp false, the game's descending (Old Man on #16)")
 G.bPending = false
 run(0.3)
 oView.tListeners.TCM_PeekRelease("P1")

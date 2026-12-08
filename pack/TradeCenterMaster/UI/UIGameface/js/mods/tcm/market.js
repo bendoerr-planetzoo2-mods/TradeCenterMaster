@@ -25,6 +25,9 @@ export const PAGE_ROWS = 12;
 // columns, each with its id, isSelected and isUp (AnimalMarketAndStorageSchema.js:496-560; ContextUtil.js:153-164)
 export const CATEGORIES = Object.freeze(['hubAnimalsData', 'animalMarketData', 'categories']);
 export const SORT_CATEGORY = 'ratingsCategory';
+// highest first is isUp false: in the game's own sort isUp true is ascending (EditGroupModal.js, descending = !isUp);
+// Lua asks with the same (tcm.marketpeek.lua SORT_IS_UP; Old Man on #16)
+export const SORT_IS_UP = false;
 export const CATEGORY_NAMES = Object.freeze(['speciesCategory', 'genderCategory', 'maturityCategory', 'ratingsCategory',
     'appealCategory', 'sizeCategory', 'longevityCategory', 'fertilityCategory', 'immunityCategory', 'timeCategory', 'priceCategory']);
 export const PAGE_GAP_MS = 400;     // between two pages, as a player pages
@@ -195,6 +198,14 @@ export function createMarket(env) {
                     return { complete: false, reason: r.state === 'timeout' ? 'noanswer' : r.state, detail: r.detail, pages: pagesRead };
                 }
             }
+            const truncated = known > MAX_PAGES || (pagesRead >= MAX_PAGES && rowsRead >= MAX_PAGES * PAGE_ROWS);
+            const sortInfo = { asked: sort || null, shown };
+            // a capped species is kept only from the owner's 120: the Market showing Genetic Ratings, highest first.
+            // Any other order (the sort not taken, a wrong direction guess, no id to ask with) and the book stays as
+            // it was (Old Man on #16). A species of 120 or fewer is read whole, whatever the order
+            if (truncated && !(shown && shown.column === SORT_CATEGORY && shown.isUp === SORT_IS_UP)) {
+                return { complete: false, reason: 'sortmismatch', pages: pagesRead, sort: sortInfo };
+            }
             const { kept, dropped } = book.replace(species, entries);
             // truncated: the Market may hold more than it showed: 10 full pages (120 rows), or a page count over 10
             // (deviation 16). 10 pages with fewer rows are the whole Market (Old Man on BEAST#69). oddPages: pages
@@ -203,11 +214,10 @@ export function createMarket(env) {
             // the sort the Market showed, so a truncated result says which 120 it is (Kitten on #16). own: the
             // player's own listings found; ownUnknown: listings whose seller couldn't be told, counted as other
             // players' (Old Man on #14)
-            const truncated = known > MAX_PAGES || (pagesRead >= MAX_PAGES && rowsRead >= MAX_PAGES * PAGE_ROWS);
             return {
                 complete: true, kept, dropped, pages: pagesRead, listings: entries.length, truncated,
                 oddPages: pageRows.slice(0, -1).filter(n => n !== PAGE_ROWS).length,
-                sort: { asked: sort || null, shown },
+                sort: sortInfo,
                 own: entries.filter(e => e.isOwn === true).length,
                 ownUnknown: entries.filter(e => e.isOwn === undefined).length,
             };

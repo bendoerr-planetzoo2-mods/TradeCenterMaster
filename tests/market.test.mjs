@@ -4,7 +4,7 @@
 // run is the same every time (Kitten on #14: real timers made it race).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMarket, EVENTS, MARKET_LIST, MARKET_DATA, SPECIES_LIST, MAX_PAGES, PAGE_ROWS, SORT_CATEGORY } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/market.js';
+import { createMarket, EVENTS, MARKET_LIST, MARKET_DATA, SPECIES_LIST, MAX_PAGES, PAGE_ROWS, SORT_CATEGORY, SORT_IS_UP } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/market.js';
 import { createPriceBook } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
 
 const SPECIES = 'Warthog_Common';
@@ -74,7 +74,7 @@ function world(pages, opts = {}) {
         'hubAnimalsData/animalMarketData/categories/ratingsCategory/id': 'ratingsId' in opts ? opts.ratingsId : 'RatingsSortID',
         'hubAnimalsData/animalMarketData/categories/priceCategory/id': 'PriceSortID',
         'hubAnimalsData/animalMarketData/categories/priceCategory/isSelected': true,
-        'hubAnimalsData/animalMarketData/categories/priceCategory/isUp': true,
+        'hubAnimalsData/animalMarketData/categories/priceCategory/isUp': opts.playerIsUp ?? true,
     };
     const CAT = 'hubAnimalsData/animalMarketData/categories';
     const shownRows = () => (shown === 'other' ? OTHER : pages[shown] || []);
@@ -112,12 +112,13 @@ function world(pages, opts = {}) {
             const [req, arg] = args;
             if (opts.silent) return;
             if (name === EVENTS.start) {
-                // Lua sorts by the column named, highest first; the Market's header then shows it (unless the game
-                // ignores the sort, opts.sortIgnored)
+                // Lua sorts by the column named; the Market's header then shows it, with the isUp the game gives
+                // (opts.shownIsUp: what the game made of Lua's direction), unless the game ignores the sort
+                // (opts.sortIgnored)
                 if (args[2] && args[2] === values[`${CAT}/ratingsCategory/id`] && !opts.sortIgnored) {
                     values[`${CAT}/priceCategory/isSelected`] = false;
                     values[`${CAT}/ratingsCategory/isSelected`] = true;
-                    values[`${CAT}/ratingsCategory/isUp`] = false;
+                    values[`${CAT}/ratingsCategory/isUp`] = opts.shownIsUp ?? false;
                 }
                 // a late answer of an earlier refresh, arriving first
                 if (opts.stray) lua(opts.stray, 'failed', 'late');
@@ -268,6 +269,38 @@ test('sorted by Genetic Ratings, highest first (owner): the medal column\'s id, 
     // the game ignores the sort: the result shows the player's (price) was read
     const r2 = await world([pageOf(12)], { sortIgnored: true }).refresh(SPECIES);
     assert.deepEqual(r2.sort, { asked: 'RatingsSortID', shown: { column: 'priceCategory', id: 'PriceSortID', isUp: true } });
+});
+
+test('a capped species is kept only when the Market shows Genetic Ratings, highest first; else sortmismatch, the book as it was (Old Man on #16)', async () => {
+    assert.equal(SORT_IS_UP, false, 'highest first is isUp false, the game\'s descending');
+    const full = Array.from({ length: 10 }, (_, p) => pageOf(12, p * 12));
+    const before = [{ key: 'k', species: SPECIES, price: 5 }];
+    // the sort as asked: kept
+    const w = world(full);
+    const r = await w.refresh(SPECIES);
+    assert.equal(r.complete, true);
+    assert.equal(r.truncated, true);
+    assert.equal(w.book.forSpecies(SPECIES).length, 120);
+    // the wrong direction, the sort ignored (the player's price sort), or no id to ask with: refused
+    for (const opts of [{ shownIsUp: true }, { sortIgnored: true }, { sortIgnored: true, playerIsUp: false }, { ratingsId: '' }]) {
+        const wx = world(full, opts);
+        wx.book.replace(SPECIES, before);
+        const rx = await wx.refresh(SPECIES);
+        assert.equal(rx.complete, false, JSON.stringify(opts));
+        assert.equal(rx.reason, 'sortmismatch', JSON.stringify(opts));
+        assert.equal(rx.pages, 10, JSON.stringify(opts));
+        assert.ok(rx.sort, 'the result says which sort was shown');
+        assert.equal(wx.book.forSpecies(SPECIES).length, 1, 'the book as it was');
+        assert.equal(wx.count(EVENTS.release), 1, 'the Market put back');
+    }
+    // a species of 120 or fewer is read whole, whatever the order: kept
+    for (const opts of [{ shownIsUp: true }, { sortIgnored: true }, { ratingsId: '' }]) {
+        const wy = world([...full.slice(0, 9), pageOf(3, 108)], opts);
+        const ry = await wy.refresh(SPECIES);
+        assert.equal(ry.complete, true, JSON.stringify(opts));
+        assert.equal(ry.truncated, false, JSON.stringify(opts));
+        assert.equal(wy.book.forSpecies(SPECIES).length, 111, JSON.stringify(opts));
+    }
 });
 
 test('no usable id for the medal column: no sort asked, the Market\'s as it is, and said', async () => {
