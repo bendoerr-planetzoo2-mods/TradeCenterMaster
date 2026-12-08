@@ -4,7 +4,7 @@
 // run is the same every time (Kitten on #14: real timers made it race).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMarket, EVENTS, MARKET_LIST, MARKET_DATA, SPECIES_LIST, MAX_PAGES } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/market.js';
+import { createMarket, EVENTS, MARKET_LIST, MARKET_DATA, SPECIES_LIST, MAX_PAGES, PAGE_ROWS, SORT_CATEGORY } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/market.js';
 import { createPriceBook } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
 
 const SPECIES = 'Warthog_Common';
@@ -70,7 +70,16 @@ function world(pages, opts = {}) {
         'hubAnimalsData/species/s1/speciesName': opts.speciesName ?? '[Animal_Warthog_Common]n', 'hubAnimalsData/species/s1/speciesUID': 77,
         'players/p1/isOwnProfile': false, 'players/me/isOwnProfile': true,
         'player/name': 'Glyph#36311', 'players/p2/name': 'Mira#20417', 'players/me2/name': 'Glyph#36311',
+        // the Market's columns: their ids are the game's (runtime data), and the player left Trading sorted by price
+        'hubAnimalsData/animalMarketData/categories/ratingsCategory/id': 'ratingsId' in opts ? opts.ratingsId : 'RatingsSortID',
+        'hubAnimalsData/animalMarketData/categories/priceCategory/id': 'PriceSortID',
+        'hubAnimalsData/animalMarketData/categories/priceCategory/isSelected': !opts.noPlayerSort,
+        'hubAnimalsData/animalMarketData/categories/priceCategory/isUp': opts.playerIsUp ?? true,
+        // an earlier medal sort's isUp left behind, the column no longer selected
+        'hubAnimalsData/animalMarketData/categories/ratingsCategory/isUp': opts.staleMedalSort ? true : undefined,
+        'hubAnimalsData/animalMarketData/categories/ratingsCategory/isSelected': opts.staleMedalSort ? true : undefined,
     };
+    const CAT = 'hubAnimalsData/animalMarketData/categories';
     const shownRows = () => (shown === 'other' ? OTHER : pages[shown] || []);
     const read = (path, field) => {
         const p = path.join('/');
@@ -106,9 +115,16 @@ function world(pages, opts = {}) {
             const [req, arg] = args;
             if (opts.silent) return;
             if (name === EVENTS.start) {
+                // Lua sorts by the column named; the Market's header then shows it, with the isUp the game gives
+                // (opts.shownIsUp: what the game made of Lua's direction), unless the game ignores the sort
+                // (opts.sortIgnored)
+                if (args[2] && args[2] === values[`${CAT}/ratingsCategory/id`] && !opts.sortIgnored) {
+                    values[`${CAT}/ratingsCategory/isSelected`] = true;
+                    values[`${CAT}/ratingsCategory/isUp`] = opts.shownIsUp ?? true;
+                }
                 // a late answer of an earlier refresh, arriving first
                 if (opts.stray) lua(opts.stray, 'failed', 'late');
-                lua(req, 'loading', '0');
+                lua(req, 'loading', args[2] && !opts.noSortCall ? 'sorted' : '0');
                 // the rows can reach the page after Lua's ready, or another filter's still show
                 c.setTimeout(() => {
                     if (opts.otherFirst) shown = 'other';
@@ -207,17 +223,122 @@ test('without the game\'s page count the end can\'t be told from a slow page: ne
     assert.equal(w.count(EVENTS.release), 1);
 });
 
-test('at most 20 pages: what the Market\'s paginator shows (the game\'s fact, not the constant); marked truncated', async () => {
-    const pages = Array.from({ length: 25 }, (_, n) => pageOf(12, n * 12));
-    const w = world(pages);
+test('at most 10 pages, the Market\'s data (S26b 4.1); truncated only at 10 full pages or a count over 10', async () => {
+    assert.equal(MAX_PAGES, 10);
+    assert.equal(PAGE_ROWS, 12);
+    const full = n => Array.from({ length: n }, (_, p) => pageOf(12, p * 12));
+    // as in game: a species with more than 120 listings shows 10 full pages
+    const w = world(full(10));
     const r = await w.refresh(SPECIES);
-    assert.equal(MAX_PAGES, 20);
-    assert.equal(r.pages, 20);
+    assert.equal(r.complete, true);
+    assert.equal(r.pages, 10);
+    assert.equal(r.listings, 120);
+    assert.equal(r.truncated, true, '10 full pages: there may be more');
+    assert.equal(w.count(EVENTS.page), 9, 'pages 1 to 9 asked for, never a 10th');
+    // a page count over 10, should the game ever give one: 10 read, truncated by the count alone (its 10th page part full)
+    const w2 = world([...full(9), pageOf(5, 108), ...full(15)]);
+    const r2 = await w2.refresh(SPECIES);
+    assert.equal(r2.pages, 10);
+    assert.equal(r2.truncated, true);
+    assert.equal(w2.count(EVENTS.page), 9);
+    // 10 pages, the last part full (Thomson's Gazelle, 111 listings): the whole Market (Old Man on BEAST#69)
+    const w3 = world([...full(9), pageOf(3, 108)]);
+    const r3 = await w3.refresh(SPECIES);
+    assert.equal(r3.pages, 10);
+    assert.equal(r3.listings, 111);
+    assert.equal(r3.truncated, false);
+    // 10 full pages where some rows aren't kept (cash): still 120 rows read, so truncated
+    const cash = full(10);
+    cash[3] = cash[3].map(l => ({ ...l, auctionIsConservationCredits: false }));
+    const r4 = await world(cash).refresh(SPECIES);
+    assert.equal(r4.listings, 108);
+    assert.equal(r4.truncated, true, 'rows read count, not listings kept');
+    const w5 = world([pageOf(12), pageOf(2, 12)]);
+    const r5 = await w5.refresh(SPECIES);
+    assert.equal(r5.truncated, false);
+    assert.equal(r.oddPages, 0);
+    assert.equal(r3.oddPages, 0, 'a short last page is no sign');
+    assert.equal(r5.oddPages, 0);
+});
+
+test('sorted by Genetic Ratings, highest first (owner): the medal column\'s id, read from the game, sent with the start; the result names the sort shown (Kitten on #16)', async () => {
+    assert.equal(SORT_CATEGORY, 'ratingsCategory');
+    const w = world([pageOf(12), pageOf(3, 12)]);
+    const r = await w.refresh(SPECIES);
+    assert.equal(w.sent[0].args[2], 'RatingsSortID', 'the game\'s own id, not one written in TCM');
+    assert.deepEqual(w.sent[0].args.slice(3), ['PriceSortID', true], 'the player\'s sort, for Lua to put back');
+    assert.equal(r.complete, true);
+    const before = { column: 'priceCategory', id: 'PriceSortID', isUp: true };
+    assert.deepEqual(r.sort, { asked: 'RatingsSortID', sorted: true, shown: { column: 'ratingsCategory', id: 'RatingsSortID', isSelected: true, isUp: true }, before });
+    // the game leaves the medal column marked selected beside the player's (S26c): a second refresh still finds price
+    const r1 = await w.refresh(SPECIES);
+    assert.deepEqual(w.sent.filter(x => x.name === EVENTS.start)[1].args.slice(3), ['PriceSortID', true], 'the player\'s column, not the medal one left selected');
+    assert.deepEqual(r1.sort.before, before);
+    // the game ignores the sort: the medal column isn't selected, and the result says so
+    const r2 = await world([pageOf(12)], { sortIgnored: true }).refresh(SPECIES);
+    assert.equal(r2.sort.shown.isSelected, false);
+    assert.deepEqual(r2.sort.before, before);
+    // the player's price sort lowest first: sent as it is
+    const w3 = world([pageOf(12)], { playerIsUp: false });
+    await w3.refresh(SPECIES);
+    assert.deepEqual(w3.sent[0].args.slice(3), ['PriceSortID', false]);
+});
+
+test('no sort before the refresh: none sent to put back', async () => {
+    const w = world([pageOf(12)], { noPlayerSort: true });
+    const r = await w.refresh(SPECIES);
+    assert.deepEqual(w.sent[0].args.slice(3), ['', false]);
+    assert.equal(r.sort.before, null);
+});
+
+test('a capped species is kept only when Lua made the sort calls; else sortmismatch, the book as it was (Old Man on #16)', async () => {
+    const full = Array.from({ length: 10 }, (_, p) => pageOf(12, p * 12));
+    const before = [{ key: 'k', species: SPECIES, price: 5 }];
+    // the sort as asked: kept
+    const w = world(full);
+    const r = await w.refresh(SPECIES);
     assert.equal(r.complete, true);
     assert.equal(r.truncated, true);
-    assert.equal(w.count(EVENTS.page), 19);
-    const w2 = world([pageOf(12), pageOf(2, 12)]);
-    assert.equal((await w2.refresh(SPECIES)).truncated, false);
+    assert.equal(w.book.forSpecies(SPECIES).length, 120);
+    // no sort made: no id to ask with, or a game without the call; also with the header left showing the medal column
+    // sorted highest first from an earlier refresh, which can't confirm this one (Old Man on #16)
+    for (const opts of [{ ratingsId: '' }, { noSortCall: true }, { noSortCall: true, staleMedalSort: true }]) {
+        const wx = world(full, opts);
+        wx.book.replace(SPECIES, before);
+        const rx = await wx.refresh(SPECIES);
+        assert.equal(rx.complete, false, JSON.stringify(opts));
+        assert.equal(rx.reason, 'sortmismatch', JSON.stringify(opts));
+        assert.equal(rx.pages, 10, JSON.stringify(opts));
+        assert.equal(rx.sort.sorted, false, JSON.stringify(opts));
+        assert.equal(wx.book.forSpecies(SPECIES).length, 1, 'the book as it was');
+        assert.equal(wx.count(EVENTS.release), 1, 'the Market put back');
+    }
+    // a species of 120 or fewer is read whole, whatever the order: kept
+    for (const opts of [{ ratingsId: '' }, { noSortCall: true }, { sortIgnored: true }]) {
+        const wy = world([...full.slice(0, 9), pageOf(3, 108)], opts);
+        const ry = await wy.refresh(SPECIES);
+        assert.equal(ry.complete, true, JSON.stringify(opts));
+        assert.equal(ry.truncated, false, JSON.stringify(opts));
+        assert.equal(wy.book.forSpecies(SPECIES).length, 111, JSON.stringify(opts));
+    }
+});
+
+test('no usable id for the medal column: no sort asked, the Market\'s as it is, and said', async () => {
+    for (const ratingsId of [undefined, '', 'a b', 5]) {
+        const w = world([pageOf(12)], { ratingsId });
+        const r = await w.refresh(SPECIES);
+        assert.equal(w.sent[0].args[2], '', String(ratingsId));
+        assert.equal(r.complete, true, String(ratingsId));
+        assert.equal(r.sort.asked, null, String(ratingsId));
+        assert.equal(r.sort.shown.isSelected, false, String(ratingsId));
+        assert.equal(r.sort.before.column, 'priceCategory', String(ratingsId));
+    }
+});
+
+test('a page before the last with a row count other than 12 is counted: the page size changed (Old Man on #16)', async () => {
+    const r = await world([pageOf(12), pageOf(11, 12), pageOf(13, 23), pageOf(4, 36)]).refresh(SPECIES);
+    assert.equal(r.complete, true);
+    assert.equal(r.oddPages, 2);
 });
 
 test('a seller profile that can\'t be read: counted as another player\'s, and counted (Old Man on #14)', async () => {

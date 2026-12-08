@@ -9,13 +9,19 @@
 --  Animal Storage leaves it at None. A refresh:
 --    1. keeps the Market's sort and filter settings;
 --    2. sets the display to Market, filtered to the species and to CC
---       listings (the Market's own Credits filter: currency 0), and asks
---       for the data (MarketUIRequestData), as the Market tab does;
+--       listings (the Market's own Credits filter: currency 0), sorted
+--       by the column the page names (Genetic Ratings, highest first;
+--       owner), and asks for the data (MarketUIRequestData), as the
+--       Market tab does. The Market holds at most 120 listings a species,
+--       which ones following its sort (S26b), and the game keeps the
+--       player's last Trading-tab sort, so a refresh sets its own; step 5
+--       puts the player's back with the filters;
 --    3. once the request is answered (no request pending for 10 frames;
 --       when the game can't say, 3 s), tells the page "ready": the page
 --       reads the rows;
---    4. turns to a page the page asks for, 1 to 19 (the Market's
---       paginator shows at most 20), the same way;
+--    4. turns to a page the page asks for, 1 to 9 (the Market's data
+--       holds at most 10 pages, S26b; its paginator's 20 is a display
+--       limit), the same way;
 --    5. at the end (the page's Release, or 8 s without a word from it):
 --       page 0 again if it paged; once that request is answered (at
 --       most 5 s), the settings back and the display None. Paging asks
@@ -41,6 +47,7 @@ local tonumber     = global.tonumber
 local ipairs       = global.ipairs
 local setmetatable = global.setmetatable
 local math         = global.math
+local string       = global.string
 local package      = global.package
 
 local Peek = module(...)
@@ -52,10 +59,23 @@ local T = {
 	SETTLE_FRAMES = 10,   -- frames with nothing pending before "ready"
 	UNKNOWN_WAIT = 3,     -- when the game can't say whether a request is pending
 	COOLDOWN = 3,         -- between two refreshes
-	MAX_PAGES = 20,       -- the Market's paginator shows at most 20 (0-based)
+	MAX_PAGES = 10,       -- the Market's data holds at most 10 pages (0-based; S26b 4.1)
 	CLOSE_TIMEOUT = 5,    -- for page 0's request at the end (S26a 4.4)
 }
 Peek.T = T
+-- The sort, as measured in game (S26c, build 1.0.14.1067620): the Market shows isUp true for highest
+-- first. MarketUISetSortCategory(id, b) on the column already sorted shows isUp `not b`, as the game's
+-- header passes it (startscreen.globe.animalmarkethubmode.lua:314-319); on a column newly sorted it
+-- ignores b and sorts lowest first. So a sort is set with two calls of `not isUp`: the first selects the
+-- column, the second sets the direction (sortBy). The page keeps a capped species only when the Market
+-- shows this isUp (market.js SORT_IS_UP)
+Peek.SORT_IS_UP = true
+
+-- sort the Market by column sId with the header showing bIsUp: two calls (see SORT_IS_UP)
+local function sortBy(h, sId, bIsUp)
+	h.MarketUISetSortCategory(sId, not bIsUp)
+	h.MarketUISetSortCategory(sId, not bIsUp)
+end
 
 -- the calls a refresh needs (the others are used when the game has them)
 local REQUIRED = { "MarketUISetDisplayType", "MarketUIResetFiltersToDefault", "MarketUISetSpeciesFilter",
@@ -152,6 +172,11 @@ local function settle(tRun)
 		if not bRestored then
 			pcall(h.MarketUIResetFiltersToDefault)
 		end
+		-- the player's sort back: the settings above don't hold it (S26c). None sorted before: the game
+		-- has no call to clear a sort, so the refresh's stays
+		if tRun.sPrevSort ~= nil and type(h.MarketUISetSortCategory) == "function" then
+			pcall(sortBy, h, tRun.sPrevSort, tRun.bPrevUp)
+		end
 		pcall(function() h.MarketUISetDisplayType(h.AnimalMarketDisplay_None) end)
 	end
 	local sState, sDetail = tRun.sEnd, tRun.sEndDetail
@@ -190,9 +215,13 @@ local function finish(sState, sDetail, bNow)
 end
 Peek.Finish = finish
 
--- the page's Start: species uid (the game's species list's speciesUID)
-Peek.Start = function(sReq, vUid)
+-- the page's Start: species uid (the game's species list's speciesUID); the id of the column to sort by,
+-- highest first (the Market's categories context names it; none: the Market's sort is left as it is); and
+-- the player's sort before, its column id and isUp, put back at the end
+Peek.Start = function(sReq, vUid, vSort, vPrevSort, vPrevUp)
 	sReq = tostring(sReq or "")
+	local sSort = type(vSort) == "string" and string.match(vSort, "^[%w_]+$") or nil
+	local sPrevSort = type(vPrevSort) == "string" and string.match(vPrevSort, "^[%w_]+$") or nil
 	if P.tRun ~= nil then
 		return send(sReq, "busy", "a refresh is going")
 	end
@@ -232,6 +261,11 @@ Peek.Start = function(sReq, vUid)
 		if type(h.MarketUISetFilterValue) == "function" and h.MarketFilterType_Currency ~= nil then
 			h.MarketUISetFilterValue(h.MarketFilterType_Currency, 0)
 		end
+		if sSort ~= nil and type(h.MarketUISetSortCategory) == "function" then
+			tRun.sPrevSort, tRun.bPrevUp = sPrevSort, vPrevUp == true
+			sortBy(h, sSort, Peek.SORT_IS_UP)
+			tRun.sSort = sSort
+		end
 		h.MarketUIApplyFilters()
 		h.MarketUIRequestData()
 	end)
@@ -239,11 +273,13 @@ Peek.Start = function(sReq, vUid)
 		finish("failed", "the game refused the request: " .. tostring(sErr))
 		return
 	end
-	log("info", sReq .. " asked for species " .. tostring(vUid))
-	send(sReq, "loading", "0")
+	log("info", sReq .. " asked for species " .. tostring(vUid) .. (tRun.sSort and (", sorted by " .. tRun.sSort .. ", highest first") or ", the Market's sort as it is"))
+	-- the page keeps a capped species only when the sort was made (its detail "sorted"): the header can't say,
+	-- since the game leaves the medal column marked sorted from an earlier refresh (Old Man on #16)
+	send(sReq, "loading", tRun.sSort and "sorted" or "0")
 end
 
--- the page has read the page on show and wants page n (0-based, 1 to 19)
+-- the page has read the page on show and wants page n (0-based, 1 to 9)
 Peek.Page = function(sReq, vPage)
 	local tRun = P.tRun
 	if tRun == nil or tRun.sReq ~= tostring(sReq or "") then
@@ -346,7 +382,7 @@ Peek.Attach = function(oView)
 			end
 		end, oView)
 	end
-	on("TCM_PeekStart", 2, function(sReq, vUid) Peek.Start(sReq, vUid) end)
+	on("TCM_PeekStart", 5, function(sReq, vUid, vSort, vPrevSort, vPrevUp) Peek.Start(sReq, vUid, vSort, vPrevSort, vPrevUp) end)
 	on("TCM_PeekPage", 2, function(sReq, vPage) Peek.Page(sReq, vPage) end)
 	on("TCM_PeekRelease", 1, function(sReq) Peek.Release(sReq) end)
 end
