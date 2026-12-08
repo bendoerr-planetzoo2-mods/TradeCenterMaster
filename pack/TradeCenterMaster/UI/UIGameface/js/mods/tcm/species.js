@@ -3,14 +3,17 @@
 // imports: the game's text lookup is passed in, so Node tests it.
 //
 // A row's species comes as "[Animal_Warthog_Common]", "Animal_Warthog_Common" or
-// "Warthog_Common". The game's name for it is the row's own symbol when it sends one in brackets,
-// else the text symbol Animal_<id>.
+// "Warthog_Common". The game's species list adds text after the brackets ("[Animal_Cheetah]n",
+// S26a 4.1): the key is what the first brackets hold, whatever follows. The game's name for it is
+// the row's own symbol when it sends one in brackets, else the text symbol Animal_<id>.
+const BRACKETED = /^\[([^\]]*)\]/;
 
 // "Warthog_Common" from any of the three forms.
 export function speciesId(raw) {
     let s = raw == null ? '' : String(raw).trim();
-    if (s.startsWith('[') && s.endsWith(']')) {
-        s = s.slice(1, -1);
+    const own = BRACKETED.exec(s);
+    if (own) {
+        s = own[1];
     }
     return s.startsWith('Animal_') ? s.slice('Animal_'.length) : s;
 }
@@ -44,8 +47,8 @@ export function createSpeciesNames(text, onFail = () => {}) {
         }
         try {
             // the row's own symbol first ("[X]"), then Animal_<id>
-            const own = /^\[(.+)\]$/.exec(raw == null ? '' : String(raw).trim());
-            const symbols = own ? [own[1], `Animal_${id}`] : [`Animal_${id}`];
+            const own = BRACKETED.exec(raw == null ? '' : String(raw).trim());
+            const symbols = own && own[1] ? [own[1], `Animal_${id}`] : [`Animal_${id}`];
             for (const symbol of new Set(symbols)) {
                 if (id && text.has(symbol)) {
                     const t = gameText(text.translate(`[${symbol}]`), symbol);

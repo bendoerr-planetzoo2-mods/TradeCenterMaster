@@ -167,11 +167,74 @@ check(select(2, last()) == "failed" and not has("page 3"), "another refresh's re
 oView.tListeners.TCM_PeekRelease("P9")
 check(Peek.Busy() and not has("display 0"), "a Release with another refresh's id: this one goes on")
 
--- 3. The end: page 0 again, the settings back, display None
+-- 3. The end: page 0 again; once its request is answered, the settings back, display None (S26a 4.4:
+-- the display None with page 0's request pending left Animal Storage's list "Loading…")
 oView.tListeners.TCM_PeekRelease("P1")
+check(lastCalls(1) == "page 0" and Peek.Busy() and select(2, last()) ~= "done", "Release after paging: page 0 asked for, the run not over yet")
+local nSentBefore = #G.tSent
+oView.tListeners.TCM_PeekRelease("P1")
+oView.tListeners.TCM_PeekStart("P2", 77)
+check(lastCalls(1) == "page 0" and select(1, last()) == "P2" and select(2, last()) == "busy" and Peek.Busy(),
+	"while page 0 loads: a second Release changes nothing, a new refresh is busy")
+check(#G.tSent == nSentBefore + 1, "nothing told to P1 meanwhile")
+run(1)
+check(not has("display 0") and Peek.Busy(), "page 0's request pending: no display None")
+G.bPending = false
+run(0.3)
 sReq, sState = last()
 check(sReq == "P1" and sState == "done" and lastCalls(3) == "page 0; set settings price; display 0" and not Peek.Busy(),
-	"Release: page 0, the settings back, the display None; done")
+	"page 0 answered: the settings back, the display None; done")
+
+-- page 0 never answered: the end after 5 s all the same, said
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77)
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekPage("P1", 1)
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+run(4.9)
+check(Peek.Busy() and not has("display 0"), "page 0 pending for 4.9 s: still waiting")
+run(0.2)
+local sDetail
+sReq, sState, sDetail = last()
+check(sState == "done" and sDetail == "page 0 didn't load in 5 s" and has("display 0") and not Peek.Busy(),
+	"page 0 pending for 5 s: done, said, the Market put back")
+
+-- Animal Storage closing while page 0 loads: the end at once
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77)
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekPage("P1", 1)
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+Peek.OnStorageOut()
+check(select(2, last()) == "done" and lastCalls(2) == "set settings price; display 0" and not Peek.Busy(),
+	"Animal Storage closing while page 0 loads: the end at once")
+
+-- Animal Storage closing after paging: no page 0 (its Advance stops), as the game's own Market tab leaves
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77)
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekPage("P1", 1)
+G.bPending = false
+run(0.3)
+Peek.OnStorageOut()
+check(select(2, last()) == "failed" and not has("page 0") and lastCalls(2) == "set settings price; display 0" and not Peek.Busy(),
+	"Animal Storage closing after paging: failed, no page 0, the Market put back")
+
+-- a refresh that stayed on page 0: no page 0 asked for, the end at once
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77)
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+check(select(2, last()) == "done" and not has("page 0") and lastCalls(2) == "set settings price; display 0" and not Peek.Busy(),
+	"one page: the end at once, no page 0")
 
 -- 4. The waits
 -- answered at once (nothing ever pending): still 3 frames, then 10 quiet ones, before ready
@@ -291,7 +354,7 @@ local oMode = { tWorldAPIs = { franchise = { PlanetHubType_FranchiseOnline = 1, 
 Engine.Attach(oView)
 Engine.OnStorageIn(oMode)
 oView.tListeners.TCM_PeekStart("P1", 77)
-oView.tListeners.TCM_EngineStart("R1", "tcm1 check\nanimal_1 S%7CN%7C%7C%7C%7C%7C5000%7C5000%7C5000%7C5000 - max")
+oView.tListeners.TCM_EngineStart("R1", "tcm1 check\nanimal_1 S%1FN%1F%1F%1F%1F%1F5000%1F5000%1F5000%1F5000 - max")
 for _ = 1, 100 do
 	G.nMs = G.nMs + 50
 	Engine.Tick(oMode)
@@ -306,7 +369,7 @@ end
 check(tSelects == 0 and Peek.Busy() and string.find(sRefusal, '"refused":true', 1, true) ~= nil and string.find(sRefusal, "Refresh prices is going", 1, true) ~= nil,
 	"a refresh going: the engine's Start refused, nothing selected")
 oView.tListeners.TCM_PeekRelease("P1")
-oView.tListeners.TCM_EngineStart("R2", "tcm1 check\nanimal_1 S%7CN%7C%7C%7C%7C%7C5000%7C5000%7C5000%7C5000 - max")
+oView.tListeners.TCM_EngineStart("R2", "tcm1 check\nanimal_1 S%1FN%1F%1F%1F%1F%1F5000%1F5000%1F5000%1F5000 - max")
 for _ = 1, 40 do
 	G.nMs = G.nMs + 50
 	Engine.Tick(oMode)

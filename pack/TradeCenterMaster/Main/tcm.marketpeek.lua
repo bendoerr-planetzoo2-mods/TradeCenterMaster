@@ -17,7 +17,12 @@
 --    4. turns to a page the page asks for, 1 to 19 (the Market's
 --       paginator shows at most 20), the same way;
 --    5. at the end (the page's Release, or 8 s without a word from it):
---       page 0 again, the settings back, the display None.
+--       page 0 again if it paged; once that request is answered (at
+--       most 5 s), the settings back and the display None. Paging asks
+--       the server itself, and the display None with that request
+--       pending left Animal Storage's list "Loading…" for good (S26a
+--       4.4). Animal Storage closing ends it at once, without page 0,
+--       as the game's own Market tab leaves.
 --  One at a time and 3 s apart; never during an engine run, and no
 --  engine run starts while one goes: one server request at a time. Only
 --  started by the page; Animal Storage closing ends it first. Each answer
@@ -48,6 +53,7 @@ local T = {
 	UNKNOWN_WAIT = 3,     -- when the game can't say whether a request is pending
 	COOLDOWN = 3,         -- between two refreshes
 	MAX_PAGES = 20,       -- the Market's paginator shows at most 20 (0-based)
+	CLOSE_TIMEOUT = 5,    -- for page 0's request at the end (S26a 4.4)
 }
 Peek.T = T
 
@@ -127,19 +133,11 @@ Peek.Busy = function()
 	return P.tRun ~= nil
 end
 
--- put the Market back as it was, and tell the page how it ended
-local function finish(sState, sDetail)
-	local tRun = P.tRun
+-- the run's end: the settings back, the display None, the page told how it ended
+local function settle(tRun)
 	P.tRun = nil
-	if tRun == nil then
-		return
-	end
 	local h = hub()
 	if h ~= nil then
-		if tRun.nPage > 0 then
-			-- the Market tab opens on its first page again
-			pcall(h.MarketUISetPage, 0)
-		end
 		-- the settings back; if that fails, the filters reset, so the Market never opens filtered to one
 		-- species (the game reloads its own settings only once its tab has saved some; Old Man on #14)
 		local bRestored = false
@@ -151,8 +149,38 @@ local function finish(sState, sDetail)
 		end
 		pcall(function() h.MarketUISetDisplayType(h.AnimalMarketDisplay_None) end)
 	end
+	local sState, sDetail = tRun.sEnd, tRun.sEndDetail
 	log(sState == "done" and "info" or "warn", tostring(tRun.sReq) .. " " .. sState .. (sDetail ~= nil and sDetail ~= "" and (": " .. sDetail) or ""))
 	send(tRun.sReq, sState, sDetail)
+end
+
+-- put the Market back as it was, and tell the page how it ended. A refresh that paged turns to page 0
+-- first and ends once that request is answered (Tick): MarketUISetPage asks the server itself (the
+-- Market tab's own paging calls only it), and the display None with the request pending left Animal
+-- Storage's list "Loading…" (S26a 4.4). bNow: Animal Storage is closing, and its Advance (Tick) stops,
+-- so the run ends now, without page 0, as the game's own Market tab leaves (its TransitionOut). An end
+-- asked for while closing changes nothing, except bNow
+local function finish(sState, sDetail, bNow)
+	local tRun = P.tRun
+	if tRun == nil then
+		return
+	end
+	if tRun.sState == "closing" then
+		if bNow then
+			settle(tRun)
+		end
+		return
+	end
+	tRun.sEnd, tRun.sEndDetail = sState, sDetail
+	local h = hub()
+	if not bNow and tRun.nPage > 0 and h ~= nil then
+		-- the Market tab opens on its first page again
+		tRun.sState, tRun.nAsked, tRun.nFrames, tRun.nQuiet = "closing", now(), 0, 0
+		if pcall(h.MarketUISetPage, 0) then
+			return
+		end
+	end
+	settle(tRun)
 end
 Peek.Finish = finish
 
@@ -240,6 +268,29 @@ Peek.Release = function(sReq)
 	end
 end
 
+-- one frame of waiting for the request asked at tRun.nAsked: true once nothing has been pending for
+-- SETTLE_FRAMES frames
+local function answered(tRun, nAge)
+	local h = hub()
+	local bPending = nil
+	if h ~= nil and type(h.MarketUIHasPendingDataRequests) == "function" then
+		local bOk, b = pcall(h.MarketUIHasPendingDataRequests)
+		if bOk and type(b) == "boolean" then
+			bPending = b
+		end
+	end
+	if bPending == nil then
+		-- the game can't say: a fixed few seconds (reference :193-196)
+		bPending = nAge < T.UNKNOWN_WAIT
+	end
+	if bPending or tRun.nFrames < 3 then
+		tRun.nQuiet = 0
+	else
+		tRun.nQuiet = tRun.nQuiet + 1
+	end
+	return tRun.nQuiet >= T.SETTLE_FRAMES
+end
+
 -- one frame (the storage mode's Advance)
 Peek.Tick = function()
 	local tRun = P.tRun
@@ -249,29 +300,21 @@ Peek.Tick = function()
 	tRun.nFrames = tRun.nFrames + 1
 	local nAge = now() - tRun.nAsked
 	if tRun.sState == "requested" then
-		local h = hub()
-		local bPending = nil
-		if h ~= nil and type(h.MarketUIHasPendingDataRequests) == "function" then
-			local bOk, b = pcall(h.MarketUIHasPendingDataRequests)
-			if bOk and type(b) == "boolean" then
-				bPending = b
-			end
-		end
-		if bPending == nil then
-			-- the game can't say: a fixed few seconds (reference :193-196)
-			bPending = nAge < T.UNKNOWN_WAIT
-		end
-		if bPending or tRun.nFrames < 3 then
-			tRun.nQuiet = 0
-		else
-			tRun.nQuiet = tRun.nQuiet + 1
-		end
-		if tRun.nQuiet >= T.SETTLE_FRAMES then
+		if answered(tRun, nAge) then
 			tRun.sState = "ready"
 			tRun.nReady = now()
 			send(tRun.sReq, "ready", tostring(tRun.nPage))
 		elseif nAge > T.REQUEST_TIMEOUT then
 			finish("failed", "the market didn't answer in " .. T.REQUEST_TIMEOUT .. " s")
+		end
+	elseif tRun.sState == "closing" then
+		-- page 0's request (finish): the end once it's answered, or after CLOSE_TIMEOUT all the same
+		if answered(tRun, nAge) then
+			settle(tRun)
+		elseif nAge > T.CLOSE_TIMEOUT then
+			local sLate = "page 0 didn't load in " .. T.CLOSE_TIMEOUT .. " s"
+			tRun.sEndDetail = (tRun.sEndDetail ~= nil and tRun.sEndDetail ~= "") and (tRun.sEndDetail .. "; " .. sLate) or sLate
+			settle(tRun)
 		end
 	elseif tRun.sState == "ready" and now() - tRun.nReady > T.RELEASE_TIMEOUT then
 		finish("done", "the page didn't say it was done")
@@ -310,7 +353,7 @@ end
 
 Peek.OnStorageOut = function(oMode)
 	if P.tRun ~= nil then
-		finish("failed", "Animal Storage closed")
+		finish("failed", "Animal Storage closed", true)
 	end
 	if oMode == nil or P.oStorage == oMode then
 		P.oStorage = nil

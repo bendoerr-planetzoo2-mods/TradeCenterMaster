@@ -39,10 +39,18 @@ export function isFrontierZoo(row) {
     return !hasPlayer && typeof source === 'string' && /frontier\s*zoo/i.test(source);
 }
 
-// Whether the player is the listing's seller: the seller's profile, a DataStore path the row names
-// (auctionSourcePlayerContext), says isOwnProfile (the game's AnimalMarketInfoPanel.js:162). read(path,
-// field) reads the game's DataStore; true or false, or undefined when it can't be read. Undefined counts
-// as another player's (pricing.js leaves out only isOwn === true): most listings aren't the player's.
+// The player's own profile in the game's DataStore (the game's PLAYER_CONTEXT, ContextUtil.js:28): its
+// name is the player's display name (StartScreenHUD sets it).
+export const OWN_PLAYER = Object.freeze(['player']);
+
+const nameText = v => (typeof v === 'string' ? v.trim() : '');
+
+// Whether the player is the listing's seller. The seller's profile, a DataStore path the row names
+// (auctionSourcePlayerContext), says isOwnProfile (the game's AnimalMarketInfoPanel.js:162); in game it
+// read null on other players' profiles (S26a 4.3). Without it, the seller's name against the player's own
+// (OWN_PLAYER): the same name is the player's, another name another player's. read(path, field) reads the
+// game's DataStore; true or false, or undefined when neither can be read. Undefined counts as another
+// player's (pricing.js leaves out only isOwn === true), and a refresh counts it (ownUnknown).
 export function isOwnListing(row, read) {
     const player = row.get('auctionSourcePlayerContext');
     if (!player || !(player.length > 0)) {
@@ -51,14 +59,19 @@ export function isOwnListing(row, read) {
     if (typeof read !== 'function') {
         return undefined;
     }
-    let own;
+    const path = Array.isArray(player) ? player : [player];
     try {
-        own = read(Array.isArray(player) ? player : [player], 'isOwnProfile');
+        const own = read(path, 'isOwnProfile');
+        if (typeof own === 'boolean') {
+            return own;
+        }
+        const seller = nameText(read(path, 'name'));
+        const me = nameText(read(OWN_PLAYER, 'name'));
+        return seller && me ? seller === me : undefined;
     }
     catch (_) {
         return undefined;
     }
-    return typeof own === 'boolean' ? own : undefined;
 }
 
 // The book's entry for a market row, or null when the book doesn't keep it: a cash listing,

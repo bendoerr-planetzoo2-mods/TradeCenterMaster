@@ -24,6 +24,17 @@ test('the species id from each form a row may send', () => {
     assert.equal(speciesId(null), '');
 });
 
+test('the species id is the key in the first brackets, whatever follows: the species list adds text (S26a 4.1)', () => {
+    assert.equal(speciesId('[Animal_Cheetah]n'), 'Cheetah');
+    assert.equal(speciesId(' [Animal_Cheetah]n '), 'Cheetah');
+    assert.equal(speciesId('[Animal_Cheetah] (2)'), 'Cheetah');
+    assert.equal(speciesId('[Animal_Cheetah]n]'), 'Cheetah');
+    assert.equal(speciesId('[]n'), '');
+    assert.equal(speciesId('[Animal_Cheetah'), '[Animal_Cheetah', 'no closing bracket: no key in brackets');
+    const name = createSpeciesNames(textOf({ Animal_Cheetah: 'Cheetah (game)' }));
+    assert.equal(name('[Animal_Cheetah]n'), 'Cheetah (game)');
+});
+
 test('the internal name, readable', () => {
     assert.equal(internalName('[Animal_Warthog_Common]'), 'Warthog Common');
     assert.equal(internalName('RedPanda'), 'RedPanda');
