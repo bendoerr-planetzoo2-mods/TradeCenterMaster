@@ -152,6 +152,8 @@ Port first, then change. Game-touching code is copied from PZ2QoL at `d9e56bf` w
 | 2 | T0 | `CLAUDE.md` (`@AGENTS.md`) added beside `AGENTS.md` | Gene Lens Master's pattern (3.6): it loads the guide for agents |
 | 3 | T0 | The Node job passes with no page code and no page tests; once page code exists, an empty test set fails | T0 has no page code yet. BEAST's job refuses an empty set, which would fail here until T1 |
 | 4 | T0 | `.github/dependabot.yml` added, a copy of BEAST's, so the action pins stay current | Old Man on TCM#6 |
+| 5 | T1 | `LICENSE` (MIT) and `ACKNOWLEDGMENTS.md` added | The first ported code: it credits PZ2QoL, which has no licence file, as Gene Lens Master does |
+| 6 | T1 | Each ported file gets a three-line header naming its source; `ui.js`'s class prefix `PZ2QoL_` becomes `TradeCenterMaster_` | The header keeps the source checkable; the prefix is the mod's name |
 
 ## 10. Changes for BEAST's docs
 
