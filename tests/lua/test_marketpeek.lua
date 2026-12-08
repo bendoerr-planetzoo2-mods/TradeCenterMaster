@@ -2,7 +2,7 @@
 --  Refresh prices, Lua's side (release 1 plan T6; spec 6.8) on a fake
 --  game: the Market's calls and their order; ready once nothing is
 --  pending for 10 frames (3 s when the game can't say); the request's
---  20 s; paging, 1 to 19, only when ready; the Market put back (page 0,
+--  20 s; paging, 1 to 9, only when ready; the Market put back (page 0,
 --  the settings, display None) at the end, at 8 s without the page, on
 --  a failure and when Animal Storage closes; 3 s between refreshes; one
 --  server request at a time with the engine, both ways; the replies'
@@ -62,6 +62,7 @@ local function reset()
 		MarketUIApplyFilters = function() call("apply") end,
 		MarketUIRequestData = function() call("request"); G.bPending = true end,
 		MarketUISetPage = function(n) call("page " .. n); G.bPending = true end,
+		MarketUISetSortCategory = function(s, b) call("sort " .. tostring(s) .. " " .. tostring(b)) end,
 	}
 	h.MarketUIHasPendingDataRequests = function() return G.bPending end
 	api.planetHub = h
@@ -140,7 +141,60 @@ run(0.04)
 sReq, sState = last()
 check(sReq == "P1" and sState == "ready", "ready after 10 frames with nothing pending")
 
--- 2. Paging: only when ready, 1 to 19
+-- 1b. The sort (owner: Genetic Ratings, highest first): the column the page names, set after the filters and
+-- before the request with two calls of `not isUp`, as the game's header passes it: on a column newly sorted the
+-- game ignores the direction and sorts lowest first, the second call sets it (S26c). The player's sort back at
+-- the end the same way; none before: nothing to put back
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID")
+check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; sort RatingsSortID false; sort RatingsSortID false; apply; request",
+	"Start with a column: sorted by it with two calls, highest first, before the filters are applied and the data asked for")
+check(Peek.SORT_IS_UP == true, "highest first is isUp true, as measured in game (S26c)")
+check(select(2, last()) == "loading" and select(3, last()) == "sorted", "loading says the sort was made (Old Man on #16)")
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+check(lastCalls(2) == "set settings price; display 0", "the end, no sort before: the settings back, no sort call")
+for _, t in ipairs({ { true, "false" }, { false, "true" } }) do
+	boot()
+	oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID", "PriceSortID", t[1])
+	G.bPending = false
+	run(0.3)
+	oView.tListeners.TCM_PeekRelease("P1")
+	check(lastCalls(4) == "set settings price; sort PriceSortID " .. t[2] .. "; sort PriceSortID " .. t[2] .. "; display 0",
+		"the end: the player's sort back (price, isUp " .. tostring(t[1]) .. "), two calls before the display None")
+end
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77, "", "PriceSortID", true)
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+check(not string.find(table.concat(G.tCalls, ";"), "sort ", 1, true), "no sort set: the player's left alone, nothing put back")
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID", "x y", true)
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+check(lastCalls(2) == "set settings price; display 0", "a previous column id that isn't one: nothing put back")
+for _, v in ipairs({ "a b", "x;y", "", 5 }) do
+	boot()
+	oView.tListeners.TCM_PeekStart("P1", 77, v)
+	check(not string.find(table.concat(G.tCalls, ";"), "sort ", 1, true) and select(2, last()) == "loading" and select(3, last()) == "0",
+		"a column id that isn't one (" .. tostring(v) .. "): no sort set, the refresh goes on")
+end
+boot()
+api.planetHub.MarketUISetSortCategory = nil
+oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID")
+check(not string.find(table.concat(G.tCalls, ";"), "sort ", 1, true) and select(2, last()) == "loading" and select(3, last()) == "0",
+	"a game without the sort call: the Market's sort as it is, the refresh goes on")
+-- back to section 1's state for section 2: P1 ready
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77)
+G.bPending = false
+run(0.3)
+check(select(2, last()) == "ready", "(a refresh ready again, for section 2)")
+
+-- 2. Paging: only when ready, 1 to 9
 oView.tListeners.TCM_PeekPage("P1", 0)
 check(select(2, last()) == "failed" and Peek.Busy(), "page 0 isn't one to ask for (the refresh goes on)")
 boot()
@@ -149,7 +203,7 @@ oView.tListeners.TCM_PeekPage("P1", 1)
 check(select(2, last()) == "busy" and not has("page 1"), "a page asked for before ready: busy, not turned")
 G.bPending = false
 run(0.3)
-for _, v in ipairs({ 20, 1.5, "x", -1 }) do
+for _, v in ipairs({ 10, 20, 1.5, "x", -1 }) do
 	oView.tListeners.TCM_PeekPage("P1", v)
 	check(select(2, last()) == "failed" and not has("page " .. tostring(v)), "no such page: " .. tostring(v))
 end
@@ -157,8 +211,8 @@ boot()
 oView.tListeners.TCM_PeekStart("P1", 77)
 G.bPending = false
 run(0.3)
-oView.tListeners.TCM_PeekPage("P1", 19)
-check(has("page 19") and select(2, last()) == "loading", "page 19, the Market's last: turned")
+oView.tListeners.TCM_PeekPage("P1", 9)
+check(has("page 9") and select(2, last()) == "loading", "page 9, the last of the Market's 10: turned")
 G.bPending = false
 run(0.3)
 check(select(2, last()) == "ready", "and ready once it has loaded")
