@@ -1,0 +1,550 @@
+// Quick List (spec 5; release 1 plan T7): node --test tests/quicklist.test.mjs
+// The disabled rules, the labels, the settings it lists with, the job it sends, Refresh prices, and its row in a
+// stand-in of the game's storage panel.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    ROOT, ACTIONS, ROW_CLASS, ICON_LIST, ICON_CC, ICON_REFRESH, HELLO_MS, LABEL, WORKING, NOT_LISTED,
+    ruleOf, hoursOf, onRefusedOf, selectedKey, limitsOf, priceText, ago, cappedText, quickModel, createQuickList,
+} from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/quicklist.js';
+import { fingerprint } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js';
+import { createPriceBook } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
+import { priceBy, DEFAULT_RULE } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
+import { readAnimal, Sex, Maturity } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
+
+// ------------------------------------------------------------------ a stand-in DOM (only what quicklist.js uses)
+
+class ClassList {
+    constructor() { this.set = new Set(); }
+    add(...c) { for (const x of c) this.set.add(x); }
+    remove(...c) { for (const x of c) this.set.delete(x); }
+    contains(c) { return this.set.has(c); }
+}
+
+class El {
+    constructor(cls = '', text = '', children = []) {
+        this.classList = new ClassList();
+        this.className = cls;
+        this.textContent = text;
+        this.title = '';
+        this.style = {};
+        this.children = [];
+        this.parentNode = null;
+        this.listeners = {};
+        for (const c of children) this.appendChild(c);
+    }
+    get className() { return [...this.classList.set].join(' '); }
+    set className(v) { this.classList.set = new Set(String(v).split(/\s+/).filter(Boolean)); }
+    get lastChild() { return this.children[this.children.length - 1] || null; }
+    appendChild(c) {
+        if (c.parentNode) c.parentNode.children.splice(c.parentNode.children.indexOf(c), 1);
+        this.children.push(c);
+        c.parentNode = this;
+        return c;
+    }
+    querySelectorAll(sel) {
+        assert.match(sel, /^\.[\w-]+$/, `the stand-in DOM takes one class: ${sel}`);
+        const out = [];
+        const walk = e => {
+            for (const c of e.children) {
+                if (c.classList.contains(sel.slice(1))) out.push(c);
+                walk(c);
+            }
+        };
+        walk(this);
+        return out;
+    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    cloneNode(deep) {
+        const c = new El(this.className, this.textContent);
+        c.style = { ...this.style };
+        if (deep) for (const k of this.children) c.appendChild(k.cloneNode(true));
+        return c;
+    }
+    addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
+    click() { for (const fn of this.listeners.click || []) fn(); }
+}
+const el = (cls, text, children) => new El(cls, text, children);
+const doc = { createElement: () => new El() };
+
+// the storage panel: its actions are Quick trade (a button with a value), Release (round) and Send to Trading.
+// trade false: the rehome-only view, or the panel showing its trade options: no button with a value
+function panel({ trade = true } = {}) {
+    const host = el(ACTIONS.slice(1));
+    if (trade) {
+        host.appendChild(el('Button_root hover', '', [
+            el('Button_icon'), el('Button_label', 'Quick trade'),
+            el('ButtonWithValue_buttonInfo', '', [el('ButtonWithValue_buttonValue', '', [el('StatItem_icon'), el('StatItem_value', '4,500')])]),
+        ]));
+    }
+    host.appendChild(el('Button_root round disabled', '', [el('Button_icon disabled')]));
+    host.appendChild(el('Button_root', '', [el('Button_icon'), el('Button_label', 'Send to Trading')]));
+    return { root: el(ROOT, '', [host]), host };
+}
+
+// ------------------------------------------------------------------ the game's data
+
+const STORE = 'hubAnimalsData/animalStorageData';
+// the game's DataStore as a flat map: path parts and field joined by "/"
+const store = values => (path, field) => values[[...path, field].join('/')];
+// a storage row: a silver adult female warthog, genes 0.62
+function row(key, over = {}) {
+    const r = `${STORE}/list/${key}`;
+    return {
+        [`${r}/id`]: key, [`${r}/species`]: 'Warthog_Common', [`${r}/name`]: `Fola ${key}`, [`${r}/gender`]: Sex.female,
+        [`${r}/maturity`]: Maturity.adult, [`${r}/ratings`]: 'Silver', [`${r}/colormorphLabel`]: '',
+        [`${r}/genetics/size/value`]: 0.62, [`${r}/genetics/longevity/value`]: 0.62,
+        [`${r}/genetics/fertility/value`]: 0.62, [`${r}/genetics/immunity/value`]: 0.62,
+        ...over,
+    };
+}
+const rowAnimal = (read, key) => {
+    const p = ['hubAnimalsData', 'animalStorageData', 'list', key];
+    return readAnimal({ get: f => read(p, f), getAt: (q, f) => read(p.concat(q), f) });
+};
+
+let n = 0;
+// book entries (pricebook.js readListing's shape) that compare with row(): count of them, prices and scores spread
+function entries(count, price = 1000) {
+    return Array.from({ length: count }, (_, i) => {
+        n += 1;
+        return { key: `m${n}`, listingId: `animal_${n}`, species: 'Warthog_Common', name: `W${n}`, sex: Sex.female,
+            maturity: Maturity.adult, isShoal: false, isExhibit: false, medal: 'silver', colourMorph: undefined,
+            score: 55 + i * 2, price: price + i * 40 };
+    });
+}
+
+// a fake engine: run() as the page's engine (engine.js), states sent by the test
+function fakeEngine() {
+    const fns = new Set();
+    const e = {
+        runs: [], hellos: 0, helloAnswer: { online: true }, last: null,
+        run(mode, items, opts) {
+            e.runs.push({ mode, items, opts });
+            return { req: `R${e.runs.length}`, skipped: [] };
+        },
+        hello() {
+            e.hellos += 1;
+            return Promise.resolve(e.helloAnswer);
+        },
+        onState(fn) { fns.add(fn); return () => fns.delete(fn); },
+        state: () => e.last,
+        send(s) {
+            if (!s.refused) e.last = s;
+            for (const fn of fns) fn(s);
+        },
+    };
+    return e;
+}
+
+// a Quick List on a panel, with the game's data, a fake engine and market, a real price book
+function setup({ values = {}, settings = {}, listings = entries(8), trade = true } = {}) {
+    let clock = 1_000_000;
+    const timers = [];
+    const data = { ...row('animal_7'), ...row('animal_8', { [`${STORE}/list/animal_8/name`]: 'Tinashe' }),
+        [`${STORE}/selectedAnimalIDs`]: ['animal_7'], ...values };
+    const read = store(data);
+    const book = createPriceBook({ now: () => clock });
+    if (listings) book.replace('Warthog_Common', listings);
+    const engine = fakeEngine();
+    const market = { going: false, refreshes: [], busy: () => market.going, refresh(s) { market.refreshes.push(s); return Promise.resolve({ complete: true }); } };
+    const settingFns = new Set();
+    const vals = { ...settings };
+    const q = createQuickList({
+        doc, read, engine, market, book,
+        settings: { get: k => vals[k], onChange: fn => settingFns.add(fn) },
+        now: () => clock, setTimeout: fn => timers.push(fn), report: () => {},
+    });
+    const p = panel({ trade });
+    return {
+        q, p, data, read, book, engine, market,
+        set(k, v) { vals[k] = v; for (const fn of settingFns) fn(k, v); },
+        tick(ms) { clock += ms; },
+        flush() { while (timers.length) timers.shift()(); },
+        async settle() {
+            for (let i = 0; i < 5; i++) await Promise.resolve();
+            this.flush();
+        },
+        keep() { q.keep(p.root); this.flush(); },
+    };
+}
+const rowOf = host => host.children.find(c => c.classList.contains(ROW_CLASS));
+
+// ------------------------------------------------------------------ the settings
+
+test('ruleOf: the default price rule from the settings; Recommended -3% when unset (spec 5.2)', () => {
+    const get = v => k => v[k];
+    assert.deepEqual(ruleOf(get({})), DEFAULT_RULE);
+    assert.deepEqual(ruleOf(get({ priceRule: 'recommended', recommendedPct: 5 })), { kind: 'recommended', pct: 5 });
+    assert.deepEqual(ruleOf(get({ priceRule: 'suggested' })), { kind: 'suggested' });
+    assert.deepEqual(ruleOf(get({ priceRule: 'cheapest' })), { kind: 'cheapest' });
+    assert.deepEqual(ruleOf(get({ priceRule: 'undercut', undercutPct: 4 })), { kind: 'undercut', pct: 4 });
+    assert.deepEqual(ruleOf(get({ priceRule: 'undercut' })), { kind: 'undercut', pct: 0 });
+    assert.deepEqual(ruleOf(get({ priceRule: 'fixed', fixedPrice: 9000 })), { kind: 'fixed', price: 9000 });
+    assert.deepEqual(ruleOf(get({ priceRule: 'fixed', fixedPrice: 'x' })), { kind: 'fixed', price: 0 });
+    assert.deepEqual(ruleOf(get({ priceRule: 'cutMine', recommendedPct: NaN })), DEFAULT_RULE, 'Cut mine by % needs a listing: not a default');
+});
+
+test('hoursOf and onRefusedOf: Longest unless Game default; If refused leaves it unless Quick trade or Release', () => {
+    const get = v => k => v[k];
+    assert.equal(hoursOf(get({})), 'max');
+    assert.equal(hoursOf(get({ duration: 'longest' })), 'max');
+    assert.equal(hoursOf(get({ duration: 'default' })), 'default');
+    assert.equal(onRefusedOf(get({})), undefined);
+    assert.equal(onRefusedOf(get({ ifRefused: 'leave' })), undefined);
+    assert.equal(onRefusedOf(get({ ifRefused: 'quicktrade' })), 'quicktrade');
+    assert.equal(onRefusedOf(get({ ifRefused: 'release' })), 'release');
+    assert.equal(onRefusedOf(get({ ifRefused: 'rehome' })), undefined);
+});
+
+test('selectedKey: exactly one selected animal; limitsOf: the game\'s numbers only', () => {
+    const sel = ids => store({ [`${STORE}/selectedAnimalIDs`]: ids });
+    assert.equal(selectedKey(sel(['animal_7'])), 'animal_7');
+    assert.equal(selectedKey(sel([])), null);
+    assert.equal(selectedKey(sel(['animal_7', 'animal_8'])), null);
+    assert.equal(selectedKey(sel(undefined)), null);
+    assert.equal(selectedKey(sel(['a b'])), null, 'not a key the engine takes');
+    const lim = store({ 'animalTradeListingData/tradePriceMin': 500, 'animalTradeListingData/tradePriceMax': 'x' });
+    assert.deepEqual(limitsOf(lim), { min: 500, max: undefined });
+});
+
+test('priceText and ago', () => {
+    assert.equal(priceText(9000), '9,000');
+    assert.equal(priceText(1234567), '1,234,567');
+    assert.equal(priceText(950), '950');
+    assert.equal(ago(59_000), 'just now');
+    assert.equal(ago(60_000), '1 min ago');
+    assert.equal(ago(59 * 60_000), '59 min ago');
+    assert.equal(ago(60 * 60_000), '1 h ago');
+    assert.equal(ago(48 * 3600_000), '2 d ago');
+});
+
+// ------------------------------------------------------------------ the model
+
+const READ = store(row('animal_7'));
+const ANIMAL = rowAnimal(READ, 'animal_7');
+const LISTINGS = entries(8);
+const base = over => quickModel({ animal: ANIMAL, listings: LISTINGS, rule: DEFAULT_RULE, limits: {}, run: null,
+    busy: false, refreshing: false, online: true, refreshedAt: 0, now: 120_000, ...over });
+
+test('quickModel: the default rule\'s price and the confidence; enabled when it can list', () => {
+    const m = base();
+    assert.ok(m.price > 0);
+    assert.equal(m.price, priceBy(DEFAULT_RULE, ANIMAL, LISTINGS, { limits: {} }));
+    assert.notEqual(m.confidence, 'none');
+    assert.equal(m.label, LABEL);
+    assert.equal(m.disabled, false);
+    assert.equal(m.refreshDisabled, false);
+    assert.equal(m.refreshTitle, 'Refreshed 2 min ago');
+    assert.equal(base({ online: undefined }).disabled, false, 'an engine that doesn\'t say is not offline');
+    assert.equal(base({ rule: { kind: 'fixed', price: 9000 }, limits: { max: 500 } }).price, 500, 'the game\'s limits');
+    assert.equal(base({ rule: { kind: 'fixed', price: 9000 }, limits: { max: 500 } }).ask, 9000, 'the job\'s price is not held here');
+    assert.equal(base({ rule: { kind: 'fixed', price: 9000 }, limits: { min: 9500 } }).ask, 9000);
+    assert.equal(base({ animal: null }).ask, 0);
+    // the badge is the job's price held to the limits as read: what the engine lists, not the rule taken off a held price
+    const ask = base().ask;
+    const max = ask - 100;
+    assert.equal(base({ limits: { max } }).price, max, 'Recommended -3% over the maximum lists at the maximum (Old Man on #17)');
+    assert.equal(base({ limits: { min: ask + 100 } }).price, ask + 100);
+    assert.equal(base({ rule: { kind: 'fixed', price: 7777 } }).price, 7777);
+});
+
+test('quickModel: disabled with no animal, at a price of 0, in a run, during a refresh, offline (spec 5.3)', () => {
+    assert.equal(base({ animal: null }).disabled, true);
+    assert.equal(base({ animal: null }).price, 0);
+    assert.equal(base({ animal: null }).refreshDisabled, true);
+    assert.equal(base({ listings: entries(5) }).price, 0, 'under 6 comparables Recommended is 0 (3.9)');
+    assert.equal(base({ listings: entries(5) }).disabled, true);
+    assert.equal(base({ listings: entries(5) }).refreshDisabled, false, 'Refresh prices stays: it is the way out of 0');
+    assert.equal(base({ busy: true }).disabled, true);
+    assert.equal(base({ busy: true }).refreshDisabled, true);
+    assert.equal(base({ refreshing: true }).disabled, true);
+    assert.equal(base({ refreshing: true }).refreshDisabled, true);
+    assert.equal(base({ online: false }).disabled, true);
+    assert.equal(base({ online: false }).refreshDisabled, false);
+    assert.equal(base({ run: { state: 'working' } }).disabled, true);
+    assert.equal(base({ refreshedAt: undefined }).refreshTitle, 'Not refreshed');
+});
+
+test('quickModel: the button shows its own run: working, then the result', () => {
+    assert.equal(base({ run: { state: 'working' } }).label, WORKING);
+    assert.equal(base({ run: { state: 'done', status: 'listed' } }).label, 'Listed');
+    assert.equal(base({ run: { state: 'done', status: 'listed' } }).disabled, false);
+    assert.equal(base({ run: { state: 'done', status: 'refused', detail: 'market: too high' } }).label, 'Refused');
+    assert.equal(base({ run: { state: 'done', status: 'refused', detail: 'market: too high' } }).title, 'market: too high');
+    assert.equal(base({ run: { state: 'done', status: 'traded' } }).label, 'Quick traded');
+    assert.equal(base({ run: { state: 'done', status: 'released' } }).label, 'Released');
+    assert.equal(base({ run: { state: 'done', status: 'skipped' } }).label, NOT_LISTED);
+    assert.equal(base({ run: { state: 'done', status: '' } }).label, NOT_LISTED);
+});
+
+// ------------------------------------------------------------------ the row
+
+test('the row: built from the panel\'s own buttons, last in its actions, with the price, the dot and Refresh prices', () => {
+    const s = setup();
+    s.keep();
+    const r = rowOf(s.p.host);
+    assert.ok(r, 'the row is there');
+    assert.equal(s.p.host.lastChild, r, 'after Send to Trading');
+    const [list, refresh] = r.children;
+    assert.equal(list.querySelector('.Button_label').textContent, LABEL);
+    assert.equal(list.querySelector('.Button_icon').style.backgroundImage, `url(${ICON_LIST})`);
+    assert.equal(list.querySelector('.StatItem_icon').style.backgroundImage, `url(${ICON_CC})`);
+    assert.equal(refresh.querySelector('.Button_icon').style.backgroundImage, `url(${ICON_REFRESH})`);
+    assert.ok(refresh.classList.contains('round'));
+    assert.ok(!list.classList.contains('hover'), 'the game\'s transient states are cleared');
+    assert.ok(!refresh.classList.contains('disabled'));
+    const price = priceBy(DEFAULT_RULE, rowAnimal(s.read, 'animal_7'), s.book.forSpecies('Warthog_Common'), { limits: {} });
+    assert.equal(list.querySelector('.StatItem_value').textContent, priceText(price));
+    assert.match(list.querySelector('.TradeCenterMaster_dot').className, /^TradeCenterMaster_dot TradeCenterMaster_dot_(high|medium|low)$/);
+    assert.ok(!list.classList.contains('disabled'));
+    assert.equal(refresh.title, 'Refreshed just now');
+    assert.equal(s.p.host.querySelectorAll(`.${ROW_CLASS}`).length, 1);
+});
+
+test('the row stays last and is built once; it hides beside no trade actions and shows again', () => {
+    const s = setup();
+    s.keep();
+    const r = rowOf(s.p.host);
+    s.p.host.appendChild(el('Button_root', 'game'));
+    s.keep();
+    assert.equal(s.p.host.lastChild, r);
+    assert.equal(s.p.host.querySelectorAll(`.${ROW_CLASS}`).length, 1);
+    // the panel shows its trade options: the game's Quick trade goes
+    s.p.host.children.splice(0, 1);
+    s.keep();
+    assert.equal(r.style.display, 'none');
+    s.p.host.appendChild(el('ButtonWithValue_buttonInfo'));
+    s.keep();
+    assert.equal(r.style.display, '');
+});
+
+test('no row in the rehome-only view; none in a panel without its actions', () => {
+    const s = setup({ trade: false });
+    s.keep();
+    assert.equal(rowOf(s.p.host), undefined);
+    assert.equal(s.q.ui(), null);
+    s.q.keep(el(ROOT));
+    assert.equal(s.q.ui(), null);
+});
+
+test('greyed out at a price of 0, with Refresh prices beside it; a refresh fixes it', async () => {
+    const s = setup({ listings: entries(3) });
+    s.keep();
+    const [list, refresh] = rowOf(s.p.host).children;
+    assert.ok(list.classList.contains('disabled'));
+    assert.ok(list.querySelector('.Button_label').classList.contains('disabled'), 'the class on its parts too, as the game marks them');
+    assert.ok(!list.querySelector('.TradeCenterMaster_dot').classList.contains('disabled'));
+    assert.equal(list.querySelector('.StatItem_value').textContent, '0');
+    assert.ok(!refresh.classList.contains('disabled'));
+    list.click();
+    assert.equal(s.engine.runs.length, 0, 'a disabled button lists nothing');
+    refresh.click();
+    assert.deepEqual(s.market.refreshes, ['Warthog_Common']);
+    s.book.replace('Warthog_Common', entries(8));
+    await s.settle();
+    assert.ok(!list.classList.contains('disabled'));
+});
+
+test('a refresh from anywhere (another page, Market Insights) shows: the book changed', () => {
+    const s = setup({ listings: entries(3) });
+    s.keep();
+    const [list] = rowOf(s.p.host).children;
+    assert.equal(list.querySelector('.StatItem_value').textContent, '0');
+    s.book.replace('Warthog_Common', entries(8, 2000));
+    s.flush();
+    assert.equal(list.querySelector('.StatItem_value').textContent, priceText(s.q.model().price));
+    assert.ok(s.q.model().price > 0);
+    assert.ok(!list.classList.contains('disabled'));
+});
+
+test('Quick List lists the selected animal with the defaults: the job', () => {
+    const s = setup();
+    s.keep();
+    const [list] = rowOf(s.p.host).children;
+    const price = s.q.model().price;
+    list.click();
+    assert.equal(s.engine.runs.length, 1);
+    assert.deepEqual(s.engine.runs[0], {
+        mode: 'list',
+        items: [{ key: 'animal_7', print: fingerprint(s.read, 'animal_7'), price, hours: 'max' }],
+        opts: { onRefused: undefined },
+    });
+    assert.equal(list.querySelector('.Button_label').textContent, WORKING);
+    assert.ok(list.classList.contains('disabled'), 'from the click on: no second run');
+    list.click();
+    assert.equal(s.engine.runs.length, 1);
+});
+
+test('the job follows the settings: Duration, If refused, the price rule', () => {
+    const s = setup({ settings: { duration: 'default', ifRefused: 'release', priceRule: 'fixed', fixedPrice: 12345 } });
+    s.keep();
+    rowOf(s.p.host).children[0].click();
+    assert.deepEqual(s.engine.runs[0].opts, { onRefused: 'release' });
+    assert.equal(s.engine.runs[0].items[0].hours, 'default');
+    assert.equal(s.engine.runs[0].items[0].price, 12345);
+    s.set('fixedPrice', 2000);
+    s.flush();
+    assert.equal(rowOf(s.p.host).children[0].querySelector('.StatItem_value').textContent, '2,000', 'a setting\'s change shows');
+});
+
+test('the run\'s states: only its own req; working, then the result; a refused start', () => {
+    const s = setup();
+    s.keep();
+    const [list] = rowOf(s.p.host).children;
+    const label = () => list.querySelector('.Button_label').textContent;
+    list.click();
+    s.engine.send({ req: 'R9', phase: 'done', results: [{ status: 'listed' }] });
+    s.flush();
+    assert.equal(label(), WORKING, 'another run\'s state');
+    s.engine.send({ req: 'R1', phase: 'running', results: [] });
+    s.flush();
+    assert.equal(label(), WORKING);
+    assert.ok(list.classList.contains('disabled'));
+    s.engine.send({ req: 'R1', phase: 'done', results: [{ key: 'animal_7', status: 'refused', kind: 'market', detail: 'price' }] });
+    s.flush();
+    assert.equal(label(), 'Refused');
+    assert.equal(list.title, 'market: price');
+    assert.ok(!list.classList.contains('disabled'));
+    list.click();
+    s.engine.send({ req: 'R2', phase: 'done', refused: true, message: 'a run is going', results: [] });
+    s.flush();
+    assert.equal(label(), 'Refused');
+    assert.equal(list.title, 'a run is going');
+    list.click();
+    s.engine.send({ req: 'R3', phase: 'done', results: [{ key: 'animal_7', status: 'listed' }] });
+    s.flush();
+    assert.equal(label(), 'Listed');
+    assert.equal(list.title, '');
+    list.click();
+    s.engine.send({ req: 'R4', phase: 'done', results: [{ key: 'animal_7', status: 'listed', capped: 'max', price: 9000 }] });
+    s.flush();
+    assert.equal(label(), 'Listed');
+    assert.equal(list.title, "held to the game's maximum, 9,000", 'why the listed price is not the badge (Kitten on #17)');
+});
+
+test('cappedText: the limit the engine held the price to, and the price', () => {
+    assert.equal(cappedText({ capped: 'max', price: 9000 }), "held to the game's maximum, 9,000");
+    assert.equal(cappedText({ capped: 'min', price: 1200 }), "held to the game's minimum, 1,200");
+    assert.equal(cappedText({ capped: 'min' }), "held to the game's minimum");
+    assert.equal(cappedText({ capped: null, price: 9000 }), '');
+    assert.equal(cappedText({ capped: 'toString' }), '');
+    assert.equal(cappedText(null), '');
+});
+
+test('another desk\'s run greys it out; its result is not this button\'s', () => {
+    const s = setup();
+    s.keep();
+    const [list, refresh] = rowOf(s.p.host).children;
+    s.engine.send({ req: 'Rdesk_1', phase: 'running', results: [] });
+    s.flush();
+    assert.ok(list.classList.contains('disabled'));
+    assert.ok(refresh.classList.contains('disabled'));
+    assert.equal(list.querySelector('.Button_label').textContent, LABEL);
+    s.engine.send({ req: 'Rdesk_1', phase: 'done', results: [{ status: 'listed' }] });
+    s.flush();
+    assert.ok(!list.classList.contains('disabled'));
+    assert.equal(list.querySelector('.Button_label').textContent, LABEL);
+});
+
+test('the result belongs to the animal it listed: another selection shows Quick List again', () => {
+    const s = setup();
+    s.keep();
+    const [list] = rowOf(s.p.host).children;
+    list.click();
+    s.engine.send({ req: 'R1', phase: 'done', results: [{ status: 'listed' }] });
+    s.flush();
+    assert.equal(list.querySelector('.Button_label').textContent, 'Listed');
+    s.data[`${STORE}/selectedAnimalIDs`] = ['animal_8'];
+    s.keep();
+    assert.equal(list.querySelector('.Button_label').textContent, LABEL);
+    s.data[`${STORE}/selectedAnimalIDs`] = ['animal_7', 'animal_8'];
+    s.keep();
+    assert.ok(list.classList.contains('disabled'), 'several selected: nothing to list');
+    list.click();
+    assert.equal(s.engine.runs.length, 1);
+});
+
+test('a click lists only the animal the row shows: a selection not yet redrawn is shown, not listed (Old Man on #17)', () => {
+    const s = setup();
+    s.keep();
+    const [list] = rowOf(s.p.host).children;
+    const before = list.querySelector('.StatItem_value').textContent;
+    s.data[`${STORE}/selectedAnimalIDs`] = ['animal_8'];
+    s.data[`${STORE}/list/animal_8/genetics/size/value`] = 0.9;
+    list.click();
+    assert.equal(s.engine.runs.length, 0);
+    assert.notEqual(list.querySelector('.StatItem_value').textContent, before, 'the new animal\'s price shows');
+    list.click();
+    assert.equal(s.engine.runs.length, 1);
+    assert.equal(s.engine.runs[0].items[0].key, 'animal_8');
+});
+
+test('the game\'s price limits arriving after the selection redraw the badge (Lilith on #17)', () => {
+    const s = setup({ settings: { priceRule: 'fixed', fixedPrice: 9000 } });
+    s.keep();
+    const value = () => rowOf(s.p.host).children[0].querySelector('.StatItem_value').textContent;
+    assert.equal(value(), '9,000');
+    s.data['animalTradeListingData/tradePriceMin'] = 9500;
+    s.keep();
+    assert.equal(value(), '9,500', 'the minimum alone');
+    delete s.data['animalTradeListingData/tradePriceMin'];
+    s.keep();
+    assert.equal(value(), '9,000');
+    s.data['animalTradeListingData/tradePriceMax'] = 5000;
+    s.keep();
+    assert.equal(value(), '5,000', 'the maximum alone');
+});
+
+test('the job sends the rule\'s price, not one held to limits that may be the last animal\'s (Kitten on #17)', () => {
+    const s = setup({ settings: { priceRule: 'fixed', fixedPrice: 9000 } });
+    // the game still holds the previous animal's lower maximum when the click comes
+    s.data['animalTradeListingData/tradePriceMax'] = 5000;
+    s.keep();
+    const [list] = rowOf(s.p.host).children;
+    assert.equal(list.querySelector('.StatItem_value').textContent, '5,000', 'the badge shows the limits as read');
+    list.click();
+    assert.equal(s.engine.runs[0].items[0].price, 9000, 'the engine holds it to the limits it reads for this row');
+});
+
+test('during a refresh both are greyed out; a refresh needs an animal', () => {
+    const s = setup();
+    s.keep();
+    const [list, refresh] = rowOf(s.p.host).children;
+    s.market.going = true;
+    s.q.render();
+    assert.ok(list.classList.contains('disabled'));
+    assert.ok(refresh.classList.contains('disabled'));
+    refresh.click();
+    assert.equal(s.market.refreshes.length, 0);
+    s.market.going = false;
+    s.data[`${STORE}/selectedAnimalIDs`] = [];
+    s.keep();
+    refresh.click();
+    assert.equal(s.market.refreshes.length, 0);
+});
+
+test('offline (not an online Franchise): greyed out; the engine is asked at most once a minute', async () => {
+    const s = setup();
+    s.engine.helloAnswer = { online: false };
+    s.keep();
+    await s.settle();
+    const [list] = rowOf(s.p.host).children;
+    assert.ok(list.classList.contains('disabled'));
+    assert.equal(s.engine.hellos, 1);
+    s.keep();
+    s.tick(HELLO_MS - 1);
+    s.keep();
+    assert.equal(s.engine.hellos, 1);
+    s.engine.helloAnswer = { online: true };
+    s.tick(1);
+    s.keep();
+    await s.settle();
+    assert.equal(s.engine.hellos, 2);
+    assert.ok(!list.classList.contains('disabled'));
+    s.engine.helloAnswer = null;
+    s.tick(HELLO_MS);
+    s.keep();
+    await s.settle();
+    assert.ok(!list.classList.contains('disabled'), 'no answer is not offline');
+});
