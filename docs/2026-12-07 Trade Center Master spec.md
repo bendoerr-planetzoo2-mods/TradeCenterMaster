@@ -390,7 +390,7 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | v | A CC / Cash switch? | No. Cash listings are only Frontier Zoo's starter animals. CC listings from players only, everywhere; Frontier Zoo's CC listings left out too (6.2, 6.8) |
 | w | Bargains against a zoo's best? | No. Bargains are outliers well under what the market expects: buying to resell, or a cheap animal with high genes. No zoo, no park data (6.5) |
 | x | Save the price book? | No: memory only, as PZ2QoL's. Prices are refreshed before a sale (6.8) |
-| y | Recommended on a thin market? | Fewer than 6 comparable listings, once step 1 has widened as far as the whole species: Recommended is 0, and nothing is listed at it. No blend toward the game's price (3.8, 3.9) |
+| y | Recommended on a thin market? | Fewer than 6 comparable listings, once step 1 has widened as far as the whole species: Recommended is 0, and nothing is listed at it. No blend toward the game's price (3.8, 3.9). Shown quietly: 0 CC, Quick List greyed out, Refresh prices beside it; no text saying why, to keep the UX clean. More Low confidence is fine (3.10) |
 
 11.2. **Proposed:** none.
 
@@ -425,6 +425,7 @@ Made in BEAST when this spec merges:
 | 2026-12-07 | Owner: Buy from the pane in release 1 (11.1 t) |
 | 2026-12-07 | Owner's answers to draft 4's proposals: the 3%, no cash or Frontier Zoo listings, Bargains as outliers (11.1 u–w) |
 | 2026-12-08 | Owner: the price book in memory only; Recommended 0 under 6 comparables, no blend (11.1 x, y) |
+| 2026-12-08 | Owner: the 6 counted after widening as far as the whole species; the 0 shown quietly, with no text saying why; more Low confidence is fine (11.1 y) |
 
 ## 14. Reviews
 
@@ -471,11 +472,13 @@ Made in BEAST when this spec merges:
 
 | Reviewer | Note | Fix |
 |---|---|---|
-| Lilith 1, Kitten | Count the 6 on step 1's final list, not on the whole species: widening never crosses the colour-morph, shoal and own-listing filters | 3.9, 3.10, 11.1 y: 0 when the final list holds fewer than 6, after widening as far as the whole species (the owner's "whole species") |
+| Lilith 1 | Count the 6 on step 1's final list, not on the whole species: widening never crosses the colour-morph, shoal and own-listing filters | 3.9, 3.10, 11.1 y: 0 when the final list holds fewer than 6, after widening as far as the whole species (the owner's "whole species") |
 | Old Man, Lilith 2 | 3.10 lost its Low row, which the meter and Bargains use | 3.10: Low row |
 | Lilith 3 | A minimum of 6 brings in more guessed medal steps | 3.10: expected, more prices Low |
 | Lilith 4 | "vs Recommended" divides by 0 | 4.4: "–" when Recommended is 0 |
-| Lilith 5 | Quick List disabled after a restart should say why | Not taken: the owner asked for 0 "quietly"; the badge shows no price and Refresh prices sits beside it (5.1) |
+| Lilith 5 | Quick List disabled after a restart should say why | Not taken: the owner's 0 is quiet (11.1 y); the badge shows 0 CC and Refresh prices sits beside it (5.1) |
 | Kitten, inline | A 0 on the Trades Desk must never take a listing off | 3.8: left as it is, PZ2QoL's `ready` / `noPrice` split |
 | Old Man 1 | PZ2QoL's book is written to `localStorage`, which Gameface keeps in memory | 6.8 says so |
 | Old Man 2 | Does the book last across a zoo load? | 6.8, 11.4: a first-session check |
+
+14.7. **On `a72e56e`:** approved by all three, with two nits: the owner's quiet 0 belongs with the decisions (Lilith: 11.1 y, 13); the count of the 6 was Lilith's finding alone (Kitten: 14.6).
