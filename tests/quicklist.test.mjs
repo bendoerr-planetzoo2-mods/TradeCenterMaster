@@ -4,8 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    ROOT, ACTIONS, ROW_CLASS, ICON_LIST, ICON_CC, ICON_REFRESH, HELLO_MS, LABEL, WORKING, NOT_LISTED,
-    ruleOf, hoursOf, onRefusedOf, selectedKey, limitsOf, priceText, ago, cappedText, quickModel, createQuickList,
+    ROOT, ACTIONS, ROW_CLASS, ICON_LIST, ICON_CC, ICON_REFRESH, HELLO_MS, TIP_MS, LABEL, WORKING, NOT_LISTED,
+    ruleOf, hoursOf, onRefusedOf, selectedKey, limitsOf, priceText, ago, quickModel, createQuickList,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/quicklist.js';
 import { fingerprint } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js';
 import { createPriceBook } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
@@ -37,11 +37,26 @@ class El {
     set className(v) { this.classList.set = new Set(String(v).split(/\s+/).filter(Boolean)); }
     get lastChild() { return this.children[this.children.length - 1] || null; }
     appendChild(c) {
-        if (c.parentNode) c.parentNode.children.splice(c.parentNode.children.indexOf(c), 1);
+        if (c.parentNode) c.parentNode.removeChild(c);
         this.children.push(c);
         c.parentNode = this;
         return c;
     }
+    removeChild(c) {
+        this.children.splice(this.children.indexOf(c), 1);
+        c.parentNode = null;
+        return c;
+    }
+    insertBefore(c, ref) {
+        if (c.parentNode) c.parentNode.removeChild(c);
+        const i = ref ? this.children.indexOf(ref) : -1;
+        this.children.splice(i < 0 ? this.children.length : i, 0, c);
+        c.parentNode = this;
+        return c;
+    }
+    get firstChild() { return this.children[0] || null; }
+    getAttribute(name) { return name === 'style' && this.style.backgroundImage ? `background-image: ${this.style.backgroundImage};` : null; }
+    getBoundingClientRect() { return { left: 100, top: 400, width: 60, height: 20 }; }
     querySelectorAll(sel) {
         assert.match(sel, /^\.[\w-]+$/, `the stand-in DOM takes one class: ${sel}`);
         const out = [];
@@ -62,24 +77,35 @@ class El {
         return c;
     }
     addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
-    click() { for (const fn of this.listeners.click || []) fn(); }
+    fire(type) { for (const fn of this.listeners[type] || []) fn(); }
+    click() { this.fire('click'); }
 }
 const el = (cls, text, children) => new El(cls, text, children);
-const doc = { createElement: () => new El() };
+const doc = { createElement: () => new El(), body: new El('body') };
+// the game's preact unmounting a panel: every element without its mark leaves its parent, and its children too
+// (preact.js recollectNodeTree, removeChildren)
+function unmount(node) {
+    for (const c of [...node.children].reverse()) {
+        node.removeChild(c);
+        unmount(c);
+    }
+}
 
 // the storage panel: its actions are Quick trade (a button with a value), Release (round) and Send to Trading.
 // trade false: the rehome-only view, or the panel showing its trade options: no button with a value
 function panel({ trade = true } = {}) {
     const host = el(ACTIONS.slice(1));
     if (trade) {
-        host.appendChild(el('Button_root hover', '', [
-            el('Button_icon'), el('Button_label', 'Quick trade'),
-            el('ButtonWithValue_buttonInfo', '', [el('ButtonWithValue_buttonValue', '', [el('StatItem_icon'), el('StatItem_value', '4,500')])]),
+        host.appendChild(el('Button_root stretch buttonWithValue hover', '', [
+            el('Button_icon stretch'), el('Button_label stretch', 'Quick trade'),
+            el('stretch ButtonWithValue_buttonInfo', '', [el('StatItem_root ButtonWithValue_buttonValue stretch', '', [el('StatItem_icon'), el('StatItem_value', '4,500')])]),
         ]));
     }
     host.appendChild(el('Button_root round disabled', '', [el('Button_icon disabled')]));
-    host.appendChild(el('Button_root', '', [el('Button_icon'), el('Button_label', 'Send to Trading')]));
-    return { root: el(ROOT, '', [host]), host };
+    const send = el('Button_root stretch', '', [el('Button_icon stretch'), el('Button_label stretch', 'Send to Trading')]);
+    send.children[0].style.backgroundImage = 'url(img/icons/IconTrade.svg)';
+    host.appendChild(send);
+    return { root: el(ROOT, '', [host]), host, send };
 }
 
 // ------------------------------------------------------------------ the game's data
@@ -139,6 +165,7 @@ function fakeEngine() {
 
 // a Quick List on a panel, with the game's data, a fake engine and market, a real price book
 function setup({ values = {}, settings = {}, listings = entries(8), trade = true } = {}) {
+    doc.body = new El('body');
     let clock = 1_000_000;
     const timers = [];
     const data = { ...row('animal_7'), ...row('animal_8', { [`${STORE}/list/animal_8/name`]: 'Tinashe' }),
@@ -161,6 +188,8 @@ function setup({ values = {}, settings = {}, listings = entries(8), trade = true
         set(k, v) { vals[k] = v; for (const fn of settingFns) fn(k, v); },
         tick(ms) { clock += ms; },
         flush() { while (timers.length) timers.shift()(); },
+        timers,
+        runFirstTimer() { timers.shift()(); },
         async settle() {
             for (let i = 0; i < 5; i++) await Promise.resolve();
             this.flush();
@@ -292,6 +321,9 @@ test('the row: built from the panel\'s own buttons, last in its actions, with th
     assert.equal(list.querySelector('.StatItem_icon').style.backgroundImage, `url(${ICON_CC})`);
     assert.equal(refresh.querySelector('.Button_icon').style.backgroundImage, `url(${ICON_REFRESH})`);
     assert.ok(refresh.classList.contains('round'));
+    assert.ok(list.classList.contains('flex') && !list.classList.contains('stretch'), 'wide beside the round button, as Send to Zoo (S26)');
+    assert.equal(list.querySelectorAll('.stretch').length, 0);
+    assert.equal(list.querySelector('.ButtonWithValue_buttonInfo').firstChild, list.querySelector('.TradeCenterMaster_dot'), 'the dot left of the value: at its right the round end cut it (S26)');
     assert.ok(!list.classList.contains('hover'), 'the game\'s transient states are cleared');
     assert.ok(!refresh.classList.contains('disabled'));
     const price = priceBy(DEFAULT_RULE, rowAnimal(s.read, 'animal_7'), s.book.forSpecies('Warthog_Common'), { limits: {} });
@@ -317,6 +349,119 @@ test('the row stays last and is built once; it hides beside no trade actions and
     s.p.host.appendChild(el('ButtonWithValue_buttonInfo'));
     s.keep();
     assert.equal(r.style.display, '');
+});
+
+test('the panel opened again: the game took the row apart, so it is built again from the new panel (S26)', () => {
+    const s = setup();
+    s.keep();
+    const old = rowOf(s.p.host);
+    unmount(s.p.root);
+    const p2 = panel();
+    s.q.keep(p2.root);
+    s.flush();
+    const r = rowOf(p2.host);
+    assert.ok(r && r !== old, 'a new row');
+    assert.equal(p2.host.lastChild, r);
+    assert.equal(old.parentNode, null);
+    const [list, refresh] = r.children;
+    assert.equal(list.querySelector('.Button_label').textContent, LABEL);
+    assert.ok(refresh.classList.contains('TradeCenterMaster_refreshButton'));
+    list.click();
+    assert.equal(s.engine.runs.length, 1, 'the new row lists');
+    s.q.keep(p2.root);
+    assert.equal(rowOf(p2.host), r, 'built once for this panel');
+});
+
+test('hover: the game\'s hover look and the tooltip, drawn as the game\'s (S26: Gameface draws no title)', () => {
+    const s = setup();
+    s.keep();
+    const [list, refresh] = rowOf(s.p.host).children;
+    const tipOf = () => doc.body.children.find(c => c.classList.contains('TradeCenterMaster_tip'));
+    s.tick(120000);
+    refresh.fire('mouseenter');
+    assert.ok(refresh.classList.contains('hover'));
+    assert.ok(!list.classList.contains('hover'), 'only the hovered button');
+    assert.ok(refresh.querySelector('.Button_icon').classList.contains('hover'));
+    const tip = tipOf();
+    assert.ok(tip, 'on the page');
+    assert.equal(tip.querySelector('.Tooltip_label').textContent, 'Refreshed 2 min ago', 'worked out as the mouse comes');
+    assert.ok(tip.querySelector('.Tooltip_root') && tip.querySelector('.Tooltip_bg') && tip.querySelector('.Tooltip_border'));
+    assert.equal(tip.style.display, '');
+    assert.equal(tip.style.left, '160px', 'its right edge on the button edge: centred, it ran off the screen (S26)');
+    assert.equal(tip.style.top, '400px');
+    refresh.fire('mouseleave');
+    assert.ok(!refresh.classList.contains('hover'));
+    assert.equal(tip.style.display, 'none');
+    list.fire('mouseenter');
+    assert.ok(list.classList.contains('hover'));
+    assert.equal(tip.style.display, 'none', 'no result yet: no tooltip');
+    list.fire('mouseleave');
+    list.click();
+    s.engine.send({ req: 'R1', phase: 'done', results: [{ key: 'animal_7', status: 'refused', kind: 'market', detail: 'price' }] });
+    s.flush();
+    list.fire('mouseenter');
+    assert.equal(tip.style.display, '');
+    assert.equal(tip.querySelector('.Tooltip_label').textContent, 'market: price');
+    assert.equal(doc.body.children.filter(c => c.classList.contains('TradeCenterMaster_tip')).length, 1, 'one tooltip');
+    s.flush();
+    assert.equal(tip.style.display, 'none', `hidden after ${TIP_MS} ms, as the game's: a closed panel sends no mouseleave`);
+    list.fire('mouseleave');
+});
+
+test('a tooltip shown again is not hidden by the last one\'s timer', () => {
+    const s = setup();
+    s.keep();
+    const [, refresh] = rowOf(s.p.host).children;
+    refresh.fire('mouseenter');
+    const tip = doc.body.children.find(c => c.classList.contains('TradeCenterMaster_tip'));
+    refresh.fire('mouseleave');
+    refresh.fire('mouseenter');
+    s.runFirstTimer();
+    assert.equal(tip.style.display, '', 'the first timer is stale');
+    s.flush();
+    assert.equal(tip.style.display, 'none');
+});
+
+test('the row waits for the Quick trade value: copied before it came, the badge had no price (S26)', () => {
+    const s = setup();
+    const pill = s.p.host.querySelector('.ButtonWithValue_buttonValue');
+    pill.parentNode.removeChild(pill);
+    s.keep();
+    assert.equal(rowOf(s.p.host), undefined, 'not yet');
+    s.p.host.querySelector('.ButtonWithValue_buttonInfo').appendChild(pill);
+    s.keep();
+    const r = rowOf(s.p.host);
+    assert.ok(r);
+    assert.ok(r.children[0].querySelector('.StatItem_value'), 'the copy has the value');
+});
+
+test('greyed out while the game greys out its own Send to Trading (S26: an infant)', () => {
+    const s = setup();
+    s.p.send.classList.add('disabled');
+    s.keep();
+    const [list, refresh] = rowOf(s.p.host).children;
+    assert.ok(list.classList.contains('disabled'));
+    assert.ok(!refresh.classList.contains('disabled'), 'Refresh prices stays');
+    list.click();
+    assert.equal(s.engine.runs.length, 0);
+    s.p.send.classList.remove('disabled');
+    s.keep();
+    assert.ok(!list.classList.contains('disabled'), 'and back when the game lets it trade');
+    assert.equal(base({ tradeOff: true }).disabled, true);
+    assert.equal(base({ tradeOff: true }).refreshDisabled, false);
+});
+
+test('Send to Trading is the game button, never the row button with the same icon', () => {
+    const s = setup({ listings: entries(3) });
+    s.p.host.removeChild(s.p.send);
+    s.keep();
+    s.keep();
+    const [list] = rowOf(s.p.host).children;
+    assert.ok(list.classList.contains('disabled'), 'a price of 0');
+    s.book.replace('Warthog_Common', entries(8));
+    s.flush();
+    s.keep();
+    assert.ok(!list.classList.contains('disabled'), 'its own grey look is not the game grey look');
 });
 
 test('no row in the rehome-only view; none in a panel without its actions', () => {
@@ -417,20 +562,12 @@ test('the run\'s states: only its own req; working, then the result; a refused s
     assert.equal(label(), 'Listed');
     assert.equal(list.title, '');
     list.click();
-    s.engine.send({ req: 'R4', phase: 'done', results: [{ key: 'animal_7', status: 'listed', capped: 'max', price: 9000 }] });
+    s.engine.send({ req: 'R4', phase: 'done', results: [{ key: 'animal_7', status: 'listed', capped: 'max', price: 9000, detail: "held to the game's max" }] });
     s.flush();
     assert.equal(label(), 'Listed');
-    assert.equal(list.title, "held to the game's maximum, 9,000", 'why the listed price is not the badge (Kitten on #17)');
+    assert.equal(list.title, "held to the game's max", 'why the listed price is not the badge: the engine says it (Kitten on #17; S26)');
 });
 
-test('cappedText: the limit the engine held the price to, and the price', () => {
-    assert.equal(cappedText({ capped: 'max', price: 9000 }), "held to the game's maximum, 9,000");
-    assert.equal(cappedText({ capped: 'min', price: 1200 }), "held to the game's minimum, 1,200");
-    assert.equal(cappedText({ capped: 'min' }), "held to the game's minimum");
-    assert.equal(cappedText({ capped: null, price: 9000 }), '');
-    assert.equal(cappedText({ capped: 'toString' }), '');
-    assert.equal(cappedText(null), '');
-});
 
 test('another desk\'s run greys it out; its result is not this button\'s', () => {
     const s = setup();
