@@ -132,6 +132,7 @@ export function createMarket(env) {
             const entries = [];
             let pagesRead = 0;
             let rowsRead = 0;
+            const pageRows = [];                 // each page's row count
             let lastSig = null;
             let known;
             for (let page = 0; ; page++) {
@@ -158,6 +159,7 @@ export function createMarket(env) {
                 lastSig = signature();
                 pagesRead += 1;
                 rowsRead += rows.length;
+                pageRows.push(rows.length);
                 for (const ctx of rows) {
                     const e = readListing(rowOf(ctx), { read: env.read });
                     if (e) entries.push(e);
@@ -175,12 +177,14 @@ export function createMarket(env) {
             }
             const { kept, dropped } = book.replace(species, entries);
             // truncated: the Market may hold more than it showed: 10 full pages (120 rows), or a page count over 10
-            // (deviation 16). 10 pages with fewer rows are the whole Market (Old Man on BEAST#69). own: the player's
-            // own listings found; ownUnknown: listings whose seller couldn't be told, counted as other players' (Old
-            // Man on #14)
+            // (deviation 16). 10 pages with fewer rows are the whole Market (Old Man on BEAST#69). oddPages: pages
+            // before the last whose row count isn't PAGE_ROWS, a sign the Market's page size changed and the 120-row
+            // test with it (Old Man on #16). own: the player's own listings found; ownUnknown: listings whose seller
+            // couldn't be told, counted as other players' (Old Man on #14)
             const truncated = known > MAX_PAGES || (pagesRead >= MAX_PAGES && rowsRead >= MAX_PAGES * PAGE_ROWS);
             return {
                 complete: true, kept, dropped, pages: pagesRead, listings: entries.length, truncated,
+                oddPages: pageRows.slice(0, -1).filter(n => n !== PAGE_ROWS).length,
                 own: entries.filter(e => e.isOwn === true).length,
                 ownUnknown: entries.filter(e => e.isOwn === undefined).length,
             };

@@ -238,7 +238,17 @@ test('at most 10 pages, the Market\'s data (S26b 4.1); truncated only at 10 full
     assert.equal(r4.listings, 108);
     assert.equal(r4.truncated, true, 'rows read count, not listings kept');
     const w5 = world([pageOf(12), pageOf(2, 12)]);
-    assert.equal((await w5.refresh(SPECIES)).truncated, false);
+    const r5 = await w5.refresh(SPECIES);
+    assert.equal(r5.truncated, false);
+    assert.equal(r.oddPages, 0);
+    assert.equal(r3.oddPages, 0, 'a short last page is no sign');
+    assert.equal(r5.oddPages, 0);
+});
+
+test('a page before the last with a row count other than 12 is counted: the page size changed (Old Man on #16)', async () => {
+    const r = await world([pageOf(12), pageOf(11, 12), pageOf(13, 23), pageOf(4, 36)]).refresh(SPECIES);
+    assert.equal(r.complete, true);
+    assert.equal(r.oddPages, 2);
 });
 
 test('a seller profile that can\'t be read: counted as another player\'s, and counted (Old Man on #14)', async () => {
