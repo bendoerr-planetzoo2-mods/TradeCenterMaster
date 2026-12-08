@@ -60,8 +60,32 @@ check(tMod.name == "TradeCenterMaster", "name is TradeCenterMaster")
 check(type(tMod.version) == "string" and string.find(tMod.version, "^%d+%.%d+%.%d+$") ~= nil, "version is x.y.z")
 check(tMod.needsBEAST == "0.1", "needs BEAST 0.1")
 check(tMod.overlay == "TradeCenterMaster/UI/TradeCenterMasterUI", "its overlay")
-check(type(tMod.hub) == "table" and tMod.hub.scripts[1] == "js/mods/tcm/engine.js", "the engine's page script on the hub page")
-check(type(tMod.onPage) == "function", "onPage attaches the engine")
+check(type(tMod.hub) == "table" and tMod.hub.scripts[1] == "js/mods/tcm/engine.js" and tMod.hub.scripts[2] == "js/mods/tcm/market.js",
+	"the engine's and Refresh prices' page scripts on the hub page")
+check(type(tMod.onPage) == "function", "onPage is a function")
+
+-- what the hooks and onPage reach: the engine and Refresh prices, in that order, Refresh prices first at closing
+local tSeen = {}
+local function stub(sName)
+	return setmetatable({}, { __index = function(_, sFn) return function() tSeen[#tSeen + 1] = sName .. "." .. sFn end end })
+end
+package.loaded["TCM.Engine"] = stub("Engine")
+package.loaded["TCM.MarketPeek"] = stub("Peek")
+tMod.onPage({}, "hub")
+check(table.concat(tSeen, ",") == "Engine.Attach,Peek.Attach", "onPage on the hub attaches both")
+tSeen = {}
+tMod.onPage({}, "park")
+check(#tSeen == 0, "onPage on a park attaches nothing")
+local tByFunc = {}
+for _, h in ipairs(tHooks) do
+	tByFunc[h.func] = h.before
+end
+for sFunc, sWant in pairs({ TransitionIn = "Engine.OnStorageIn,Peek.OnStorageIn", TransitionOut = "Peek.OnStorageOut,Engine.OnStorageOut",
+	Advance = "Engine.Tick,Peek.Tick", OnQuickTradeAnimals = "Engine.OnGameRemoves" }) do
+	tSeen = {}
+	tByFunc[sFunc]({})
+	check(table.concat(tSeen, ",") == sWant, sFunc .. " reaches " .. sWant)
+end
 
 print(nFailed == 0 and "all passed" or (nFailed .. " failed"))
 os.exit(nFailed == 0 and 0 or 1)

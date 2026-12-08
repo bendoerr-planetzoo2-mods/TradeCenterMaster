@@ -39,9 +39,31 @@ export function isFrontierZoo(row) {
     return !hasPlayer && typeof source === 'string' && /frontier\s*zoo/i.test(source);
 }
 
+// Whether the player is the listing's seller: the seller's profile, a DataStore path the row names
+// (auctionSourcePlayerContext), says isOwnProfile (the game's AnimalMarketInfoPanel.js:162). read(path,
+// field) reads the game's DataStore; true or false, or undefined when it can't be read.
+export function isOwnListing(row, read) {
+    const player = row.get('auctionSourcePlayerContext');
+    if (!player || !(player.length > 0)) {
+        return false;
+    }
+    if (typeof read !== 'function') {
+        return undefined;
+    }
+    let own;
+    try {
+        own = read(Array.isArray(player) ? player : [player], 'isOwnProfile');
+    }
+    catch (_) {
+        return undefined;
+    }
+    return typeof own === 'boolean' ? own : undefined;
+}
+
 // The book's entry for a market row, or null when the book doesn't keep it: a cash listing,
-// Frontier Zoo's own, or a row without a species or a price above 0 (spec 6.2, 6.8).
-export function readListing(row) {
+// Frontier Zoo's own, or a row without a species or a price above 0 (spec 6.2, 6.8). opts.read, the
+// game's DataStore read, gives isOwn: the player's own live listing (spec 3.8 leaves those out).
+export function readListing(row, opts = {}) {
     const animal = readAnimal(row);
     const key = listingKey(animal);
     if (key === undefined || !animal.isCC || isFrontierZoo(row)) {
@@ -63,6 +85,7 @@ export function readListing(row) {
         genes: { ...animal.genes },
         score: animal.score,
         price: animal.price,
+        isOwn: isOwnListing(row, opts.read),
     };
 }
 

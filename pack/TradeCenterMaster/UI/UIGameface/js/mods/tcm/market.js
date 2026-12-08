@@ -1,0 +1,220 @@
+// Trade Center Master: Refresh prices, the page side (spec 6.8; release 1 plan T6). Written new; PZ2QoL's
+// checkMarketFor (lister.js, d9e56bf) is the reference for the game facts only (plan 3.9, 5.2).
+//
+// One species at a time: Lua (tcm.marketpeek.lua) shows the Market's data filtered to the species and to CC
+// listings, and says "ready" once the server has answered; this page reads the rows on show, asks for the next
+// page, and so on, then lets Lua put the Market back. Only a refresh that read every page the Market shows
+// replaces the species in the price book; one that stopped early changes nothing (spec 6.8). Each listing's
+// seller profile says whether it's the player's own (isOwn). Animal Storage stays on screen throughout.
+// No game imports at the top: the game's DataStore is loaded only in the game, so Node tests this.
+import { createPriceBook, readListing } from './pricebook.js';
+import { speciesId } from './species.js';
+
+export const EVENTS = Object.freeze({
+    start: 'TCM_PeekStart', page: 'TCM_PeekPage', release: 'TCM_PeekRelease', state: 'TCM_PeekState',
+});
+export const MARKET_DATA = Object.freeze(['hubAnimalsData', 'animalMarketData']);
+export const MARKET_LIST = Object.freeze(['hubAnimalsData', 'animalMarketData', 'list']);
+export const SPECIES_LIST = Object.freeze(['hubAnimalsData', 'species']);
+// the reference's timings (lister.js:267-271)
+export const MAX_PAGES = 20;        // the Market's paginator shows at most 20
+export const PAGE_GAP_MS = 400;     // between two pages, as a player pages
+export const ANSWER_MS = 3000;      // for Lua's first answer
+export const LOAD_MS = 30000;       // for a page to load
+export const RELEASE_MS = 2000;     // for Lua to put the Market back
+export const READ_TRIES = 10;       // a page's rows reach this page a frame or two after Lua's "ready"
+export const READ_GAP_MS = 150;
+export const UID_TRIES = 10;        // the species list fills a moment after it's first bound
+export const UID_GAP_MS = 100;
+
+// env: { engine: { on, trigger }, read(path, field), children(path) -> child contexts (paths), book (a price
+//        book), now(), setTimeout, clearTimeout, pageId }
+export function createMarket(env) {
+    const book = env.book;
+    let nReq = 0;
+    let going = null;                        // the refresh going: { req, species }
+    const waiters = new Set();               // { req, accept, resolve, timer }
+    const sleep = ms => new Promise(resolve => env.setTimeout(resolve, ms));
+
+    function onState(req, state, detail) {
+        for (const w of [...waiters]) {
+            if (w.req === req && w.accept.includes(state)) {
+                waiters.delete(w);
+                env.clearTimeout(w.timer);
+                w.resolve({ state, detail });
+            }
+        }
+    }
+
+    // Lua's next answer to this refresh among accept, or { state: 'timeout' }
+    function answer(req, accept, ms) {
+        return new Promise(resolve => {
+            const w = { req, accept, resolve };
+            w.timer = env.setTimeout(() => {
+                waiters.delete(w);
+                resolve({ state: 'timeout' });
+            }, ms);
+            waiters.add(w);
+        });
+    }
+
+    // the species' id in the game's species list (what the Market's species filter takes)
+    async function uidOf(species) {
+        const id = speciesId(species);
+        for (let i = 0; i < UID_TRIES; i++) {
+            for (const ctx of env.children(SPECIES_LIST)) {
+                if (speciesId(env.read(ctx, 'speciesName')) === id) {
+                    const uid = env.read(ctx, 'speciesUID');
+                    if (uid !== undefined && uid !== null && uid !== '') return uid;
+                }
+            }
+            await sleep(UID_GAP_MS);
+        }
+        return undefined;
+    }
+
+    // a market row as BEAST's row helper gives one (get, getAt), for readAnimal and readListing
+    const rowOf = ctx => ({
+        get: field => env.read(ctx, field),
+        getAt: (path, field) => env.read(ctx.concat(path), field),
+    });
+
+    const rowsOf = species => env.children(MARKET_LIST).filter(ctx => speciesId(env.read(ctx, 'species')) === speciesId(species));
+
+    // what the Market shows now: row ids are screen slots, reused on every page, so a new page is told by content
+    const signature = () => env.children(MARKET_LIST).map(ctx => [
+        env.read(ctx, 'name'), env.read(ctx, 'auctionPrice'), env.read(ctx.concat(['genetics', 'size']), 'value'),
+        env.read(ctx.concat(['genetics', 'longevity']), 'value'),
+    ].join(',')).join('|');
+
+    // the page on show once its rows have reached this page; fresh false if it never changed
+    async function readShown(species, isFresh) {
+        let rows = [];
+        let fresh = false;
+        for (let i = 0; i < READ_TRIES; i++) {
+            rows = rowsOf(species);
+            fresh = isFresh();
+            if (rows.length && fresh) break;
+            await sleep(READ_GAP_MS);
+        }
+        return { rows, fresh };
+    }
+
+    // Refresh prices for one species: { complete, kept, dropped, pages, listings, reason }. complete: every page
+    // the Market shows was read and the book now holds them; else the book is as it was.
+    async function refresh(species) {
+        if (going) return { complete: false, reason: 'busy', pages: 0 };
+        nReq += 1;
+        const req = `P${env.pageId}_${nReq}`;
+        going = { req, species };
+        let luaDone = false;
+        let started = false;
+        try {
+            const uid = await uidOf(species);
+            if (uid === undefined) return { complete: false, reason: 'nouid', pages: 0 };
+            let reply = answer(req, ['loading', 'ready', 'busy', 'failed'], ANSWER_MS);
+            env.engine.trigger(EVENTS.start, req, uid);
+            started = true;
+            let r = await reply;
+            if (r.state === 'loading') r = await answer(req, ['ready', 'failed', 'busy'], LOAD_MS);
+            if (r.state !== 'ready') {
+                luaDone = r.state !== 'timeout';
+                return { complete: false, reason: r.state === 'timeout' ? 'noanswer' : r.state, detail: r.detail, pages: 0 };
+            }
+            const entries = [];
+            let pagesRead = 0;
+            let lastSig = null;
+            for (let page = 0; ; page++) {
+                const prev = lastSig;
+                const { rows, fresh } = await readShown(species, () => {
+                    if (page === 0) return true;
+                    const index = env.read(MARKET_DATA, 'pageIndex');
+                    return (typeof index !== 'number' || index === page) && signature() !== prev;
+                });
+                const known = env.read(MARKET_DATA, 'pages');
+                const pagesKnown = typeof known === 'number' && known > 0;
+                if (!fresh) {
+                    // past the end when the game didn't say how many; else a page that never showed
+                    if (pagesKnown) return { complete: false, reason: 'pagestale', pages: pagesRead };
+                    break;
+                }
+                lastSig = signature();
+                pagesRead += 1;
+                for (const ctx of rows) {
+                    const e = readListing(rowOf(ctx), { read: env.read });
+                    if (e) entries.push(e);
+                }
+                if (page + 1 >= Math.min(MAX_PAGES, pagesKnown ? known : MAX_PAGES)) break;
+                await sleep(PAGE_GAP_MS);
+                reply = answer(req, ['loading', 'ready', 'failed', 'busy'], ANSWER_MS);
+                env.engine.trigger(EVENTS.page, req, page + 1);
+                r = await reply;
+                if (r.state === 'loading') r = await answer(req, ['ready', 'failed', 'busy'], LOAD_MS);
+                if (r.state !== 'ready') {
+                    luaDone = r.state === 'failed';
+                    return { complete: false, reason: r.state === 'timeout' ? 'noanswer' : r.state, detail: r.detail, pages: pagesRead };
+                }
+            }
+            const { kept, dropped } = book.replace(species, entries);
+            return { complete: true, kept, dropped, pages: pagesRead, listings: entries.length };
+        }
+        finally {
+            if (started && !luaDone) {
+                const done = answer(req, ['done', 'failed'], RELEASE_MS);
+                env.engine.trigger(EVENTS.release, req);
+                await done;
+            }
+            going = null;
+        }
+    }
+
+    return {
+        start() {
+            env.engine.on(EVENTS.state, onState);
+        },
+        refresh,
+        busy: () => going !== null,
+        book: () => book,
+    };
+}
+
+// the page's refresh and price book, once BEAST has started the mod
+let current = null;
+const sharedBook = createPriceBook();
+export function tcmMarket() {
+    return current;
+}
+export function priceBook() {
+    return sharedBook;
+}
+
+// BEAST calls it once the script has imported (beast.js): a rejection fails the mod, reported
+export async function start(mod) {
+    const DS = await import('/js/common/core/DataStore.js');
+    const { DataStoreCollection } = await import('/js/common/data/DataStoreCollection.js');
+    // one collection per list, kept for the page's life (as the reference's childrenOf)
+    const collections = new Map();
+    const children = path => {
+        const key = path.join('/');
+        let col = collections.get(key);
+        if (!col) {
+            col = new DataStoreCollection(path);
+            collections.set(key, col);
+        }
+        return col.source.slice();
+    };
+    const read = (path, field) => {
+        try {
+            return DS.getValue(path, field);
+        } catch (e) {
+            return undefined;
+        }
+    };
+    current = createMarket({
+        engine: globalThis.engine, read, children, book: sharedBook, now: () => Date.now(),
+        setTimeout: (fn, n) => globalThis.setTimeout(fn, n), clearTimeout: id => globalThis.clearTimeout(id),
+        pageId: Math.random().toString(36).slice(2, 7),
+    });
+    current.start();
+    return current;
+}

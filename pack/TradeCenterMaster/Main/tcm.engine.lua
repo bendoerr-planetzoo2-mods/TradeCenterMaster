@@ -874,6 +874,14 @@ end
 
 -- why the server isn't idle now, or nil
 local function busy(tRun)
+	-- a Refresh prices going: one server request at a time (TCM.MarketPeek; reference :1142-1147)
+	local Peek = global.package.loaded["TCM.MarketPeek"]
+	if type(Peek) == "table" and type(Peek.Busy) == "function" then
+		local bOk, bBusy = pcall(Peek.Busy)
+		if bOk and bBusy == true then
+			return "prices"
+		end
+	end
 	local f = franchise()
 	if f ~= nil then
 		local bOk, bDb = pcall(f.IsDatabaseOperationInProgress, f)

@@ -1,0 +1,289 @@
+-----------------------------------------------------------------------
+--  Refresh prices, Lua's side (release 1 plan T6; spec 6.8) on a fake
+--  game: the Market's calls and their order; ready once nothing is
+--  pending for 10 frames (3 s when the game can't say); the request's
+--  20 s; paging, 1 to 19, only when ready; the Market put back (page 0,
+--  the settings, display None) at the end, at 8 s without the page, on
+--  a failure and when Animal Storage closes; 3 s between refreshes; one
+--  server request at a time with the engine, both ways; the replies'
+--  request ids; listeners once per view.
+--  Run from the repo root with Lua 5.3: lua5.3 tests/lua/test_marketpeek.lua
+--  Grade: offline. The game facts are PZ2QoL's market peek
+--  (d9e56bf) and the game's own Market mode (build 27123509).
+-----------------------------------------------------------------------
+local nFailed, nPassed = 0, 0
+local function check(bOk, sWhat)
+	if bOk then
+		nPassed = nPassed + 1
+		print("ok   " .. sWhat)
+	else
+		nFailed = nFailed + 1
+		print("FAIL " .. sWhat)
+	end
+end
+
+function module(sName)
+	local t = package.loaded[sName] or {}
+	package.loaded[sName] = t
+	return t
+end
+
+local G = {}
+local function call(s)
+	G.tCalls[#G.tCalls + 1] = s
+end
+
+api = {
+	time = {
+		GetPerformanceTimer = function() return G.nMs end,
+		PerformanceTimeToMilliseconds = function(n) return n end,
+	},
+	planetHub = {},
+}
+
+local function reset()
+	G.nMs = 0
+	G.tCalls = {}
+	G.tSent = {}
+	G.bPending = false
+	G.bCanSay = true
+	G.tSaved = { sort = "price" }
+	G.bEngineRun = false
+	local h = {
+		AnimalMarketDisplay_Market = 1, AnimalMarketDisplay_None = 0, MarketFilterType_Currency = 7,
+		MarketUIGetSortFilterSettings = function() call("get settings"); return G.tSaved end,
+		MarketUISetSortFilterSettings = function(t) call("set settings " .. tostring(t and t.sort)) end,
+		MarketUISetDisplayType = function(n) call("display " .. n) end,
+		MarketUIResetFiltersToDefault = function() call("reset filters") end,
+		MarketUIClearFilterText = function() call("clear text") end,
+		MarketUIClearSourceFilter = function() call("clear source") end,
+		MarketUISetSpeciesFilter = function(t) call("species " .. tostring(t[1])) end,
+		MarketUISetFilterValue = function(n, v) call("filter " .. n .. "=" .. v) end,
+		MarketUIApplyFilters = function() call("apply") end,
+		MarketUIRequestData = function() call("request"); G.bPending = true end,
+		MarketUISetPage = function(n) call("page " .. n); G.bPending = true end,
+	}
+	h.MarketUIHasPendingDataRequests = function() return G.bPending end
+	api.planetHub = h
+	package.loaded["BEAST.Log"] = { Append = function() end }
+	package.loaded["TCM.Engine"] = { State = function() return { tRun = G.bEngineRun and {} or nil } end }
+	package.loaded["TCM.MarketPeek"] = nil
+	TCMState = nil
+end
+
+local oView = {
+	tListeners = {},
+	AddEventListener = function(self, sName, nArgs, fn, arg)
+		self.tListeners[sName] = function(...) fn(arg, ...) end
+	end,
+	TriggerEventAtNextAdvance = function(self, sName, a, b, c)
+		G.tSent[#G.tSent + 1] = { sName, a, b, c }
+	end,
+}
+
+local Peek
+local function boot()
+	reset()
+	oView.tListeners = {}
+	assert(loadfile("pack/TradeCenterMaster/Main/tcm.marketpeek.lua"))("TCM.MarketPeek")
+	Peek = package.loaded["TCM.MarketPeek"]
+	Peek.Attach(oView)
+	Peek.OnStorageIn({})
+end
+
+local function run(nSeconds, nStepMs)
+	nStepMs = nStepMs or 20
+	for _ = 1, math.floor(nSeconds * 1000 / nStepMs) do
+		G.nMs = G.nMs + nStepMs
+		Peek.Tick()
+	end
+end
+
+-- the last state sent: req, state, detail
+local function last()
+	local t = G.tSent[#G.tSent]
+	return t and t[2], t and t[3], t and t[4]
+end
+
+local function has(sCall)
+	for _, s in ipairs(G.tCalls) do
+		if s == sCall then
+			return true
+		end
+	end
+	return false
+end
+
+local function lastCalls(n)
+	local t = {}
+	for i = math.max(1, #G.tCalls - n + 1), #G.tCalls do
+		t[#t + 1] = G.tCalls[i]
+	end
+	return table.concat(t, "; ")
+end
+
+-----------------------------------------------------------------------
+-- 1. A refresh: the Market tab's own calls, in its order
+-----------------------------------------------------------------------
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77)
+check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; apply; request",
+	"Start: the settings kept, the Market shown, filtered to the species and CC (currency 0), the data asked for")
+local sReq, sState = last()
+check(sReq == "P1" and sState == "loading", "the page told loading, with its request id")
+run(0.5)
+check(select(2, last()) == "loading", "nothing ready while the request is pending")
+G.bPending = false
+run(0.18)
+check(select(2, last()) == "loading", "not ready before 10 quiet frames")
+run(0.04)
+sReq, sState = last()
+check(sReq == "P1" and sState == "ready", "ready after 10 frames with nothing pending")
+
+-- 2. Paging: only when ready, 1 to 19
+oView.tListeners.TCM_PeekPage("P1", 0)
+check(select(2, last()) == "failed" and Peek.Busy(), "page 0 isn't one to ask for (the refresh goes on)")
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77)
+oView.tListeners.TCM_PeekPage("P1", 1)
+check(select(2, last()) == "busy" and not has("page 1"), "a page asked for before ready: busy, not turned")
+G.bPending = false
+run(0.3)
+for _, v in ipairs({ 20, 1.5, "x", -1 }) do
+	oView.tListeners.TCM_PeekPage("P1", v)
+	check(select(2, last()) == "failed" and not has("page " .. tostring(v)), "no such page: " .. tostring(v))
+end
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77)
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekPage("P1", 19)
+check(has("page 19") and select(2, last()) == "loading", "page 19, the Market's last: turned")
+G.bPending = false
+run(0.3)
+check(select(2, last()) == "ready", "and ready once it has loaded")
+oView.tListeners.TCM_PeekPage("P9", 3)
+check(select(2, last()) == "failed" and not has("page 3"), "another refresh's request id: ignored")
+
+-- 3. The end: page 0 again, the settings back, display None
+oView.tListeners.TCM_PeekRelease("P1")
+sReq, sState = last()
+check(sReq == "P1" and sState == "done" and lastCalls(3) == "page 0; set settings price; display 0" and not Peek.Busy(),
+	"Release: page 0, the settings back, the display None; done")
+
+-- 4. The waits
+boot()
+G.bCanSay = false
+api.planetHub.MarketUIHasPendingDataRequests = nil
+oView.tListeners.TCM_PeekStart("P1", 77)
+run(2.9)
+check(select(2, last()) == "loading", "when the game can't say: not ready before 3 s")
+run(0.4)
+check(select(2, last()) == "ready", "ready after 3 s")
+run(7.6)
+check(Peek.Busy(), "ready: waits for the page")
+run(0.6)
+check(select(2, last()) == "done" and not Peek.Busy() and has("display 0"), "8 s without a word from the page: done, the Market put back")
+
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77)
+run(19.9)
+check(select(2, last()) == "loading", "a request unanswered for 19.9 s: still waiting")
+run(0.2)
+check(select(2, last()) == "failed" and has("display 0") and has("set settings price"), "20 s: failed, the Market put back")
+
+-- 5. One at a time, 3 s apart
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77)
+oView.tListeners.TCM_PeekStart("P2", 77)
+check(select(1, last()) == "P2" and select(2, last()) == "busy", "a second refresh while one goes: busy")
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+run(2)
+oView.tListeners.TCM_PeekStart("P3", 77)
+check(select(2, last()) == "busy" and select(3, last()) == "too soon after the last refresh", "under 3 s after the last: busy")
+run(1.1)
+oView.tListeners.TCM_PeekStart("P4", 77)
+check(select(2, last()) == "loading", "3 s after: on")
+
+-- 6. One server request at a time, with the engine
+boot()
+G.bEngineRun = true
+oView.tListeners.TCM_PeekStart("P1", 77)
+check(select(2, last()) == "busy" and #G.tCalls == 0, "an engine run going: busy, nothing asked")
+
+-- 7. Animal Storage
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77)
+Peek.OnStorageOut()
+check(select(2, last()) == "failed" and has("display 0") and not Peek.Busy(), "Animal Storage closing: failed, the Market put back first")
+oView.tListeners.TCM_PeekStart("P2", 77)
+check(select(2, last()) == "failed" and select(3, last()) == "Animal Storage isn't open", "Animal Storage closed: no refresh")
+
+-- 8. The game's calls
+boot()
+api.planetHub.MarketUISetPage = nil
+oView.tListeners.TCM_PeekStart("P1", 77)
+check(select(2, last()) == "failed" and string.find(select(3, last()), "MarketUISetPage", 1, true) and #G.tCalls == 0, "a call the game lacks: failed, naming it, nothing asked")
+boot()
+api.planetHub.MarketUIRequestData = function() error("refused") end
+oView.tListeners.TCM_PeekStart("P1", 77)
+check(select(2, last()) == "failed" and has("display 0") and not Peek.Busy(), "the game refusing the request: failed, the Market put back")
+boot()
+oView.tListeners.TCM_PeekStart("P1", nil)
+check(select(2, last()) == "failed" and #G.tCalls == 0, "no species id: failed, nothing asked")
+
+-- 9. Listeners once per view
+boot()
+local n = 0
+for _ in pairs(oView.tListeners) do
+	n = n + 1
+end
+Peek.Attach(oView)
+local n2 = 0
+for _ in pairs(oView.tListeners) do
+	n2 = n2 + 1
+end
+check(n == 3 and n2 == 3, "three listeners, attached once per view")
+
+-----------------------------------------------------------------------
+-- 10. The engine waits while a refresh goes (one server request at a time)
+-----------------------------------------------------------------------
+boot()
+package.loaded["TCM.Engine"] = nil
+local tSelects = 0
+api.ui2 = {
+	GetNoCreateDataStoreContext = function(...) return table.concat({ ... }, "/") end,
+	GetDataStoreElement = function(c, f)
+		if f == "species" then return "S" elseif f == "name" then return "N" elseif f == "id" then return "id1" end
+		if string.find(c, "genetics") and f == "value" then return 0.5 end
+		return nil
+	end,
+}
+api.planetHub.StorageUISelectItem = function() tSelects = tSelects + 1 end
+api.planetHub.StorageUIClearSelectedItems = function() end
+api.planetHub.StorageUIStartAnimalAuction = function() end
+assert(loadfile("pack/TradeCenterMaster/Main/tcm.engine.lua"))("TCM.Engine")
+local Engine = package.loaded["TCM.Engine"]
+local oMode = { tWorldAPIs = { franchise = { PlanetHubType_FranchiseOnline = 1, GetPlanetHubType = function() return 1 end,
+	IsDatabaseOperationInProgress = function() return false end, RequestsInProgress = function() return 0 end } } }
+Engine.Attach(oView)
+Engine.OnStorageIn(oMode)
+oView.tListeners.TCM_PeekStart("P1", 77)
+oView.tListeners.TCM_EngineStart("R1", "tcm1 check\nanimal_1 S%7CN%7C%7C%7C%7C%7C5000%7C5000%7C5000%7C5000 - max")
+for _ = 1, 100 do
+	G.nMs = G.nMs + 50
+	Engine.Tick(oMode)
+	Peek.Tick()
+end
+check(tSelects == 0 and Peek.Busy(), "a refresh going: the engine selects nothing")
+oView.tListeners.TCM_PeekRelease("P1")
+for _ = 1, 40 do
+	G.nMs = G.nMs + 50
+	Engine.Tick(oMode)
+end
+check(tSelects > 0, "the refresh done: the engine goes on")
+
+print(nFailed == 0 and ("all passed (" .. nPassed .. ")") or (nFailed .. " failed, " .. nPassed .. " passed"))
+os.exit(nFailed == 0 and 0 or 1)
