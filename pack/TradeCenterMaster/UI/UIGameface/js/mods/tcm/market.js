@@ -87,17 +87,22 @@ export function createMarket(env) {
         env.read(ctx.concat(['genetics', 'longevity']), 'value'),
     ].join(',')).join('|');
 
-    // the page on show once its rows have reached this page; fresh false if it never changed
+    // the page on show once its rows have reached this page and settled: rows of the species, fresh, and the same
+    // rows and content on two reads in a row, READ_GAP_MS apart (Gameface may fill a list part-way: a page caught
+    // half-drawn would replace the species with part of it; Old Man and Kitten on #14). settled false if it never did
     async function readShown(species, isFresh) {
         let rows = [];
-        let fresh = false;
+        let lastSig = null;
+        let lastCount = -1;
         for (let i = 0; i < READ_TRIES; i++) {
             rows = rowsOf(species);
-            fresh = isFresh();
-            if (rows.length && fresh) break;
+            const sig = signature();
+            if (rows.length && isFresh() && sig === lastSig && rows.length === lastCount) return { rows, settled: true };
+            lastSig = sig;
+            lastCount = rows.length;
             await sleep(READ_GAP_MS);
         }
-        return { rows, fresh };
+        return { rows, settled: false };
     }
 
     // Refresh prices for one species: { complete, kept, dropped, pages, listings, reason }. complete: every page
@@ -127,7 +132,7 @@ export function createMarket(env) {
             let known;
             for (let page = 0; ; page++) {
                 const prev = lastSig;
-                const { rows, fresh } = await readShown(species, () => {
+                const { rows, settled } = await readShown(species, () => {
                     // page 0: the Market is filtered to the species, so a row of another means the filter hasn't
                     // taken yet (Kitten on #14)
                     if (page === 0) return env.children(MARKET_LIST).every(ctx => speciesId(env.read(ctx, 'species')) === speciesId(species));
@@ -138,11 +143,14 @@ export function createMarket(env) {
                 // without the game's page count, the end can't be told from a slow page: never complete (the
                 // schema declares it, AnimalMarketAndStorageSchema.js:491; Old Man on #14)
                 if (!(typeof known === 'number' && known > 0)) return { complete: false, reason: 'nocount', pages: pagesRead };
-                if (!fresh) return { complete: false, reason: 'pagestale', pages: pagesRead };
-                // nothing of the species read on page 0: the rows may not have come yet, or the Market may still
-                // show another filter's; taken as a page with none, a complete refresh would empty the species.
-                // So it changes nothing (spec 6.8): a species truly sold out keeps its last prices (Lilith on #14)
-                if (page === 0 && rows.length === 0) return { complete: false, reason: 'empty', pages: 0 };
+                // a page that never settled changes nothing (spec 6.8). Nothing of the species on page 0: the rows may
+                // not have come yet, or the Market may still show another filter's; taken as a page with none, a
+                // complete refresh would empty the species, so a species truly sold out keeps its last prices
+                // (Lilith on #14)
+                if (!settled) {
+                    const empty = page === 0 && env.children(MARKET_LIST).length === 0;
+                    return { complete: false, reason: empty ? 'empty' : 'pagestale', pages: pagesRead };
+                }
                 lastSig = signature();
                 pagesRead += 1;
                 for (const ctx of rows) {

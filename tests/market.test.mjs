@@ -24,6 +24,7 @@ function world(pages, opts = {}) {
     const sent = [];
     const handlers = new Map();
     let shown = -1;                 // the page on show (-1: the Market's data not shown)
+    let partialCalls = 0;           // the list's reads while opts.partial's page shows part of its rows
     const values = {
         'hubAnimalsData/species/s1/speciesName': '[Animal_Warthog_Common]', 'hubAnimalsData/species/s1/speciesUID': 77,
         'players/p1/isOwnProfile': false, 'players/me/isOwnProfile': true,
@@ -43,7 +44,14 @@ function world(pages, opts = {}) {
     };
     const children = path => {
         const p = path.join('/');
-        if (p === MARKET_LIST.join('/')) return (shown === 'other' ? OTHER : pages[shown] || []).map((_, i) => [...MARKET_LIST, `slot_${i}`]);
+        if (p === MARKET_LIST.join('/')) {
+            let list = shown === 'other' ? OTHER : pages[shown] || [];
+            // a page caught half-drawn: its first reads list only some of its rows
+            if (opts.partial && shown === opts.partial.page && partialCalls++ < opts.partial.calls) list = list.slice(0, opts.partial.count);
+            // rows still coming in: a different count on every read
+            if (opts.flicker && shown === 0) list = list.slice(0, 3 + (partialCalls++ % 5));
+            return list.map((_, i) => [...MARKET_LIST, `slot_${i}`]);
+        }
         if (p === SPECIES_LIST.join('/')) return [[...SPECIES_LIST, 's1']];
         return [];
     };
@@ -259,4 +267,25 @@ test('a page Lua never answers: incomplete, the Market released, nothing changed
     assert.equal(r.reason, 'noanswer');
     assert.equal(w.count(EVENTS.release), 1);
     assert.equal(w.book.forSpecies(SPECIES).length, 0);
+});
+
+// Old Man and Kitten on #14: a page counts once its rows and content hold across two reads in a row
+test('a page caught half-drawn is never taken: page 0, and a later page', async () => {
+    const w = world([pageOf(10)], { partial: { page: 0, count: 3, calls: 3 } });
+    const r = await w.market.refresh(SPECIES);
+    assert.equal(r.complete, true);
+    assert.equal(w.book.forSpecies(SPECIES).length, 10, 'all ten, never the three first drawn');
+    const w2 = world([pageOf(12), pageOf(10, 12)], { partial: { page: 1, count: 3, calls: 3 } });
+    const r2 = await w2.market.refresh(SPECIES);
+    assert.equal(r2.complete, true);
+    assert.equal(w2.book.forSpecies(SPECIES).length, 22);
+});
+
+test('a page whose rows change on every read never settles: nothing changed', async () => {
+    const w = world([pageOf(10)], { flicker: true });
+    w.book.replace(SPECIES, [{ key: 'k', species: SPECIES, price: 5 }]);
+    const r = await w.market.refresh(SPECIES);
+    assert.equal(r.complete, false);
+    assert.equal(r.reason, 'pagestale');
+    assert.equal(w.book.forSpecies(SPECIES).length, 1);
 });
