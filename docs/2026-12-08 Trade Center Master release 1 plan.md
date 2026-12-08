@@ -1,6 +1,6 @@
 # Trade Center Master: release 1 plan (2026-12-08)
 
-Status: draft 5. Draft 3 was approved (2026-12-08); drafts 4 and 5 take the owner's decision that TCM's code is written, not ported (3.9), and its review. The reviews are in section 11. Builds release 1 of the [spec](2026-12-07%20Trade%20Center%20Master%20spec.md) (draft 8) and the BEAST parts it needs, in one plan (owner, 2026-12-08). It replaces the part B steps drafted in `bendoerr/BEAST#57`.
+Status: draft 5. Draft 3 was approved (2026-12-08); drafts 4 and 5 take the owner's decision that TCM's code is written, not ported (3.9), and its review. The reviews are in section 11. Builds release 1 of the [spec](2026-12-07%20Trade%20Center%20Master%20spec.md) (draft 9) and the BEAST parts it needs, in one plan (owner, 2026-12-08). It replaces the part B steps drafted in `bendoerr/BEAST#57`.
 
 ## 1. Bottom line
 
@@ -61,7 +61,7 @@ Write, not port. TCM's code is written new, to the spec, in its own structure. P
 | Step | Reference | Facts kept |
 |---|---|---|
 | T1 | `game.js` (`readAnimal`); Gene Lens Master `badge.js:29-44`, `scores.js` at `e81445e`; `speciesnamecore.js` | Row paths, gene names, the 0-to-1 rule, the gene score's numbers, the species-name lookup |
-| T2 | `pricebook.js`; `pricing.js` `listingKey` (`:79-87`) | The key's fields; 12 h; 3,000 |
+| T2 | `pricebook.js`; `pricing.js` `listingKey` (`:79-87`) | The key's fields |
 | T3 | `pricing.js` `recommendPrice` (`:443`), `confidenceOf` (`:524`), `nicePrice`; `repricecore.js` (`:108-127`) | 3.9's steps, groups and ratios; rounding; the game's limits; Suggested's cap and floor |
 | T4, T5 | `pz2qol.lister.lua`, `listerlua.js`, `listercore.js` | Game calls, event names, the job and report formats' content, confirmations, the guards' timings (spec 7.3), the quick wraps (`:3888-3892`) |
 | T6 | `pz2qol.marketpeek.lua`, `lister.js` `checkMarketFor` | Paging: 12 rows, at most 20 pages, the wait between species |
@@ -76,7 +76,7 @@ Write, not port. TCM's code is written new, to the spec, in its own structure. P
 |---|---|---|---|
 | T0 | Scaffold: registration (`AddBEASTMod`, `TradeCenterMaster`), CI. Done (`696529d`) | `Manifest.xml`, `Main/database.tradecentermasterluadatabase.lua`, `.github/workflows/ci.yml`, `AGENTS.md` | CI green; the pack builds (BEAST `tools/build_pack.py`) |
 | T1 | First, delete the code ported in `0ae5ff4`: `scores.js`, `pricing.js`, `reprice.js`, `deskcore.js`, `ui.js` and the tests `pricing`, `reprice`, `deskcore`; rewrite `ACKNOWLEDGMENTS.md` (PZ2QoL a reference, nothing ported). Then TCM's own: the animal from a row, the gene read and score, sex and age groups, species names (spec 8.3) | `animal.js`, `genes.js`, `species.js`; tests; `ACKNOWLEDGMENTS.md` | Pinned raw rows give Gene Lens Master's scores, an out-of-range gene included; parity with Gene Lens Master's `geneScore(readAnimal(row))` when `GENELENS` is set |
-| T2 | The price book (6.8): CC listings from players only; V, L, F, I and the listing ID as fields; 12 h; at most 3,000; in memory | `pricebook.js` | Frontier Zoo and cash out; ageing; the cap; the key |
+| T2 | The price book (6.8): filled only by Refresh prices, each refresh replacing its species; CC listings from players only; V, L, F, I and the listing ID as fields; in memory | `pricebook.js` | Frontier Zoo and cash out; a refresh replaces its species and no other; a listing seen twice is one; the key. Parity: the key matches PZ2QoL's `listingKey` |
 | T3 | Prices (3.8–3.10): 6 comparables after widening; medal and colour-morph scaling; median; gene fit; 0.75× and 1.25×; rounding and limits; 0 is no price; six rules; confidence | `pricing.js`, a new file (3.9) | Fixed books: 0 for 4 normal and 3 colour-morph listings priced for a normal animal; each rule and level. Parity: with 6 or more per group, the default within one rounding step of PZ2QoL's desk price |
 | B1 | E7: one server-error receiver, written new; PZ2QoL's proven receiver (`pz2qol.errors.lua`) is the reference for which game message to hear (3.9). A mod listens with `handle:AddServerErrorListener(fn(nError, sName, nRequestType))`; a banner | `beast.errors.lua`; `lab/p4/ErrorTest` | Lua tests: a captured error replayed to two listeners |
 | B2 | E4's fields and read path; the global pause, 1.5 s, never under 1 s. No page | `beast.settings.lua`, `js/beast/settings.js`; `lab/p4/SettingsTest` | Defaults; the floor; a change heard by Lua and page |
