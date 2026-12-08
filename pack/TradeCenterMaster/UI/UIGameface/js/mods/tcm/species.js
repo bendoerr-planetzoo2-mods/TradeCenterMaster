@@ -3,7 +3,8 @@
 // imports: the game's text lookup is passed in, so Node tests it.
 //
 // A row's species comes as "[Animal_Warthog_Common]", "Animal_Warthog_Common" or
-// "Warthog_Common". The game's name for it is the text symbol Animal_<id>.
+// "Warthog_Common". The game's name for it is the row's own symbol when it sends one in brackets,
+// else the text symbol Animal_<id>.
 
 // "Warthog_Common" from any of the three forms.
 export function speciesId(raw) {
@@ -19,6 +20,16 @@ export function internalName(raw) {
     return speciesId(raw).split('_').filter(Boolean).join(' ') || 'Unknown species';
 }
 
+// The game's text, or null when it gave none: an empty string, the symbol back ("[Animal_X]"),
+// or its missing-text marker ("!Animal_X!").
+function gameText(t, symbol) {
+    if (typeof t !== 'string') {
+        return null;
+    }
+    const s = t.trim();
+    return s && s !== `[${symbol}]` && !/^!.*!$/.test(s) ? s : null;
+}
+
 // text: { has(symbol) -> bool, translate('[symbol]') -> string }, the game's text lookup.
 // onFail(error): told once, the first time the lookup throws; the internal name is shown instead.
 // Returns name(raw). Only the game's own names are kept: a name asked for before the game's text
@@ -32,12 +43,16 @@ export function createSpeciesNames(text, onFail = () => {}) {
             return found.get(id);
         }
         try {
-            const symbol = `Animal_${id}`;
-            if (id && text.has(symbol)) {
-                const t = text.translate(`[${symbol}]`);
-                if (typeof t === 'string' && t.trim() && t !== `[${symbol}]`) {
-                    found.set(id, t.trim());
-                    return t.trim();
+            // the row's own symbol first ("[X]"), then Animal_<id>
+            const own = /^\[(.+)\]$/.exec(raw == null ? '' : String(raw).trim());
+            const symbols = own ? [own[1], `Animal_${id}`] : [`Animal_${id}`];
+            for (const symbol of new Set(symbols)) {
+                if (id && text.has(symbol)) {
+                    const t = gameText(text.translate(`[${symbol}]`), symbol);
+                    if (t) {
+                        found.set(id, t);
+                        return t;
+                    }
                 }
             }
         }

@@ -36,9 +36,26 @@ test('the game\'s name when it has one', () => {
     assert.equal(name('Warthog_Common'), 'Common Warthog');
 });
 
+test('the row\'s own bracketed symbol first, then Animal_<id>', () => {
+    const name = createSpeciesNames(textOf({ SpeciesName_Okapi: 'Okapi (row)', Animal_Okapi: 'Okapi' }));
+    assert.equal(name('[SpeciesName_Okapi]'), 'Okapi (row)');
+    const name2 = createSpeciesNames(textOf({ Animal_SpeciesName_Okapi: 'Okapi via id' }));
+    assert.equal(name2('[SpeciesName_Okapi]'), 'Okapi via id', 'falls back to Animal_<id>');
+});
+
 test('the internal name when the game has none', () => {
     const name = createSpeciesNames(textOf({}));
     assert.equal(name('Animal_Meerkat'), 'Meerkat');
+});
+
+test('no text from the game is not a name: empty, the symbol back, or the missing-text marker', () => {
+    for (const answer of ['', '  ', '[Animal_Warthog_Common]', '!Animal_Warthog_Common!', undefined]) {
+        let asked = 0;
+        const name = createSpeciesNames({ has: () => true, translate: () => { asked += 1; return answer; } });
+        assert.equal(name('[Animal_Warthog_Common]'), 'Warthog Common', JSON.stringify(answer));
+        name('[Animal_Warthog_Common]');
+        assert.equal(asked, 2, `${JSON.stringify(answer)} is not kept: asked again`);
+    }
 });
 
 test('a failing lookup shows the internal name and is told once', () => {
