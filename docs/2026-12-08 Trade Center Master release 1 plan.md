@@ -1,6 +1,6 @@
 # Trade Center Master: release 1 plan (2026-12-08)
 
-Status: draft 3, with the reviews of drafts 1 and 2 (section 11). Builds release 1 of the [spec](2026-12-07%20Trade%20Center%20Master%20spec.md) (draft 7, `23a0d0b`) and the BEAST parts it needs, in one plan (owner, 2026-12-08). It replaces the part B steps drafted in `bendoerr/BEAST#57`.
+Status: approved (2026-12-08), draft 3 with its nit fixed. The reviews are in section 11. Builds release 1 of the [spec](2026-12-07%20Trade%20Center%20Master%20spec.md) (draft 7, `23a0d0b`) and the BEAST parts it needs, in one plan (owner, 2026-12-08). It replaces the part B steps drafted in `bendoerr/BEAST#57`.
 
 ## 1. Bottom line
 
@@ -85,7 +85,7 @@ Port first, then change. Game-touching code is copied from PZ2QoL at `d9e56bf` w
 | B2 | E4's fields and read path; the global pause, 1.5 s, never under 1 s. No page | `beast.settings.lua`, `js/beast/settings.js`; `lab/p4/SettingsTest` | Defaults; the floor; a change heard by Lua and page |
 | T4 | The seams (5.2, 3.7): `hooks` around `StartScreen.Globe.AnimalStorageHubMode`'s `TransitionIn`, `TransitionOut`, `Advance`, and the quick-trade and release wraps (`tcm.lister.lua:3890`); `onPage` for `hub` keeps the view and calls both `Attach`; refusals through B1. With no `Core`, `Mark` and `Log` do nothing and `Core.bTrace` reads false (`:188`, `:196`) | `database.tradecentermasterluadatabase.lua`, `tcm.lister.lua`, `tcm.marketpeek.lua`, `test_engine.lua` | Lua tests, faking these BEAST seams: attached on each view; a page question answered; a refusal reaches the engine |
 | T5 | Engine changes (spec 7): drop `rename`; no fall-back price, so a 0 lists nothing (`priceFor`, `:1288`); `rehome`, with a hook on `OnRehomeAnimals` for the 10 s quiet (3.12) | `tcm.lister.lua`, `test_engine.lua` | Each job; a 0 skipped; Rehome only when offered; the 1 s, 40-row and 10 s guards; Franchise only, except `check` |
-| T6 | The copies (spec 8.3): the gene read in `game.js`'s `readAnimal` (Gene Lens Master `badge.js:29-44` at `e81445e`); `makeScroll`, `restoreScroll`, `trunc` from `kinpanel.js`, with their helpers (`scrollBoxTo`, `updateBars`, `wheelScroll`, `dragThumb`); species names from `speciesnames.js` and `speciesnamecore.js` | `game.js`, `scroll.js`, `species.js` | The pinned raw rows, through `readAnimal`, give Gene Lens Master's numbers |
+| T6 | The copies (spec 8.3): the gene read in `game.js`'s `readAnimal` (Gene Lens Master `badge.js:29-44` at `e81445e`); `makeScroll`, `restoreScroll`, `trunc` from `kinpanel.js`, with their helpers (`maxScroll`, `scrollBoxTo`, `updateBars`, `wheelScroll`, `dragThumb`); species names from `speciesnames.js` and `speciesnamecore.js` | `game.js`, `scroll.js`, `species.js` | The pinned raw rows, through `readAnimal`, give Gene Lens Master's numbers |
 | T7 | Book changes (6.8): CC listings from players only; V, L, F, I and the listing ID as fields; in memory | `pricebook.js` | Frontier Zoo and cash out; 12 h; 3,000; an out-of-range gene scores as Gene Lens Master's badge |
 | T8 | Price changes (3.8–3.10): 6 comparables after widening; no 3%, no blend; 0 is no price; six rules; confidence | `pricing.js`, `reprice.js` | Fixed books: with 6 or more per group, the default within one rounding step of PZ2QoL's desk price; 0 for 4 normal and 3 colour-morph listings priced for a normal animal; each rule and level |
 | B3 | E8: `addComponentHook({ mod, component, after })` on the preact hook `rows.js` uses; each mod's code in its own try/catch, off after repeated errors | `js/beast/hooks.js`, `rows.js`; `lab/p4/PanelHookTest` | Two hooks on one panel; a failing hook off, the other kept |
@@ -182,3 +182,5 @@ When this plan merges: BEAST phase 4 plan 1.3 and 5b point here, and #57 closes.
 | Old Man | T2's banner before B1 | T2: BEAST's banner exists today (`banner.js`); E7 adds only the receiver |
 | Kitten, inline | The scroll copy needs four helpers | T6 names them |
 | Kitten, inline | T2's tests are new | T2 names what they pin |
+
+11.3. **On `3394a37`:** approved by all three. Lilith's nit: T6's helpers include `maxScroll` (`kinpanel.js:129`); added.
