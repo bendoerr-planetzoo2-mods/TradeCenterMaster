@@ -548,6 +548,31 @@ local nSelect2 = callAt("select id_animal_2") or 0
 check(has(state(), '"status":"timeout"') and nSelect2 - nIdleAt >= 3000,
 	"after a timeout and a busy server: the next select waits 3 s of idle (" .. (nSelect2 - nIdleAt) .. " ms after idle)")
 
+-- a busy frame inside the quiet starts the 3 s again: 3 s in a row, not in total (Lilith on #12)
+boot()
+G.nPause = 1
+animal("animal_1")
+animal("animal_2")
+G.fnOnList = function(sKey) if sKey == "animal_2" then G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5 end end
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500), line("animal_2", 600) }))
+for _ = 1, 800 do
+	if has(state(), '"status":"timeout"') then
+		break
+	end
+	run(0.05)
+end
+G.bDb = true
+run(1.2)
+G.bDb = false
+run(2)
+G.bDb = true
+run(0.5)
+G.bDb = false
+local nIdleAgain = G.nMs
+run(8)
+nSelect2 = callAt("select id_animal_2") or 0
+check(nSelect2 - nIdleAgain >= 3000, "a busy frame inside the quiet starts the 3 s again (" .. (nSelect2 - nIdleAgain) .. " ms)")
+
 -- RequestsInProgress lit after wait: send ignores it after 2 s too (reference :2562-2572)
 boot()
 animal("animal_1")
@@ -615,6 +640,29 @@ run(0.3)
 local nAt03 = count("clear")
 run(0.3)
 check(nAt03 == nClears + 1 and count("clear") == nClears + 2, "and once more 0.5 s later")
+
+-- unless a new run has started: its first selection is never cleared under it (reference :3974-3976; Lilith on #12)
+boot()
+animal("animal_1")
+animal("animal_2")
+oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1") }))
+for _ = 1, 100 do
+	if count("select") > 0 then
+		break
+	end
+	run(0.05)
+end
+oView.tListeners.TCM_EngineStop()
+oView.tListeners.TCM_EngineStart("R2", job("check", { line("animal_2") }))
+run(1)
+local nNewSelect = callAt("select id_animal_2") or 0
+local nStale = 0
+for i, sCall in ipairs(G.tCalls) do
+	if sCall == "clear" and G.tCallAt[i] > nNewSelect and G.tCallAt[i] <= nNewSelect + 550 then
+		nStale = nStale + 1
+	end
+end
+check(nNewSelect > 0 and nStale == 0, "a check started at once after a Stop: no clear under its first selection")
 
 -----------------------------------------------------------------------
 -- 11. needsBEAST, by BEAST's own VersionProblem
