@@ -351,7 +351,17 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 
 8.2. **A global action pause in BEAST** (owner): one setting for the pause between actions that reach the game's servers, used by every mod. Default **1.5 s** (PZ2QoL's was 3 s; the owner finds 1–2 s works), and never under **1 s**, the lister engine's floor (`Lister.nPaceMin = 1000` ms, `pz2qol.lister.lua:80`). It shows on BEAST's own settings page (E4), not on a mod's. The pause also follows a refusal. No explanation text. This changes phase 4 plan 3.10 ("pauses are each mod's call"); it goes in that plan's section 9.
 
-8.3. **No other mod** (owner, 11.1 z): TCM needs no other mod installed, Gene Lens Master included, so it uses neither E2's dependencies nor E3's APIs between mods. It keeps its own copy of the one gene formula it needs, the gene score: the mean of the genes that count, × 100, rounded; V, L, F and I; L and F only for exhibit animals; none for shoals, which have no score. The copy is Gene Lens Master's `geneScore` (`scores.js:26-33`, ported unchanged from PZ2QoL), so an animal's gene score is the same in TCM and in Gene Lens Master's badges. V, L, F and I come from the game's rows.
+8.3. **No other mod** (owner, 11.1 z): TCM needs no other mod installed, Gene Lens Master included, so it uses neither E2's dependencies nor E3's APIs between mods. It copies what it would otherwise take from other mods' code:
+
+| Copy | From | Why |
+|---|---|---|
+| **The gene score:** the mean of the genes that count, × 100, rounded; V, L, F and I; L and F only for exhibit animals; none for shoals, which have no score | Gene Lens Master at `e81445e`: `isNum`, `relevantGenes` and `geneScore` (`scores.js:9-33`), ported unchanged from PZ2QoL. **Not** PZ2QoL's other `geneScore` (`kincull.js:174`): 0 to 1, with no exhibit or shoal rule | 3.5, 3.9, 6.3, 6.8 |
+| **The gene read:** each gene is the row's `genetics.<id>.value`; a value outside 0 to 1 is unknown and left out of the mean | Gene Lens Master's `readAnimal` (`badge.js:29-44`; GeneLens#1) | With the formula, it gives an animal the same score as Gene Lens Master's badge |
+| `Gender`, `Maturity`, `isInfertileElderly` | PZ2QoL's `scores.js` (`lister.js:22`, `marketdesk.js:39`, `marketreprice.js:31`) | The desks' sex, age and fertility |
+| `makeScroll`, `restoreScroll`, `trunc` | PZ2QoL's `kinpanel.js` (`marketreprice.js:33`) | The Trades Desk's table |
+| **Species names:** the game's own, in the player's language; the internal name if the lookup fails. No setting: PZ2QoL's default (Kin's `gameSpeciesNames`, `kin.js:42`) | PZ2QoL's `speciesnames.js`, `speciesnamecore.js` (`marketdesk.js:890`, `marketreprice.js:33`, `lister.js:37`) | The Species column (3.5) |
+
+`lister.js:36`'s import of `kinpanel.js`'s `panelApi` is unused and not ported. TCM's tests pin the gene score on fixed animals (most animals, an exhibit animal, a shoal, a gene missing, a gene outside 0 to 1) to the numbers Gene Lens Master gives them at `e81445e`, so a change to either copy shows.
 
 ## 9. Sessions
 
@@ -488,3 +498,13 @@ Made in BEAST when this spec merges:
 14.7. **On `a72e56e`:** approved by all three, with two nits: the owner's quiet 0 belongs with the decisions (Lilith: 11.1 y, 13); the count of the 6 was Lilith's finding alone (Kitten: 14.6).
 
 14.8. **Draft 7:** the owner's decision of 2026-12-08, 11.1 z: TCM stands alone. 3.5, 8.1, 8.3, 12, 13.
+
+14.9. **On draft 7 (`37f1e51`):** approved by Lilith and Old Man; Kitten commented.
+
+| Reviewer | Note | Fix |
+|---|---|---|
+| Kitten, inline | The score matches the badge only if the gene read is copied too | 8.3: `readAnimal`'s rule, a value outside 0 to 1 left out |
+| Lilith 1 | Cite `relevantGenes` and `isNum` too; name `kincull.js:174` as the one not to copy | 8.3: `scores.js:9-33`; `kincull.js:174` named |
+| Lilith 2, Kitten | Two copies drift silently | 8.3: TCM's tests pin fixed animals to Gene Lens Master's numbers. Gene Lens Master's own tests already pin `readAnimal` (`tests/badge.test.mjs`); it isn't changed for TCM |
+| Old Man | Name the commit the copy comes from | 8.3: `e81445e` |
+| Lilith, follow-up | The desks import Kin's page code too | 8.3: the `scores.js`, `kinpanel.js` and species-name helpers copied; species names are the game's, with no setting; `panelApi` not ported |
