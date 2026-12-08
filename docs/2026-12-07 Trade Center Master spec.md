@@ -411,7 +411,7 @@ Made in BEAST when this spec merges:
 | Spec, section 8 | Find a habitat: Zoo Breeding Master. The storage bar's Gene names and Rename: Gene Lens Master, later |
 | Phase 4 plan, 5b | Draft 5: E5 and E6 leave the spec's list; Bargains needs no zoo (11.1 w) |
 | Phase 4 plan, 5b and E11 | Draft 6: E11, the store for the whole franchise, leaves the spec's list; the price book is kept in memory (11.1 x) |
-| Phase 4 plan, 3.6, 5b and E3 | Draft 7: E2 and E3 leave the spec's list; Gene Lens Master provides no maths to TCM, which copies the gene score (11.1 z) |
+| Phase 4 plan, 3.6, 5b and E3; spec, 8.1 | Draft 7: E2 and E3 leave the spec's list; Gene Lens Master provides no maths to TCM, which copies the gene score (11.1 z) |
 
 ## 13. Sources
 
