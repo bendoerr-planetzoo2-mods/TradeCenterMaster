@@ -144,7 +144,7 @@ So the two differ only when the player has comparable animals listed. Then the S
 | Low | 6 or more, but a medal or colour-morph step was a default guess (`DEFAULT_MEDAL_VALUE`, `pricing.js:96`; `confidenceOf`, `:524-533`) |
 | None | Fewer than 6 in step 1's final list: Recommended is 0 (3.9) |
 
-A price scaled from other medals or colour morphs is at most Medium, and at most Low when the scaling step was a default guess. With 6 the minimum, the scaling reaches two medals away more often, where a missing ratio falls back to the guess, so more prices are Low than in PZ2QoL. That is expected.
+With the medals unknown (a shoal, or rows without a rating), the groups are the same sex and age group, then the same sex, then the species, and High covers the first two, as in PZ2QoL (`pricing.js:326-331`, `:526`). A price scaled from other medals or colour morphs is at most Medium, and at most Low when the scaling step was a default guess. With 6 the minimum, the scaling reaches two medals away more often, where a missing ratio falls back to the guess, so more prices are Low than in PZ2QoL. That is expected.
 
 Today the Sales Desk shows it only as a coloured dot after the price, named in its tooltip (`marketdesk.js:1394-1396`). TCM:
 - a Confidence column with the Market Lister's three-bar meter; its tooltip gives the level and the number of comparables;
@@ -524,3 +524,5 @@ Made in BEAST when this spec merges:
 14.11. **Draft 8:** the owner's decision of 2026-12-08, 11.1 aa: TCM's code is written, not ported. 8.3, 11.1, 13.
 
 14.12. **Draft 9:** the owner's decision of 2026-12-08, 11.1 bb: prices come only from explicit refreshes. 3.8, 6.2, 6.7, 6.8, 11.1, 13.
+
+14.13. **On T3 (TCM#11):** 3.10 says how High reads when the medals are unknown (Lilith, Kitten: PZ2QoL's own tiering).
