@@ -60,9 +60,38 @@ check(tMod.name == "TradeCenterMaster", "name is TradeCenterMaster")
 check(type(tMod.version) == "string" and string.find(tMod.version, "^%d+%.%d+%.%d+$") ~= nil, "version is x.y.z")
 check(tMod.needsBEAST == "0.1", "needs BEAST 0.1")
 check(tMod.overlay == "TradeCenterMaster/UI/TradeCenterMasterUI", "its overlay")
-check(type(tMod.hub) == "table" and tMod.hub.scripts[1] == "js/mods/tcm/engine.js" and tMod.hub.scripts[2] == "js/mods/tcm/market.js",
-	"the engine's and Refresh prices' page scripts on the hub page")
+check(type(tMod.hub) == "table" and tMod.hub.scripts[1] == "js/mods/tcm/engine.js" and tMod.hub.scripts[2] == "js/mods/tcm/market.js"
+	and tMod.hub.scripts[3] == "js/mods/tcm/quicklist.js" and #tMod.hub.scripts == 3,
+	"the engine's, Refresh prices' and Quick List's page scripts on the hub page, in that order")
+check(tMod.hub.css ~= nil and tMod.hub.css[1] == "css/mods/tcm.css", "its stylesheet")
 check(type(tMod.onPage) == "function", "onPage is a function")
+
+-- the global defaults (spec 5.2): the keys, their starting values and choices
+local tSet = {}
+for _, f in ipairs(tMod.settings or {}) do
+	tSet[f.key] = f
+end
+check(tSet.priceRule and tSet.priceRule.default == "recommended" and table.concat(tSet.priceRule.options, ",") == "recommended,suggested,cheapest,undercut,fixed",
+	"default price: a rule, Recommended to start; Cut mine by % isn't one (it needs a listing)")
+check(tSet.recommendedPct and tSet.recommendedPct.default == -3, "Recommended -3% to start (spec 5.2, 11.1 u)")
+check(tSet.undercutPct and tSet.undercutPct.default == 0 and tSet.fixedPrice and tSet.fixedPrice.default == 0, "Undercut and Fixed at 0 until set")
+check(tSet.duration and tSet.duration.default == "longest" and table.concat(tSet.duration.options, ",") == "longest,default", "Duration: Longest to start")
+check(tSet.ifRefused and tSet.ifRefused.default == "leave" and table.concat(tSet.ifRefused.options, ",") == "leave,quicktrade,release",
+	"If refused: Leave it to start")
+local sBeast = os.getenv("BEAST")
+if sBeast == nil then
+	print("skip parity: SKIPPED (BEAST not set), 0 of 1 compared")
+else
+	local fn = loadfile(sBeast .. "/packs/BEAST/Main/beast.settings.lua")
+	check(fn ~= nil, "BEAST=" .. sBeast .. " is a BEAST checkout")
+	if fn then
+		BEASTState = nil
+		package.loaded["BEAST.Settings"] = nil
+		fn("BEAST.Settings")
+		local tChecked, sWhy = package.loaded["BEAST.Settings"].Check(tMod.settings)
+		check(tChecked ~= nil, "parity: BEAST's Settings.Check accepts them" .. (sWhy and (": " .. sWhy) or ""))
+	end
+end
 
 -- what the hooks and onPage reach: the engine and Refresh prices, in that order, Refresh prices first at closing
 local tSeen = {}
