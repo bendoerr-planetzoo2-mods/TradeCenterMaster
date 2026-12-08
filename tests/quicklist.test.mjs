@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     ROOT, ACTIONS, ROW_CLASS, ICON_LIST, ICON_CC, ICON_REFRESH, HELLO_MS, TIP_MS, LABEL, WORKING, NOT_LISTED,
-    ruleOf, hoursOf, onRefusedOf, selectedKey, limitsOf, priceText, ago, quickModel, createQuickList,
+    ruleOf, hoursOf, onRefusedOf, selectedKey, limitsOf, priceText, ago, clickLine, quickModel, createQuickList,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/quicklist.js';
 import { fingerprint } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js';
 import { createPriceBook } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
@@ -176,15 +176,16 @@ function setup({ values = {}, settings = {}, listings = entries(8), trade = true
     const engine = fakeEngine();
     const market = { going: false, refreshes: [], busy: () => market.going, refresh(s) { market.refreshes.push(s); return Promise.resolve({ complete: true }); } };
     const settingFns = new Set();
+    const reports = [];
     const vals = { ...settings };
     const q = createQuickList({
         doc, read, engine, market, book,
         settings: { get: k => vals[k], onChange: fn => settingFns.add(fn) },
-        now: () => clock, setTimeout: fn => timers.push(fn), report: () => {},
+        now: () => clock, setTimeout: fn => timers.push(fn), report: (mod, st, text) => reports.push([mod, st, text]),
     });
     const p = panel({ trade });
     return {
-        q, p, data, read, book, engine, market,
+        q, p, data, read, book, engine, market, reports,
         set(k, v) { vals[k] = v; for (const fn of settingFns) fn(k, v); },
         tick(ms) { clock += ms; },
         flush() { while (timers.length) timers.shift()(); },
@@ -706,6 +707,22 @@ test('the job sends the rule\'s price, not one held to limits that may be the la
     assert.equal(list.querySelector('.StatItem_value').textContent, '5,000', 'the badge shows the limits as read');
     list.click();
     assert.equal(s.engine.runs[0].items[0].price, 9000, 'the engine holds it to the limits it reads for this row');
+});
+
+test('each click logs the badge, the price sent and the limits read, to the BEAST log (S26d a0)', () => {
+    const s = setup({ settings: { priceRule: 'fixed', fixedPrice: 9000 } });
+    s.data['animalTradeListingData/tradePriceMax'] = 5000;
+    s.keep();
+    rowOf(s.p.host).children[0].click();
+    assert.deepEqual(s.reports, [['TradeCenterMaster', 'info', 'Quick List animal_7 (R1): badge 5000, sent 9000, limits - to 5000']]);
+    rowOf(s.p.host).children[0].click();
+    assert.equal(s.reports.length, 1, 'no run, no line');
+});
+
+test('clickLine: numbers as they are; a missing one as "-"', () => {
+    assert.equal(clickLine('animal_3', { price: 4100, ask: 1000000 }, { min: 100, max: 4100 }, 'R7'),
+        'Quick List animal_3 (R7): badge 4100, sent 1000000, limits 100 to 4100');
+    assert.equal(clickLine('animal_3', { price: 0, ask: 0 }, {}, 'R8'), 'Quick List animal_3 (R8): badge 0, sent 0, limits - to -');
 });
 
 test('during a refresh both are greyed out; a refresh needs an animal', () => {

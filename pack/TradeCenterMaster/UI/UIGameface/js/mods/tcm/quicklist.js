@@ -70,6 +70,13 @@ export function ago(ms) {
     return h < 24 ? `${h} h ago` : `${Math.floor(h / 24)} d ago`;
 }
 
+// BEAST's log line for a click: the badge and the price sent, and the limits the page read, so a session can see
+// whether a click came while the page still held the last animal's limits (BEAST#73, S26d a0)
+export function clickLine(key, m, lim, req) {
+    const n = v => (typeof v === 'number' ? String(v) : '-');
+    return `Quick List ${key} (${req}): badge ${n(m.price)}, sent ${n(m.ask)}, limits ${n(lim.min)} to ${n(lim.max)}`;
+}
+
 // what the run's result shows on the button
 export const RESULT_LABEL = Object.freeze({ listed: 'Listed', refused: 'Refused', traded: 'Quick traded', released: 'Released' });
 export const LABEL = 'Quick List';
@@ -307,6 +314,7 @@ export function createQuickList(env) {
         const item = { key, print: fingerprint(env.read, key), price: m.ask, hours: hoursOf(get) };
         const started = env.engine.run('list', [item], { onRefused: onRefusedOf(get) });
         run = { req: started.req, state: 'working', key };
+        if (env.report) env.report('TradeCenterMaster', 'info', clickLine(key, m, limitsOf(env.read), started.req));
         render();
     }
 
