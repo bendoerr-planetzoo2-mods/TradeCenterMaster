@@ -20,29 +20,38 @@ export function internalName(raw) {
 }
 
 // text: { has(symbol) -> bool, translate('[symbol]') -> string }, the game's text lookup.
-// onFail(error): told when the lookup throws; the internal name is shown instead.
-// Returns name(raw), which keeps what it found.
+// onFail(error): told once, the first time the lookup throws; the internal name is shown instead.
+// Returns name(raw). Only the game's own names are kept: a name asked for before the game's text
+// is ready is asked again next time, not stuck as the internal one.
 export function createSpeciesNames(text, onFail = () => {}) {
     const found = new Map();
+    let reported = false;
     return function name(raw) {
         const id = speciesId(raw);
         if (found.has(id)) {
             return found.get(id);
         }
-        let shown = internalName(raw);
         try {
             const symbol = `Animal_${id}`;
             if (id && text.has(symbol)) {
                 const t = text.translate(`[${symbol}]`);
                 if (typeof t === 'string' && t.trim() && t !== `[${symbol}]`) {
-                    shown = t.trim();
+                    found.set(id, t.trim());
+                    return t.trim();
                 }
             }
         }
         catch (e) {
-            onFail(e);
+            if (!reported) {
+                reported = true;
+                try {
+                    onFail(e);
+                }
+                catch (_) {
+                    // a failing handler never breaks a name
+                }
+            }
         }
-        found.set(id, shown);
-        return shown;
+        return internalName(raw);
     };
 }

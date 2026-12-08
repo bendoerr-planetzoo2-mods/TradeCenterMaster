@@ -71,8 +71,9 @@ test('geneScore rounds the mean × 100', () => {
 const GLM_COMMIT = 'e81445e';
 const GLM = process.env.GENELENS;
 const GLM_JS = GLM && path.join(GLM, 'pack', 'GeneLensMaster', 'UI', 'UIGameface', 'js', 'mods', 'genelens');
-const glmSkip = !(GLM_JS && existsSync(GLM_JS)) && `parity: SKIPPED (GENELENS not set to a Gene Lens Master checkout), 0 of ${PINNED.length} compared`;
+const glmSkip = !GLM && `parity: SKIPPED (GENELENS not set), 0 of ${PINNED.length} compared`;
 test(`parity: the pinned rows give Gene Lens Master's scores at ${GLM_COMMIT}`, { skip: glmSkip }, async t => {
+    assert.ok(existsSync(GLM_JS), `GENELENS=${GLM} is not a Gene Lens Master checkout`);
     const head = execFileSync('git', ['-C', GLM, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
     assert.ok(head.startsWith(GLM_COMMIT), `GENELENS is at ${head.slice(0, 7)}, not ${GLM_COMMIT}`);
     const badge = await import(pathToFileURL(path.join(GLM_JS, 'badge.js')).href);

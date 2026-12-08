@@ -12,7 +12,9 @@ export const Maturity = Object.freeze({
 });
 
 // The age groups prices are compared in: an infant is juvenile, an elderly animal elderly, any
-// other adult.
+// other adult. An infertile elderly animal (elderlyInfertile) counts as adult, as in the reference
+// (PZ2QoL's lifeStage), on purpose: the market refuses it anyway (isInfertileElderly), so it only
+// decides the group such an animal would compare in.
 export const Stage = Object.freeze({ juvenile: 'juvenile', adult: 'adult', elderly: 'elderly' });
 
 export function stageOf(maturity) {

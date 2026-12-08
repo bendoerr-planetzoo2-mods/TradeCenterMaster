@@ -41,11 +41,39 @@ test('the internal name when the game has none', () => {
     assert.equal(name('Animal_Meerkat'), 'Meerkat');
 });
 
-test('a failing lookup shows the internal name and is told', () => {
+test('a failing lookup shows the internal name and is told once', () => {
     const errors = [];
     const name = createSpeciesNames({ has: () => true, translate: () => { throw new Error('no text'); } }, e => errors.push(e));
     assert.equal(name('Warthog_Common'), 'Warthog Common');
+    assert.equal(name('Warthog_Common'), 'Warthog Common');
+    assert.equal(name('Okapi'), 'Okapi');
     assert.equal(errors.length, 1);
+});
+
+test('a failing handler never breaks a name', () => {
+    const name = createSpeciesNames({ has: () => true, translate: () => { throw new Error('no text'); } }, () => { throw new Error('handler'); });
+    assert.equal(name('Warthog_Common'), 'Warthog Common');
+});
+
+test('a name asked for before the game\'s text is ready is asked again', () => {
+    let ready = false;
+    const table = { Animal_Warthog_Common: 'Common Warthog' };
+    const name = createSpeciesNames({
+        has: symbol => ready && symbol in table,
+        translate: token => table[token.slice(1, -1)],
+    });
+    assert.equal(name('Warthog_Common'), 'Warthog Common', 'a miss: the internal name');
+    ready = true;
+    assert.equal(name('Warthog_Common'), 'Common Warthog');
+
+    let fail = true;
+    const name2 = createSpeciesNames({
+        has: () => true,
+        translate: token => { if (fail) throw new Error('not loaded'); return table[token.slice(1, -1)]; },
+    });
+    assert.equal(name2('Warthog_Common'), 'Warthog Common', 'a throw: the internal name');
+    fail = false;
+    assert.equal(name2('Warthog_Common'), 'Common Warthog');
 });
 
 test('each species is looked up once', () => {
