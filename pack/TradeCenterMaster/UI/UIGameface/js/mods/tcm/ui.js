@@ -1,6 +1,8 @@
 // Trade Center Master: from PZ2QoL ui.js at fork commit d9e56bf
 // (bendoerr/planet-zoo-2-mods, mods/PZ2QoL/UI/UIGameface/js/mods/pz2qol/; credited in
-// ACKNOWLEDGMENTS.md), names changed only. Its docs/ and pz2qol.lister.lua references are that repo's.
+// ACKNOWLEDGMENTS.md), names changed only. Its docs/ references are that repo's
+// (https://github.com/bendoerr/planet-zoo-2-mods/tree/d9e56bf/docs), as is pz2qol.lister.lua
+// (https://github.com/bendoerr/planet-zoo-2-mods/blob/d9e56bf/mods/PZ2QoL/Main/pz2qol.lister.lua).
 // Tiny DOM toolkit for the mod's own widgets (kept outside the game's
 // preact tree). Gameface makes every element a flex row by default, so
 // layout is expressed with explicit classes in pz2qol.css.

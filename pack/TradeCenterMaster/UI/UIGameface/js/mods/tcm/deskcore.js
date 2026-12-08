@@ -1,6 +1,8 @@
 // Trade Center Master: from PZ2QoL listercore.js at fork commit d9e56bf
 // (bendoerr/planet-zoo-2-mods, mods/PZ2QoL/UI/UIGameface/js/mods/pz2qol/; credited in
-// ACKNOWLEDGMENTS.md), names changed only. Its docs/ and pz2qol.lister.lua references are that repo's.
+// ACKNOWLEDGMENTS.md), names changed only. Its docs/ references are that repo's
+// (https://github.com/bendoerr/planet-zoo-2-mods/tree/d9e56bf/docs), as is pz2qol.lister.lua
+// (https://github.com/bendoerr/planet-zoo-2-mods/blob/d9e56bf/mods/PZ2QoL/Main/pz2qol.lister.lua).
 // Market desk: the pure parts (Node tests). What each storage animal can
 // do on the market, the desk's rows and counts, the job text the Lua
 // listing engine reads, and what its results mean.
