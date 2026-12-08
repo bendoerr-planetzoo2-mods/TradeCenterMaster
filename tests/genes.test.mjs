@@ -3,13 +3,10 @@
 // too, and the two must agree. Without it, that test is skipped.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { countedGenes, geneScore, geneValue, readGenes, toNumber } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/genes.js';
 import { readAnimal } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 import { row, genesOf } from './rows.mjs';
+import { parity } from './parity.mjs';
 
 // The pinned rows (spec 8.3) and the score each must give.
 export const PINNED = [
@@ -66,20 +63,13 @@ test('geneScore rounds the mean × 100', () => {
 });
 
 // Gene Lens Master scores the same rows: its badge is geneScore(readAnimal(row)) (spec 8.3).
-// Plan 3.10: without a checkout the test is skipped with a counted line; a checkout not at the
-// pinned commit fails, so a drifted clone can't stand in for the reference.
-const GLM_COMMIT = 'e81445e';
-const GLM = process.env.GENELENS;
-const GLM_JS = GLM && path.join(GLM, 'pack', 'GeneLensMaster', 'UI', 'UIGameface', 'js', 'mods', 'genelens');
-const glmSkip = !GLM && `parity: SKIPPED (GENELENS not set), 0 of ${PINNED.length} compared`;
-test(`parity: the pinned rows give Gene Lens Master's scores at ${GLM_COMMIT}`, { skip: glmSkip }, async t => {
-    assert.ok(existsSync(GLM_JS), `GENELENS=${GLM} is not a Gene Lens Master checkout`);
-    const head = execFileSync('git', ['-C', GLM, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-    assert.ok(head.startsWith(GLM_COMMIT), `GENELENS is at ${head.slice(0, 7)}, not ${GLM_COMMIT}`);
-    const badge = await import(pathToFileURL(path.join(GLM_JS, 'badge.js')).href);
-    const scores = await import(pathToFileURL(path.join(GLM_JS, 'scores.js')).href);
+const GLM = parity('GENELENS', 'pack/GeneLensMaster/UI/UIGameface/js/mods/genelens', 'e81445e', PINNED.length);
+test('parity: the pinned rows give Gene Lens Master\'s scores at e81445e', { skip: GLM.skip }, async t => {
+    const head = GLM.check(assert);
+    const badge = await GLM.load('badge.js');
+    const scores = await GLM.load('scores.js');
     for (const p of PINNED) {
         assert.equal(readAnimal(row(p.values)).score, scores.geneScore(badge.readAnimal(row(p.values))), p.what);
     }
-    t.diagnostic(`parity: ${PINNED.length} of ${PINNED.length} compared against Gene Lens Master ${head.slice(0, 7)}`);
+    t.diagnostic(`parity: ${PINNED.length} of ${PINNED.length} compared against Gene Lens Master ${head}`);
 });

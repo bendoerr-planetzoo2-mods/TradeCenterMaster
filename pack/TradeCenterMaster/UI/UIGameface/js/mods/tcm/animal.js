@@ -27,6 +27,18 @@ export function stageOf(maturity) {
     return Stage.adult;
 }
 
+// The genetics medal of the Rating column, lower case: 'none', 'bronze', 'silver' or 'gold'.
+// Undefined for a shoal, which has none, and for anything the row doesn't give as one of those.
+export const MEDALS = Object.freeze(['none', 'bronze', 'silver', 'gold']);
+
+export function medalOf(animal) {
+    if (animal.isShoal || typeof animal.medal !== 'string') {
+        return undefined;
+    }
+    const m = animal.medal.trim().toLowerCase();
+    return MEDALS.includes(m) ? m : undefined;
+}
+
 // An elderly animal past breeding: the Franchise market doesn't take it.
 export function isInfertileElderly(animal) {
     return animal.maturity === Maturity.elderlyInfertile;
