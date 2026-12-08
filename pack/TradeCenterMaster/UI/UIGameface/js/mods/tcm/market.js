@@ -211,9 +211,10 @@ export function createMarket(env) {
             // a capped species is kept only from the owner's 120, Genetic Ratings highest first: only when Lua made the
             // sort calls, which S26c measured to give that order (all 120 Cheetahs gold). No id to ask with, or a game
             // without the call, and the book stays as it was (Old Man on #16). The header (shown) is a record only: the
-            // game leaves the medal column marked sorted from an earlier refresh, so it can't confirm this one; nor can
-            // the rows, whose medals may all be one (S26c's Cheetah). A species of 120 or fewer is read whole, whatever
-            // the order
+            // game leaves the medal column marked sorted from an earlier refresh, so it can't confirm this one. So the
+            // gate trusts the game to sort as S26c measured on build 1.0.14.1067620; a first-row check (page 0's first
+            // row holds the highest medal read) would catch a later build that doesn't, and is left as an option (Lilith
+            // on #16). A species of 120 or fewer is read whole, whatever the order
             if (truncated && !sorted) {
                 return { complete: false, reason: 'sortmismatch', pages: pagesRead, sort: sortInfo };
             }
