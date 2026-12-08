@@ -359,9 +359,9 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 | **The gene read:** each gene is the row's `genetics.<id>.value`; a value outside 0 to 1 is unknown and left out of the mean | Gene Lens Master's `readAnimal` (`badge.js:29-44`; GeneLens#1) | With the formula, it gives an animal the same score as Gene Lens Master's badge |
 | `Gender`, `Maturity`, `isInfertileElderly` | PZ2QoL's `scores.js` (`lister.js:22`, `marketdesk.js:39`, `marketreprice.js:31`) | The desks' sex, age and fertility |
 | `makeScroll`, `restoreScroll`, `trunc` | PZ2QoL's `kinpanel.js` (`marketreprice.js:33`) | The Trades Desk's table |
-| **Species names:** the game's own, in the player's language; the internal name if the lookup fails. No setting: PZ2QoL's default (Kin's `gameSpeciesNames`, `kin.js:42`) | PZ2QoL's `speciesnames.js`, `speciesnamecore.js` (`marketdesk.js:890`, `marketreprice.js:33`, `lister.js:37`) | The Species column (3.5) |
+| **Species names:** the game's own, in the player's language; the internal name if the lookup fails. No setting: PZ2QoL's default (Kin's `gameSpeciesNames`, `kin.js:42`) | PZ2QoL's `speciesnames.js`, `speciesnamecore.js` (`marketdesk.js:890`, `marketreprice.js:33`, `lister.js:37`), with the `gameSpeciesNames` check fixed at true and the error report sent to TCM's own, so Kin's settings (`kin.js`) and `errors.js` don't come along | The Species column (3.5) |
 
-`lister.js:36`'s import of `kinpanel.js`'s `panelApi` is unused and not ported. TCM's tests pin the gene score on fixed animals (most animals, an exhibit animal, a shoal, a gene missing, a gene outside 0 to 1) to the numbers Gene Lens Master gives them at `e81445e`, so a change to either copy shows.
+`lister.js:36`'s import of `kinpanel.js`'s `panelApi` is unused and not ported. TCM's tests pin the gene score on fixed raw rows, read through TCM's own read (most animals, an exhibit animal, a shoal, a gene missing, a gene outside 0 to 1), to the numbers Gene Lens Master gives the same rows at `e81445e`, so a change to either copy, read or formula, shows.
 
 ## 9. Sessions
 
@@ -508,3 +508,10 @@ Made in BEAST when this spec merges:
 | Lilith 2, Kitten | Two copies drift silently | 8.3: TCM's tests pin fixed animals to Gene Lens Master's numbers. Gene Lens Master's own tests already pin `readAnimal` (`tests/badge.test.mjs`); it isn't changed for TCM |
 | Old Man | Name the commit the copy comes from | 8.3: `e81445e` |
 | Lilith, follow-up | The desks import Kin's page code too | 8.3: the `scores.js`, `kinpanel.js` and species-name helpers copied; species names are the game's, with no setting; `panelApi` not ported |
+
+14.10. **On `e33d4a9`:** approved by all three, with two notes:
+
+| Reviewer | Note | Fix |
+|---|---|---|
+| Kitten, inline | `speciesnames.js` imports Kin's settings and `errors.js` | 8.3: the check fixed at true, errors sent to TCM's own |
+| Lilith, correcting her approval | The pinned tests must feed raw rows, so they cover the read too | 8.3: raw rows through TCM's read |
