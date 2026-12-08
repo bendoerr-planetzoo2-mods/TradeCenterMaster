@@ -1,6 +1,6 @@
 # Trade Center Master: spec (2026-12-07)
 
-Status: draft 5. Collects the owner's requirements (2026-12-07, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified. Draft 4 took the reviews of draft 3 (section 14); draft 5 takes the owner's answers to its three proposals (11.1 u–w). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
+Status: draft 6. Collects the owner's requirements (2026-12-07 and 2026-12-08, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified. Draft 4 took the reviews of draft 3 (section 14); draft 5 the owner's answers to its three proposals (11.1 u–w); draft 6 his decisions on the price book and thin markets (11.1 x, y). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
 
 ## 1. Bottom line
 
@@ -110,17 +110,19 @@ The game's right panel otherwise stays as the game draws it.
 
 Both desks open on the global defaults: the price rule, Duration and If refused (5.2).
 
+**A price of 0 is no price** (11.1 y): the animal is not listed. Recommended ±% and Suggested are 0 when Recommended is. The engine's fall-back to the game's default price for a job line without a price (`priceFor`, `pz2qol.lister.lua:1288`) is not used.
+
 3.9. **How PZ2QoL prices today** (offline, `d9e56bf`). Both desks use one formula, `recommendPrice` (`pricing.js:443`):
 1. comparable listings from the price book, CC listings only (`pricing.js:124`); TCM also leaves out Frontier Zoo's own listings (6.2); scaled to this animal's medal and colour morph when needed;
 2. their median, fitted to this animal's gene score;
 3. kept within 0.75 × the cheapest and 1.25 × the dearest comparable (`pricing.js:470`);
 4. **3% off** (`PRICING_DEFAULTS.undercut`, `:420`, applied at `:471`);
-5. with few comparables, blended toward the game's own price for the species;
+5. with fewer than 6 comparables, blended toward the game's own price for the animal (`pricing.js:473-481`), but only where it knows that price: the game gives it for the selected animal only. The desks pass none (`marketdesk.js:341`, `repricecore.js:146`), so they never blend; the Market Lister's panel does;
 6. the player's offset, rounded, then clamped to the game's limits when it knows them.
 
 So PZ2QoL's "Recommended ±0%" is already 3% under the fitted market price.
 
-**TCM: Recommended is the fitted price, without the hidden 3%** (steps 1–3, 5, 6). The default price starts at Recommended −3%, which keeps about today's prices; exactly, once the blend's weight is 1 at 6 comparables (5.2; 11.1 u). Suggested's cap and floor then sit on the fitted price. The curve (6.3), vs Recommended (4.4), the premiums (6.2) and Bargains (6.5) all use it.
+**TCM: Recommended is the fitted price, without the hidden 3% and without the blend** (steps 1–3, 6). **It needs 6 comparable listings** (owner, 11.1 y): each group in step 1 must hold 6, not PZ2QoL's 3 (`MIN_COMPS`, `pricing.js:90`), so a narrow group widens to the next before it is used. With fewer than 6 in the whole species, Recommended is 0 (3.8). The default price starts at Recommended −3%, which keeps about today's prices (5.2; 11.1 u). Suggested's cap and floor then sit on the fitted price. The curve (6.3), vs Recommended (4.4), the premiums (6.2) and Bargains (6.5) all use it.
 
 The two desks feed it differently:
 
@@ -138,9 +140,8 @@ So the two differ only when the player has comparable animals listed. Then the S
 | Level | When |
 |---|---|
 | High | 6 or more comparables of the animal's own medal and close to it: same sex and age group, or same age group |
-| Medium | 3 or more |
-| Low | 1 or 2 |
-| None | No comparables: the game's own price |
+| Medium | 6 or more, from the whole species: any sex or age |
+| None | Fewer than 6: Recommended is 0 (3.9) |
 
 A price scaled from other medals or colour morphs is at most Medium, and at most Low when the scaling step was a default guess.
 
@@ -221,7 +222,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 | Duration | Longest, Game default | Longest |
 | If refused | Leave it, Quick trade, Release | Leave it |
 
-5.3. Quick List is Franchise only, and disabled while a desk run is going. The button shows its own run: working, then listed or refused. No status panel.
+5.3. Quick List is Franchise only, and disabled while a desk run is going or while its price is 0 (3.8). The button shows its own run: working, then listed or refused. No status panel.
 
 5.4. Everything else the Market Lister's panel showed moves to Market Insights (6).
 
@@ -267,7 +268,7 @@ Vitality and Longevity need each listing's own genes. PZ2QoL's price book keeps 
 | Part | Shows |
 |---|---|
 | Card | Sex, age, medal, gene score, V, L, F, I, colour morph, the game's price |
-| Price steps | Why this price, as numbers, no sentence, in 3.9's order: comparables (how many, which group; medal and colour morph scaling) → median → gene fit → within 0.75 × the cheapest and 1.25 × the dearest → the game's price blend (its weight) → rounding and the game's limits → Recommended; then the default's % → rounded and clamped to the game's limits again → the default price |
+| Price steps | Why this price, as numbers, no sentence, in 3.9's order: comparables (how many, which group; medal and colour morph scaling) → median → gene fit → within 0.75 × the cheapest and 1.25 × the dearest → rounding and the game's limits → Recommended; then the default's % → rounded and clamped to the game's limits again → the default price |
 | Comparables | The listings the price stands on, highlighted on the chart |
 | Every price | Recommended, Suggested, Match cheapest, Undercut by %, the default, what Quick trade and Quick release pay; each with the place in line it takes |
 | Confidence | Its level and drivers: comparables, how close a match, a scaled price, a guessed step (3.10) |
@@ -314,10 +315,11 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 |---|---|---|
 | Records CC listings from players only | 6.2. A listing is Frontier Zoo's when the row's source (`auctionSource`) names Frontier Zoo and no seller player is attached (`auctionSourcePlayerContext`; `AnimalMarketAndStorageSchema.js:932-933`, `AnimalMarketInfoPanel.js:95-120`). The first session checks the exact value | 1 |
 | V, L, F, I per listing, as fields | The chart's axes, which genes pay (6.3). PZ2QoL's book holds them only inside each key (`pricing.js:85`, × 10,000), so an import of it (BEAST plan section 12, T1) recovers them. PZ2QoL's `size` is the game's own name for the gene shown as Vitality (`GenealogySchema.js`, label `InfoPanel_Animal_Stat_Size`); the first session confirms the label | 1 |
-| One book for the franchise, not per zoo | The market is the same from every zoo. Needs BEAST's franchise-wide store (8.1, 11.3) | 1 |
 | The game's own listing ID, as a field, last seen | Buy (6.5). Not the key, so the book works whether or not the ID is stable between sightings. The key holds the price, so a listing its seller reprices counts twice until the old price ages out (12 h), as in PZ2QoL. If the first session finds the ID stable (11.4), the book dedupes on it | 1 |
 | Daily summaries per species | Trends | 2 |
 | First sighting and time left per listing | Sold | Later |
+
+**Kept in memory only, as PZ2QoL's** (owner, 11.1 x): one book for every zoo and the hub during a game session, empty after a restart. Prices are refreshed before a sale anyway (PZ2QoL's Sales Desk asks for a refresh within 30 min, `marketdesk.js:732`), so a saved book would add nothing. The time each species was last refreshed is kept the same way.
 
 ## 7. Kept from PZ2QoL
 
@@ -345,7 +347,6 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 | E4 settings | TCM's settings, global across its screens: the default price, Duration and If refused (5.2); Bargains' threshold (6.5) |
 | E7 server errors | Listing and buy refusals |
 | E8 component hooks | Quick List's row in the game's storage panel (5) |
-| A store for the whole franchise | New: the price book (6.8). E6 is per zoo. Part B builds it before the mod; release 1 needs it (11.3) |
 | Phase 2's hooks and hub tick | The lister engine |
 
 8.2. **A global action pause in BEAST** (owner): one setting for the pause between actions that reach the game's servers, used by every mod. Default **1.5 s** (PZ2QoL's was 3 s; the owner finds 1–2 s works), and never under **1 s**, the lister engine's floor (`Lister.nPaceMin = 1000` ms, `pz2qol.lister.lua:80`). It shows on BEAST's own settings page (E4), not on a mod's. The pause also follows a refusal. No explanation text. This changes phase 4 plan 3.10 ("pauses are each mod's call"); it goes in that plan's section 9.
@@ -360,7 +361,7 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 
 ## 11. Open
 
-11.1. **Decided** (owner, 2026-12-07):
+11.1. **Decided** (owner, 2026-12-07; x and y 2026-12-08):
 
 | # | Question | Answer |
 |---|---|---|
@@ -387,10 +388,12 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | u | Recommended without the hidden 3%? | Yes: Recommended is the fitted market price; the default price starts at Recommended −3% (3.9, 5.2) |
 | v | A CC / Cash switch? | No. Cash listings are only Frontier Zoo's starter animals. CC listings from players only, everywhere; Frontier Zoo's CC listings left out too (6.2, 6.8) |
 | w | Bargains against a zoo's best? | No. Bargains are outliers well under what the market expects: buying to resell, or a cheap animal with high genes. No zoo, no park data (6.5) |
+| x | Save the price book? | No: memory only, as PZ2QoL's. Prices are refreshed before a sale (6.8) |
+| y | Recommended on a thin market? | Fewer than 6 comparable listings: Recommended is 0, and nothing is listed at it. No blend toward the game's price (3.8, 3.9) |
 
 11.2. **Proposed:** none.
 
-11.3. **Waits on BEAST:** the franchise-wide store for the price book (8.1). Part B builds it before the mod; release 1 has no per-zoo fallback.
+11.3. **Waits on BEAST:** nothing beyond 8.1. The price book is kept in memory (6.8).
 
 11.4. **The first session checks:** Buy's offline facts (6.5); what Rehome pays (3.12); that `size` is the gene shown as Vitality (6.8); how a row names Frontier Zoo as its source (6.8); whether a market sale costs a fee or cut, and whether a bought animal can be listed again at once (6.5).
 
@@ -404,6 +407,7 @@ Made in BEAST when this spec merges:
 | Phase 4 plan, A2 | Its two questions answered: park moves and Find a habitat go to Zoo Breeding Master; Auto mode's UI mode is Zoo Breeding Master's (its own hook or E10), never TCM's |
 | Spec, section 8 | Find a habitat: Zoo Breeding Master. The storage bar's Gene names and Rename: Gene Lens Master, later |
 | Phase 4 plan, 5b | Draft 5: E5 and E6 leave the spec's list; Bargains needs no zoo (11.1 w) |
+| Phase 4 plan, 5b and E11 | Draft 6: E11, the store for the whole franchise, leaves the spec's list; the price book is kept in memory (11.1 x) |
 
 ## 13. Sources
 
@@ -419,6 +423,7 @@ Made in BEAST when this spec merges:
 | 2026-12-07 | Owner's notes on Market Insights: the layout, the panes, the releases, bargains, the chart's axis (11.1 n–s) |
 | 2026-12-07 | Owner: Buy from the pane in release 1 (11.1 t) |
 | 2026-12-07 | Owner's answers to draft 4's proposals: the 3%, no cash or Frontier Zoo listings, Bargains as outliers (11.1 u–w) |
+| 2026-12-08 | Owner: the price book in memory only; Recommended 0 under 6 comparables, no blend (11.1 x, y) |
 
 ## 14. Reviews
 
@@ -458,3 +463,5 @@ Made in BEAST when this spec merges:
 | Old Man, Lilith 2, Kitten | The margin assumes a free, immediate resale | 6.5; 11.4 checks a sale fee and relisting at once |
 | Kitten, inline | The player's own listings as bargains | 6.5, 6.6: left out, by the seller's own-profile flag |
 | Lilith 3 | Game refs drift per file between builds | The spec's 27037565 refs were read from that build's export (2026-12-07), not offset |
+
+14.5. **Draft 6:** the owner's decisions of 2026-12-08, 11.1 x and y. The book in memory: 6.8, 8.1, 11.3, 12. Recommended 0 under 6 comparables, no blend: 3.8, 3.9, 3.10, 5.3, 6.4.
