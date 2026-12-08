@@ -1,0 +1,125 @@
+// Trade Center Master: the price book (spec 6.8). Each species' listings as its last Refresh
+// prices read them: CC listings from players only. Filled only by refreshes (11.1 bb), each one
+// replacing its species; nothing is recorded from browsing. Kept in memory only (11.1 x): empty
+// after a restart. No game imports: the refresh reads the rows and hands them over.
+import { medalOf, readAnimal } from './animal.js';
+import { speciesId } from './species.js';
+
+// The row fields readListing reads besides the animal's (BEAST spec 4.7).
+export const LISTING_FIELDS = Object.freeze(['auctionSource', 'auctionSourcePlayerContext']);
+
+// A listing's key: what the row shows, so a listing read twice in one refresh is one entry. Its
+// fields are the reference's (spec 6.8): species, name, sex, maturity, shoal, exhibit, the four
+// genes × 10,000, price, CC. Undefined without a species or a price above 0.
+export function listingKey(animal) {
+    if (!animal.species || !(animal.price > 0)) {
+        return undefined;
+    }
+    const genes = animal.genes || {};
+    const gene = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10000) : '');
+    return [
+        animal.species,
+        animal.name == null ? '' : String(animal.name),
+        animal.sex,
+        animal.maturity,
+        animal.isShoal ? 1 : 0,
+        animal.isExhibit ? 1 : 0,
+        gene(genes.size), gene(genes.longevity), gene(genes.fertility), gene(genes.immunity),
+        animal.price,
+        animal.isCC ? 1 : 0,
+    ].join('|');
+}
+
+// Frontier Zoo's own listing (its starter animals): the source names Frontier Zoo and no seller
+// player is attached. The exact source text is a first-session check (spec 11.4).
+export function isFrontierZoo(row) {
+    const player = row.get('auctionSourcePlayerContext');
+    const hasPlayer = !!player && player.length > 0;   // the game's own test (AnimalMarketInfoPanel.js:158)
+    const source = row.get('auctionSource');
+    return !hasPlayer && typeof source === 'string' && /frontier\s*zoo/i.test(source);
+}
+
+// The book's entry for a market row, or null when the book doesn't keep it: a cash listing,
+// Frontier Zoo's own, or a row without a species or a price above 0 (spec 6.2, 6.8).
+export function readListing(row) {
+    const animal = readAnimal(row);
+    const key = listingKey(animal);
+    if (key === undefined || !animal.isCC || isFrontierZoo(row)) {
+        return null;
+    }
+    const morph = typeof animal.colourMorph === 'string' ? animal.colourMorph.trim() : '';
+    return {
+        key,
+        listingId: animal.id,
+        species: animal.species,
+        name: animal.name,
+        sex: animal.sex,
+        maturity: animal.maturity,
+        stage: animal.stage,
+        isShoal: animal.isShoal,
+        isExhibit: animal.isExhibit,
+        medal: medalOf(animal),
+        colourMorph: morph || undefined,
+        genes: { ...animal.genes },
+        score: animal.score,
+        price: animal.price,
+    };
+}
+
+// A book. now(): the clock, in ms.
+export function createPriceBook({ now = () => Date.now() } = {}) {
+    const bySpecies = new Map();      // species id -> { at, listings }
+    const listeners = new Set();
+
+    function tell(species) {
+        for (const fn of listeners) {
+            try {
+                fn(species);
+            }
+            catch (_) {
+                // one listener never stops another
+            }
+        }
+    }
+
+    return {
+        // A refresh that read every page: the species' listings become what it read (entries from
+        // readListing; nulls are skipped). Call it only for a complete refresh: one that stopped
+        // early changes nothing (spec 6.8). An entry of another species is dropped and counted,
+        // so a stray row can't be priced as this species. Returns { kept, dropped }.
+        replace(species, entries) {
+            const id = speciesId(species);
+            const byKey = new Map();
+            let dropped = 0;
+            for (const e of entries) {
+                if (!e || e.key === undefined) {
+                    continue;
+                }
+                if (speciesId(e.species) !== id) {
+                    dropped += 1;
+                    continue;
+                }
+                byKey.set(e.key, e);
+            }
+            bySpecies.set(id, { at: now(), listings: [...byKey.values()] });
+            tell(id);
+            return { kept: byKey.size, dropped };
+        },
+        // The species' listings from its last refresh; empty if it hasn't been refreshed.
+        forSpecies: species => (bySpecies.get(speciesId(species)) || { listings: [] }).listings.slice(),
+        // Every species' listings.
+        listings: () => [...bySpecies.values()].flatMap(s => s.listings),
+        // When the species was last refreshed (ms), or undefined.
+        refreshedAt: species => (bySpecies.get(speciesId(species)) || {}).at,
+        species: () => [...bySpecies.keys()],
+        clear() {
+            bySpecies.clear();
+            tell(null);
+        },
+        // fn(species id, or null for all) after each change. Returns the unsubscribe.
+        onChange(fn) {
+            listeners.add(fn);
+            return () => listeners.delete(fn);
+        },
+    };
+}
