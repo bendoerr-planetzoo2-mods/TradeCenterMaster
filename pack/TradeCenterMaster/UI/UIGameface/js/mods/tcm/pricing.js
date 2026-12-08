@@ -386,7 +386,9 @@ export function recommend(animal, listings, limits = {}) {
 // rule: { kind: 'recommended', pct } | { kind: 'suggested' } | { kind: 'cheapest' }
 //     | { kind: 'undercut', pct } | { kind: 'fixed', price } | { kind: 'cutMine', pct }
 // opts: { limits, own } (own: the listing's price now, for Cut mine by %). Returns a price, 0 for
-// no price. pct is in percent: -3 is 3% under.
+// no price. pct is in percent, and its sign depends on the rule, as spec 3.8 words them:
+//   - recommended: signed, Recommended ±%: -3 is 3% under, 10 is 10% over;
+//   - undercut, cutMine: positive, "less X%": 5 is 5% under.
 export function priceBy(rule, animal, listings, opts = {}) {
     const limits = opts.limits || {};
     const pct = Number.isFinite(rule.pct) ? rule.pct : 0;
