@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     ROOT, ACTIONS, ROW_CLASS, ICON_LIST, ICON_CC, ICON_REFRESH, HELLO_MS, LABEL, WORKING, NOT_LISTED,
-    ruleOf, hoursOf, onRefusedOf, selectedKey, limitsOf, priceText, ago, quickModel, createQuickList,
+    ruleOf, hoursOf, onRefusedOf, selectedKey, limitsOf, priceText, ago, cappedText, quickModel, createQuickList,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/quicklist.js';
 import { fingerprint } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js';
 import { createPriceBook } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
@@ -241,6 +241,11 @@ test('quickModel: the default rule\'s price and the confidence; enabled when it 
     assert.equal(base({ rule: { kind: 'fixed', price: 9000 }, limits: { max: 500 } }).ask, 9000, 'the job\'s price is not held here');
     assert.equal(base({ rule: { kind: 'fixed', price: 9000 }, limits: { min: 9500 } }).ask, 9000);
     assert.equal(base({ animal: null }).ask, 0);
+    // the badge is the job's price held to the limits as read: what the engine lists, not the rule taken off a held price
+    const ask = base().ask;
+    const max = ask - 100;
+    assert.equal(base({ limits: { max } }).price, max, 'Recommended -3% over the maximum lists at the maximum (Old Man on #17)');
+    assert.equal(base({ limits: { min: ask + 100 } }).price, ask + 100);
     assert.equal(base({ rule: { kind: 'fixed', price: 7777 } }).price, 7777);
 });
 
@@ -411,6 +416,20 @@ test('the run\'s states: only its own req; working, then the result; a refused s
     s.flush();
     assert.equal(label(), 'Listed');
     assert.equal(list.title, '');
+    list.click();
+    s.engine.send({ req: 'R4', phase: 'done', results: [{ key: 'animal_7', status: 'listed', capped: 'max', price: 9000 }] });
+    s.flush();
+    assert.equal(label(), 'Listed');
+    assert.equal(list.title, "held to the game's maximum, 9,000", 'why the listed price is not the badge (Kitten on #17)');
+});
+
+test('cappedText: the limit the engine held the price to, and the price', () => {
+    assert.equal(cappedText({ capped: 'max', price: 9000 }), "held to the game's maximum, 9,000");
+    assert.equal(cappedText({ capped: 'min', price: 1200 }), "held to the game's minimum, 1,200");
+    assert.equal(cappedText({ capped: 'min' }), "held to the game's minimum");
+    assert.equal(cappedText({ capped: null, price: 9000 }), '');
+    assert.equal(cappedText({ capped: 'toString' }), '');
+    assert.equal(cappedText(null), '');
 });
 
 test('another desk\'s run greys it out; its result is not this button\'s', () => {

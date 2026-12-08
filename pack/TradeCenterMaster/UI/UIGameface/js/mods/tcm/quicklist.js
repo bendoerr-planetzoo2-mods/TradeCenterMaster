@@ -10,7 +10,7 @@
 // (3.8), a run or a refresh going, or not in an online Franchise. The button shows its own run: working, then the
 // result. No status panel, no explanations. No game imports at the top, so Node tests it.
 import { readAnimal } from './animal.js';
-import { recommend, priceBy } from './pricing.js';
+import { recommend, priceBy, withinLimits } from './pricing.js';
 import { speciesId } from './species.js';
 import { fingerprint, tcmEngine } from './engine.js';
 import { tcmMarket, priceBook } from './market.js';
@@ -66,6 +66,13 @@ export function ago(ms) {
     return h < 24 ? `${h} h ago` : `${Math.floor(h / 24)} d ago`;
 }
 
+// a price the engine held to the game's limits, as the result's title says it (Kitten on #17)
+const CAPPED = Object.freeze({ min: 'minimum', max: 'maximum' });
+export function cappedText(r) {
+    if (!r || !Object.prototype.hasOwnProperty.call(CAPPED, r.capped)) return '';
+    return `held to the game's ${CAPPED[r.capped]}${typeof r.price === 'number' ? `, ${priceText(r.price)}` : ''}`;
+}
+
 // what the run's result shows on the button
 export const RESULT_LABEL = Object.freeze({ listed: 'Listed', refused: 'Refused', traded: 'Quick traded', released: 'Released' });
 export const LABEL = 'Quick List';
@@ -73,13 +80,14 @@ export const WORKING = 'Listing';
 export const NOT_LISTED = 'Not listed';
 
 // the row's model, from plain inputs. run: { state: 'working' | 'done', status, detail } of this row's own run, or null.
-// price: the badge's, held to the game's limits as read now. ask: the rule's price unheld, which the job sends: the
-// limits follow the selection a moment late, and the engine holds the price to those it reads for the row it selected
-// (tcm.engine.lua priceFor), both ways; a price held here to the last animal's lower maximum it couldn't raise (Kitten on #17)
+// ask: the rule's price unheld, which the job sends: the limits follow the selection a moment late, and the engine
+// holds the price to those it reads for the row it selected (tcm.engine.lua priceFor), both ways; a price held here to
+// the last animal's lower maximum it couldn't raise (Kitten on #17). price: the badge's, ask held the same way to the
+// limits as read now, so it is what the engine lists unless the limits are stale (Old Man on #17)
 export function quickModel(i) {
     const animal = i.animal || null;
-    const price = animal ? priceBy(i.rule, animal, i.listings, { limits: i.limits }) : 0;
     const ask = animal ? priceBy(i.rule, animal, i.listings, {}) : 0;
+    const price = withinLimits(ask, i.limits);
     const confidence = animal ? recommend(animal, i.listings, i.limits).confidence : 'none';
     const working = !!(i.run && i.run.state === 'working');
     let label = LABEL;
@@ -240,7 +248,7 @@ export function createQuickList(env) {
             const r = Array.isArray(s.results) ? s.results[0] : null;
             run.state = 'done';
             run.status = r ? r.status : '';
-            run.detail = r ? [r.kind, r.detail].filter(Boolean).join(': ') : '';
+            run.detail = r ? [r.kind, r.detail, cappedText(r)].filter(Boolean).join(': ') : '';
         }
         schedule();
     }
