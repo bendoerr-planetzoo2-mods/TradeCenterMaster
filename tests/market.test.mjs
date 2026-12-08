@@ -4,7 +4,7 @@
 // run is the same every time (Kitten on #14: real timers made it race).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMarket, EVENTS, MARKET_LIST, MARKET_DATA, SPECIES_LIST, MAX_PAGES, PAGE_ROWS, SORT_CATEGORY, SORT_IS_UP } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/market.js';
+import { createMarket, EVENTS, MARKET_LIST, MARKET_DATA, SPECIES_LIST, MAX_PAGES, PAGE_ROWS, SORT_CATEGORY } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/market.js';
 import { createPriceBook } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
 
 const SPECIES = 'Warthog_Common';
@@ -76,7 +76,8 @@ function world(pages, opts = {}) {
         'hubAnimalsData/animalMarketData/categories/priceCategory/isSelected': !opts.noPlayerSort,
         'hubAnimalsData/animalMarketData/categories/priceCategory/isUp': opts.playerIsUp ?? true,
         // an earlier medal sort's isUp left behind, the column no longer selected
-        'hubAnimalsData/animalMarketData/categories/ratingsCategory/isUp': opts.ratingsStaleUp,
+        'hubAnimalsData/animalMarketData/categories/ratingsCategory/isUp': opts.staleMedalSort ? true : undefined,
+        'hubAnimalsData/animalMarketData/categories/ratingsCategory/isSelected': opts.staleMedalSort ? true : undefined,
     };
     const CAT = 'hubAnimalsData/animalMarketData/categories';
     const shownRows = () => (shown === 'other' ? OTHER : pages[shown] || []);
@@ -123,7 +124,7 @@ function world(pages, opts = {}) {
                 }
                 // a late answer of an earlier refresh, arriving first
                 if (opts.stray) lua(opts.stray, 'failed', 'late');
-                lua(req, 'loading', '0');
+                lua(req, 'loading', args[2] && !opts.noSortCall ? 'sorted' : '0');
                 // the rows can reach the page after Lua's ready, or another filter's still show
                 c.setTimeout(() => {
                     if (opts.otherFirst) shown = 'other';
@@ -268,7 +269,7 @@ test('sorted by Genetic Ratings, highest first (owner): the medal column\'s id, 
     assert.deepEqual(w.sent[0].args.slice(3), ['PriceSortID', true], 'the player\'s sort, for Lua to put back');
     assert.equal(r.complete, true);
     const before = { column: 'priceCategory', id: 'PriceSortID', isUp: true };
-    assert.deepEqual(r.sort, { asked: 'RatingsSortID', shown: { column: 'ratingsCategory', id: 'RatingsSortID', isSelected: true, isUp: true }, before });
+    assert.deepEqual(r.sort, { asked: 'RatingsSortID', sorted: true, shown: { column: 'ratingsCategory', id: 'RatingsSortID', isSelected: true, isUp: true }, before });
     // the game leaves the medal column marked selected beside the player's (S26c): a second refresh still finds price
     const r1 = await w.refresh(SPECIES);
     assert.deepEqual(w.sent.filter(x => x.name === EVENTS.start)[1].args.slice(3), ['PriceSortID', true], 'the player\'s column, not the medal one left selected');
@@ -290,8 +291,7 @@ test('no sort before the refresh: none sent to put back', async () => {
     assert.equal(r.sort.before, null);
 });
 
-test('a capped species is kept only when the Market shows Genetic Ratings, highest first; else sortmismatch, the book as it was (Old Man on #16)', async () => {
-    assert.equal(SORT_IS_UP, true, 'highest first is isUp true, as measured in game (S26c)');
+test('a capped species is kept only when Lua made the sort calls; else sortmismatch, the book as it was (Old Man on #16)', async () => {
     const full = Array.from({ length: 10 }, (_, p) => pageOf(12, p * 12));
     const before = [{ key: 'k', species: SPECIES, price: 5 }];
     // the sort as asked: kept
@@ -300,20 +300,21 @@ test('a capped species is kept only when the Market shows Genetic Ratings, highe
     assert.equal(r.complete, true);
     assert.equal(r.truncated, true);
     assert.equal(w.book.forSpecies(SPECIES).length, 120);
-    // the wrong direction, the sort ignored (the player's price sort), or no id to ask with: refused
-    for (const opts of [{ shownIsUp: false }, { sortIgnored: true }, { sortIgnored: true, ratingsStaleUp: true }, { ratingsId: '' }]) {
+    // no sort made: no id to ask with, or a game without the call; also with the header left showing the medal column
+    // sorted highest first from an earlier refresh, which can't confirm this one (Old Man on #16)
+    for (const opts of [{ ratingsId: '' }, { noSortCall: true }, { noSortCall: true, staleMedalSort: true }]) {
         const wx = world(full, opts);
         wx.book.replace(SPECIES, before);
         const rx = await wx.refresh(SPECIES);
         assert.equal(rx.complete, false, JSON.stringify(opts));
         assert.equal(rx.reason, 'sortmismatch', JSON.stringify(opts));
         assert.equal(rx.pages, 10, JSON.stringify(opts));
-        assert.ok(rx.sort, 'the result says which sort was shown');
+        assert.equal(rx.sort.sorted, false, JSON.stringify(opts));
         assert.equal(wx.book.forSpecies(SPECIES).length, 1, 'the book as it was');
         assert.equal(wx.count(EVENTS.release), 1, 'the Market put back');
     }
     // a species of 120 or fewer is read whole, whatever the order: kept
-    for (const opts of [{ shownIsUp: false }, { sortIgnored: true }, { ratingsId: '' }]) {
+    for (const opts of [{ ratingsId: '' }, { noSortCall: true }, { sortIgnored: true }]) {
         const wy = world([...full.slice(0, 9), pageOf(3, 108)], opts);
         const ry = await wy.refresh(SPECIES);
         assert.equal(ry.complete, true, JSON.stringify(opts));

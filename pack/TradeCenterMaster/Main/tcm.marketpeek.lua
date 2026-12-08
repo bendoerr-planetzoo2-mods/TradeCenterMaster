@@ -274,7 +274,9 @@ Peek.Start = function(sReq, vUid, vSort, vPrevSort, vPrevUp)
 		return
 	end
 	log("info", sReq .. " asked for species " .. tostring(vUid) .. (tRun.sSort and (", sorted by " .. tRun.sSort .. ", highest first") or ", the Market's sort as it is"))
-	send(sReq, "loading", "0")
+	-- the page keeps a capped species only when the sort was made (its detail "sorted"): the header can't say,
+	-- since the game leaves the medal column marked sorted from an earlier refresh (Old Man on #16)
+	send(sReq, "loading", tRun.sSort and "sorted" or "0")
 end
 
 -- the page has read the page on show and wants page n (0-based, 1 to 9)

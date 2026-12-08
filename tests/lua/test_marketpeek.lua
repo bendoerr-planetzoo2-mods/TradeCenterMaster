@@ -150,6 +150,7 @@ oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID")
 check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; sort RatingsSortID false; sort RatingsSortID false; apply; request",
 	"Start with a column: sorted by it with two calls, highest first, before the filters are applied and the data asked for")
 check(Peek.SORT_IS_UP == true, "highest first is isUp true, as measured in game (S26c)")
+check(select(2, last()) == "loading" and select(3, last()) == "sorted", "loading says the sort was made (Old Man on #16)")
 G.bPending = false
 run(0.3)
 oView.tListeners.TCM_PeekRelease("P1")
@@ -178,13 +179,13 @@ check(lastCalls(2) == "set settings price; display 0", "a previous column id tha
 for _, v in ipairs({ "a b", "x;y", "", 5 }) do
 	boot()
 	oView.tListeners.TCM_PeekStart("P1", 77, v)
-	check(not string.find(table.concat(G.tCalls, ";"), "sort ", 1, true) and select(2, last()) == "loading",
+	check(not string.find(table.concat(G.tCalls, ";"), "sort ", 1, true) and select(2, last()) == "loading" and select(3, last()) == "0",
 		"a column id that isn't one (" .. tostring(v) .. "): no sort set, the refresh goes on")
 end
 boot()
 api.planetHub.MarketUISetSortCategory = nil
 oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID")
-check(not string.find(table.concat(G.tCalls, ";"), "sort ", 1, true) and select(2, last()) == "loading",
+check(not string.find(table.concat(G.tCalls, ";"), "sort ", 1, true) and select(2, last()) == "loading" and select(3, last()) == "0",
 	"a game without the sort call: the Market's sort as it is, the refresh goes on")
 -- back to section 1's state for section 2: P1 ready
 boot()

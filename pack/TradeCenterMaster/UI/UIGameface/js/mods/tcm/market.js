@@ -25,9 +25,6 @@ export const PAGE_ROWS = 12;
 // columns, each with its id, isSelected and isUp (AnimalMarketAndStorageSchema.js:496-560; ContextUtil.js:153-164)
 export const CATEGORIES = Object.freeze(['hubAnimalsData', 'animalMarketData', 'categories']);
 export const SORT_CATEGORY = 'ratingsCategory';
-// highest first is the header showing isUp true, as measured in game (S26c: isUp false read Cheetah no medal to gold,
-// isUp true gold first); Lua sorts to the same (tcm.marketpeek.lua SORT_IS_UP)
-export const SORT_IS_UP = true;
 export const CATEGORY_NAMES = Object.freeze(['speciesCategory', 'genderCategory', 'maturityCategory', 'ratingsCategory',
     'appealCategory', 'sizeCategory', 'longevityCategory', 'fertilityCategory', 'immunityCategory', 'timeCategory', 'priceCategory']);
 export const PAGE_GAP_MS = 400;     // between two pages, as a player pages
@@ -154,6 +151,8 @@ export function createMarket(env) {
             env.engine.trigger(EVENTS.start, req, uid, sort, beforeId, !!(before && before.isUp === true));
             started = true;
             let r = await reply;
+            // Lua says whether it made the sort calls (tcm.marketpeek.lua: loading "sorted")
+            const sorted = r.state === 'loading' && r.detail === 'sorted';
             if (r.state === 'loading') r = await answer(req, ['ready', 'failed', 'busy'], LOAD_MS);
             if (r.state !== 'ready') {
                 luaDone = r.state !== 'timeout';
@@ -208,12 +207,14 @@ export function createMarket(env) {
                 }
             }
             const truncated = known > MAX_PAGES || (pagesRead >= MAX_PAGES && rowsRead >= MAX_PAGES * PAGE_ROWS);
-            const sortInfo = { asked: sort || null, shown, before };
-            // a capped species is kept only from the owner's 120: the Market showing Genetic Ratings, highest first (the
-            // medal column selected, its isUp true; S26c measured both orders against the rows' medals). Any other
-            // order (the sort not taken, no id to ask with) and the book stays as it was (Old Man on #16). A species of
-            // 120 or fewer is read whole, whatever the order
-            if (truncated && !(shown && shown.isSelected && shown.isUp === SORT_IS_UP)) {
+            const sortInfo = { asked: sort || null, sorted, shown, before };
+            // a capped species is kept only from the owner's 120, Genetic Ratings highest first: only when Lua made the
+            // sort calls, which S26c measured to give that order (all 120 Cheetahs gold). No id to ask with, or a game
+            // without the call, and the book stays as it was (Old Man on #16). The header (shown) is a record only: the
+            // game leaves the medal column marked sorted from an earlier refresh, so it can't confirm this one; nor can
+            // the rows, whose medals may all be one (S26c's Cheetah). A species of 120 or fewer is read whole, whatever
+            // the order
+            if (truncated && !sorted) {
                 return { complete: false, reason: 'sortmismatch', pages: pagesRead, sort: sortInfo };
             }
             const { kept, dropped } = book.replace(species, entries);
