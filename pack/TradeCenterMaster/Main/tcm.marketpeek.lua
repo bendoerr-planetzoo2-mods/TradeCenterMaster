@@ -18,8 +18,8 @@
 --       paginator shows at most 20), the same way;
 --    5. at the end (the page's Release, or 8 s without a word from it):
 --       page 0 again, the settings back, the display None.
---  One at a time and 3 s apart; never during an engine run, and the
---  engine waits while one goes: one server request at a time. Only
+--  One at a time and 3 s apart; never during an engine run, and no
+--  engine run starts while one goes: one server request at a time. Only
 --  started by the page; Animal Storage closing ends it first. Each answer
 --  carries the page's request id, so a late answer from one refresh can't
 --  be taken for the next one's.
@@ -122,7 +122,7 @@ local function engineRunning()
 	return bOk and type(E) == "table" and E.tRun ~= nil
 end
 
--- a refresh is going: the engine waits (one server request at a time)
+-- a refresh is going: the engine starts no run (one server request at a time)
 Peek.Busy = function()
 	return P.tRun ~= nil
 end

@@ -41,7 +41,8 @@ export function isFrontierZoo(row) {
 
 // Whether the player is the listing's seller: the seller's profile, a DataStore path the row names
 // (auctionSourcePlayerContext), says isOwnProfile (the game's AnimalMarketInfoPanel.js:162). read(path,
-// field) reads the game's DataStore; true or false, or undefined when it can't be read.
+// field) reads the game's DataStore; true or false, or undefined when it can't be read. Undefined counts
+// as another player's (pricing.js leaves out only isOwn === true): most listings aren't the player's.
 export function isOwnListing(row, read) {
     const player = row.get('auctionSourcePlayerContext');
     if (!player || !(player.length > 0)) {

@@ -164,6 +164,8 @@ run(0.3)
 check(select(2, last()) == "ready", "and ready once it has loaded")
 oView.tListeners.TCM_PeekPage("P9", 3)
 check(select(2, last()) == "failed" and not has("page 3"), "another refresh's request id: ignored")
+oView.tListeners.TCM_PeekRelease("P9")
+check(Peek.Busy() and not has("display 0"), "a Release with another refresh's id: this one goes on")
 
 -- 3. The end: page 0 again, the settings back, display None
 oView.tListeners.TCM_PeekRelease("P1")
@@ -172,6 +174,15 @@ check(sReq == "P1" and sState == "done" and lastCalls(3) == "page 0; set setting
 	"Release: page 0, the settings back, the display None; done")
 
 -- 4. The waits
+-- answered at once (nothing ever pending): still 3 frames, then 10 quiet ones, before ready
+boot()
+api.planetHub.MarketUIRequestData = function() call("request") end
+oView.tListeners.TCM_PeekStart("P1", 77)
+run(0.22)
+check(select(2, last()) == "loading", "answered at once: not ready in 11 frames")
+run(0.02)
+check(select(2, last()) == "ready", "ready at the 12th")
+
 boot()
 G.bCanSay = false
 api.planetHub.MarketUIHasPendingDataRequests = nil
@@ -277,13 +288,21 @@ for _ = 1, 100 do
 	Engine.Tick(oMode)
 	Peek.Tick()
 end
-check(tSelects == 0 and Peek.Busy(), "a refresh going: the engine selects nothing")
+local sRefusal = ""
+for _, t in ipairs(G.tSent) do
+	if t[1] == "TCM_EngineState" then
+		sRefusal = t[2]
+	end
+end
+check(tSelects == 0 and Peek.Busy() and string.find(sRefusal, '"refused":true', 1, true) ~= nil and string.find(sRefusal, "Refresh prices is going", 1, true) ~= nil,
+	"a refresh going: the engine's Start refused, nothing selected")
 oView.tListeners.TCM_PeekRelease("P1")
+oView.tListeners.TCM_EngineStart("R2", "tcm1 check\nanimal_1 S%7CN%7C%7C%7C%7C%7C5000%7C5000%7C5000%7C5000 - max")
 for _ = 1, 40 do
 	G.nMs = G.nMs + 50
 	Engine.Tick(oMode)
 end
-check(tSelects > 0, "the refresh done: the engine goes on")
+check(tSelects > 0, "the refresh done: a run starts and goes on")
 
 print(nFailed == 0 and ("all passed (" .. nPassed .. ")") or (nFailed .. " failed, " .. nPassed .. " passed"))
 os.exit(nFailed == 0 and 0 or 1)

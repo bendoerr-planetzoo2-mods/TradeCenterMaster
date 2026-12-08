@@ -138,6 +138,10 @@ export function createMarket(env) {
                     if (pagesKnown) return { complete: false, reason: 'pagestale', pages: pagesRead };
                     break;
                 }
+                // nothing of the species read on page 0: the rows may not have come yet, or the Market may still
+                // show another filter's; taken as a page with none, a complete refresh would empty the species.
+                // So it changes nothing (spec 6.8): a species truly sold out keeps its last prices (Lilith on #14)
+                if (page === 0 && rows.length === 0) return { complete: false, reason: 'empty', pages: 0 };
                 lastSig = signature();
                 pagesRead += 1;
                 for (const ctx of rows) {

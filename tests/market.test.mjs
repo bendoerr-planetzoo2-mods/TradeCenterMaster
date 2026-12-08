@@ -36,14 +36,14 @@ function world(pages, opts = {}) {
         }
         const m = p.match(/^hubAnimalsData\/animalMarketData\/list\/slot_(\d+)(\/.*)?$/);
         if (m) {
-            const row = (pages[shown] || [])[Number(m[1])];
+            const row = (shown === 'other' ? OTHER : pages[shown] || [])[Number(m[1])];
             return row ? row[`${(m[2] || '').slice(1)}${m[2] ? '/' : ''}${field}`] : undefined;
         }
         return values[`${p}/${field}`];
     };
     const children = path => {
         const p = path.join('/');
-        if (p === MARKET_LIST.join('/')) return (pages[shown] || []).map((_, i) => [...MARKET_LIST, `slot_${i}`]);
+        if (p === MARKET_LIST.join('/')) return (shown === 'other' ? OTHER : pages[shown] || []).map((_, i) => [...MARKET_LIST, `slot_${i}`]);
         if (p === SPECIES_LIST.join('/')) return [[...SPECIES_LIST, 's1']];
         return [];
     };
@@ -58,9 +58,16 @@ function world(pages, opts = {}) {
                 // a late answer of an earlier refresh, arriving first
                 if (opts.stray) lua(opts.stray, 'failed', 'late');
                 lua(req, 'loading', '0');
-                setTimeout(() => { shown = 0; lua(req, 'ready', '0'); }, 1);
+                // the rows can reach the page after Lua's ready (real ms), or another filter's still show
+                setTimeout(() => {
+                    if (opts.otherFirst) shown = 'other';
+                    else if (!opts.rowsLateMs) shown = 0;
+                    lua(req, 'ready', '0');
+                    if (opts.rowsLateMs) setTimeout(() => { shown = 0; }, opts.rowsLateMs);
+                }, 1);
             } else if (name === EVENTS.page) {
                 if (opts.failPage === arg) return lua(req, 'failed', `page ${arg} refused`);
+                if (opts.silentPage === arg) return undefined;
                 lua(req, 'loading', String(arg));
                 // past the end, or a page that never comes, the Market keeps the last page on show
                 setTimeout(() => { if (opts.stalePage !== arg && arg < pages.length) shown = arg; lua(req, 'ready', String(arg)); }, 1);
@@ -80,6 +87,8 @@ function world(pages, opts = {}) {
 }
 
 const pageOf = (n, from = 0) => Array.from({ length: n }, (_, i) => listing(from + i));
+// the last filter's rows: another species
+const OTHER = [listing(90, { species: 'Okapi' }), listing(91, { species: 'Okapi' })];
 
 test('a complete refresh: every page read, the species replaced, the Market put back', async () => {
     const w = world([pageOf(12), pageOf(12, 12), pageOf(3, 24)]);
@@ -197,4 +206,35 @@ test('answers for another refresh are never taken for this one\'s', async () => 
     const reqs = w.sent.filter(s => s.name === EVENTS.start).map(s => s.args[0]);
     assert.notEqual(reqs[0], reqs[1]);
     assert.equal(r2.complete, true);
+});
+
+// Lilith on #14: a first page with no listing of the species read is no reading at all
+test('rows that reach the page late: nothing changed, not an empty species', async () => {
+    const w = world([pageOf(4)]);
+    assert.equal((await w.market.refresh(SPECIES)).complete, true);
+    const before = w.book.forSpecies(SPECIES);
+    const w2 = world([pageOf(4, 50)], { rowsLateMs: 400 }); // real ms: past the read window, even at Windows timer steps
+    w2.book.replace(SPECIES, before);
+    const r = await w2.market.refresh(SPECIES);
+    assert.equal(r.complete, false);
+    assert.equal(r.reason, 'empty');
+    assert.deepEqual(w2.book.forSpecies(SPECIES), before);
+    assert.equal(w2.count(EVENTS.release), 1);
+});
+
+test('the Market still showing another filter\'s rows: nothing changed', async () => {
+    const w = world([pageOf(4)], { otherFirst: true });
+    w.book.replace(SPECIES, [{ key: 'k', species: SPECIES, price: 5 }]);
+    const r = await w.market.refresh(SPECIES);
+    assert.equal(r.reason, 'empty');
+    assert.equal(w.book.forSpecies(SPECIES).length, 1);
+});
+
+test('a page Lua never answers: incomplete, the Market released, nothing changed', async () => {
+    const w = world([pageOf(12), pageOf(12, 12)], { silentPage: 1 });
+    const r = await w.market.refresh(SPECIES);
+    assert.equal(r.complete, false);
+    assert.equal(r.reason, 'noanswer');
+    assert.equal(w.count(EVENTS.release), 1);
+    assert.equal(w.book.forSpecies(SPECIES).length, 0);
 });
