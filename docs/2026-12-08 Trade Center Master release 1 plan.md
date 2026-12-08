@@ -72,6 +72,7 @@ Port first, then change. Game-touching code is copied from PZ2QoL at `d9e56bf` w
 | `prefs.js`, `storecore.js`, `pace.js` | Replace: E4 and the global pause (3.8) | T9, T11 |
 | `listfilter.js`, `rangeslider.js`, `marketdesk.js`, and `marketreprice.js`, `repricerun.js`, which `marketdesk.js` imports (`:50-51`) | Port | T11 |
 | `cover.js` | Cut with the panel | T9 |
+| `pz2qol.css` | Port the rules for the classes a step first renders, prefix `PZ2QoL_` → `TradeCenterMaster_` (`ui.js`'s since T1) | T10, T11, T14 |
 
 5.3. **Stage 1**
 
@@ -154,6 +155,7 @@ Port first, then change. Game-touching code is copied from PZ2QoL at `d9e56bf` w
 | 4 | T0 | `.github/dependabot.yml` added, a copy of BEAST's, so the action pins stay current | Old Man on TCM#6 |
 | 5 | T1 | `LICENSE` (MIT) and `ACKNOWLEDGMENTS.md` added | The first ported code: it credits PZ2QoL, which has no licence file, as Gene Lens Master does |
 | 6 | T1 | Each ported file gets a header naming its source, with links to that repo's docs and engine; `ui.js`'s class prefix `PZ2QoL_` becomes `TradeCenterMaster_` | The header keeps the source checkable; the prefix is the mod's name |
+| 7 | T1 | 5.2 gains `pz2qol.css`: the classes `ui.js` emits need its rules, renamed, where they first render | Old Man on TCM#7: the map listed JS imports only |
 
 ## 10. Changes for BEAST's docs
 
