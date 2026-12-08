@@ -9,8 +9,13 @@
 --  Animal Storage leaves it at None. A refresh:
 --    1. keeps the Market's sort and filter settings;
 --    2. sets the display to Market, filtered to the species and to CC
---       listings (the Market's own Credits filter: currency 0), and asks
---       for the data (MarketUIRequestData), as the Market tab does;
+--       listings (the Market's own Credits filter: currency 0), sorted
+--       by the column the page names (Genetic Ratings, highest first;
+--       owner), and asks for the data (MarketUIRequestData), as the
+--       Market tab does. The Market holds at most 120 listings a species,
+--       which ones following its sort (S26b), and the game keeps the
+--       player's last Trading-tab sort, so a refresh sets its own; step 5
+--       puts the player's back with the filters;
 --    3. once the request is answered (no request pending for 10 frames;
 --       when the game can't say, 3 s), tells the page "ready": the page
 --       reads the rows;
@@ -42,6 +47,7 @@ local tonumber     = global.tonumber
 local ipairs       = global.ipairs
 local setmetatable = global.setmetatable
 local math         = global.math
+local string       = global.string
 local package      = global.package
 
 local Peek = module(...)
@@ -57,6 +63,10 @@ local T = {
 	CLOSE_TIMEOUT = 5,    -- for page 0's request at the end (S26a 4.4)
 }
 Peek.T = T
+-- MarketUISetSortCategory's second argument for highest first. The game's header passes `not isUp`
+-- (startscreen.globe.animalmarkethubmode.lua:314-319); true is taken as highest first, and the page's
+-- result names the sort the Market then shows, so S26 can check it
+Peek.SORT_HIGHEST_FIRST = true
 
 -- the calls a refresh needs (the others are used when the game has them)
 local REQUIRED = { "MarketUISetDisplayType", "MarketUIResetFiltersToDefault", "MarketUISetSpeciesFilter",
@@ -191,9 +201,11 @@ local function finish(sState, sDetail, bNow)
 end
 Peek.Finish = finish
 
--- the page's Start: species uid (the game's species list's speciesUID)
-Peek.Start = function(sReq, vUid)
+-- the page's Start: species uid (the game's species list's speciesUID), and the id of the column to sort
+-- by, highest first (the Market's categories context names it; none: the Market's sort is left as it is)
+Peek.Start = function(sReq, vUid, vSort)
 	sReq = tostring(sReq or "")
+	local sSort = type(vSort) == "string" and string.match(vSort, "^[%w_]+$") or nil
 	if P.tRun ~= nil then
 		return send(sReq, "busy", "a refresh is going")
 	end
@@ -233,6 +245,10 @@ Peek.Start = function(sReq, vUid)
 		if type(h.MarketUISetFilterValue) == "function" and h.MarketFilterType_Currency ~= nil then
 			h.MarketUISetFilterValue(h.MarketFilterType_Currency, 0)
 		end
+		if sSort ~= nil and type(h.MarketUISetSortCategory) == "function" then
+			h.MarketUISetSortCategory(sSort, Peek.SORT_HIGHEST_FIRST)
+			tRun.sSort = sSort
+		end
 		h.MarketUIApplyFilters()
 		h.MarketUIRequestData()
 	end)
@@ -240,7 +256,7 @@ Peek.Start = function(sReq, vUid)
 		finish("failed", "the game refused the request: " .. tostring(sErr))
 		return
 	end
-	log("info", sReq .. " asked for species " .. tostring(vUid))
+	log("info", sReq .. " asked for species " .. tostring(vUid) .. (tRun.sSort and (", sorted by " .. tRun.sSort .. ", highest first") or ", the Market's sort as it is"))
 	send(sReq, "loading", "0")
 end
 
@@ -347,7 +363,7 @@ Peek.Attach = function(oView)
 			end
 		end, oView)
 	end
-	on("TCM_PeekStart", 2, function(sReq, vUid) Peek.Start(sReq, vUid) end)
+	on("TCM_PeekStart", 3, function(sReq, vUid, vSort) Peek.Start(sReq, vUid, vSort) end)
 	on("TCM_PeekPage", 2, function(sReq, vPage) Peek.Page(sReq, vPage) end)
 	on("TCM_PeekRelease", 1, function(sReq) Peek.Release(sReq) end)
 end

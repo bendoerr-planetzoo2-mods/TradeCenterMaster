@@ -4,7 +4,7 @@
 // run is the same every time (Kitten on #14: real timers made it race).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMarket, EVENTS, MARKET_LIST, MARKET_DATA, SPECIES_LIST, MAX_PAGES, PAGE_ROWS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/market.js';
+import { createMarket, EVENTS, MARKET_LIST, MARKET_DATA, SPECIES_LIST, MAX_PAGES, PAGE_ROWS, SORT_CATEGORY } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/market.js';
 import { createPriceBook } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
 
 const SPECIES = 'Warthog_Common';
@@ -70,7 +70,13 @@ function world(pages, opts = {}) {
         'hubAnimalsData/species/s1/speciesName': opts.speciesName ?? '[Animal_Warthog_Common]n', 'hubAnimalsData/species/s1/speciesUID': 77,
         'players/p1/isOwnProfile': false, 'players/me/isOwnProfile': true,
         'player/name': 'Glyph#36311', 'players/p2/name': 'Mira#20417', 'players/me2/name': 'Glyph#36311',
+        // the Market's columns: their ids are the game's (runtime data), and the player left Trading sorted by price
+        'hubAnimalsData/animalMarketData/categories/ratingsCategory/id': 'ratingsId' in opts ? opts.ratingsId : 'RatingsSortID',
+        'hubAnimalsData/animalMarketData/categories/priceCategory/id': 'PriceSortID',
+        'hubAnimalsData/animalMarketData/categories/priceCategory/isSelected': true,
+        'hubAnimalsData/animalMarketData/categories/priceCategory/isUp': true,
     };
+    const CAT = 'hubAnimalsData/animalMarketData/categories';
     const shownRows = () => (shown === 'other' ? OTHER : pages[shown] || []);
     const read = (path, field) => {
         const p = path.join('/');
@@ -106,6 +112,13 @@ function world(pages, opts = {}) {
             const [req, arg] = args;
             if (opts.silent) return;
             if (name === EVENTS.start) {
+                // Lua sorts by the column named, highest first; the Market's header then shows it (unless the game
+                // ignores the sort, opts.sortIgnored)
+                if (args[2] && args[2] === values[`${CAT}/ratingsCategory/id`] && !opts.sortIgnored) {
+                    values[`${CAT}/priceCategory/isSelected`] = false;
+                    values[`${CAT}/ratingsCategory/isSelected`] = true;
+                    values[`${CAT}/ratingsCategory/isUp`] = false;
+                }
                 // a late answer of an earlier refresh, arriving first
                 if (opts.stray) lua(opts.stray, 'failed', 'late');
                 lua(req, 'loading', '0');
@@ -243,6 +256,29 @@ test('at most 10 pages, the Market\'s data (S26b 4.1); truncated only at 10 full
     assert.equal(r.oddPages, 0);
     assert.equal(r3.oddPages, 0, 'a short last page is no sign');
     assert.equal(r5.oddPages, 0);
+});
+
+test('sorted by Genetic Ratings, highest first (owner): the medal column\'s id, read from the game, sent with the start; the result names the sort shown (Kitten on #16)', async () => {
+    assert.equal(SORT_CATEGORY, 'ratingsCategory');
+    const w = world([pageOf(12), pageOf(3, 12)]);
+    const r = await w.refresh(SPECIES);
+    assert.equal(w.sent[0].args[2], 'RatingsSortID', 'the game\'s own id, not one written in TCM');
+    assert.equal(r.complete, true);
+    assert.deepEqual(r.sort, { asked: 'RatingsSortID', shown: { column: 'ratingsCategory', id: 'RatingsSortID', isUp: false } });
+    // the game ignores the sort: the result shows the player's (price) was read
+    const r2 = await world([pageOf(12)], { sortIgnored: true }).refresh(SPECIES);
+    assert.deepEqual(r2.sort, { asked: 'RatingsSortID', shown: { column: 'priceCategory', id: 'PriceSortID', isUp: true } });
+});
+
+test('no usable id for the medal column: no sort asked, the Market\'s as it is, and said', async () => {
+    for (const ratingsId of [undefined, '', 'a b', 5]) {
+        const w = world([pageOf(12)], { ratingsId });
+        const r = await w.refresh(SPECIES);
+        assert.equal(w.sent[0].args[2], '', String(ratingsId));
+        assert.equal(r.complete, true, String(ratingsId));
+        assert.equal(r.sort.asked, null, String(ratingsId));
+        assert.equal(r.sort.shown.column, 'priceCategory', String(ratingsId));
+    }
 });
 
 test('a page before the last with a row count other than 12 is counted: the page size changed (Old Man on #16)', async () => {

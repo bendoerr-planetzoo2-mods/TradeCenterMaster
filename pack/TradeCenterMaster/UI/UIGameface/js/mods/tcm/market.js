@@ -21,6 +21,12 @@ export const SPECIES_LIST = Object.freeze(['hubAnimalsData', 'species']);
 // owner). The paginator's 20 is a display limit, not the data's (AnimalMarketMarket.js:279)
 export const MAX_PAGES = 10;
 export const PAGE_ROWS = 12;
+// The sort a refresh asks for, highest first: Genetic Ratings, the Market's medal column (owner, spec 11.1 cc). The
+// columns, each with its id, isSelected and isUp (AnimalMarketAndStorageSchema.js:496-560; ContextUtil.js:153-164)
+export const CATEGORIES = Object.freeze(['hubAnimalsData', 'animalMarketData', 'categories']);
+export const SORT_CATEGORY = 'ratingsCategory';
+export const CATEGORY_NAMES = Object.freeze(['speciesCategory', 'genderCategory', 'maturityCategory', 'ratingsCategory',
+    'appealCategory', 'sizeCategory', 'longevityCategory', 'fertilityCategory', 'immunityCategory', 'timeCategory', 'priceCategory']);
 export const PAGE_GAP_MS = 400;     // between two pages, as a player pages
 export const ANSWER_MS = 3000;      // for Lua's first answer
 export const LOAD_MS = 30000;       // for a page to load
@@ -90,6 +96,15 @@ export function createMarket(env) {
         env.read(ctx.concat(['genetics', 'longevity']), 'value'),
     ].join(',')).join('|');
 
+    // the sort the Market shows: the selected column's id and isUp, or null when none reads as selected
+    function sortShown() {
+        for (const name of CATEGORY_NAMES) {
+            const at = CATEGORIES.concat([name]);
+            if (env.read(at, 'isSelected') === true) return { column: name, id: env.read(at, 'id'), isUp: env.read(at, 'isUp') };
+        }
+        return null;
+    }
+
     // the page on show once its rows have reached this page and settled: rows of the species, fresh, and the same
     // rows and content on two reads in a row, READ_GAP_MS apart (Gameface may fill a list part-way: a page caught
     // half-drawn would replace the species with part of it; Old Man and Kitten on #14). settled false if it never did
@@ -120,8 +135,11 @@ export function createMarket(env) {
         try {
             const uid = await uidOf(species);
             if (uid === undefined) return { complete: false, reason: 'nouid', pages: 0 };
+            // the column to sort by, as the game's own header sends it: its id is the game's, read, not written here
+            const sortId = env.read(CATEGORIES.concat([SORT_CATEGORY]), 'id');
+            const sort = typeof sortId === 'string' && /^\w+$/.test(sortId) ? sortId : '';
             let reply = answer(req, ['loading', 'ready', 'busy', 'failed'], ANSWER_MS);
-            env.engine.trigger(EVENTS.start, req, uid);
+            env.engine.trigger(EVENTS.start, req, uid, sort);
             started = true;
             let r = await reply;
             if (r.state === 'loading') r = await answer(req, ['ready', 'failed', 'busy'], LOAD_MS);
@@ -133,6 +151,7 @@ export function createMarket(env) {
             let pagesRead = 0;
             let rowsRead = 0;
             const pageRows = [];                 // each page's row count
+            let shown = null;                    // the sort the Market showed on page 0
             let lastSig = null;
             let known;
             for (let page = 0; ; page++) {
@@ -157,6 +176,7 @@ export function createMarket(env) {
                     return { complete: false, reason: empty ? 'empty' : 'pagestale', pages: pagesRead };
                 }
                 lastSig = signature();
+                if (page === 0) shown = sortShown();
                 pagesRead += 1;
                 rowsRead += rows.length;
                 pageRows.push(rows.length);
@@ -179,12 +199,15 @@ export function createMarket(env) {
             // truncated: the Market may hold more than it showed: 10 full pages (120 rows), or a page count over 10
             // (deviation 16). 10 pages with fewer rows are the whole Market (Old Man on BEAST#69). oddPages: pages
             // before the last whose row count isn't PAGE_ROWS, a sign the Market's page size changed and the 120-row
-            // test with it (Old Man on #16). own: the player's own listings found; ownUnknown: listings whose seller
-            // couldn't be told, counted as other players' (Old Man on #14)
+            // test with it (Old Man on #16). sort: the column asked for (its id, or null when the game named none) and
+            // the sort the Market showed, so a truncated result says which 120 it is (Kitten on #16). own: the
+            // player's own listings found; ownUnknown: listings whose seller couldn't be told, counted as other
+            // players' (Old Man on #14)
             const truncated = known > MAX_PAGES || (pagesRead >= MAX_PAGES && rowsRead >= MAX_PAGES * PAGE_ROWS);
             return {
                 complete: true, kept, dropped, pages: pagesRead, listings: entries.length, truncated,
                 oddPages: pageRows.slice(0, -1).filter(n => n !== PAGE_ROWS).length,
+                sort: { asked: sort || null, shown },
                 own: entries.filter(e => e.isOwn === true).length,
                 ownUnknown: entries.filter(e => e.isOwn === undefined).length,
             };

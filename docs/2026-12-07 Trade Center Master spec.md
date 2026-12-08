@@ -318,7 +318,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 | Records CC listings from players only | 6.2. A listing is Frontier Zoo's when the row's source (`auctionSource`) names Frontier Zoo and no seller player is attached (`auctionSourcePlayerContext`; `AnimalMarketAndStorageSchema.js:932-933`, `AnimalMarketInfoPanel.js:95-120`). The first session checks the exact value | 1 |
 | V, L, F, I per listing, as fields | The chart's axes, which genes pay (6.3). PZ2QoL's book holds them only inside each key (`pricing.js:85`, × 10,000), so an import of it (BEAST plan section 12, T1) recovers them. PZ2QoL's `size` is the game's own name for the gene shown as Vitality (`GenealogySchema.js`, label `InfoPanel_Animal_Stat_Size`); the first session confirms the label | 1 |
 | The game's own listing ID, as a field | Buy (6.5). Not the key: a listing seen twice in one refresh (the list shifting while it pages) is one entry by its key. The key also merges two listings equal in every field it holds, which is rare; if the first session finds the ID stable (11.4), the book keys on it instead | 1 |
-| **Filled only by Refresh prices** (owner, 11.1 bb) | Each refresh replaces its species' listings with what it read; a refresh that stopped early changes nothing. Nothing is recorded from browsing the Market or from the trade history. No age limit and no cap: a species' prices are as old as its last refresh, which the refresh icon's tooltip shows (4.5, 5.1, 6.2), and the player decides. A species not refreshed since the game started has no prices: Recommended is 0 (3.8, 11.1 y). A refresh reads what the Market shows: at most 10 pages of 12, 120 listings, which ones depending on the Market's sort (owner, 11.1 cc). It reads under the Market's current sort, which TCM doesn't set yet and the player's last Trading-tab sort may decide, and marks a species that may hold more `truncated` (release 1 plan deviation 16) | 1 |
+| **Filled only by Refresh prices** (owner, 11.1 bb) | Each refresh replaces its species' listings with what it read; a refresh that stopped early changes nothing. Nothing is recorded from browsing the Market or from the trade history. No age limit and no cap: a species' prices are as old as its last refresh, which the refresh icon's tooltip shows (4.5, 5.1, 6.2), and the player decides. A species not refreshed since the game started has no prices: Recommended is 0 (3.8, 11.1 y). A refresh reads what the Market shows: at most 10 pages of 12, 120 listings, which ones depending on the Market's sort (owner, 11.1 cc). A refresh sorts the Market by Genetic Ratings, highest first (owner, 11.1 cc), puts the player's sort back after, and marks a species that may hold more `truncated` (release 1 plan deviation 16). Such a species' book holds its 120 best-rated listings, so lower medals may widen (3.9) | 1 |
 | Daily summaries per species | Trends | 2 |
 | First sighting and time left per listing | Sold | Later |
 
@@ -407,7 +407,7 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | z | Gene Lens Master's maths through BEAST? | No: TCM stands alone and needs no other mod. It has its own gene score, matching Gene Lens Master's (8.3) |
 | aa | Port PZ2QoL's code? | No: TCM's code is written new. PZ2QoL is the reference for what the game allows (1.1, 7), never copied: it has no licence. "That was the intent at the beginning" (8.3; release 1 plan 3.9) |
 | bb | The price book's 12 h? | No ageing at all: prices come only from explicit Refresh prices, each refresh replacing its species. Nothing kept from browsing or the trade history, no cap, no age rule: the tooltip shows how old a species' prices are and the player decides. "Only collect prices from explicit refreshes. That way there isn't a keep what we saw this session" (3.8, 6.8) |
-| cc | The Market's page limit, and the player's own listings? | "Yes only 10 pages, but it seems to also be different if you sort": the Market shows at most 10 pages, 120 listings, and which ones depends on its sort. "Self listings never show." Refreshing under several sorts, price and genetics top and bottom, for better data, slower: a future option (6.5, 6.7, 6.8) |
+| cc | The Market's page limit, and the player's own listings? | "Yes only 10 pages, but it seems to also be different if you sort": the Market shows at most 10 pages, 120 listings, and which ones depends on its sort. "Self listings never show." Refreshing under several sorts, price and genetics top and bottom, for better data, slower: a future option. Until then a refresh sorts by Genetic Ratings, the medal column, highest first (6.5, 6.7, 6.8) |
 
 11.2. **Proposed:** none.
 
@@ -447,7 +447,7 @@ Made in BEAST when this spec merges:
 | 2026-12-08 | Owner: TCM stands alone, no dependency on Gene Lens Master; copying the maths is fine (11.1 z) |
 | 2026-12-08 | Owner: rewrite TCM so it isn't PZ2QoL ported verbatim; that was the intent from the start (11.1 aa) |
 | 2026-12-08 | Owner: prices only from explicit refreshes, each replacing its species; no ageing, no age rule (11.1 bb) |
-| 2026-12-08 | Owner, after S26b: the Market's 10 pages differ by sort; his own listings never show; sorted refreshes a future option (11.1 cc) |
+| 2026-12-08 | Owner, after S26b: the Market's 10 pages differ by sort; his own listings never show; sorted refreshes a future option; a refresh's sort, Genetic Ratings ("the column with the medal"), highest first (11.1 cc) |
 
 ## 14. Reviews
 
@@ -530,4 +530,4 @@ Made in BEAST when this spec merges:
 
 14.13. **On T3 (TCM#11):** 3.10 says how High reads when the medals are unknown (Lilith, Kitten: PZ2QoL's own tiering).
 
-14.14. **Draft 10:** the owner's facts of 2026-12-08 after S26b, 11.1 cc: the Market's 10 pages and their sort (6.8), his own listings never in the Market (6.5), and wider refreshes as a later option (6.7).
+14.14. **Draft 10:** the owner's facts of 2026-12-08 after S26b, 11.1 cc: the Market's 10 pages and their sort (6.8), his own listings never in the Market (6.5), and wider refreshes as a later option (6.7). On TCM#16 Lilith and Kitten found a refresh set no sort, so the player's last Trading-tab sort could pick a capped species' 120; the owner chose Genetic Ratings, highest first (6.8).

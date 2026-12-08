@@ -62,6 +62,7 @@ local function reset()
 		MarketUIApplyFilters = function() call("apply") end,
 		MarketUIRequestData = function() call("request"); G.bPending = true end,
 		MarketUISetPage = function(n) call("page " .. n); G.bPending = true end,
+		MarketUISetSortCategory = function(s, b) call("sort " .. tostring(s) .. " " .. tostring(b)) end,
 	}
 	h.MarketUIHasPendingDataRequests = function() return G.bPending end
 	api.planetHub = h
@@ -140,7 +141,36 @@ run(0.04)
 sReq, sState = last()
 check(sReq == "P1" and sState == "ready", "ready after 10 frames with nothing pending")
 
--- 2. Paging: only when ready, 1 to 19
+-- 1b. The sort (owner: Genetic Ratings, highest first): the column the page names, set after the filters and
+-- before the request, as the game's header does (OnCategorySelected); the player's settings back at the end
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID")
+check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; sort RatingsSortID true; apply; request",
+	"Start with a column: sorted by it, highest first, before the filters are applied and the data asked for")
+check(Peek.SORT_HIGHEST_FIRST == true, "highest first is the game's second argument true (S26 checks it)")
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+check(lastCalls(2) == "set settings price; display 0", "the end: the player's settings back, his sort with them")
+for _, v in ipairs({ "a b", "x;y", "", 5 }) do
+	boot()
+	oView.tListeners.TCM_PeekStart("P1", 77, v)
+	check(not string.find(table.concat(G.tCalls, ";"), "sort ", 1, true) and select(2, last()) == "loading",
+		"a column id that isn't one (" .. tostring(v) .. "): no sort set, the refresh goes on")
+end
+boot()
+api.planetHub.MarketUISetSortCategory = nil
+oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID")
+check(not string.find(table.concat(G.tCalls, ";"), "sort ", 1, true) and select(2, last()) == "loading",
+	"a game without the sort call: the Market's sort as it is, the refresh goes on")
+-- back to section 1's state for section 2: P1 ready
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77)
+G.bPending = false
+run(0.3)
+check(select(2, last()) == "ready", "(a refresh ready again, for section 2)")
+
+-- 2. Paging: only when ready, 1 to 9
 oView.tListeners.TCM_PeekPage("P1", 0)
 check(select(2, last()) == "failed" and Peek.Busy(), "page 0 isn't one to ask for (the refresh goes on)")
 boot()
