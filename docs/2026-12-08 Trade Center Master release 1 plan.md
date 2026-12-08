@@ -1,6 +1,6 @@
 # Trade Center Master: release 1 plan (2026-12-08)
 
-Status: draft 2, with the reviews of draft 1 (section 11). Builds release 1 of the [spec](2026-12-07%20Trade%20Center%20Master%20spec.md) (draft 7, `23a0d0b`) and the BEAST parts it needs, in one plan (owner, 2026-12-08). It replaces the part B steps drafted in `bendoerr/BEAST#57`.
+Status: draft 3, with the reviews of drafts 1 and 2 (section 11). Builds release 1 of the [spec](2026-12-07%20Trade%20Center%20Master%20spec.md) (draft 7, `23a0d0b`) and the BEAST parts it needs, in one plan (owner, 2026-12-08). It replaces the part B steps drafted in `bendoerr/BEAST#57`.
 
 ## 1. Bottom line
 
@@ -66,12 +66,11 @@ Port first, then change. Game-touching code is copied from PZ2QoL at `d9e56bf` w
 | `pz2qol.core`: `AddModulePatch`; `Mark`, `Log` | Replace: BEAST `hooks`; no-ops | T4 |
 | `pz2qol.hub`: `oFrontEndUI`; its calls to `Lister.Attach`, `MarketPeek.Attach` (`pz2qol.hub.lua:411-416`) | Replace: TCM's `onPage` keeps the view and attaches both | T4 |
 | `pz2qol.errors`: `AddServerErrorListener` | Replace: E7 | T4 |
-| `kinpanel.js`, `speciesnames.js`, `speciesnamecore.js` | Copy, as spec 8.3 | T6 |
+| `kinpanel.js`, `speciesnames.js`, `speciesnamecore.js` | Copy, as spec 8.3. From `kinpanel.js` only the scroll code; its `kincore.js` and `kinplannercore.js` imports serve its count badge (`:116-122`) and stay behind | T6 |
 | `kin.js` | Cut (spec 8.3) | T6 |
 | `lister.js` | Cut: the market check and listing exports to `market.js`; the Market Lister's panel stays behind (spec 5.4) | T9 |
 | `prefs.js`, `storecore.js`, `pace.js` | Replace: E4 and the global pause (3.8) | T9, T11 |
-| `listfilter.js`, `rangeslider.js`, `marketdesk.js` | Port | T11 |
-| `marketreprice.js`, `repricerun.js` | Port | T13 |
+| `listfilter.js`, `rangeslider.js`, `marketdesk.js`, and `marketreprice.js`, `repricerun.js`, which `marketdesk.js` imports (`:50-51`) | Port | T11 |
 | `cover.js` | Cut with the panel | T9 |
 
 5.3. **Stage 1**
@@ -80,13 +79,13 @@ Port first, then change. Game-touching code is copied from PZ2QoL at `d9e56bf` w
 |---|---|---|---|
 | T0 | Scaffold: registration (`AddBEASTMod`, `TradeCenterMaster`), CI | `Manifest.xml`, `Main/database.tradecentermasterluadatabase.lua`, `.github/workflows/ci.yml`, `AGENTS.md` | CI green; the pack builds (BEAST `tools/build_pack.py`) |
 | T1 | Port the pure page code (5.2) | `scores.js`, `pricing.js`, `reprice.js` ← `repricecore.js`, `deskcore.js` ← `listercore.js`, `ui.js`; their tests | The ported tests pass; the diff is names only |
-| T2 | Port the book and the game reads; the two shims (5.2) | `pricebook.js`, `game.js`, `log.js`, `report.js` | Node tests; the diff is names and mapped imports only |
+| T2 | Port the book and the game reads; the two shims (5.2). `reportError` calls BEAST's banner, which exists today (`js/beast/banner.js`, `showBanner`) | `pricebook.js`, `game.js`, `log.js`, `report.js` | New Node tests (PZ2QoL has none for these): the book's merge, ageing and cap; one `readAnimal` row. The diff is names and mapped imports only |
 | T3 | Port the engine and Refresh prices. Nothing loads it until T4 | `tcm.lister.lua`, `tcm.marketpeek.lua`, `enginelua.js` ← `listerlua.js`; `tests/lua/test_engine.lua` ← `test_lister.lua` | The ported Lua tests pass; the diff is names only |
 | B1 | E7: one server-error receiver, as PZ2QoL's proven one (`pz2qol.errors.lua`). A mod listens with `handle:AddServerErrorListener(fn(nError, sName, nRequestType))`, PZ2QoL's shape; a banner | `beast.errors.lua`; `lab/p4/ErrorTest` | Lua tests: a captured error replayed to two listeners |
 | B2 | E4's fields and read path; the global pause, 1.5 s, never under 1 s. No page | `beast.settings.lua`, `js/beast/settings.js`; `lab/p4/SettingsTest` | Defaults; the floor; a change heard by Lua and page |
-| T4 | The seams (5.2, 3.7): `hooks` around `StartScreen.Globe.AnimalStorageHubMode`'s `TransitionIn`, `TransitionOut`, `Advance`, and the quick-trade and release wraps (`tcm.lister.lua:3890`); `onPage` for `hub` keeps the view and calls both `Attach`; refusals through B1 | `database.tradecentermasterluadatabase.lua`, `tcm.lister.lua`, `tcm.marketpeek.lua`, `test_engine.lua` | Lua tests, faking these BEAST seams: attached on each view; a page question answered; a refusal reaches the engine |
+| T4 | The seams (5.2, 3.7): `hooks` around `StartScreen.Globe.AnimalStorageHubMode`'s `TransitionIn`, `TransitionOut`, `Advance`, and the quick-trade and release wraps (`tcm.lister.lua:3890`); `onPage` for `hub` keeps the view and calls both `Attach`; refusals through B1. With no `Core`, `Mark` and `Log` do nothing and `Core.bTrace` reads false (`:188`, `:196`) | `database.tradecentermasterluadatabase.lua`, `tcm.lister.lua`, `tcm.marketpeek.lua`, `test_engine.lua` | Lua tests, faking these BEAST seams: attached on each view; a page question answered; a refusal reaches the engine |
 | T5 | Engine changes (spec 7): drop `rename`; no fall-back price, so a 0 lists nothing (`priceFor`, `:1288`); `rehome`, with a hook on `OnRehomeAnimals` for the 10 s quiet (3.12) | `tcm.lister.lua`, `test_engine.lua` | Each job; a 0 skipped; Rehome only when offered; the 1 s, 40-row and 10 s guards; Franchise only, except `check` |
-| T6 | The copies (spec 8.3): the gene read in `game.js`'s `readAnimal` (Gene Lens Master `badge.js:29-44` at `e81445e`); `makeScroll`, `restoreScroll`, `trunc` from `kinpanel.js`; species names from `speciesnames.js` and `speciesnamecore.js` | `game.js`, `scroll.js`, `species.js` | The pinned raw rows, through `readAnimal`, give Gene Lens Master's numbers |
+| T6 | The copies (spec 8.3): the gene read in `game.js`'s `readAnimal` (Gene Lens Master `badge.js:29-44` at `e81445e`); `makeScroll`, `restoreScroll`, `trunc` from `kinpanel.js`, with their helpers (`scrollBoxTo`, `updateBars`, `wheelScroll`, `dragThumb`); species names from `speciesnames.js` and `speciesnamecore.js` | `game.js`, `scroll.js`, `species.js` | The pinned raw rows, through `readAnimal`, give Gene Lens Master's numbers |
 | T7 | Book changes (6.8): CC listings from players only; V, L, F, I and the listing ID as fields; in memory | `pricebook.js` | Frontier Zoo and cash out; 12 h; 3,000; an out-of-range gene scores as Gene Lens Master's badge |
 | T8 | Price changes (3.8–3.10): 6 comparables after widening; no 3%, no blend; 0 is no price; six rules; confidence | `pricing.js`, `reprice.js` | Fixed books: with 6 or more per group, the default within one rounding step of PZ2QoL's desk price; 0 for 4 normal and 3 colour-morph listings priced for a normal animal; each rule and level |
 | B3 | E8: `addComponentHook({ mod, component, after })` on the preact hook `rows.js` uses; each mod's code in its own try/catch, off after repeated errors | `js/beast/hooks.js`, `rows.js`; `lab/p4/PanelHookTest` | Two hooks on one panel; a failing hook off, the other kept |
@@ -100,9 +99,9 @@ Port first, then change. Game-touching code is copied from PZ2QoL at `d9e56bf` w
 |---|---|---|---|
 | B4 | E1 as hub panels (3.2, 3.3): `pages`; `Show`, `Hide`, `Send`; X and Esc close the page only; pages removed at world end | `beast.modpages.lua`, `js/beast/pages.js`; `lab/p4/PageTest` | Tests. PageTest in game: Esc, X, a quit with it open |
 | B5 | E4's settings page (3.4); Copy, Paste, Forget | `js/beast/settingspage.js` | Node tests |
-| T11 | Port the Sales Desk (5.2), then its spec changes (3.1–3.7): header, X, Esc, gear; columns; its button; Check storage, Read storage again | `salesdesk.js` ← `marketdesk.js`; `listfilter.js`, `rangeslider.js` | Rows, filters, counts |
+| T11 | Port the Sales Desk with the Trades Desk's two files it imports (5.2), then the Sales Desk's spec changes (3.1–3.7): header, X, Esc, gear; columns; its button; Check storage, Read storage again | `salesdesk.js` ← `marketdesk.js`; `tradesdesk.js` ← `marketreprice.js`; `repricerun.js`, `listfilter.js`, `rangeslider.js` | Rows, filters, counts |
 | T12 | Sales Desk actions (3.8, 3.11, 3.12): List N, 0s left out; Quick trade and Quick release with prices; Quick rehome | `salesdesk.js` | The job lines |
-| T13 | Port the Trades Desk (5.2), then (4): its button; Reprice in two phases, a 0 never taken off; Unlist | `tradesdesk.js` ← `marketreprice.js`; `repricerun.js` | A 0 stays listed; the unlist job |
+| T13 | The Trades Desk's spec changes (4): its button; Reprice in two phases, a 0 never taken off; Unlist | `tradesdesk.js`, `repricerun.js` | A 0 stays listed; the unlist job |
 | S27 | Every desk action; X and Esc; a quit with each desk open; a setting across a restart; A-B timing. 11.4: what Rehome pays | | The report |
 
 5.5. **Stage 3**
@@ -172,3 +171,14 @@ When this plan merges: BEAST phase 4 plan 1.3 and 5b point here, and #57 closes.
 | Lilith, question | Who runs the steps? | 5.1: one agent, in order |
 | Kitten inline | `game.js`'s reader is the raw one | 5.2, T6, T7 |
 | Kitten, Old Man | Port `test_lister.lua`; T3's sources; Quick List's source | T3; T6; T10: new UI on `listAnimals` |
+
+11.2. **On draft 2 (`a3904f0`):** approved by Old Man; changes requested by Lilith; Kitten commented.
+
+| Reviewer | Note | Fix |
+|---|---|---|
+| Lilith, Kitten, Old Man | `marketdesk.js` (T11) imports `marketreprice.js` and `repricerun.js` (`:50-51`), ported at T13. Kitten and Old Man ordered all 68 import edges by step: these two are the only late ones | 5.2, T11 port both unchanged; T13 keeps the Trades Desk's spec changes |
+| Old Man | `kinpanel.js`'s `kincore` and `kinplannercore` imports | 5.2: they serve its count badge and stay behind |
+| Old Man | `Core.bTrace` | T4: reads false with no `Core` |
+| Old Man | T2's banner before B1 | T2: BEAST's banner exists today (`banner.js`); E7 adds only the receiver |
+| Kitten, inline | The scroll copy needs four helpers | T6 names them |
+| Kitten, inline | T2's tests are new | T2 names what they pin |
