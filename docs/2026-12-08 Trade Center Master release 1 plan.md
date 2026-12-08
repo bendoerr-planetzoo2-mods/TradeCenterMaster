@@ -1,6 +1,6 @@
 # Trade Center Master: release 1 plan (2026-12-08)
 
-Status: draft 4. Draft 3 was approved (2026-12-08); draft 4 takes the owner's decision that TCM's code is written, not ported (3.9). The reviews are in section 11. Builds release 1 of the [spec](2026-12-07%20Trade%20Center%20Master%20spec.md) (draft 8) and the BEAST parts it needs, in one plan (owner, 2026-12-08). It replaces the part B steps drafted in `bendoerr/BEAST#57`.
+Status: draft 5. Draft 3 was approved (2026-12-08); drafts 4 and 5 take the owner's decision that TCM's code is written, not ported (3.9), and its review. The reviews are in section 11. Builds release 1 of the [spec](2026-12-07%20Trade%20Center%20Master%20spec.md) (draft 8) and the BEAST parts it needs, in one plan (owner, 2026-12-08). It replaces the part B steps drafted in `bendoerr/BEAST#57`.
 
 ## 1. Bottom line
 
@@ -34,7 +34,8 @@ Write, not port. TCM's code is written new, to the spec, in its own structure. P
 | 3.6 | Layout as Gene Lens Master's: `pack/TradeCenterMaster/`, Lua `Main/tcm.*`, page code `js/mods/tcm/` | One pattern across the owner's mods |
 | 3.7 | The engine is written against BEAST from the start: `hooks` for its storage-mode patches, `onPage` for the hub view, E7 for refusals | BEAST already offers `hooks` (phase 2) and `onPage(oView, sWhere)`, once per view. A new engine needs no adapter |
 | 3.8 | Settings come from E4, the pace from the global pause | One reader per setting (spec 5.2, 8.2) |
-| 3.9 | **Write, not port** (owner, 2026-12-08; spec 11.1 aa). No PZ2QoL code, comments or tests are copied. Parity with PZ2QoL is tested against a local clone (`PZ2QOL`), skipped when it isn't set | PZ2QoL has no licence, so its code isn't the owner's to license. The phase 4 decision was "reworks, not ports" (D1) |
+| 3.9 | **Write, not port** (owner, 2026-12-08; spec 11.1 aa). No PZ2QoL code, comments or tests are copied, in T steps or B steps: BEAST's new parts are written new too, with PZ2QoL as the reference. T1 first deletes the code ported in `0ae5ff4`; git history keeps it, as the repo is private | PZ2QoL has no licence, so its code isn't the owner's to license. The phase 4 decision was "reworks, not ports" (D1) |
+| 3.10 | **Parity** with PZ2QoL (or Gene Lens Master) is tested against a local clone named by `PZ2QOL` (or `GENELENS`). Without one the test is skipped with a counted line ("0 of N compared"); with one not at the pinned commit (`d9e56bf`, `e81445e`) it fails. Each T PR says whether parity ran, against which commit, and how many cases | CI has no clone, so a silent skip would look like a pass (Kitten, Lilith on draft 4) |
 
 ## 4. Traceability
 
@@ -74,10 +75,10 @@ Write, not port. TCM's code is written new, to the spec, in its own structure. P
 | # | Step | Files | Verify |
 |---|---|---|---|
 | T0 | Scaffold: registration (`AddBEASTMod`, `TradeCenterMaster`), CI. Done (`696529d`) | `Manifest.xml`, `Main/database.tradecentermasterluadatabase.lua`, `.github/workflows/ci.yml`, `AGENTS.md` | CI green; the pack builds (BEAST `tools/build_pack.py`) |
-| T1 | Replace T1's ported files (`0ae5ff4`) with TCM's own: the animal from a row, the gene read and score, sex and age groups, species names (spec 8.3) | `animal.js`, `genes.js`, `species.js`; tests | Pinned raw rows give Gene Lens Master's scores, an out-of-range gene included; parity with Gene Lens Master's `geneScore(readAnimal(row))` when `GENELENS` is set |
+| T1 | First, delete the code ported in `0ae5ff4`: `scores.js`, `pricing.js`, `reprice.js`, `deskcore.js`, `ui.js` and the tests `pricing`, `reprice`, `deskcore`; rewrite `ACKNOWLEDGMENTS.md` (PZ2QoL a reference, nothing ported). Then TCM's own: the animal from a row, the gene read and score, sex and age groups, species names (spec 8.3) | `animal.js`, `genes.js`, `species.js`; tests; `ACKNOWLEDGMENTS.md` | Pinned raw rows give Gene Lens Master's scores, an out-of-range gene included; parity with Gene Lens Master's `geneScore(readAnimal(row))` when `GENELENS` is set |
 | T2 | The price book (6.8): CC listings from players only; V, L, F, I and the listing ID as fields; 12 h; at most 3,000; in memory | `pricebook.js` | Frontier Zoo and cash out; ageing; the cap; the key |
-| T3 | Prices (3.8–3.10): 6 comparables after widening; medal and colour-morph scaling; median; gene fit; 0.75× and 1.25×; rounding and limits; 0 is no price; six rules; confidence | `pricing.js` | Fixed books: 0 for 4 normal and 3 colour-morph listings priced for a normal animal; each rule and level. Parity: with 6 or more per group, the default within one rounding step of PZ2QoL's desk price |
-| B1 | E7: one server-error receiver, as PZ2QoL's proven one (`pz2qol.errors.lua`). A mod listens with `handle:AddServerErrorListener(fn(nError, sName, nRequestType))`; a banner | `beast.errors.lua`; `lab/p4/ErrorTest` | Lua tests: a captured error replayed to two listeners |
+| T3 | Prices (3.8–3.10): 6 comparables after widening; medal and colour-morph scaling; median; gene fit; 0.75× and 1.25×; rounding and limits; 0 is no price; six rules; confidence | `pricing.js`, a new file (3.9) | Fixed books: 0 for 4 normal and 3 colour-morph listings priced for a normal animal; each rule and level. Parity: with 6 or more per group, the default within one rounding step of PZ2QoL's desk price |
+| B1 | E7: one server-error receiver, written new; PZ2QoL's proven receiver (`pz2qol.errors.lua`) is the reference for which game message to hear (3.9). A mod listens with `handle:AddServerErrorListener(fn(nError, sName, nRequestType))`; a banner | `beast.errors.lua`; `lab/p4/ErrorTest` | Lua tests: a captured error replayed to two listeners |
 | B2 | E4's fields and read path; the global pause, 1.5 s, never under 1 s. No page | `beast.settings.lua`, `js/beast/settings.js`; `lab/p4/SettingsTest` | Defaults; the floor; a change heard by Lua and page |
 | T4 | The engine core (spec 7): a state machine in `AnimalStorageHubMode`'s `Advance` through BEAST `hooks`; attached by `onPage`; jobs `list` and `check`; the rules (7.2) and guards (7.3); paced by the pause; refusals through E7. CI first gains the bare-global check (BEAST spec 2.56), shown red on a planted bare global | `tcm.engine.lua`, `engine.js`, `tools/`; `tests/lua/test_engine.lua` | Lua tests on a fake game: each rule and guard; a 0 lists nothing; attached on each view; a refusal reaches the engine; `needsBEAST` accepted by BEAST's `VersionProblem` |
 | T5 | The engine's other jobs: quick trade, release, `rehome`, unlist; the 10 s quiet after the game's own quick trade, release and Rehome (3.12) | `tcm.engine.lua`, `test_engine.lua` | Each job; Rehome only when offered; the 10 s quiet |
@@ -94,7 +95,7 @@ Write, not port. TCM's code is written new, to the spec, in its own structure. P
 | B5 | E4's settings page (3.4); Copy, Paste, Forget | `js/beast/settingspage.js` | Node tests |
 | T8 | The Sales Desk page (3.1–3.7) and its button: header, X, Esc, gear; species list; filters; columns; Check storage, Read storage again | `salesdesk.js`, `deskrows.js`, its CSS | Rows, filters, counts |
 | T9 | Sales Desk actions (3.8, 3.11, 3.12): List N, 0s left out; Quick trade and Quick release with prices; Quick rehome | `salesdesk.js` | The jobs sent |
-| T10 | The Trades Desk (4) and its button: columns; staleness; Reprice in two phases, a 0 never taken off; Unlist | `tradesdesk.js`, `reprice.js` | A 0 stays listed; staleness; the unlist job |
+| T10 | The Trades Desk (4) and its button: columns; staleness; Reprice in two phases, a 0 never taken off; Unlist | `tradesdesk.js`, `reprice.js`, a new file (3.9) | A 0 stays listed; staleness; the unlist job |
 | S27 | Every desk action; X and Esc; a quit with each desk open; a setting across a restart; A-B timing. 11.4: what Rehome pays | | The report |
 
 5.5. **Stage 3**
@@ -165,3 +166,13 @@ Done: BEAST phase 4 plan 1.3 and 5b point here (`bendoerr/BEAST#65`), and #57 is
 11.3. **On `3394a37`:** approved by all three.
 
 11.4. **Draft 4:** the owner's decision of 2026-12-08: write, not port (3.9; spec 11.1 aa). Sections 2, 3.7–3.9, 4, 5, 6, 7, 8.2, 9.
+
+11.5. **On draft 4 (`d44c047`):** changes requested by Old Man and Lilith; Kitten commented.
+
+| Reviewer | Note | Draft 5 |
+|---|---|---|
+| Old Man, Lilith, Kitten | Nothing deletes the ported code on `main`; T3 and T10 would write over PZ2QoL's files; `deskcore.js` and `ui.js` have no step | T1 deletes all eight first and rewrites `ACKNOWLEDGMENTS.md`; T3 and T10 write new files; 3.9 |
+| Old Man | Git history keeps `0ae5ff4` | 3.9: kept, the repo being private |
+| Kitten inline, Lilith 2 | A skipped parity test looks like a pass | 3.10: a counted skip; a clone at the wrong commit fails; each PR says what ran |
+| Lilith 3 | B1 reads as a port | B1: written new, PZ2QoL the reference; 3.9 covers B steps |
+| Lilith 1, Old Man | BEAST (`rowcore.js`, its acknowledgments) and Gene Lens Master (`scores.js`) carry PZ2QoL-derived code too | Outside this plan: raised with the owner |
