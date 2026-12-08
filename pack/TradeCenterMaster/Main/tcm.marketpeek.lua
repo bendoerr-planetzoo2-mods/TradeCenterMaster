@@ -133,6 +133,11 @@ Peek.Busy = function()
 	return P.tRun ~= nil
 end
 
+-- a note added to the end's detail
+local function addDetail(tRun, sNote)
+	tRun.sEndDetail = (tRun.sEndDetail ~= nil and tRun.sEndDetail ~= "") and (tRun.sEndDetail .. "; " .. sNote) or sNote
+end
+
 -- the run's end: the settings back, the display None, the page told how it ended
 local function settle(tRun)
 	P.tRun = nil
@@ -159,7 +164,7 @@ end
 -- Market tab's own paging calls only it), and the display None with the request pending left Animal
 -- Storage's list "Loading…" (S26a 4.4). bNow: Animal Storage is closing, and its Advance (Tick) stops,
 -- so the run ends now, without page 0, as the game's own Market tab leaves (its TransitionOut). An end
--- asked for while closing changes nothing, except bNow
+-- asked for while closing changes nothing, except bNow, which says page 0 was cut short (Kitten on #15)
 local function finish(sState, sDetail, bNow)
 	local tRun = P.tRun
 	if tRun == nil then
@@ -167,6 +172,7 @@ local function finish(sState, sDetail, bNow)
 	end
 	if tRun.sState == "closing" then
 		if bNow then
+			addDetail(tRun, "Animal Storage closed before page 0 loaded")
 			settle(tRun)
 		end
 		return
@@ -312,8 +318,7 @@ Peek.Tick = function()
 		if answered(tRun, nAge) then
 			settle(tRun)
 		elseif nAge > T.CLOSE_TIMEOUT then
-			local sLate = "page 0 didn't load in " .. T.CLOSE_TIMEOUT .. " s"
-			tRun.sEndDetail = (tRun.sEndDetail ~= nil and tRun.sEndDetail ~= "") and (tRun.sEndDetail .. "; " .. sLate) or sLate
+			addDetail(tRun, "page 0 didn't load in " .. T.CLOSE_TIMEOUT .. " s")
 			settle(tRun)
 		end
 	elseif tRun.sState == "ready" and now() - tRun.nReady > T.RELEASE_TIMEOUT then

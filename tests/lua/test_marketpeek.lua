@@ -212,8 +212,9 @@ G.bPending = false
 run(0.3)
 oView.tListeners.TCM_PeekRelease("P1")
 Peek.OnStorageOut()
-check(select(2, last()) == "done" and lastCalls(2) == "set settings price; display 0" and not Peek.Busy(),
-	"Animal Storage closing while page 0 loads: the end at once")
+check(select(2, last()) == "done" and select(3, last()) == "Animal Storage closed before page 0 loaded"
+	and lastCalls(2) == "set settings price; display 0" and not Peek.Busy(),
+	"Animal Storage closing while page 0 loads: the end at once, said (Kitten on #15)")
 
 -- Animal Storage closing after paging: no page 0 (its Advance stops), as the game's own Market tab leaves
 boot()
