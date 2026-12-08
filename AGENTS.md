@@ -1,0 +1,52 @@
+# Agent guide: Trade Center Master
+
+Read this first. Updated: 2026-12-08.
+
+## 1. Bottom line
+
+1.1. Trade Center Master (TCM) is a Planet Zoo 2 mod: the Market mod, loaded through BEAST. Spec: `docs/2026-12-07 Trade Center Master spec.md`. Build plan: `docs/2026-12-08 Trade Center Master release 1 plan.md`. Work the plan's steps in order; each step is one PR.
+
+1.2. Sister repos: `bendoerr/BEAST` (the loader; its phase 4 plan points to this plan for part B), `bendoerr/planet-zoo-2-mods` (PZ2QoL, the code TCM ports, at `d9e56bf`), `bendoerr/GeneLensMaster` (TCM copies its gene score and read, never imports them; spec 8.3).
+
+1.3. If the codebase or the game contradicts a step, stop, record the deviation and its reason in the plan's section 9, then continue.
+
+## 2. Rules
+
+2.1. Never write to the game install or the Saves folder, except installing a mod into `<install>\Win64\ovldata\<Mod>`, only while the game is closed, after backing up the mods already there. PZ2QoL and BEAST's set are never installed together.
+
+2.2. Do not commit game files or text extracted from the game (unpacked UI, Lua, localisation). They are Frontier's.
+
+2.3. Branches and PRs; squash merges; never push to `main` or tags. Commit with the global git identity; commits are GPG-signed. Never override the identity or skip signing.
+
+2.4. Line endings: LF (`.gitattributes`).
+
+2.5. Docs: NATO style. Bottom line first, numbered paragraphs, tables. Grade facts **proven** (seen in game), **offline** (read from game files or tested outside the game) or **guess**.
+
+2.6. Do not change Windows security settings; the owner sets them.
+
+## 3. Environment
+
+| Item | Path |
+|---|---|
+| Game install | `D:\SteamLibrary\steamapps\common\Planet Zoo 2` |
+| Mods folder | `<install>\Win64\ovldata` |
+| cobra-tools and its Python | `C:\Users\Rowl\Projects\Helix\cache\tools` (`cobra-tools`, `venv`) |
+| Lua 5.3.6 | cobra-tools' `modules\formats\utils\luadec\lua.exe`; CI runs the same tests on every PR |
+
+## 4. Commands
+
+| Task | Command (from this repo's root unless said) |
+|---|---|
+| Build the pack | from a BEAST checkout: `C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe tools\build_pack.py --cobra-tools C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools --python <same python> --src <TradeCenterMaster>\pack\TradeCenterMaster --out <scratch>` |
+| Page tests (Node 22+) | `node --test "tests/**/*.test.mjs"` |
+| Lua tests (Lua 5.3) | `<cobra-tools>\modules\formats\utils\luadec\lua.exe tests/lua/test_<name>.lua`; in CI, `lua5.3` |
+
+## 5. Layout
+
+| Path | What |
+|---|---|
+| `pack/TradeCenterMaster/Main/database.tradecentermasterluadatabase.lua` | Registers with BEAST (`AddBEASTMod`) |
+| `pack/TradeCenterMaster/Main/tcm.*.lua` | The engine (from T3) |
+| `pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/` | Page code (from T1) |
+| `tests/lua/` | Lua tests |
+| `tests/` | Node tests (`*.test.mjs`) |

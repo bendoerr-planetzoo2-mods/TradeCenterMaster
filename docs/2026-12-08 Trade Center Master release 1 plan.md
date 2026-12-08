@@ -148,6 +148,9 @@ Port first, then change. Game-touching code is copied from PZ2QoL at `d9e56bf` w
 
 | # | Step | Deviation | Reason |
 |---|---|---|---|
+| 1 | T0, 3.5 | Lua 5.3.6 runs locally: cobra-tools bundles it (`modules/formats/utils/luadec/lua.exe`), as BEAST's tests already note. CI stays, so every PR runs the Lua tests | 3.5 said Lua isn't installed locally. Found when T0's test ran |
+| 2 | T0 | `CLAUDE.md` (`@AGENTS.md`) added beside `AGENTS.md` | Gene Lens Master's pattern (3.6): it loads the guide for agents |
+| 3 | T0 | The Node job passes with no page code and no page tests; once page code exists, an empty test set fails | T0 has no page code yet. BEAST's job refuses an empty set, which would fail here until T1 |
 
 ## 10. Changes for BEAST's docs
 
