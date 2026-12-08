@@ -32,6 +32,8 @@ test('Frontier Zoo\'s own listing: the source names it and no player is attached
     assert.equal(isFrontierZoo(row(listing({ auctionSource: 'Frontier Zoo', auctionSourcePlayerContext: undefined }))), true);
     assert.equal(isFrontierZoo(row(listing({ auctionSource: '[AnimalExchange_Source_Description:Value=|Frontier Zoo|]', auctionSourcePlayerContext: [] }))), true);
     assert.equal(isFrontierZoo(row(listing({ auctionSource: 'Frontier Zoo' }))), false, 'a player is attached');
+    assert.equal(isFrontierZoo(row(listing({ auctionSource: 'Frontier Zoo', auctionSourcePlayerContext: '' }))), true, 'an empty value is no player, as the game reads it');
+    assert.equal(isFrontierZoo(row(listing({ auctionSource: 'Frontier Zoo', auctionSourcePlayerContext: null }))), true);
     assert.equal(isFrontierZoo(row(listing())), false);
 });
 
@@ -79,8 +81,16 @@ test('a species never refreshed has no listings and no time', () => {
 test('a listing read twice in one refresh is one entry; skipped rows are dropped', () => {
     const book = createPriceBook();
     const same = readListing(row(listing()));
-    assert.equal(book.replace('Warthog_Common', [same, null, readListing(row(listing({ id: 'animal_9' })))]), 1);
+    assert.deepEqual(book.replace('Warthog_Common', [same, null, readListing(row(listing({ id: 'animal_9' })))]), { kept: 1, dropped: 0 });
     assert.equal(book.forSpecies('Warthog_Common').length, 1);
+});
+
+test('an entry of another species is dropped and counted, not priced as this one', () => {
+    const book = createPriceBook();
+    const r = book.replace('Warthog_Common', [readListing(row(listing())), readListing(row(listing({ species: 'Meerkat', id: 'animal_5' })))]);
+    assert.deepEqual(r, { kept: 1, dropped: 1 });
+    assert.deepEqual(book.forSpecies('Warthog_Common').map(l => l.species), ['Warthog_Common']);
+    assert.deepEqual(book.forSpecies('Meerkat'), []);
 });
 
 test('an empty complete refresh empties the species', () => {

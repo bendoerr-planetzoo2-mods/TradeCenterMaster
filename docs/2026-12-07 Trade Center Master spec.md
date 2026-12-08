@@ -316,7 +316,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 |---|---|---|
 | Records CC listings from players only | 6.2. A listing is Frontier Zoo's when the row's source (`auctionSource`) names Frontier Zoo and no seller player is attached (`auctionSourcePlayerContext`; `AnimalMarketAndStorageSchema.js:932-933`, `AnimalMarketInfoPanel.js:95-120`). The first session checks the exact value | 1 |
 | V, L, F, I per listing, as fields | The chart's axes, which genes pay (6.3). PZ2QoL's book holds them only inside each key (`pricing.js:85`, × 10,000), so an import of it (BEAST plan section 12, T1) recovers them. PZ2QoL's `size` is the game's own name for the gene shown as Vitality (`GenealogySchema.js`, label `InfoPanel_Animal_Stat_Size`); the first session confirms the label | 1 |
-| The game's own listing ID, as a field | Buy (6.5). Not the key: a listing seen twice in one refresh (the list shifting while it pages) is one entry by its key | 1 |
+| The game's own listing ID, as a field | Buy (6.5). Not the key: a listing seen twice in one refresh (the list shifting while it pages) is one entry by its key. The key also merges two listings equal in every field it holds, which is rare; if the first session finds the ID stable (11.4), the book keys on it instead | 1 |
 | **Filled only by Refresh prices** (owner, 11.1 bb) | Each refresh replaces its species' listings with what it read; a refresh that stopped early changes nothing. Nothing is recorded from browsing the Market or from the trade history. No age limit and no cap: a species' prices are as old as its last refresh, which the refresh icon's tooltip shows (4.5, 5.1, 6.2), and the player decides. A species not refreshed since the game started has no prices: Recommended is 0 (3.8, 11.1 y) | 1 |
 | Daily summaries per species | Trends | 2 |
 | First sighting and time left per listing | Sold | Later |
@@ -411,7 +411,7 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 
 11.3. **Waits on BEAST:** nothing beyond 8.1. The price book is kept in memory (6.8).
 
-11.4. **The first session checks:** Buy's offline facts (6.5); what Rehome pays (3.12); that `size` is the gene shown as Vitality (6.8); how a row names Frontier Zoo as its source (6.8); whether a market sale costs a fee or cut, and whether a bought animal can be listed again at once (6.5); whether the in-memory price book lasts across a zoo load and the return to the hub (6.8).
+11.4. **The first session checks:** Buy's offline facts (6.5); what Rehome pays (3.12); that `size` is the gene shown as Vitality (6.8); how a row names Frontier Zoo as its source, and what its seller context holds then (6.8); whether a market sale costs a fee or cut, and whether a bought animal can be listed again at once (6.5); whether the in-memory price book lasts across a zoo load and the return to the hub (6.8).
 
 ## 12. Changes for BEAST's docs
 

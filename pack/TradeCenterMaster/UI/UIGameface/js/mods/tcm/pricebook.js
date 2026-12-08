@@ -34,7 +34,7 @@ export function listingKey(animal) {
 // player is attached. The exact source text is a first-session check (spec 11.4).
 export function isFrontierZoo(row) {
     const player = row.get('auctionSourcePlayerContext');
-    const hasPlayer = Array.isArray(player) ? player.length > 0 : player != null;
+    const hasPlayer = !!player && player.length > 0;   // the game's own test (AnimalMarketInfoPanel.js:158)
     const source = row.get('auctionSource');
     return !hasPlayer && typeof source === 'string' && /frontier\s*zoo/i.test(source);
 }
@@ -85,18 +85,25 @@ export function createPriceBook({ now = () => Date.now() } = {}) {
     return {
         // A refresh that read every page: the species' listings become what it read (entries from
         // readListing; nulls are skipped). Call it only for a complete refresh: one that stopped
-        // early changes nothing (spec 6.8).
+        // early changes nothing (spec 6.8). An entry of another species is dropped and counted,
+        // so a stray row can't be priced as this species. Returns { kept, dropped }.
         replace(species, entries) {
             const id = speciesId(species);
             const byKey = new Map();
+            let dropped = 0;
             for (const e of entries) {
-                if (e && e.key !== undefined) {
-                    byKey.set(e.key, e);
+                if (!e || e.key === undefined) {
+                    continue;
                 }
+                if (speciesId(e.species) !== id) {
+                    dropped += 1;
+                    continue;
+                }
+                byKey.set(e.key, e);
             }
             bySpecies.set(id, { at: now(), listings: [...byKey.values()] });
             tell(id);
-            return byKey.size;
+            return { kept: byKey.size, dropped };
         },
         // The species' listings from its last refresh; empty if it hasn't been refreshed.
         forSpecies: species => (bySpecies.get(speciesId(species)) || { listings: [] }).listings.slice(),
