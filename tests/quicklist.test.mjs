@@ -238,6 +238,9 @@ test('quickModel: the default rule\'s price and the confidence; enabled when it 
     assert.equal(m.refreshTitle, 'Refreshed 2 min ago');
     assert.equal(base({ online: undefined }).disabled, false, 'an engine that doesn\'t say is not offline');
     assert.equal(base({ rule: { kind: 'fixed', price: 9000 }, limits: { max: 500 } }).price, 500, 'the game\'s limits');
+    assert.equal(base({ rule: { kind: 'fixed', price: 9000 }, limits: { max: 500 } }).ask, 9000, 'the job\'s price is not held here');
+    assert.equal(base({ rule: { kind: 'fixed', price: 9000 }, limits: { min: 9500 } }).ask, 9000);
+    assert.equal(base({ animal: null }).ask, 0);
     assert.equal(base({ rule: { kind: 'fixed', price: 7777 } }).price, 7777);
 });
 
@@ -472,6 +475,17 @@ test('the game\'s price limits arriving after the selection redraw the badge (Li
     s.data['animalTradeListingData/tradePriceMax'] = 5000;
     s.keep();
     assert.equal(value(), '5,000', 'the maximum alone');
+});
+
+test('the job sends the rule\'s price, not one held to limits that may be the last animal\'s (Kitten on #17)', () => {
+    const s = setup({ settings: { priceRule: 'fixed', fixedPrice: 9000 } });
+    // the game still holds the previous animal's lower maximum when the click comes
+    s.data['animalTradeListingData/tradePriceMax'] = 5000;
+    s.keep();
+    const [list] = rowOf(s.p.host).children;
+    assert.equal(list.querySelector('.StatItem_value').textContent, '5,000', 'the badge shows the limits as read');
+    list.click();
+    assert.equal(s.engine.runs[0].items[0].price, 9000, 'the engine holds it to the limits it reads for this row');
 });
 
 test('during a refresh both are greyed out; a refresh needs an animal', () => {

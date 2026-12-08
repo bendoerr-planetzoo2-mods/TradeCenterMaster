@@ -72,10 +72,14 @@ export const LABEL = 'Quick List';
 export const WORKING = 'Listing';
 export const NOT_LISTED = 'Not listed';
 
-// the row's model, from plain inputs. run: { state: 'working' | 'done', status, detail } of this row's own run, or null
+// the row's model, from plain inputs. run: { state: 'working' | 'done', status, detail } of this row's own run, or null.
+// price: the badge's, held to the game's limits as read now. ask: the rule's price unheld, which the job sends: the
+// limits follow the selection a moment late, and the engine holds the price to those it reads for the row it selected
+// (tcm.engine.lua priceFor), both ways; a price held here to the last animal's lower maximum it couldn't raise (Kitten on #17)
 export function quickModel(i) {
     const animal = i.animal || null;
     const price = animal ? priceBy(i.rule, animal, i.listings, { limits: i.limits }) : 0;
+    const ask = animal ? priceBy(i.rule, animal, i.listings, {}) : 0;
     const confidence = animal ? recommend(animal, i.listings, i.limits).confidence : 'none';
     const working = !!(i.run && i.run.state === 'working');
     let label = LABEL;
@@ -88,7 +92,7 @@ export function quickModel(i) {
     const disabled = !animal || !(price > 0) || working || !!i.busy || !!i.refreshing || i.online === false;
     const refreshTitle = typeof i.refreshedAt === 'number' ? `Refreshed ${ago(i.now - i.refreshedAt)}` : 'Not refreshed';
     return {
-        price, confidence, label, title, disabled,
+        price, ask, confidence, label, title, disabled,
         refreshDisabled: !animal || !!i.busy || !!i.refreshing,
         refreshTitle,
     };
@@ -251,7 +255,7 @@ export function createQuickList(env) {
         }
         const m = model();
         if (!ui || m.disabled || !key) return;
-        const item = { key, print: fingerprint(env.read, key), price: m.price, hours: hoursOf(get) };
+        const item = { key, print: fingerprint(env.read, key), price: m.ask, hours: hoursOf(get) };
         const started = env.engine.run('list', [item], { onRefused: onRefusedOf(get) });
         run = { req: started.req, state: 'working', key };
         render();
