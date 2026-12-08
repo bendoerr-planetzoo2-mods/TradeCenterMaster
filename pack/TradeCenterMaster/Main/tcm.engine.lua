@@ -29,16 +29,20 @@
 --    check:   the verdict recorded, "checked"
 --    list:    not allowed: skipped "untradeable"; the job's price held to
 --             the game's limits; no price (0, under 1): skipped "noprice"
---    send     busy, the row, the selection and the data again (a change:
+--    send     busy (requests in progress ignored after 2 s, as in wait),
+--             the row, the selection and the data again (a change:
 --             settle again, at most 3 times), then the game's own
 --             StorageUIStartAnimalAuction(key, price, hours)
 --    confirm  every 0.25 s: the row shows a timer: "listed". A refusal is
 --             a server error for request type 42 (the listing's): a named
 --             one refuses at once, an unnamed or Unknown one after 3 s,
 --             DidNotGetResponse times out 8 s after it; no answer in 30 s:
---             "timeout", and the next animal waits for 3 s of quiet
+--             "timeout", and the next animal waits until the server has
+--             been idle 3 s in a row (late errors land then)
 --    pause    BEAST's action pause after an animal that reached the
---             server; 0.15 s after a check
+--             server, a listing call that raised included; 0.15 s after
+--             a check. A check run's end clears the selection, and again
+--             0.5 s later (a select just made may still land)
 --  Never a price the job didn't give: no fall-back to the game's default
 --  (spec 3.8). Started only by the page's Start; ended by Stop, by Animal
 --  Storage opening or closing ("closed": row keys mean nothing outside
@@ -74,7 +78,7 @@ local T = {
 	BUSY_LIMIT = 10, REQUESTS_GRACE = 2, QUIET_AFTER_TIMEOUT = 3,
 	CLEAR_WAIT = 1, SELECT_LIMIT = 5, SETTLE = 0.6, ACCEPT_SAME = 1.5, REPORT_FRESH = 0.6, RESETTLES = 3,
 	CONFIRM_POLL = 0.25, CONFIRM_TIMEOUT = 30, LATE_CONFIRM = 8, REFUSE_GRACE = 3,
-	CHECK_PACE = 0.15, WATCH_RESEND = 1, STATE_EVERY = 1,
+	CHECK_PACE = 0.15, CHECK_CLEAR_AGAIN = 0.5, WATCH_RESEND = 1, STATE_EVERY = 1,
 	REMOVE_QUIET = 1,        -- after the engine's own row-removing calls: T5's jobs arm it (a listing keeps its row)
 	GAME_REMOVE_QUIET = 10,  -- after the game's own quick trade, release and Rehome
 }
@@ -92,7 +96,7 @@ if type(S) ~= "table" then
 end
 if type(S.tEngine) ~= "table" then
 	S.tEngine = { oStorage = nil, oView = nil, tAttached = setmetatable({}, { __mode = "k" }), tRun = nil, nRuns = 0,
-		nWatches = 0, nQuietUntil = 0, nNeedQuietAfter = nil, handle = nil }
+		nWatches = 0, nQuietUntil = 0, bNeedQuiet = false, nCheckClearAt = nil, handle = nil }
 end
 local E = S.tEngine
 
@@ -541,6 +545,8 @@ local function finish(tRun, sPhase, sMessage)
 	end
 	if tRun.sMode == "check" then
 		pcall(planetHub("StorageUIClearSelectedItems") or function() end)
+		-- once more a moment later: a select just made may still land after a Stop (reference :1801-1802)
+		E.nCheckClearAt = now() + T.CHECK_CLEAR_AGAIN
 	end
 	watch(nil)
 	emit()
@@ -677,29 +683,43 @@ tSteps.next = function(tRun)
 	tItem.nResettles = 0
 	tRun.bIgnoreRequests = false
 	tRun.nWaitFrom = now()
+	tRun.nIdleSince = nil
 	step(tRun, "wait")
 	return true
 end
 
-tSteps.wait = function(tRun)
+-- why the server isn't idle for this step, with RequestsInProgress ignored once it has lasted 2 s
+-- (it may stay on for background polls, reference :2563-2564)
+local function busyFor(tRun, nSince)
 	local sBusy = busy(tRun)
-	if sBusy == "requests" and now() - tRun.nWaitFrom >= T.REQUESTS_GRACE then
+	if sBusy == "requests" and now() - nSince >= T.REQUESTS_GRACE then
 		tRun.bIgnoreRequests = true
 		sBusy = busy(tRun)
 	end
-	if sBusy == nil and E.nNeedQuietAfter ~= nil and now() - E.nNeedQuietAfter < T.QUIET_AFTER_TIMEOUT then
-		sBusy = "after a timeout"
-	end
+	return sBusy
+end
+
+tSteps.wait = function(tRun)
+	local nNow = now()
+	local sBusy = busyFor(tRun, tRun.nWaitFrom)
 	if sBusy == nil and quiet() then
 		sBusy = "quiet"
 	end
 	if sBusy ~= nil then
-		if now() - tRun.nWaitFrom > T.BUSY_LIMIT then
+		tRun.nIdleSince = nil
+		if nNow - tRun.nWaitFrom > T.BUSY_LIMIT then
 			skip(tRun, "busy", sBusy)
 		end
 		return
 	end
-	E.nNeedQuietAfter = nil
+	-- after a timeout the server must stay idle 3 s in a row: a busy frame starts it again (reference :2244-2256)
+	if E.bNeedQuiet then
+		tRun.nIdleSince = tRun.nIdleSince or nNow
+		if nNow - tRun.nIdleSince < T.QUIET_AFTER_TIMEOUT then
+			return
+		end
+		E.bNeedQuiet = false
+	end
 	step(tRun, "find")
 	return true
 end
@@ -815,7 +835,7 @@ end
 
 tSteps.send = function(tRun)
 	local tItem = tRun.tItems[tRun.nIndex]
-	if busy(tRun) ~= nil or quiet() then
+	if busyFor(tRun, tRun.nStepAt) ~= nil or quiet() then
 		if now() - tRun.nStepAt > T.BUSY_LIMIT then
 			skip(tRun, "busy")
 		end
@@ -846,7 +866,7 @@ tSteps.send = function(tRun)
 	local fnList = planetHub("StorageUIStartAnimalAuction")
 	local bOk, sErr = pcall(fnList, tItem.sKey, tItem.nSendPrice, tItem.nSendHours)
 	if not bOk then
-		tItem.bSent = false
+		-- still sent: a call that raises may have reached the server, so the pause follows (reference :2609)
 		skip(tRun, "error", "the listing call failed: " .. tostring(sErr))
 	end
 end
@@ -865,7 +885,7 @@ tSteps.confirm = function(tRun)
 	if tErr ~= nil then
 		if tErr.sName == "DidNotGetResponse" then
 			if nNow - tErr.nAt >= T.LATE_CONFIRM then
-				E.nNeedQuietAfter = nNow
+				E.bNeedQuiet = true
 				result(tRun, "timeout", "timeout", "DidNotGetResponse")
 			end
 		elseif tErr.sName == nil or tErr.sName == "Unknown" then
@@ -878,7 +898,7 @@ tSteps.confirm = function(tRun)
 		return
 	end
 	if nNow - tRun.nSentAt >= T.CONFIRM_TIMEOUT then
-		E.nNeedQuietAfter = nNow
+		E.bNeedQuiet = true
 		result(tRun, "timeout", "timeout")
 	end
 end
@@ -893,6 +913,13 @@ end
 -- one frame of the run (the storage mode's Advance); a step that throws skips the animal
 Engine.Tick = function(oMode)
 	E.oStorage = oMode or E.oStorage
+	if E.nCheckClearAt ~= nil and now() >= E.nCheckClearAt then
+		E.nCheckClearAt = nil
+		-- a check run's second clear, unless a new run has started
+		if E.tRun == nil then
+			pcall(planetHub("StorageUIClearSelectedItems") or function() end)
+		end
+	end
 	local tRun = E.tRun
 	if tRun == nil or tRun.sPhase ~= "running" then
 		return

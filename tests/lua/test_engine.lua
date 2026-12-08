@@ -7,6 +7,8 @@
 --  rules (one run, Franchise only, storage open, closed by storage,
 --  Stop); the guards (busy, requests after 2 s, loading, the game's own
 --  quick trade); the pause between animals; the page's events.
+--  The reference's guards Lilith probed on #12 are each tested (section
+--  10).
 --  Run from the repo root with Lua 5.3: lua5.3 tests/lua/test_engine.lua
 --  With BEAST set to a BEAST checkout, the registration's needsBEAST is
 --  checked by BEAST's own VersionProblem; without it, a counted skip.
@@ -50,6 +52,12 @@ local function reset()
 	G.nPause = 1.5
 	G.bPageAnswers = true
 	G.fnOnList = nil     -- what the server does with a listing: function(key, price, hours)
+	G.fnRaise = nil      -- function(key): true when the listing call raises (after it went out)
+	G.tCallAt = {}       -- the time of each storage call (ms)
+	G.tLater = {}        -- { at, fn }: the game doing something later
+	G.nLagMs = 0         -- > 0: the game's action data follows a new selection this late, and outlives a clear
+	G.tShown = nil       -- the action data the game shows (lag mode)
+	G.bRequestsOnSelect = false -- a background poll lights RequestsInProgress at the select
 	package.loaded["TCM.Engine"] = nil
 	package.loaded["BEAST.Log"] = { Append = function(sLevel, sSource, sText) G.tLog[#G.tLog + 1] = sLevel .. " " .. sText end }
 	TCMState = nil
@@ -76,20 +84,33 @@ api = {
 	planetHub = {
 		StorageUIClearSelectedItems = function()
 			G.tCalls[#G.tCalls + 1] = "clear"
+			G.tCallAt[#G.tCalls] = G.nMs
 			G.tSelected = {}
 		end,
 		StorageUISelectItem = function(sId)
 			G.tCalls[#G.tCalls + 1] = "select " .. tostring(sId)
+			G.tCallAt[#G.tCalls] = G.nMs
 			for k, t in pairs(G.DS) do
 				if t.id == sId and string.find(k, "^hubAnimalsData/animalStorageData/list/[%w_]+$") then
 					G.tSelected = { string.match(k, "([%w_]+)$") }
 				end
 			end
+			if G.bRequestsOnSelect then
+				G.vRequests = 3
+			end
+			local sKey = G.tSelected[1]
+			if G.nLagMs > 0 then
+				G.tLater[#G.tLater + 1] = { at = G.nMs + G.nLagMs, fn = function() G.tShown = G.tAllowed[sKey] end }
+			end
 		end,
 		StorageUIStartAnimalAuction = function(sKey, nPrice, nHours)
 			G.tCalls[#G.tCalls + 1] = "list " .. sKey .. " " .. tostring(nPrice) .. " " .. tostring(nHours)
+			G.tCallAt[#G.tCalls] = G.nMs
 			if G.fnOnList then
 				G.fnOnList(sKey, nPrice, nHours)
+			end
+			if G.fnRaise and G.fnRaise(sKey) then
+				error("the native failed")
 			end
 		end,
 	},
@@ -136,7 +157,12 @@ end
 
 -- the report the page would send now for key (engine.js reportText)
 local function report(sKey)
-	local a = #G.tSelected == 1 and G.tAllowed[G.tSelected[1]] or { trade = nil }
+	local a
+	if G.nLagMs > 0 then
+		a = G.tShown or {}
+	else
+		a = #G.tSelected == 1 and G.tAllowed[G.tSelected[1]] or { trade = nil }
+	end
 	local function f(v) return v == true and "1" or v == false and "0" or "-" end
 	local function n(v) return v == nil and "-" or tostring(v) end
 	return table.concat({ "tcm1", sKey, table.concat(G.tSelected, ","), f(a.trade),
@@ -183,6 +209,11 @@ local function run(nSeconds, nStepMs)
 	nStepMs = nStepMs or 50
 	for _ = 1, math.floor(nSeconds * 1000 / nStepMs) do
 		G.nMs = G.nMs + nStepMs
+		for i = #G.tLater, 1, -1 do
+			if G.tLater[i].at <= G.nMs then
+				table.remove(G.tLater, i).fn()
+			end
+		end
 		Engine.Tick(oMode)
 		local w = lastSent("TCM_EngineWatch")
 		if G.bPageAnswers and w and w[2] ~= "" then
@@ -206,6 +237,20 @@ end
 
 local function line(sKey, vPrice, sHours)
 	return sKey .. " " .. enc(print_(sKey)) .. " " .. tostring(vPrice or "-") .. " " .. (sHours or "max")
+end
+
+-- the time (ms) of the nth storage call starting with sPrefix, or nil
+local function callAt(sPrefix, nNth)
+	local n = 0
+	for i, s in ipairs(G.tCalls) do
+		if string.sub(s, 1, #sPrefix) == sPrefix then
+			n = n + 1
+			if n == (nNth or 1) then
+				return G.tCallAt[i]
+			end
+		end
+	end
+	return nil
 end
 
 local function count(sPrefix)
@@ -466,7 +511,113 @@ check(Engine.ParseSeen("not a report") == nil and Engine.ParseSeen("tcm1|a|b") =
 check(Engine.Json({ a = Engine.NULL, b = "q\"\n" }) == '{"a":null,"b":"q\\"\\n"}', "JSON escapes and nulls")
 
 -----------------------------------------------------------------------
--- 10. needsBEAST, by BEAST's own VersionProblem
+-- 10. Lilith on #12: the reference's guards, each seen failing without its code
+-----------------------------------------------------------------------
+-- a listing call that raises still counts as sent: the pause follows (reference :2609-2610)
+boot()
+G.nPause = 3
+animal("animal_1")
+animal("animal_2")
+G.fnOnList = function(sKey) if sKey == "animal_2" then G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5 end end
+G.fnRaise = function(sKey) return sKey == "animal_1" end
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500), line("animal_2", 600) }))
+run(15)
+local nGap = (callAt("list animal_2") or 0) - (callAt("list animal_1") or 0)
+check(has(state(), '"kind":"error"') and has(state(), '"status":"listed"') and nGap >= 3000,
+	"a listing call that raised: skipped as error, and the pause still follows (" .. nGap .. " ms)")
+
+-- after a timeout the server must be idle 3 s in a row; time spent busy doesn't count (reference :2244-2256)
+boot()
+G.nPause = 1
+animal("animal_1")
+animal("animal_2")
+G.fnOnList = function(sKey) if sKey == "animal_2" then G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5 end end
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500), line("animal_2", 600) }))
+for _ = 1, 800 do
+	if has(state(), '"status":"timeout"') then
+		break
+	end
+	run(0.05)
+end
+G.bDb = true
+run(2.9)
+G.bDb = false
+local nIdleAt = G.nMs
+run(8)
+local nSelect2 = callAt("select id_animal_2") or 0
+check(has(state(), '"status":"timeout"') and nSelect2 - nIdleAt >= 3000,
+	"after a timeout and a busy server: the next select waits 3 s of idle (" .. (nSelect2 - nIdleAt) .. " ms after idle)")
+
+-- RequestsInProgress lit after wait: send ignores it after 2 s too (reference :2562-2572)
+boot()
+animal("animal_1")
+G.bRequestsOnSelect = true
+G.fnOnList = function(sKey) G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5 end
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
+run(8)
+check(count("list animal_1") == 1 and has(state(), '"status":"listed"') and not has(state(), '"kind":"busy"'),
+	"requests lit at the select: listed after the 2 s grace, not skipped busy")
+
+-- the pause is never under 1 s (spec 8.2)
+boot()
+G.nPause = 0.5
+animal("animal_1")
+animal("animal_2")
+G.fnOnList = function(sKey) G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5 end
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500), line("animal_2", 600) }))
+run(10)
+-- the pause alone: from the first listing to the next animal's first clear (the find after the pause)
+nGap = (callAt("clear", 2) or 0) - (callAt("list animal_1") or 0)
+check(count("list") == 2 and nGap >= 1000 and has(state(), '"paceMs":1000'), "a pause set under 1 s is held to 1 s (" .. nGap .. " ms)")
+
+-- an Ok answer is no error, with the row not yet listed
+boot()
+animal("animal_1")
+G.fnOnList = function() G.fnErr(0, "Ok", 42) end
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
+run(6)
+check(has(state(), '"status":"working"') and not has(state(), '"status":"refused"'), "an Ok answer on an unlisted row: still waiting, not refused")
+
+-- an allowed trade without the game's limits is never sent
+boot()
+animal("animal_1")
+G.tAllowed.animal_1.pmin = nil
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
+run(8)
+check(count("list") == 0 and has(state(), '"kind":"unselectable"'), "allowed but no price limits: unselectable, nothing sent")
+
+-- data equal to what the game showed before the select is taken only 1.5 s after it (reference nSameSettle)
+boot()
+G.nLagMs = 1000
+animal("animal_1")
+animal("animal_2")
+G.tAllowed.animal_2.pmax = 3000
+G.fnOnList = function(sKey) G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5 end
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 99999), line("animal_2", 99999) }))
+run(20)
+check(count("list animal_1 5000") == 1 and count("list animal_2 3000") == 1 and count("list animal_2 5000") == 0,
+	"the game's data late after a select: the last animal's limits are never used")
+
+-- a check run's end clears the selection, and again 0.5 s later (reference :1801-1802, :3972-3977)
+boot()
+animal("animal_1")
+oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1") }))
+for _ = 1, 100 do
+	if count("select") > 0 then
+		break
+	end
+	run(0.05)
+end
+local nClears = count("clear")
+oView.tListeners.TCM_EngineStop()
+check(count("clear") == nClears + 1, "Stop on a check: the selection cleared at once")
+run(0.3)
+local nAt03 = count("clear")
+run(0.3)
+check(nAt03 == nClears + 1 and count("clear") == nClears + 2, "and once more 0.5 s later")
+
+-----------------------------------------------------------------------
+-- 11. needsBEAST, by BEAST's own VersionProblem
 -----------------------------------------------------------------------
 local sBeast = os.getenv("BEAST")
 if sBeast == nil then
