@@ -34,6 +34,8 @@ Read this first. Updated: 2026-12-08.
 | Mods folder | `<install>\Win64\ovldata` |
 | cobra-tools and its Python | `C:\Users\Rowl\Projects\Helix\cache\tools` (`cobra-tools`, `venv`) |
 | Lua 5.3.6 | cobra-tools' `modules\formats\utils\luadec\lua.exe`; CI runs the same tests on every PR |
+| PZ2QoL reference checkout (parity, `PZ2QOL`) | `C:\Users\Rowl\Projects\Helix\cache\pz2qol-ref` (sparse: `mods/PZ2QoL/UI`, `mods/PZ2QoL/Main`; at `d9e56bf`) |
+| Gene Lens Master checkout (parity, `GENELENS`) | `C:\Users\Rowl\Projects\GeneLens` (at `e81445e`) |
 
 ## 4. Commands
 
