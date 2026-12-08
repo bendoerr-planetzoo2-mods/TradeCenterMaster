@@ -159,6 +159,7 @@ function setDisabled(button, on) {
 export function createQuickList(env) {
     let ui = null;              // the built row
     let key = null;             // the selected animal's row key
+    let drawnFor = '';          // the selection and price limits the row was last worked out for
     let run = null;             // this row's run: { req, state, status, detail, key }
     let online;                 // the engine's last "online"
     let helloAt = -Infinity;
@@ -294,8 +295,12 @@ export function createQuickList(env) {
         }
         if (ui.row.parentNode !== host || host.lastChild !== ui.row) host.appendChild(ui.row);
         ui.row.style.display = actions ? '' : 'none';
+        // the game fills the new animal's price limits a moment after the selection: their arrival redraws the badge too
         const k = selectedKey(env.read);
-        if (k !== key) {
+        const lim = limitsOf(env.read);
+        const shown = `${k}|${lim.min}|${lim.max}`;
+        if (shown !== drawnFor) {
+            drawnFor = shown;
             key = k;
             schedule();
         }

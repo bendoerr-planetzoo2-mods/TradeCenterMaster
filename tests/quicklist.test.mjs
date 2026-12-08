@@ -458,6 +458,22 @@ test('a click lists only the animal the row shows: a selection not yet redrawn i
     assert.equal(s.engine.runs[0].items[0].key, 'animal_8');
 });
 
+test('the game\'s price limits arriving after the selection redraw the badge (Lilith on #17)', () => {
+    const s = setup({ settings: { priceRule: 'fixed', fixedPrice: 9000 } });
+    s.keep();
+    const value = () => rowOf(s.p.host).children[0].querySelector('.StatItem_value').textContent;
+    assert.equal(value(), '9,000');
+    s.data['animalTradeListingData/tradePriceMin'] = 9500;
+    s.keep();
+    assert.equal(value(), '9,500', 'the minimum alone');
+    delete s.data['animalTradeListingData/tradePriceMin'];
+    s.keep();
+    assert.equal(value(), '9,000');
+    s.data['animalTradeListingData/tradePriceMax'] = 5000;
+    s.keep();
+    assert.equal(value(), '5,000', 'the maximum alone');
+});
+
 test('during a refresh both are greyed out; a refresh needs an animal', () => {
     const s = setup();
     s.keep();
