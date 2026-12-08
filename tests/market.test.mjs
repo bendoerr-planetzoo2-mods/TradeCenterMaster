@@ -73,8 +73,10 @@ function world(pages, opts = {}) {
         // the Market's columns: their ids are the game's (runtime data), and the player left Trading sorted by price
         'hubAnimalsData/animalMarketData/categories/ratingsCategory/id': 'ratingsId' in opts ? opts.ratingsId : 'RatingsSortID',
         'hubAnimalsData/animalMarketData/categories/priceCategory/id': 'PriceSortID',
-        'hubAnimalsData/animalMarketData/categories/priceCategory/isSelected': true,
+        'hubAnimalsData/animalMarketData/categories/priceCategory/isSelected': !opts.noPlayerSort,
         'hubAnimalsData/animalMarketData/categories/priceCategory/isUp': opts.playerIsUp ?? true,
+        // an earlier medal sort's isUp left behind, the column no longer selected
+        'hubAnimalsData/animalMarketData/categories/ratingsCategory/isUp': opts.ratingsStaleUp,
     };
     const CAT = 'hubAnimalsData/animalMarketData/categories';
     const shownRows = () => (shown === 'other' ? OTHER : pages[shown] || []);
@@ -116,9 +118,8 @@ function world(pages, opts = {}) {
                 // (opts.shownIsUp: what the game made of Lua's direction), unless the game ignores the sort
                 // (opts.sortIgnored)
                 if (args[2] && args[2] === values[`${CAT}/ratingsCategory/id`] && !opts.sortIgnored) {
-                    values[`${CAT}/priceCategory/isSelected`] = false;
                     values[`${CAT}/ratingsCategory/isSelected`] = true;
-                    values[`${CAT}/ratingsCategory/isUp`] = opts.shownIsUp ?? false;
+                    values[`${CAT}/ratingsCategory/isUp`] = opts.shownIsUp ?? true;
                 }
                 // a late answer of an earlier refresh, arriving first
                 if (opts.stray) lua(opts.stray, 'failed', 'late');
@@ -264,15 +265,33 @@ test('sorted by Genetic Ratings, highest first (owner): the medal column\'s id, 
     const w = world([pageOf(12), pageOf(3, 12)]);
     const r = await w.refresh(SPECIES);
     assert.equal(w.sent[0].args[2], 'RatingsSortID', 'the game\'s own id, not one written in TCM');
+    assert.deepEqual(w.sent[0].args.slice(3), ['PriceSortID', true], 'the player\'s sort, for Lua to put back');
     assert.equal(r.complete, true);
-    assert.deepEqual(r.sort, { asked: 'RatingsSortID', shown: { column: 'ratingsCategory', id: 'RatingsSortID', isUp: false } });
-    // the game ignores the sort: the result shows the player's (price) was read
+    const before = { column: 'priceCategory', id: 'PriceSortID', isUp: true };
+    assert.deepEqual(r.sort, { asked: 'RatingsSortID', shown: { column: 'ratingsCategory', id: 'RatingsSortID', isSelected: true, isUp: true }, before });
+    // the game leaves the medal column marked selected beside the player's (S26c): a second refresh still finds price
+    const r1 = await w.refresh(SPECIES);
+    assert.deepEqual(w.sent.filter(x => x.name === EVENTS.start)[1].args.slice(3), ['PriceSortID', true], 'the player\'s column, not the medal one left selected');
+    assert.deepEqual(r1.sort.before, before);
+    // the game ignores the sort: the medal column isn't selected, and the result says so
     const r2 = await world([pageOf(12)], { sortIgnored: true }).refresh(SPECIES);
-    assert.deepEqual(r2.sort, { asked: 'RatingsSortID', shown: { column: 'priceCategory', id: 'PriceSortID', isUp: true } });
+    assert.equal(r2.sort.shown.isSelected, false);
+    assert.deepEqual(r2.sort.before, before);
+    // the player's price sort lowest first: sent as it is
+    const w3 = world([pageOf(12)], { playerIsUp: false });
+    await w3.refresh(SPECIES);
+    assert.deepEqual(w3.sent[0].args.slice(3), ['PriceSortID', false]);
+});
+
+test('no sort before the refresh: none sent to put back', async () => {
+    const w = world([pageOf(12)], { noPlayerSort: true });
+    const r = await w.refresh(SPECIES);
+    assert.deepEqual(w.sent[0].args.slice(3), ['', false]);
+    assert.equal(r.sort.before, null);
 });
 
 test('a capped species is kept only when the Market shows Genetic Ratings, highest first; else sortmismatch, the book as it was (Old Man on #16)', async () => {
-    assert.equal(SORT_IS_UP, false, 'highest first is isUp false, the game\'s descending');
+    assert.equal(SORT_IS_UP, true, 'highest first is isUp true, as measured in game (S26c)');
     const full = Array.from({ length: 10 }, (_, p) => pageOf(12, p * 12));
     const before = [{ key: 'k', species: SPECIES, price: 5 }];
     // the sort as asked: kept
@@ -282,7 +301,7 @@ test('a capped species is kept only when the Market shows Genetic Ratings, highe
     assert.equal(r.truncated, true);
     assert.equal(w.book.forSpecies(SPECIES).length, 120);
     // the wrong direction, the sort ignored (the player's price sort), or no id to ask with: refused
-    for (const opts of [{ shownIsUp: true }, { sortIgnored: true }, { sortIgnored: true, playerIsUp: false }, { ratingsId: '' }]) {
+    for (const opts of [{ shownIsUp: false }, { sortIgnored: true }, { sortIgnored: true, ratingsStaleUp: true }, { ratingsId: '' }]) {
         const wx = world(full, opts);
         wx.book.replace(SPECIES, before);
         const rx = await wx.refresh(SPECIES);
@@ -294,7 +313,7 @@ test('a capped species is kept only when the Market shows Genetic Ratings, highe
         assert.equal(wx.count(EVENTS.release), 1, 'the Market put back');
     }
     // a species of 120 or fewer is read whole, whatever the order: kept
-    for (const opts of [{ shownIsUp: true }, { sortIgnored: true }, { ratingsId: '' }]) {
+    for (const opts of [{ shownIsUp: false }, { sortIgnored: true }, { ratingsId: '' }]) {
         const wy = world([...full.slice(0, 9), pageOf(3, 108)], opts);
         const ry = await wy.refresh(SPECIES);
         assert.equal(ry.complete, true, JSON.stringify(opts));
@@ -310,7 +329,8 @@ test('no usable id for the medal column: no sort asked, the Market\'s as it is, 
         assert.equal(w.sent[0].args[2], '', String(ratingsId));
         assert.equal(r.complete, true, String(ratingsId));
         assert.equal(r.sort.asked, null, String(ratingsId));
-        assert.equal(r.sort.shown.column, 'priceCategory', String(ratingsId));
+        assert.equal(r.sort.shown.isSelected, false, String(ratingsId));
+        assert.equal(r.sort.before.column, 'priceCategory', String(ratingsId));
     }
 });
 

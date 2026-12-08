@@ -25,9 +25,9 @@ export const PAGE_ROWS = 12;
 // columns, each with its id, isSelected and isUp (AnimalMarketAndStorageSchema.js:496-560; ContextUtil.js:153-164)
 export const CATEGORIES = Object.freeze(['hubAnimalsData', 'animalMarketData', 'categories']);
 export const SORT_CATEGORY = 'ratingsCategory';
-// highest first is isUp false: in the game's own sort isUp true is ascending (EditGroupModal.js, descending = !isUp);
-// Lua asks with the same (tcm.marketpeek.lua SORT_IS_UP; Old Man on #16)
-export const SORT_IS_UP = false;
+// highest first is the header showing isUp true, as measured in game (S26c: isUp false read Cheetah no medal to gold,
+// isUp true gold first); Lua sorts to the same (tcm.marketpeek.lua SORT_IS_UP)
+export const SORT_IS_UP = true;
 export const CATEGORY_NAMES = Object.freeze(['speciesCategory', 'genderCategory', 'maturityCategory', 'ratingsCategory',
     'appealCategory', 'sizeCategory', 'longevityCategory', 'fertilityCategory', 'immunityCategory', 'timeCategory', 'priceCategory']);
 export const PAGE_GAP_MS = 400;     // between two pages, as a player pages
@@ -99,13 +99,19 @@ export function createMarket(env) {
         env.read(ctx.concat(['genetics', 'longevity']), 'value'),
     ].join(',')).join('|');
 
-    // the sort the Market shows: the selected column's id and isUp, or null when none reads as selected
-    function sortShown() {
-        for (const name of CATEGORY_NAMES) {
-            const at = CATEGORIES.concat([name]);
-            if (env.read(at, 'isSelected') === true) return { column: name, id: env.read(at, 'id'), isUp: env.read(at, 'isUp') };
-        }
-        return null;
+    // a column's state in the Market's header
+    const column = name => {
+        const at = CATEGORIES.concat([name]);
+        return { column: name, id: env.read(at, 'id'), isSelected: env.read(at, 'isSelected') === true, isUp: env.read(at, 'isUp') };
+    };
+
+    // the player's sort before a refresh, or null when no column is selected. The game leaves the medal column marked
+    // selected after a refresh puts the player's sort back (S26c: two columns read selected, the rows in the player's
+    // order), so another selected column is taken first
+    function playerSort() {
+        const selected = CATEGORY_NAMES.map(column).filter(c => c.isSelected);
+        const c = selected.find(s => s.column !== SORT_CATEGORY) || selected[0];
+        return c ? { column: c.column, id: c.id, isUp: c.isUp } : null;
     }
 
     // the page on show once its rows have reached this page and settled: rows of the species, fresh, and the same
@@ -141,8 +147,11 @@ export function createMarket(env) {
             // the column to sort by, as the game's own header sends it: its id is the game's, read, not written here
             const sortId = env.read(CATEGORIES.concat([SORT_CATEGORY]), 'id');
             const sort = typeof sortId === 'string' && /^\w+$/.test(sortId) ? sortId : '';
+            // the player's sort now, for Lua to put back at the end (the Market's saved settings don't hold it, S26c)
+            const before = playerSort();
+            const beforeId = before && typeof before.id === 'string' && /^\w+$/.test(before.id) ? before.id : '';
             let reply = answer(req, ['loading', 'ready', 'busy', 'failed'], ANSWER_MS);
-            env.engine.trigger(EVENTS.start, req, uid, sort);
+            env.engine.trigger(EVENTS.start, req, uid, sort, beforeId, !!(before && before.isUp === true));
             started = true;
             let r = await reply;
             if (r.state === 'loading') r = await answer(req, ['ready', 'failed', 'busy'], LOAD_MS);
@@ -154,7 +163,7 @@ export function createMarket(env) {
             let pagesRead = 0;
             let rowsRead = 0;
             const pageRows = [];                 // each page's row count
-            let shown = null;                    // the sort the Market showed on page 0
+            let shown = null;                    // the medal column on page 0: selected, and its isUp
             let lastSig = null;
             let known;
             for (let page = 0; ; page++) {
@@ -179,7 +188,7 @@ export function createMarket(env) {
                     return { complete: false, reason: empty ? 'empty' : 'pagestale', pages: pagesRead };
                 }
                 lastSig = signature();
-                if (page === 0) shown = sortShown();
+                if (page === 0) shown = column(SORT_CATEGORY);
                 pagesRead += 1;
                 rowsRead += rows.length;
                 pageRows.push(rows.length);
@@ -199,11 +208,12 @@ export function createMarket(env) {
                 }
             }
             const truncated = known > MAX_PAGES || (pagesRead >= MAX_PAGES && rowsRead >= MAX_PAGES * PAGE_ROWS);
-            const sortInfo = { asked: sort || null, shown };
-            // a capped species is kept only from the owner's 120: the Market showing Genetic Ratings, highest first.
-            // Any other order (the sort not taken, a wrong direction guess, no id to ask with) and the book stays as
-            // it was (Old Man on #16). A species of 120 or fewer is read whole, whatever the order
-            if (truncated && !(shown && shown.column === SORT_CATEGORY && shown.isUp === SORT_IS_UP)) {
+            const sortInfo = { asked: sort || null, shown, before };
+            // a capped species is kept only from the owner's 120: the Market showing Genetic Ratings, highest first (the
+            // medal column selected, its isUp true; S26c measured both orders against the rows' medals). Any other
+            // order (the sort not taken, no id to ask with) and the book stays as it was (Old Man on #16). A species of
+            // 120 or fewer is read whole, whatever the order
+            if (truncated && !(shown && shown.isSelected && shown.isUp === SORT_IS_UP)) {
                 return { complete: false, reason: 'sortmismatch', pages: pagesRead, sort: sortInfo };
             }
             const { kept, dropped } = book.replace(species, entries);

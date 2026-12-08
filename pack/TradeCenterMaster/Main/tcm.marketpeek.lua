@@ -63,12 +63,19 @@ local T = {
 	CLOSE_TIMEOUT = 5,    -- for page 0's request at the end (S26a 4.4)
 }
 Peek.T = T
--- MarketUISetSortCategory's second argument: the column's new isUp. The header sends its current isUp
--- (ManagementListHeadingTab.js:65-69) and Lua passes `not` that (startscreen.globe.animalmarkethubmode.lua:
--- 314-319); in the game's own sort isUp true is ascending (EditGroupModal.js: descending = !isUp). So
--- highest first is false (Old Man on #16). The page keeps a capped species only when the Market shows
--- this isUp (market.js SORT_IS_UP), so a wrong guess refuses the refresh rather than pricing the wrong 120
-Peek.SORT_IS_UP = false
+-- The sort, as measured in game (S26c, build 1.0.14.1067620): the Market shows isUp true for highest
+-- first. MarketUISetSortCategory(id, b) on the column already sorted shows isUp `not b`, as the game's
+-- header passes it (startscreen.globe.animalmarkethubmode.lua:314-319); on a column newly sorted it
+-- ignores b and sorts lowest first. So a sort is set with two calls of `not isUp`: the first selects the
+-- column, the second sets the direction (sortBy). The page keeps a capped species only when the Market
+-- shows this isUp (market.js SORT_IS_UP)
+Peek.SORT_IS_UP = true
+
+-- sort the Market by column sId with the header showing bIsUp: two calls (see SORT_IS_UP)
+local function sortBy(h, sId, bIsUp)
+	h.MarketUISetSortCategory(sId, not bIsUp)
+	h.MarketUISetSortCategory(sId, not bIsUp)
+end
 
 -- the calls a refresh needs (the others are used when the game has them)
 local REQUIRED = { "MarketUISetDisplayType", "MarketUIResetFiltersToDefault", "MarketUISetSpeciesFilter",
@@ -165,6 +172,11 @@ local function settle(tRun)
 		if not bRestored then
 			pcall(h.MarketUIResetFiltersToDefault)
 		end
+		-- the player's sort back: the settings above don't hold it (S26c). None sorted before: the game
+		-- has no call to clear a sort, so the refresh's stays
+		if tRun.sPrevSort ~= nil and type(h.MarketUISetSortCategory) == "function" then
+			pcall(sortBy, h, tRun.sPrevSort, tRun.bPrevUp)
+		end
 		pcall(function() h.MarketUISetDisplayType(h.AnimalMarketDisplay_None) end)
 	end
 	local sState, sDetail = tRun.sEnd, tRun.sEndDetail
@@ -203,11 +215,13 @@ local function finish(sState, sDetail, bNow)
 end
 Peek.Finish = finish
 
--- the page's Start: species uid (the game's species list's speciesUID), and the id of the column to sort
--- by, highest first (the Market's categories context names it; none: the Market's sort is left as it is)
-Peek.Start = function(sReq, vUid, vSort)
+-- the page's Start: species uid (the game's species list's speciesUID); the id of the column to sort by,
+-- highest first (the Market's categories context names it; none: the Market's sort is left as it is); and
+-- the player's sort before, its column id and isUp, put back at the end
+Peek.Start = function(sReq, vUid, vSort, vPrevSort, vPrevUp)
 	sReq = tostring(sReq or "")
 	local sSort = type(vSort) == "string" and string.match(vSort, "^[%w_]+$") or nil
+	local sPrevSort = type(vPrevSort) == "string" and string.match(vPrevSort, "^[%w_]+$") or nil
 	if P.tRun ~= nil then
 		return send(sReq, "busy", "a refresh is going")
 	end
@@ -248,7 +262,8 @@ Peek.Start = function(sReq, vUid, vSort)
 			h.MarketUISetFilterValue(h.MarketFilterType_Currency, 0)
 		end
 		if sSort ~= nil and type(h.MarketUISetSortCategory) == "function" then
-			h.MarketUISetSortCategory(sSort, Peek.SORT_IS_UP)
+			tRun.sPrevSort, tRun.bPrevUp = sPrevSort, vPrevUp == true
+			sortBy(h, sSort, Peek.SORT_IS_UP)
 			tRun.sSort = sSort
 		end
 		h.MarketUIApplyFilters()
@@ -365,7 +380,7 @@ Peek.Attach = function(oView)
 			end
 		end, oView)
 	end
-	on("TCM_PeekStart", 3, function(sReq, vUid, vSort) Peek.Start(sReq, vUid, vSort) end)
+	on("TCM_PeekStart", 5, function(sReq, vUid, vSort, vPrevSort, vPrevUp) Peek.Start(sReq, vUid, vSort, vPrevSort, vPrevUp) end)
 	on("TCM_PeekPage", 2, function(sReq, vPage) Peek.Page(sReq, vPage) end)
 	on("TCM_PeekRelease", 1, function(sReq) Peek.Release(sReq) end)
 end

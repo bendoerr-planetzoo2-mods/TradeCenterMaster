@@ -142,16 +142,39 @@ sReq, sState = last()
 check(sReq == "P1" and sState == "ready", "ready after 10 frames with nothing pending")
 
 -- 1b. The sort (owner: Genetic Ratings, highest first): the column the page names, set after the filters and
--- before the request, as the game's header does (OnCategorySelected); the player's settings back at the end
+-- before the request with two calls of `not isUp`, as the game's header passes it: on a column newly sorted the
+-- game ignores the direction and sorts lowest first, the second call sets it (S26c). The player's sort back at
+-- the end the same way; none before: nothing to put back
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID")
-check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; sort RatingsSortID false; apply; request",
-	"Start with a column: sorted by it, highest first, before the filters are applied and the data asked for")
-check(Peek.SORT_IS_UP == false, "highest first is isUp false, the game's descending (Old Man on #16)")
+check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; sort RatingsSortID false; sort RatingsSortID false; apply; request",
+	"Start with a column: sorted by it with two calls, highest first, before the filters are applied and the data asked for")
+check(Peek.SORT_IS_UP == true, "highest first is isUp true, as measured in game (S26c)")
 G.bPending = false
 run(0.3)
 oView.tListeners.TCM_PeekRelease("P1")
-check(lastCalls(2) == "set settings price; display 0", "the end: the player's settings back, his sort with them")
+check(lastCalls(2) == "set settings price; display 0", "the end, no sort before: the settings back, no sort call")
+for _, t in ipairs({ { true, "false" }, { false, "true" } }) do
+	boot()
+	oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID", "PriceSortID", t[1])
+	G.bPending = false
+	run(0.3)
+	oView.tListeners.TCM_PeekRelease("P1")
+	check(lastCalls(4) == "set settings price; sort PriceSortID " .. t[2] .. "; sort PriceSortID " .. t[2] .. "; display 0",
+		"the end: the player's sort back (price, isUp " .. tostring(t[1]) .. "), two calls before the display None")
+end
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77, "", "PriceSortID", true)
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+check(not string.find(table.concat(G.tCalls, ";"), "sort ", 1, true), "no sort set: the player's left alone, nothing put back")
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID", "x y", true)
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+check(lastCalls(2) == "set settings price; display 0", "a previous column id that isn't one: nothing put back")
 for _, v in ipairs({ "a b", "x;y", "", 5 }) do
 	boot()
 	oView.tListeners.TCM_PeekStart("P1", 77, v)
