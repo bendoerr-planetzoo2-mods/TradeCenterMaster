@@ -45,11 +45,14 @@ export function fingerprint(read, key) {
     return parts.join('|');
 }
 
-// The job: "tcm1 <mode>", then "<key> <fingerprint%> <price|-> <hours>" per animal. items: [{ key, print,
-// price, hours }]; price 0 or none is "-" (spec 3.8: the engine never lists without a price). A key the
-// engine can't take is left out and named in skipped.
-export function encodeJob(mode, items) {
-    const lines = [`tcm1 ${mode}`];
+// The job: "tcm1 <mode>[ onrefused=quicktrade|release]", then "<key> <fingerprint%> <price|-> <hours>" per
+// animal. mode: list, check, quicktrade, release, rehome, unlist. items: [{ key, print, price, hours }]; price
+// 0 or none is "-" (spec 3.8: the engine never lists without a price). opts.onRefused (a list only, spec 5.2
+// If refused): 'quicktrade' or 'release'. A key the engine can't take is left out and named in skipped.
+export const ON_REFUSED = Object.freeze(['quicktrade', 'release']);
+export function encodeJob(mode, items, opts = {}) {
+    const onRefused = mode === 'list' && ON_REFUSED.includes(opts.onRefused) ? ` onrefused=${opts.onRefused}` : '';
+    const lines = [`tcm1 ${mode}${onRefused}`];
     const skipped = [];
     for (const it of items) {
         if (!it || typeof it.key !== 'string' || !/^[A-Za-z0-9_]+$/.test(it.key) || typeof it.print !== 'string') {
@@ -192,9 +195,11 @@ export function createEngine(env) {
                 env.engine.trigger(EVENTS.hello, req);
             });
         },
-        // a run: mode 'list' or 'check', items [{ key, print, price, hours }]; the req, and the keys left out
-        run(mode, items) {
-            const job = encodeJob(mode, items);
+        // a run: mode list, check, quicktrade, release, rehome or unlist; items [{ key, print, price, hours }];
+        // opts.onRefused for a list. The req (it names this page: quick and unlist runs take only its reports),
+        // and the keys left out
+        run(mode, items, opts) {
+            const job = encodeJob(mode, items, opts);
             const req = nextReq('R');
             env.engine.trigger(EVENTS.start, req, job.text);
             return { req, skipped: job.skipped };
@@ -221,6 +226,10 @@ export function tcmEngine() {
 // BEAST calls it once the script has imported (beast.js): a rejection fails the mod, reported
 export async function start(mod) {
     const DS = await import('/js/common/core/DataStore.js');
+    // the storage list's rows as this page sees them: the quick calls wait for its count to settle
+    // (Lua's read of the list during the game's rebuild crashed the game; PZ2QoL's listerlua.js)
+    const { DataStoreCollection } = await import('/js/common/data/DataStoreCollection.js');
+    const storage = new DataStoreCollection(['hubAnimalsData', 'animalStorageData', 'list']);
     const read = (path, field) => {
         try {
             return DS.getValue(path, field);
@@ -233,6 +242,7 @@ export async function start(mod) {
         setInterval: (fn, n) => globalThis.setInterval(fn, n), clearInterval: id => globalThis.clearInterval(id),
         setTimeout: (fn, n) => globalThis.setTimeout(fn, n), clearTimeout: id => globalThis.clearTimeout(id),
         pageId: Math.random().toString(36).slice(2, 7),
+        rows: () => storage.length,
     });
     current.start();
     return current;
