@@ -152,6 +152,7 @@ Write, not port. TCM's code is written new, to the spec, in its own structure. P
 | 4 | T0 | `.github/dependabot.yml` added, a copy of BEAST's, so the action pins stay current | Old Man on TCM#6 |
 | 5 | T1 | `LICENSE` (MIT) and `ACKNOWLEDGMENTS.md` added | The first code. After the rewrite (3.9), MIT covers all of it |
 | 6 | T1 (`0ae5ff4`) | Ported PZ2QoL files with a source header; replaced by T1 in draft 4 | Draft 3's port; superseded by 3.9 |
+| 7 | T3 | Parity's "one rounding step" is the step at Recommended's size: TCM rounds Recommended, then the default's −3% (spec 3.8); PZ2QoL rounds its fitted price × 0.97 once. Seen: 5,000 against 4,980 at a Recommended of 5,150; the other three animals equal | The step at the smaller default price (10) is tighter than the double rounding allows (up to about 30 at steps of 50) |
 
 ## 10. Changes for BEAST's docs
 
