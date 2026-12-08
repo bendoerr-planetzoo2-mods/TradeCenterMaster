@@ -21,7 +21,7 @@ export const MAX_PAGES = 20;        // the Market's paginator shows at most 20
 export const PAGE_GAP_MS = 400;     // between two pages, as a player pages
 export const ANSWER_MS = 3000;      // for Lua's first answer
 export const LOAD_MS = 30000;       // for a page to load
-export const RELEASE_MS = 2000;     // for Lua to put the Market back
+export const RELEASE_MS = 8000;     // for Lua to put the Market back: after paging, page 0's request first (at most 5 s, S26a 4.4)
 export const READ_TRIES = 10;       // a page's rows reach this page a frame or two after Lua's "ready"
 export const READ_GAP_MS = 150;
 export const UID_TRIES = 10;        // the species list fills a moment after it's first bound
@@ -169,10 +169,12 @@ export function createMarket(env) {
                 }
             }
             const { kept, dropped } = book.replace(species, entries);
-            // truncated: the Market has more pages than its paginator shows (deviation 16); ownUnknown: listings
-            // whose seller profile couldn't be read, counted as other players' (Old Man on #14)
+            // truncated: the Market has more pages than its paginator shows (deviation 16); own: the player's own
+            // listings found; ownUnknown: listings whose seller couldn't be told, counted as other players' (Old Man
+            // on #14)
             return {
                 complete: true, kept, dropped, pages: pagesRead, listings: entries.length, truncated: known > MAX_PAGES,
+                own: entries.filter(e => e.isOwn === true).length,
                 ownUnknown: entries.filter(e => e.isOwn === undefined).length,
             };
         }

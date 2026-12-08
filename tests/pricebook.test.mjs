@@ -2,7 +2,7 @@
 // With PZ2QOL set to a PZ2QoL fork checkout at d9e56bf, the key is compared with PZ2QoL's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPriceBook, isFrontierZoo, listingKey, readListing } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
+import { createPriceBook, isFrontierZoo, isOwnListing, listingKey, OWN_PLAYER, readListing } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
 import { readAnimal } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 import { row, genesOf } from './rows.mjs';
 import { parity } from './parity.mjs';
@@ -35,6 +35,31 @@ test('Frontier Zoo\'s own listing: the source names it and no player is attached
     assert.equal(isFrontierZoo(row(listing({ auctionSource: 'Frontier Zoo', auctionSourcePlayerContext: '' }))), true, 'an empty value is no player, as the game reads it');
     assert.equal(isFrontierZoo(row(listing({ auctionSource: 'Frontier Zoo', auctionSourcePlayerContext: null }))), true);
     assert.equal(isFrontierZoo(row(listing())), false);
+});
+
+test('the player\'s own listing: the seller profile\'s flag, else its name against the player\'s own (S26a 4.3)', () => {
+    // the game's DataStore as path/field -> value
+    const reader = values => (path, field) => values[`${path.join('/')}/${field}`];
+    const seller = PLAYER.join('/');
+    assert.deepEqual(OWN_PLAYER, ['player']);
+    const own = over => isOwnListing(row(listing()), reader({ 'player/name': 'Glyph#36311', ...over }));
+    assert.equal(own({ [`${seller}/isOwnProfile`]: true, [`${seller}/name`]: 'Other#1' }), true, 'the flag first');
+    assert.equal(own({ [`${seller}/isOwnProfile`]: false, [`${seller}/name`]: 'Glyph#36311' }), false, 'the flag first');
+    assert.equal(own({ [`${seller}/isOwnProfile`]: null, [`${seller}/name`]: 'Glyph#36311' }), true, 'null, as in game: the same name');
+    assert.equal(own({ [`${seller}/name`]: ' Glyph#36311 ' }), true, 'names compared trimmed');
+    assert.equal(own({ [`${seller}/name`]: 'Mira#20417' }), false, 'another name');
+    assert.equal(own({ [`${seller}/name`]: 'glyph#36311' }), false, 'names compared exactly');
+    assert.equal(own({ [`${seller}/name`]: 'Glyph' }), false, 'the discriminator kept');
+    assert.equal(own({ [`${seller}/name`]: '[STRING_LITERAL:Value=|Glyph#36311|]' }), true, 'the game\'s literal wrapper on one side (Old Man on #15)');
+    assert.equal(own({ [`${seller}/name`]: '[STRING_LITERAL:Value=|Glyph#36311|]', 'player/name': '[STRING_LITERAL:Value=|Glyph#36311|]' }), true, 'on both');
+    assert.equal(own({ [`${seller}/name`]: '[STRING_LITERAL:Value=|Mira#20417|]' }), false, 'a wrapped other name');
+    assert.equal(own({ [`${seller}/name`]: '[STRING_LITERAL:Value=||]' }), undefined, 'a wrapped empty name: unknown');
+    assert.equal(own({ [`${seller}/name`]: '' }), undefined, 'no seller name: unknown');
+    assert.equal(own({ [`${seller}/name`]: 'Mira#20417', 'player/name': undefined }), undefined, 'no own name: unknown');
+    assert.equal(own({ [`${seller}/name`]: 'Mira#20417', 'player/name': '  ' }), undefined, 'a blank own name: unknown');
+    assert.equal(isOwnListing(row(listing()), () => { throw new Error('no store'); }), undefined, 'a read that throws: unknown');
+    assert.equal(isOwnListing(row(listing())), undefined, 'no read: unknown');
+    assert.equal(isOwnListing(row(listing({ auctionSourcePlayerContext: [] })), reader({})), false, 'no seller: not the player\'s');
 });
 
 test('readListing keeps CC listings from players, with the fields the book needs', () => {

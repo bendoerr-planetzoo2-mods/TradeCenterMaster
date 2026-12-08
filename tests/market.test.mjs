@@ -64,9 +64,12 @@ function world(pages, opts = {}) {
     const handlers = new Map();
     let shown = -1;                 // the page on show (-1: the Market's data not shown)
     let partialCalls = 0;           // the list's reads while opts.partial's page shows part of its rows
+    // the species list names a species as the game does, with text after its brackets (S26a 4.1); seller profiles
+    // as in game: isOwnProfile null, a name (S26a 4.3)
     const values = {
-        'hubAnimalsData/species/s1/speciesName': '[Animal_Warthog_Common]', 'hubAnimalsData/species/s1/speciesUID': 77,
+        'hubAnimalsData/species/s1/speciesName': opts.speciesName ?? '[Animal_Warthog_Common]n', 'hubAnimalsData/species/s1/speciesUID': 77,
         'players/p1/isOwnProfile': false, 'players/me/isOwnProfile': true,
+        'player/name': 'Glyph#36311', 'players/p2/name': 'Mira#20417', 'players/me2/name': 'Glyph#36311',
     };
     const shownRows = () => (shown === 'other' ? OTHER : pages[shown] || []);
     const read = (path, field) => {
@@ -99,7 +102,7 @@ function world(pages, opts = {}) {
     const engine = {
         on: (name, fn) => handlers.set(name, fn),
         trigger: (name, ...args) => {
-            sent.push({ name, args });
+            sent.push({ name, args, at: c.now() });
             const [req, arg] = args;
             if (opts.silent) return;
             if (name === EVENTS.start) {
@@ -120,8 +123,8 @@ function world(pages, opts = {}) {
                 // past the end, or a page that never comes, the Market keeps the last page on show
                 c.setTimeout(() => { if (opts.stalePage !== arg && arg < pages.length) shown = arg; lua(req, 'ready', String(arg)); }, 1);
             } else if (name === EVENTS.release) {
-                shown = -1;
-                lua(req, 'done', '');
+                // after paging, Lua waits for page 0's request before it's done (tcm.marketpeek.lua, S26a 4.4)
+                c.setTimeout(() => { shown = -1; lua(req, 'done', ''); }, opts.releaseMs || 0);
             }
             return undefined;
         },
@@ -221,7 +224,38 @@ test('a seller profile that can\'t be read: counted as another player\'s, and co
     const w = world([[listing(0), listing(1, { auctionSourcePlayerContext: ['players', 'unread'] })]]);
     const r = await w.refresh(SPECIES);
     assert.equal(r.ownUnknown, 1);
+    assert.equal(r.own, 0);
     assert.deepEqual(w.book.forSpecies(SPECIES).map(e => e.isOwn), [false, undefined]);
+});
+
+test('the refresh ends once Lua has put the Market back, page 0\'s request and all (at most 5 s; S26a 4.4)', async () => {
+    const w = world([pageOf(12), pageOf(3, 12)], { releaseMs: 5500 });
+    const r = await w.refresh(SPECIES);
+    const release = w.sent.find(s => s.name === EVENTS.release);
+    assert.equal(r.complete, true);
+    assert.ok(w.now() >= release.at + 5500, `ended ${w.now() - release.at} ms after the release, before Lua was done`);
+    assert.equal(w.market.busy(), false);
+});
+
+test('a seller profile without the flag, as in game: told by its name against the player\'s own (S26a 4.3)', async () => {
+    const w = world([[
+        listing(0, { auctionSourcePlayerContext: ['players', 'p2'] }), listing(1, { auctionSourcePlayerContext: ['players', 'me2'] }),
+    ]]);
+    const r = await w.refresh(SPECIES);
+    assert.deepEqual(w.book.forSpecies(SPECIES).map(e => e.isOwn), [false, true]);
+    assert.equal(r.own, 1);
+    assert.equal(r.ownUnknown, 0);
+});
+
+test('the species list\'s name: the key in its brackets, whatever follows (S26a 4.1)', async () => {
+    for (const speciesName of ['[Animal_Warthog_Common]n', '[Animal_Warthog_Common]', '[Animal_Warthog_Common] x2', 'Animal_Warthog_Common']) {
+        const w = world([pageOf(3)], { speciesName });
+        const r = await w.refresh(SPECIES);
+        assert.equal(r.complete, true, speciesName);
+        assert.equal(w.sent[0].args[1], 77, speciesName);
+    }
+    const w = world([pageOf(3)], { speciesName: '[Animal_Warthog_Commonn]' });
+    assert.equal((await w.refresh(SPECIES)).reason, 'nouid', 'a different key inside the brackets is another species');
 });
 
 test('no answer from Lua: noanswer, the Market released, the book unchanged; one refresh at a time', async () => {
