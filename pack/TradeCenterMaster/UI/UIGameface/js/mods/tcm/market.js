@@ -128,7 +128,9 @@ export function createMarket(env) {
             for (let page = 0; ; page++) {
                 const prev = lastSig;
                 const { rows, fresh } = await readShown(species, () => {
-                    if (page === 0) return true;
+                    // page 0: the Market is filtered to the species, so a row of another means the filter hasn't
+                    // taken yet (Kitten on #14)
+                    if (page === 0) return env.children(MARKET_LIST).every(ctx => speciesId(env.read(ctx, 'species')) === speciesId(species));
                     const index = env.read(MARKET_DATA, 'pageIndex');
                     return (typeof index !== 'number' || index === page) && signature() !== prev;
                 });

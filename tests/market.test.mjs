@@ -238,7 +238,17 @@ test('the Market still showing another filter\'s rows: nothing changed', async (
     const w = world([pageOf(4)], { otherFirst: true });
     w.book.replace(SPECIES, [{ key: 'k', species: SPECIES, price: 5 }]);
     const r = await w.market.refresh(SPECIES);
-    assert.equal(r.reason, 'empty');
+    assert.equal(r.reason, 'pagestale', 'rows of another species: the filter not yet taken');
+    assert.equal(w.book.forSpecies(SPECIES).length, 1);
+});
+
+test('page 0 mixing other species (the filter not yet taken): nothing changed (Kitten on #14)', async () => {
+    const mixed = [listing(0), listing(1, { species: 'Okapi' }), listing(2)];
+    const w = world([mixed]);
+    w.book.replace(SPECIES, [{ key: 'k', species: SPECIES, price: 5 }]);
+    const r = await w.market.refresh(SPECIES);
+    assert.equal(r.complete, false);
+    assert.equal(r.reason, 'pagestale');
     assert.equal(w.book.forSpecies(SPECIES).length, 1);
 });
 
