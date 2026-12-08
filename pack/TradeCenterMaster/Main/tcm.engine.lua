@@ -129,6 +129,14 @@ Engine.QUICK = QUICK
 local CANCEL = "StorageUICancelAnimalAuction"
 local LIST = { "hubAnimalsData", "animalStorageData", "list" }
 local GENES = { "size", "longevity", "fertility", "immunity" }
+-- the fingerprint's separator: byte 31, the unit separator. Player names carry "|"
+-- ("[STRING_LITERAL:Value=|Zeinab|]", S26a 4.2), which split such a name into more fields. A
+-- byte 31 in a field becomes a space, as on the page (engine.js PRINT_SEP)
+local PRINT_SEP = "\31"
+Engine.PRINT_SEP = PRINT_SEP
+local function printField(s)
+	return (string.gsub(s, PRINT_SEP, " "))
+end
 
 local S = global.TCMState
 if type(S) ~= "table" then
@@ -294,14 +302,14 @@ local function rowPrint(sKey)
 		if type(v) == "number" then
 			return numText(v)
 		end
-		return v == nil and "" or tostring(v)
+		return v == nil and "" or printField(tostring(v))
 	end
 	local tParts = { field("species"), field("name"), field("gender"), field("maturity"), field("ratings"), field("colormorphLabel") }
 	for _, g in ipairs(GENES) do
 		local v = value(rowPath(sKey, "genetics", g), "value")
 		tParts[#tParts + 1] = type(v) == "number" and numText(math.floor(v * 10000 + 0.5)) or ""
 	end
-	return table.concat(tParts, "|")
+	return table.concat(tParts, PRINT_SEP)
 end
 Engine.RowPrint = rowPrint
 
@@ -314,7 +322,7 @@ local function samePrint(sA, sB)
 	if type(sA) ~= "string" or type(sB) ~= "string" then
 		return false
 	end
-	local tA, tB = split(sA, "|"), split(sB, "|")
+	local tA, tB = split(sA, PRINT_SEP), split(sB, PRINT_SEP)
 	if #tA ~= 10 or #tB ~= 10 then
 		return false
 	end
@@ -486,7 +494,7 @@ local function printOf(tRow)
 		if type(v) == "number" then
 			return numText(v)
 		end
-		return v == nil and "" or tostring(v)
+		return v == nil and "" or printField(tostring(v))
 	end
 	local tParts = { field(tRow.species), field(tRow.name), field(tRow.gender), field(tRow.maturity), field(tRow.ratings), field(tRow.colormorphLabel) }
 	local tG = tRow.genetics
@@ -497,7 +505,7 @@ local function printOf(tRow)
 		end
 		tParts[#tParts + 1] = type(v) == "number" and numText(math.floor(v * 10000 + 0.5)) or ""
 	end
-	return table.concat(tParts, "|")
+	return table.concat(tParts, PRINT_SEP)
 end
 Engine.PrintOf = printOf
 
@@ -512,8 +520,9 @@ local function rowCount(tList)
 end
 
 -- a fingerprint's six text fields: rows are grouped by them, so finding an animal compares only its group
+local HEAD = "^([^\31]*\31[^\31]*\31[^\31]*\31[^\31]*\31[^\31]*\31[^\31]*)"
 local function headOf(sPrint)
-	return string.match(sPrint or "", "^([^|]*|[^|]*|[^|]*|[^|]*|[^|]*|[^|]*)")
+	return string.match(sPrint or "", HEAD)
 end
 
 -- the list's rows grouped by their text fields, built once per list read (weak: dropped with the list)

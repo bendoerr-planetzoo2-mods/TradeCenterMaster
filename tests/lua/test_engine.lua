@@ -270,7 +270,7 @@ local function print_(sKey)
 		local v = G.DS["hubAnimalsData/animalStorageData/list/" .. sKey .. "/genetics/" .. g].value
 		tParts[#tParts + 1] = string.format("%d", math.floor(v * 10000 + 0.5))
 	end
-	return table.concat(tParts, "|")
+	return table.concat(tParts, "\31")
 end
 
 local function enc(s)
@@ -453,16 +453,20 @@ for _, k in ipairs({ "listed", "moving", "pregnant", "elderly", "juvenile", "gon
 end
 check(count("select") == 0 and count("list") == 0, "none of them selected or listed")
 
+-- a fingerprint written with | for reading; the engine's separator is byte 31 (S26a 4.2)
+local function P(s)
+	return (string.gsub(s, "|", "\31"))
+end
 -- a gene one step apart (32-bit floats in Lua, doubles on the page): the same animal; two apart: changed
-check(Engine.SamePrint("W|N|1|2|s|Normal|5000|6000|7000|8000", "W|N|1|2|s|Normal|5001|5999|7000|8000"), "genes one step apart: the same animal")
-check(not Engine.SamePrint("W|N|1|2|s|Normal|5000|6000|7000|8000", "W|N|1|2|s|Normal|5002|6000|7000|8000"), "a gene two steps apart: changed")
-check(not Engine.SamePrint("W|N|1|2|s|Normal|5000|6000|7000|8000", "W|M|1|2|s|Normal|5000|6000|7000|8000"), "another name: changed")
-check(Engine.SamePrint("W|N|1|2|s|Normal||6000|7000|8000", "W|N|1|2|s|Normal||6000|7000|8000")
-	and not Engine.SamePrint("W|N|1|2|s|Normal||6000|7000|8000", "W|N|1|2|s|Normal|1|6000|7000|8000"), "a missing gene matches only a missing gene")
+check(Engine.SamePrint(P("W|N|1|2|s|Normal|5000|6000|7000|8000"), P("W|N|1|2|s|Normal|5001|5999|7000|8000")), "genes one step apart: the same animal")
+check(not Engine.SamePrint(P("W|N|1|2|s|Normal|5000|6000|7000|8000"), P("W|N|1|2|s|Normal|5002|6000|7000|8000")), "a gene two steps apart: changed")
+check(not Engine.SamePrint(P("W|N|1|2|s|Normal|5000|6000|7000|8000"), P("W|M|1|2|s|Normal|5000|6000|7000|8000")), "another name: changed")
+check(Engine.SamePrint(P("W|N|1|2|s|Normal||6000|7000|8000"), P("W|N|1|2|s|Normal||6000|7000|8000"))
+	and not Engine.SamePrint(P("W|N|1|2|s|Normal||6000|7000|8000"), P("W|N|1|2|s|Normal|1|6000|7000|8000")), "a missing gene matches only a missing gene")
 boot()
 animal("animal_1")
 G.fnOnList = function(sKey) G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5 end
-local sOff = string.gsub(line("animal_1", 500), "%%7C5000%%7C", "%%7C5001%%7C")
+local sOff = string.gsub(line("animal_1", 500), "%%1F5000%%1F", "%%1F5001%%1F")
 oView.tListeners.TCM_EngineStart("R1", job("list", { sOff }))
 run(5)
 check(sOff ~= line("animal_1", 500) and has(state(), '"status":"listed"'), "a job whose print is a gene step off still lists")
@@ -1387,6 +1391,60 @@ local nAt = G.nMs
 G.bPageAnswers = true
 run(9.5)
 check(readsBetween(nAt, nAt + 9500) == 0 and count("select") == 0, "the game's own quick trade during clear: no row read, no select")
+
+-----------------------------------------------------------------------
+-- 12b. S26a 4.2: a player's name holds "|" ("[STRING_LITERAL:Value=|Zeinab|]");
+-- the fingerprint's separator is byte 31, on both sides
+-----------------------------------------------------------------------
+local US = "\31"
+local ZEINAB = "[STRING_LITERAL:Value=|Zeinab|]"
+local tZeinabGenes = { size = 0.33, longevity = 0.5, fertility = 1, immunity = 0.12345 }
+local function zeinab(sKey)
+	animal(sKey, { name = ZEINAB, ratings = "Silver" })
+	for g, v in pairs(tZeinabGenes) do
+		G.DS["hubAnimalsData/animalStorageData/list/" .. sKey .. "/genetics/" .. g] = { value = v }
+	end
+end
+-- the same literal tests/engine.test.mjs pins engine.js's fingerprint to
+local sZeinab = table.concat({ "Warthog_Common", ZEINAB, "1", "2", "Silver", "Normal", "3300", "5000", "10000", "1235" }, US)
+local sZeinabOff = (string.gsub(sZeinab, US .. "5000" .. US, US .. "5001" .. US))
+check(Engine.PRINT_SEP == US, "the separator is byte 31")
+boot()
+zeinab("animal_1")
+check(Engine.RowPrint("animal_1") == sZeinab, "a row read by key: the name's | stays in its field, as engine.js prints it")
+local tZeinabRow = { species = "Warthog_Common", name = ZEINAB, gender = 1, maturity = 2, ratings = "Silver", colormorphLabel = "Normal",
+	genetics = { size = { value = 0.33 }, longevity = { value = 0.5 }, fertility = { value = 1 }, immunity = { value = 0.12345 } } }
+check(Engine.PrintOf(tZeinabRow) == sZeinab, "a row of the list table: the same print")
+check(Engine.SamePrint(sZeinab, sZeinabOff) and not Engine.SamePrint(sZeinab, (string.gsub(sZeinab, US .. "5000" .. US, US .. "5002" .. US))),
+	"a gene one step apart: the same animal; two apart: changed, with | in the name")
+local tZeinabList = { animal_1 = tZeinabRow, animal_2 = { species = "Warthog_Common", name = "W animal_2", gender = 1, maturity = 2,
+	ratings = "Silver", colormorphLabel = "Normal", genetics = tZeinabRow.genetics } }
+local sMatch, nMatch = Engine.Matches(tZeinabList, sZeinabOff)
+check(sMatch == "animal_1" and nMatch == 1, "the batch's match finds the animal from a print a gene step off")
+local tOdd = { species = "Warthog_Common", name = "a" .. US .. "b", genetics = {} }
+check(select(2, string.gsub(Engine.PrintOf(tOdd), US, "")) == 9 and string.find(Engine.PrintOf(tOdd), "a b", 1, true) ~= nil,
+	"a byte 31 in a field becomes a space: always ten fields")
+
+-- a list job for the player-named animal, its print a gene step off: listed
+boot()
+zeinab("animal_1")
+local sZeinabLine = string.gsub(line("animal_1", 500), "%%1F5000%%1F", "%%1F5001%%1F")
+check(sZeinabLine ~= line("animal_1", 500), "the job's print is a gene step off")
+G.fnOnList = function(sKey) G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5 end
+oView.tListeners.TCM_EngineStart("R1", job("list", { sZeinabLine }))
+run(5)
+check(has(state(), '"status":"listed"'), "a player-named animal a gene step off still lists")
+
+-- a quick trade of it, a gene step off: found again at the call, sent
+boot()
+zeinab("animal_1")
+animal("animal_2")
+G.fnOnQuick = function(sMode, tKeys)
+	G.tLater[#G.tLater + 1] = { at = G.nMs + 330, fn = function() removeRows(tKeys) end }
+end
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { sZeinabLine }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+check(count("quicktrade animal_1") == 1 and statusOf("animal_1") == "traded", "a player-named animal a gene step off is quick-traded")
 
 -----------------------------------------------------------------------
 -- 13. needsBEAST, by BEAST's own VersionProblem

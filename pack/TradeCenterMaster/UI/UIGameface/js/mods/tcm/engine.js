@@ -33,16 +33,22 @@ const flag = v => (v === true ? '1' : v === false ? '0' : '-');
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? String(v) : '-');
 const enc = v => encodeURIComponent(text(v));
 
+// The fingerprint's separator: byte 31, the unit separator. Player names carry "|" ("[STRING_LITERAL:Value=|Zeinab|]",
+// S26a 4.2), which split such a name into more fields. A byte 31 in a field becomes a space, as in Lua
+// (tcm.engine.lua PRINT_SEP).
+export const PRINT_SEP = '\x1f';
+const printField = v => text(v).replace(/\x1f/g, ' ');
+
 // The row's fingerprint, as the engine checks it (tcm.engine.lua rowPrint): species, name, sex, maturity,
 // medal, colour morph, the four genes x 10,000. read(path, field) is the game's DataStore.
 export function fingerprint(read, key) {
     const r = rowPath(key);
-    const parts = ['species', 'name', 'gender', 'maturity', 'ratings', 'colormorphLabel'].map(f => text(read(r, f)));
+    const parts = ['species', 'name', 'gender', 'maturity', 'ratings', 'colormorphLabel'].map(f => printField(read(r, f)));
     for (const g of GENES) {
         const v = read([...r, 'genetics', g], 'value');
         parts.push(typeof v === 'number' && Number.isFinite(v) ? String(Math.floor(v * 10000 + 0.5)) : '');
     }
-    return parts.join('|');
+    return parts.join(PRINT_SEP);
 }
 
 // The job: "tcm1 <mode>[ onrefused=quicktrade|release]", then "<key> <fingerprint%> <price|-> <hours>" per

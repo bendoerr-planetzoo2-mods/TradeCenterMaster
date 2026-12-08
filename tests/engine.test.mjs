@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    EVENTS, WATCH_MS, WATCH_LIMIT_MS, ANSWER_MS, fingerprint, encodeJob, reportText, createEngine,
+    EVENTS, WATCH_MS, WATCH_LIMIT_MS, ANSWER_MS, PRINT_SEP, fingerprint, encodeJob, reportText, createEngine,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js';
 
 // the game's DataStore as a flat map: path parts and field joined by "/"
@@ -23,10 +23,19 @@ function animal(over = {}) {
 }
 
 test('the fingerprint: six fields, then the genes x 10,000 rounded; a missing gene is empty', () => {
-    assert.equal(fingerprint(store(animal()), 'animal_7'), 'Warthog_Common|Fola Baingana|1|2|Silver|Normal|3300|5000|10000|1235');
+    assert.equal(fingerprint(store(animal()), 'animal_7'), ['Warthog_Common', 'Fola Baingana', '1', '2', 'Silver', 'Normal', '3300', '5000', '10000', '1235'].join(PRINT_SEP));
     assert.equal(fingerprint(store(animal({ [`${ROW}/genetics/size/value`]: undefined, [`${ROW}/ratings`]: undefined })), 'animal_7'),
-        'Warthog_Common|Fola Baingana|1|2||Normal||5000|10000|1235');
-    assert.equal(fingerprint(store({}), 'animal_7'), '|'.repeat(9), 'a row that is not there: ten empty fields');
+        ['Warthog_Common', 'Fola Baingana', '1', '2', '', 'Normal', '', '5000', '10000', '1235'].join(PRINT_SEP));
+    assert.equal(fingerprint(store({}), 'animal_7'), PRINT_SEP.repeat(9), 'a row that is not there: ten empty fields');
+});
+
+test('the fingerprint keeps a player name\'s "|" inside its field, and turns a byte 31 into a space (S26a 4.2)', () => {
+    assert.equal(PRINT_SEP, '\x1f');
+    const named = fingerprint(store(animal({ [`${ROW}/name`]: '[STRING_LITERAL:Value=|Zeinab|]' })), 'animal_7');
+    assert.deepEqual(named.split(PRINT_SEP), ['Warthog_Common', '[STRING_LITERAL:Value=|Zeinab|]', '1', '2', 'Silver', 'Normal', '3300', '5000', '10000', '1235']);
+    const odd = fingerprint(store(animal({ [`${ROW}/name`]: 'a\x1fb' })), 'animal_7');
+    assert.equal(odd.split(PRINT_SEP)[1], 'a b');
+    assert.equal(odd.split(PRINT_SEP).length, 10);
 });
 
 test('the job: a line per animal; no price, 0 or under is "-"; hours max, default or a number', () => {
