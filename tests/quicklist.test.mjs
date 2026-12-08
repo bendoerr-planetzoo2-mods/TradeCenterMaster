@@ -464,6 +464,57 @@ test('Send to Trading is the game button, never the row button with the same ico
     assert.ok(!list.classList.contains('disabled'), 'its own grey look is not the game grey look');
 });
 
+test('Listed, then the game listed view, then Cancel Trade: the button reads Quick List again (S26 follow-up b)', () => {
+    const s = setup();
+    s.keep();
+    const label = () => rowOf(s.p.host).children[0].querySelector('.Button_label').textContent;
+    rowOf(s.p.host).children[0].click();
+    // the game shows its listed view: no actions container (Trade Price, Cancel Trade)
+    s.q.keep(el(ROOT));
+    s.engine.send({ req: 'R1', phase: 'done', results: [{ key: 'animal_7', status: 'listed' }] });
+    s.flush();
+    s.q.keep(el(ROOT));
+    s.flush();
+    // Cancel Trade: the storage view back
+    s.keep();
+    assert.equal(label(), LABEL);
+    assert.equal(rowOf(s.p.host).children[0].title, '');
+});
+
+test('the listed view as a panel without trade actions: the same', () => {
+    const s = setup();
+    s.keep();
+    const label = () => rowOf(s.p.host).children[0].querySelector('.Button_label').textContent;
+    rowOf(s.p.host).children[0].click();
+    s.engine.send({ req: 'R1', phase: 'done', results: [{ key: 'animal_7', status: 'listed' }] });
+    s.flush();
+    assert.equal(label(), 'Listed', 'until the game shows its listed view');
+    const quick = s.p.host.children[0];
+    s.p.host.removeChild(quick);
+    s.keep();
+    assert.equal(rowOf(s.p.host).style.display, 'none');
+    s.p.host.insertBefore(quick, s.p.host.firstChild);
+    s.keep();
+    assert.equal(label(), LABEL);
+});
+
+test('Refused stays after the panel redraws; Listed stays while the storage view never left', () => {
+    const s = setup();
+    s.keep();
+    const label = () => rowOf(s.p.host).children[0].querySelector('.Button_label').textContent;
+    rowOf(s.p.host).children[0].click();
+    s.q.keep(el(ROOT));
+    s.engine.send({ req: 'R1', phase: 'done', results: [{ key: 'animal_7', status: 'refused', kind: 'market', detail: 'price' }] });
+    s.flush();
+    s.keep();
+    assert.equal(label(), 'Refused', 'a refusal is still true');
+    rowOf(s.p.host).children[0].click();
+    s.engine.send({ req: 'R2', phase: 'done', results: [{ key: 'animal_7', status: 'listed' }] });
+    s.flush();
+    s.keep();
+    assert.equal(label(), 'Listed');
+});
+
 test('no row in the rehome-only view; none in a panel without its actions', () => {
     const s = setup({ trade: false });
     s.keep();

@@ -210,7 +210,7 @@ export function createQuickList(env) {
     let key = null;             // the selected animal's row key
     let drawnFor = '';          // the selection, price limits and Send to Trading's state the row was last worked out for
     let tradeOff = false;       // the game's Send to Trading is greyed out
-    let run = null;             // this row's run: { req, state, status, detail, key }
+    let run = null;             // this row's run: { req, state, status, detail, key, away }
     let online;                 // the engine's last "online"
     let helloAt = -Infinity;
     let scheduled = false;
@@ -380,12 +380,20 @@ export function createQuickList(env) {
     // trade actions; work out the row again when the selection changed. Cheap: a few DOM reads
     function keep(el) {
         const host = el.querySelector(ACTIONS);
-        if (!host) return;
         // the game's preact, unmounting the last panel, took the row apart: it removes an element without its mark from
         // its parent, and that element's children too (preact.js:436-457, build 27123509). So the row is built again from
         // this panel's buttons (a tooltip left showing hides on its timer)
         if (ui && ui.list.parentNode !== ui.row) ui = null;
-        const actions = gameActions(host, ui ? ui.row : null);
+        const actions = !!host && gameActions(host, ui ? ui.row : null);
+        // after a listing the panel shows the game's listed view, with no trade actions, until Cancel Trade (S26). Its
+        // storage view back, "Listed" is no longer true: the button reads Quick List again (S26 follow-up b). A refusal
+        // never leaves the storage view, so "Refused" stays
+        if (run && !actions) run.away = true;
+        else if (run && run.away && run.status === 'listed') {
+            run = null;
+            schedule();
+        }
+        if (!host) return;
         if (!ui) {
             if (!actions || !build(host)) return;
             schedule();
