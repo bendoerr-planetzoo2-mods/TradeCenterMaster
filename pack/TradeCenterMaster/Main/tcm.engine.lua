@@ -1715,6 +1715,15 @@ Engine.Start = function(sReq, sJob)
 		send("TCM_EngineState", stateJson(E.tRun))
 		return refuseStart(sReq, "a run is going")
 	end
+	-- one server request at a time: no run while Refresh prices goes, as it starts none during a run
+	-- (TCM.MarketPeek; reference :1142-1147). A refresh can outlast the 10 s busy limit (Kitten on #14)
+	local Peek = global.package.loaded["TCM.MarketPeek"]
+	if type(Peek) == "table" and type(Peek.Busy) == "function" then
+		local bOk, bBusy = pcall(Peek.Busy)
+		if bOk and bBusy == true then
+			return refuseStart(sReq, "Refresh prices is going")
+		end
+	end
 	local tJob, sWhy = parseJob(sJob)
 	if tJob == nil then
 		return refuseStart(sReq, sWhy)

@@ -1,0 +1,323 @@
+-----------------------------------------------------------------------
+--  TCM.MarketPeek: Refresh prices (spec 6.8; release 1 plan T6). Written
+--  new; PZ2QoL's market peek (pz2qol.marketpeek.lua, d9e56bf) is the
+--  reference for the game facts only (plan 3.9, 5.2).
+--
+--  Reads one species' market listings without leaving Animal Storage.
+--  The game's Market data (api.planetHub.MarketUI*) fills
+--  hubAnimalsData/animalMarketData for whatever display type is set, and
+--  Animal Storage leaves it at None. A refresh:
+--    1. keeps the Market's sort and filter settings;
+--    2. sets the display to Market, filtered to the species and to CC
+--       listings (the Market's own Credits filter: currency 0), and asks
+--       for the data (MarketUIRequestData), as the Market tab does;
+--    3. once the request is answered (no request pending for 10 frames;
+--       when the game can't say, 3 s), tells the page "ready": the page
+--       reads the rows;
+--    4. turns to a page the page asks for, 1 to 19 (the Market's
+--       paginator shows at most 20), the same way;
+--    5. at the end (the page's Release, or 8 s without a word from it):
+--       page 0 again, the settings back, the display None.
+--  One at a time and 3 s apart; never during an engine run, and no
+--  engine run starts while one goes: one server request at a time. Only
+--  started by the page; Animal Storage closing ends it first. Each answer
+--  carries the page's request id, so a late answer from one refresh can't
+--  be taken for the next one's.
+--
+--  The rows are read by the page, never by Lua (the market list, not
+--  Animal Storage's). State lives in the global TCMState (BEAST spec 2.46).
+-----------------------------------------------------------------------
+local global       = _G
+local api          = global.api
+local pcall        = global.pcall
+local type         = global.type
+local tostring     = global.tostring
+local tonumber     = global.tonumber
+local ipairs       = global.ipairs
+local setmetatable = global.setmetatable
+local math         = global.math
+local package      = global.package
+
+local Peek = module(...)
+
+-- the reference's timings (pz2qol.marketpeek.lua:30-34; seconds)
+local T = {
+	REQUEST_TIMEOUT = 20, -- for the server to answer
+	RELEASE_TIMEOUT = 8,  -- for the page to read a page and say
+	SETTLE_FRAMES = 10,   -- frames with nothing pending before "ready"
+	UNKNOWN_WAIT = 3,     -- when the game can't say whether a request is pending
+	COOLDOWN = 3,         -- between two refreshes
+	MAX_PAGES = 20,       -- the Market's paginator shows at most 20 (0-based)
+}
+Peek.T = T
+
+-- the calls a refresh needs (the others are used when the game has them)
+local REQUIRED = { "MarketUISetDisplayType", "MarketUIResetFiltersToDefault", "MarketUISetSpeciesFilter",
+	"MarketUIApplyFilters", "MarketUIRequestData", "MarketUISetPage" }
+
+local S = global.TCMState
+if type(S) ~= "table" then
+	S = {}
+	global.TCMState = S
+end
+if type(S.tPeek) ~= "table" then
+	S.tPeek = { tAttached = setmetatable({}, { __mode = "k" }), oView = nil, oStorage = nil, tRun = nil, nLastStart = nil }
+end
+local P = S.tPeek
+
+local function now()
+	local bOk, n = pcall(function()
+		return api.time.PerformanceTimeToMilliseconds(api.time.GetPerformanceTimer()) / 1000
+	end)
+	return (bOk and type(n) == "number") and n or 0
+end
+
+local Log = nil
+local function log(sLevel, sText)
+	if Log == nil then
+		local bOk, t = pcall(global.require, "BEAST.Log")
+		Log = (bOk and type(t) == "table") and t or false
+	end
+	if Log then
+		pcall(Log.Append, sLevel, "TradeCenterMaster", "prices: " .. sText)
+	end
+end
+
+local function hub()
+	local bOk, t = pcall(function() return api.planetHub end)
+	return (bOk and type(t) == "table") and t or nil
+end
+
+-- the first call this game lacks, or nil
+local function missing()
+	local h = hub()
+	if h == nil then
+		return "api.planetHub"
+	end
+	for _, s in ipairs(REQUIRED) do
+		if type(h[s]) ~= "function" then
+			return "api.planetHub." .. s
+		end
+	end
+	if h.AnimalMarketDisplay_Market == nil or h.AnimalMarketDisplay_None == nil then
+		return "api.planetHub.AnimalMarketDisplay_Market"
+	end
+	return nil
+end
+
+local function send(sReq, sState, sDetail)
+	local oView = P.oView
+	if oView ~= nil then
+		pcall(oView.TriggerEventAtNextAdvance, oView, "TCM_PeekState", sReq or "", sState, sDetail or "")
+	end
+end
+
+-- the engine's run, through its module (loaded beside this one)
+local function engineRunning()
+	local Engine = package.loaded["TCM.Engine"]
+	if type(Engine) ~= "table" or type(Engine.State) ~= "function" then
+		return false
+	end
+	local bOk, E = pcall(Engine.State)
+	return bOk and type(E) == "table" and E.tRun ~= nil
+end
+
+-- a refresh is going: the engine starts no run (one server request at a time)
+Peek.Busy = function()
+	return P.tRun ~= nil
+end
+
+-- put the Market back as it was, and tell the page how it ended
+local function finish(sState, sDetail)
+	local tRun = P.tRun
+	P.tRun = nil
+	if tRun == nil then
+		return
+	end
+	local h = hub()
+	if h ~= nil then
+		if tRun.nPage > 0 then
+			-- the Market tab opens on its first page again
+			pcall(h.MarketUISetPage, 0)
+		end
+		-- the settings back; if that fails, the filters reset, so the Market never opens filtered to one
+		-- species (the game reloads its own settings only once its tab has saved some; Old Man on #14)
+		local bRestored = false
+		if tRun.tSaved ~= nil and type(h.MarketUISetSortFilterSettings) == "function" then
+			bRestored = pcall(h.MarketUISetSortFilterSettings, tRun.tSaved)
+		end
+		if not bRestored then
+			pcall(h.MarketUIResetFiltersToDefault)
+		end
+		pcall(function() h.MarketUISetDisplayType(h.AnimalMarketDisplay_None) end)
+	end
+	log(sState == "done" and "info" or "warn", tostring(tRun.sReq) .. " " .. sState .. (sDetail ~= nil and sDetail ~= "" and (": " .. sDetail) or ""))
+	send(tRun.sReq, sState, sDetail)
+end
+Peek.Finish = finish
+
+-- the page's Start: species uid (the game's species list's speciesUID)
+Peek.Start = function(sReq, vUid)
+	sReq = tostring(sReq or "")
+	if P.tRun ~= nil then
+		return send(sReq, "busy", "a refresh is going")
+	end
+	if P.oStorage == nil then
+		return send(sReq, "failed", "Animal Storage isn't open")
+	end
+	if engineRunning() then
+		return send(sReq, "busy", "a run is going")
+	end
+	if vUid == nil or vUid == "" then
+		return send(sReq, "failed", "no species id")
+	end
+	local nNow = now()
+	if P.nLastStart ~= nil and nNow - P.nLastStart < T.COOLDOWN then
+		return send(sReq, "busy", "too soon after the last refresh")
+	end
+	local sMissing = missing()
+	if sMissing ~= nil then
+		return send(sReq, "failed", "the game lacks " .. sMissing)
+	end
+	local h = hub()
+	P.nLastStart = nNow
+	local tRun = { sReq = sReq, nPage = 0, sState = "requested", nAsked = nNow, nFrames = 0, nQuiet = 0 }
+	pcall(function() tRun.tSaved = h.MarketUIGetSortFilterSettings() end)
+	P.tRun = tRun
+	local bOk, sErr = pcall(function()
+		h.MarketUISetDisplayType(h.AnimalMarketDisplay_Market)
+		h.MarketUIResetFiltersToDefault()
+		if type(h.MarketUIClearFilterText) == "function" then
+			h.MarketUIClearFilterText()
+		end
+		if type(h.MarketUIClearSourceFilter) == "function" then
+			h.MarketUIClearSourceFilter()
+		end
+		h.MarketUISetSpeciesFilter({ vUid })
+		-- CC listings only: the Market's own Credits filter sends currency 0
+		if type(h.MarketUISetFilterValue) == "function" and h.MarketFilterType_Currency ~= nil then
+			h.MarketUISetFilterValue(h.MarketFilterType_Currency, 0)
+		end
+		h.MarketUIApplyFilters()
+		h.MarketUIRequestData()
+	end)
+	if not bOk then
+		finish("failed", "the game refused the request: " .. tostring(sErr))
+		return
+	end
+	log("info", sReq .. " asked for species " .. tostring(vUid))
+	send(sReq, "loading", "0")
+end
+
+-- the page has read the page on show and wants page n (0-based, 1 to 19)
+Peek.Page = function(sReq, vPage)
+	local tRun = P.tRun
+	if tRun == nil or tRun.sReq ~= tostring(sReq or "") then
+		return send(sReq, "failed", "no such refresh")
+	end
+	if tRun.sState ~= "ready" then
+		return send(sReq, "busy", "the last page is still loading")
+	end
+	local n = tonumber(vPage)
+	if n == nil or n ~= math.floor(n) or n < 1 or n >= T.MAX_PAGES then
+		return send(sReq, "failed", "no such page: " .. tostring(vPage))
+	end
+	local h = hub()
+	tRun.sState, tRun.nAsked, tRun.nFrames, tRun.nQuiet, tRun.nPage = "requested", now(), 0, 0, n
+	local bOk, sErr = pcall(h.MarketUISetPage, n)
+	if not bOk then
+		finish("failed", "the game refused page " .. n .. ": " .. tostring(sErr))
+		return
+	end
+	send(sReq, "loading", tostring(n))
+end
+
+-- the page is done (or gave up): the Market back as it was
+Peek.Release = function(sReq)
+	local tRun = P.tRun
+	if tRun ~= nil and tRun.sReq == tostring(sReq or "") then
+		finish("done", "")
+	end
+end
+
+-- one frame (the storage mode's Advance)
+Peek.Tick = function()
+	local tRun = P.tRun
+	if tRun == nil then
+		return
+	end
+	tRun.nFrames = tRun.nFrames + 1
+	local nAge = now() - tRun.nAsked
+	if tRun.sState == "requested" then
+		local h = hub()
+		local bPending = nil
+		if h ~= nil and type(h.MarketUIHasPendingDataRequests) == "function" then
+			local bOk, b = pcall(h.MarketUIHasPendingDataRequests)
+			if bOk and type(b) == "boolean" then
+				bPending = b
+			end
+		end
+		if bPending == nil then
+			-- the game can't say: a fixed few seconds (reference :193-196)
+			bPending = nAge < T.UNKNOWN_WAIT
+		end
+		if bPending or tRun.nFrames < 3 then
+			tRun.nQuiet = 0
+		else
+			tRun.nQuiet = tRun.nQuiet + 1
+		end
+		if tRun.nQuiet >= T.SETTLE_FRAMES then
+			tRun.sState = "ready"
+			tRun.nReady = now()
+			send(tRun.sReq, "ready", tostring(tRun.nPage))
+		elseif nAge > T.REQUEST_TIMEOUT then
+			finish("failed", "the market didn't answer in " .. T.REQUEST_TIMEOUT .. " s")
+		end
+	elseif tRun.sState == "ready" and now() - tRun.nReady > T.RELEASE_TIMEOUT then
+		finish("done", "the page didn't say it was done")
+	end
+end
+
+-- the hub view (BEAST onPage): its listeners, once per view. Callbacks get (callback argument,
+-- event arguments...): the view goes in as the callback argument (pz2qol.marketpeek.lua:289-305)
+Peek.Attach = function(oView)
+	P.oView = oView
+	if P.tAttached[oView] then
+		return
+	end
+	P.tAttached[oView] = true
+	local function on(sEvent, nArgs, fn)
+		pcall(oView.AddEventListener, oView, sEvent, nArgs, function(_, ...)
+			P.oView = oView
+			local bOk, sErr = pcall(fn, ...)
+			if not bOk then
+				log("error", sEvent .. " failed: " .. tostring(sErr))
+				if P.tRun ~= nil then
+					finish("failed", tostring(sErr))
+				end
+			end
+		end, oView)
+	end
+	on("TCM_PeekStart", 2, function(sReq, vUid) Peek.Start(sReq, vUid) end)
+	on("TCM_PeekPage", 2, function(sReq, vPage) Peek.Page(sReq, vPage) end)
+	on("TCM_PeekRelease", 1, function(sReq) Peek.Release(sReq) end)
+end
+
+-- Animal Storage opening and closing (BEAST hooks): closing puts the Market back first
+Peek.OnStorageIn = function(oMode)
+	P.oStorage = oMode
+end
+
+Peek.OnStorageOut = function(oMode)
+	if P.tRun ~= nil then
+		finish("failed", "Animal Storage closed")
+	end
+	if oMode == nil or P.oStorage == oMode then
+		P.oStorage = nil
+	end
+end
+
+-- for tests and BEAST Debug
+Peek.State = function()
+	return P
+end
