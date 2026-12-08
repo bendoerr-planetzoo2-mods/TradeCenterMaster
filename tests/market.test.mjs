@@ -4,7 +4,7 @@
 // run is the same every time (Kitten on #14: real timers made it race).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMarket, EVENTS, MARKET_LIST, MARKET_DATA, SPECIES_LIST, MAX_PAGES } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/market.js';
+import { createMarket, EVENTS, MARKET_LIST, MARKET_DATA, SPECIES_LIST, MAX_PAGES, PAGE_ROWS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/market.js';
 import { createPriceBook } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
 
 const SPECIES = 'Warthog_Common';
@@ -207,17 +207,38 @@ test('without the game\'s page count the end can\'t be told from a slow page: ne
     assert.equal(w.count(EVENTS.release), 1);
 });
 
-test('at most 20 pages: what the Market\'s paginator shows (the game\'s fact, not the constant); marked truncated', async () => {
-    const pages = Array.from({ length: 25 }, (_, n) => pageOf(12, n * 12));
-    const w = world(pages);
+test('at most 10 pages, the Market\'s data (S26b 4.1); truncated only at 10 full pages or a count over 10', async () => {
+    assert.equal(MAX_PAGES, 10);
+    assert.equal(PAGE_ROWS, 12);
+    const full = n => Array.from({ length: n }, (_, p) => pageOf(12, p * 12));
+    // as in game: a species with more than 120 listings shows 10 full pages
+    const w = world(full(10));
     const r = await w.refresh(SPECIES);
-    assert.equal(MAX_PAGES, 20);
-    assert.equal(r.pages, 20);
     assert.equal(r.complete, true);
-    assert.equal(r.truncated, true);
-    assert.equal(w.count(EVENTS.page), 19);
-    const w2 = world([pageOf(12), pageOf(2, 12)]);
-    assert.equal((await w2.refresh(SPECIES)).truncated, false);
+    assert.equal(r.pages, 10);
+    assert.equal(r.listings, 120);
+    assert.equal(r.truncated, true, '10 full pages: there may be more');
+    assert.equal(w.count(EVENTS.page), 9, 'pages 1 to 9 asked for, never a 10th');
+    // a page count over 10, should the game ever give one: 10 read, truncated by the count alone (its 10th page part full)
+    const w2 = world([...full(9), pageOf(5, 108), ...full(15)]);
+    const r2 = await w2.refresh(SPECIES);
+    assert.equal(r2.pages, 10);
+    assert.equal(r2.truncated, true);
+    assert.equal(w2.count(EVENTS.page), 9);
+    // 10 pages, the last part full (Thomson's Gazelle, 111 listings): the whole Market (Old Man on BEAST#69)
+    const w3 = world([...full(9), pageOf(3, 108)]);
+    const r3 = await w3.refresh(SPECIES);
+    assert.equal(r3.pages, 10);
+    assert.equal(r3.listings, 111);
+    assert.equal(r3.truncated, false);
+    // 10 full pages where some rows aren't kept (cash): still 120 rows read, so truncated
+    const cash = full(10);
+    cash[3] = cash[3].map(l => ({ ...l, auctionIsConservationCredits: false }));
+    const r4 = await world(cash).refresh(SPECIES);
+    assert.equal(r4.listings, 108);
+    assert.equal(r4.truncated, true, 'rows read count, not listings kept');
+    const w5 = world([pageOf(12), pageOf(2, 12)]);
+    assert.equal((await w5.refresh(SPECIES)).truncated, false);
 });
 
 test('a seller profile that can\'t be read: counted as another player\'s, and counted (Old Man on #14)', async () => {

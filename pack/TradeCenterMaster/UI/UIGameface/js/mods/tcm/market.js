@@ -17,7 +17,10 @@ export const MARKET_DATA = Object.freeze(['hubAnimalsData', 'animalMarketData'])
 export const MARKET_LIST = Object.freeze(['hubAnimalsData', 'animalMarketData', 'list']);
 export const SPECIES_LIST = Object.freeze(['hubAnimalsData', 'species']);
 // the reference's timings (lister.js:267-271)
-export const MAX_PAGES = 20;        // the Market's paginator shows at most 20
+// The Market's data holds at most 10 pages of 12 rows: 120 listings, which ones depending on its sort (S26b 4.1;
+// owner). The paginator's 20 is a display limit, not the data's (AnimalMarketMarket.js:279)
+export const MAX_PAGES = 10;
+export const PAGE_ROWS = 12;
 export const PAGE_GAP_MS = 400;     // between two pages, as a player pages
 export const ANSWER_MS = 3000;      // for Lua's first answer
 export const LOAD_MS = 30000;       // for a page to load
@@ -128,6 +131,7 @@ export function createMarket(env) {
             }
             const entries = [];
             let pagesRead = 0;
+            let rowsRead = 0;
             let lastSig = null;
             let known;
             for (let page = 0; ; page++) {
@@ -153,6 +157,7 @@ export function createMarket(env) {
                 }
                 lastSig = signature();
                 pagesRead += 1;
+                rowsRead += rows.length;
                 for (const ctx of rows) {
                     const e = readListing(rowOf(ctx), { read: env.read });
                     if (e) entries.push(e);
@@ -169,11 +174,13 @@ export function createMarket(env) {
                 }
             }
             const { kept, dropped } = book.replace(species, entries);
-            // truncated: the Market has more pages than its paginator shows (deviation 16); own: the player's own
-            // listings found; ownUnknown: listings whose seller couldn't be told, counted as other players' (Old Man
-            // on #14)
+            // truncated: the Market may hold more than it showed: 10 full pages (120 rows), or a page count over 10
+            // (deviation 16). 10 pages with fewer rows are the whole Market (Old Man on BEAST#69). own: the player's
+            // own listings found; ownUnknown: listings whose seller couldn't be told, counted as other players' (Old
+            // Man on #14)
+            const truncated = known > MAX_PAGES || (pagesRead >= MAX_PAGES && rowsRead >= MAX_PAGES * PAGE_ROWS);
             return {
-                complete: true, kept, dropped, pages: pagesRead, listings: entries.length, truncated: known > MAX_PAGES,
+                complete: true, kept, dropped, pages: pagesRead, listings: entries.length, truncated,
                 own: entries.filter(e => e.isOwn === true).length,
                 ownUnknown: entries.filter(e => e.isOwn === undefined).length,
             };

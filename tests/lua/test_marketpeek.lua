@@ -2,7 +2,7 @@
 --  Refresh prices, Lua's side (release 1 plan T6; spec 6.8) on a fake
 --  game: the Market's calls and their order; ready once nothing is
 --  pending for 10 frames (3 s when the game can't say); the request's
---  20 s; paging, 1 to 19, only when ready; the Market put back (page 0,
+--  20 s; paging, 1 to 9, only when ready; the Market put back (page 0,
 --  the settings, display None) at the end, at 8 s without the page, on
 --  a failure and when Animal Storage closes; 3 s between refreshes; one
 --  server request at a time with the engine, both ways; the replies'
@@ -149,7 +149,7 @@ oView.tListeners.TCM_PeekPage("P1", 1)
 check(select(2, last()) == "busy" and not has("page 1"), "a page asked for before ready: busy, not turned")
 G.bPending = false
 run(0.3)
-for _, v in ipairs({ 20, 1.5, "x", -1 }) do
+for _, v in ipairs({ 10, 20, 1.5, "x", -1 }) do
 	oView.tListeners.TCM_PeekPage("P1", v)
 	check(select(2, last()) == "failed" and not has("page " .. tostring(v)), "no such page: " .. tostring(v))
 end
@@ -157,8 +157,8 @@ boot()
 oView.tListeners.TCM_PeekStart("P1", 77)
 G.bPending = false
 run(0.3)
-oView.tListeners.TCM_PeekPage("P1", 19)
-check(has("page 19") and select(2, last()) == "loading", "page 19, the Market's last: turned")
+oView.tListeners.TCM_PeekPage("P1", 9)
+check(has("page 9") and select(2, last()) == "loading", "page 9, the last of the Market's 10: turned")
 G.bPending = false
 run(0.3)
 check(select(2, last()) == "ready", "and ready once it has loaded")

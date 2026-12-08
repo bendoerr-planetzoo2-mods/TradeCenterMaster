@@ -14,8 +14,9 @@
 --    3. once the request is answered (no request pending for 10 frames;
 --       when the game can't say, 3 s), tells the page "ready": the page
 --       reads the rows;
---    4. turns to a page the page asks for, 1 to 19 (the Market's
---       paginator shows at most 20), the same way;
+--    4. turns to a page the page asks for, 1 to 9 (the Market's data
+--       holds at most 10 pages, S26b; its paginator's 20 is a display
+--       limit), the same way;
 --    5. at the end (the page's Release, or 8 s without a word from it):
 --       page 0 again if it paged; once that request is answered (at
 --       most 5 s), the settings back and the display None. Paging asks
@@ -52,7 +53,7 @@ local T = {
 	SETTLE_FRAMES = 10,   -- frames with nothing pending before "ready"
 	UNKNOWN_WAIT = 3,     -- when the game can't say whether a request is pending
 	COOLDOWN = 3,         -- between two refreshes
-	MAX_PAGES = 20,       -- the Market's paginator shows at most 20 (0-based)
+	MAX_PAGES = 10,       -- the Market's data holds at most 10 pages (0-based; S26b 4.1)
 	CLOSE_TIMEOUT = 5,    -- for page 0's request at the end (S26a 4.4)
 }
 Peek.T = T
@@ -243,7 +244,7 @@ Peek.Start = function(sReq, vUid)
 	send(sReq, "loading", "0")
 end
 
--- the page has read the page on show and wants page n (0-based, 1 to 19)
+-- the page has read the page on show and wants page n (0-based, 1 to 9)
 Peek.Page = function(sReq, vPage)
 	local tRun = P.tRun
 	if tRun == nil or tRun.sReq ~= tostring(sReq or "") then

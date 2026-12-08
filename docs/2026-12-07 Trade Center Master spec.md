@@ -1,6 +1,6 @@
 # Trade Center Master: spec (2026-12-07)
 
-Status: draft 9. Collects the owner's requirements (2026-12-07 and 2026-12-08, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified. Draft 4 took the reviews of draft 3 (section 14); draft 5 the owner's answers to its three proposals (11.1 u–w); draft 6 his decisions on the price book and thin markets (11.1 x, y); draft 7 his decision that TCM stands alone (11.1 z); draft 8 that TCM's code is written, not ported (11.1 aa); draft 9 that prices come only from explicit refreshes (11.1 bb). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
+Status: draft 10. Collects the owner's requirements (2026-12-07 and 2026-12-08, sections 11 and 13): his markup of the Storage tab, the Sales Desk and the Market Lister; his notes on the Trades Desk and Market Insights; his answers to the earlier questions. All four pieces are specified. Draft 4 took the reviews of draft 3 (section 14); draft 5 the owner's answers to its three proposals (11.1 u–w); draft 6 his decisions on the price book and thin markets (11.1 x, y); draft 7 his decision that TCM stands alone (11.1 z); draft 8 that TCM's code is written, not ported (11.1 aa); draft 9 that prices come only from explicit refreshes (11.1 bb); draft 10 his facts on the Market's 10 pages and the player's own listings, and refreshes under several sorts as a later option (11.1 cc). BEAST plan: `bendoerr/BEAST` `docs/2026-12-05 Phase 4 plan.md`, step A2.
 
 ## 1. Bottom line
 
@@ -278,7 +278,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 
 6.5. **Bargains** (owner; buying):
 - **A Bargains filter** on the chart and in the Market tab (owner, 11.1 w): outliers priced well under what the market expects for them, where buying to resell may pay, or a cheap animal with high genes. A listing is a bargain when its price is at least **30%** under its own Recommended price, a TCM setting (E4), and that price's confidence is Medium or High, so a thin market makes no false bargains. Its own Recommended price is 3.9's formula applied to the listing's animal, with the listing itself not among its comparables, as PZ2QoL's `comparablesIn` already does (`pricing.js:304-306`).
-- **Never the player's own:** his live listings are never bargains, and the Market tab leaves them out (My listings has them). The game marks them through the seller's own-profile flag (`AnimalMarketInfoPanel.js:156-163`, `:315-316`), and 3.8 already leaves them out of the Recommended price.
+- **Never the player's own:** his live listings are never bargains, and the Market tab leaves them out (My listings has them). The game's Market never shows them (owner, 11.1 cc; S26b), so they never reach the price book; the seller's own-profile flag (`AnimalMarketInfoPanel.js:156-163`, `:315-316`), and the name check TCM adds when the flag is missing, stay as a guard in 3.8.
 - **Its margin:** what it would list at under the default price (5.2), less its asking price, in CC and %. The Market tab sorts by it. A cheap animal with high genes shows as a large margin, since the curve rises with genes. The margin assumes a bought animal can be listed again at once, with no fee on the sale; the first session checks both (11.4).
 - No zoo comes into it, so TCM needs no park data (E5, E6).
 - **Buy** (owner: from the pane, in release 1): one click for the player. A lister engine job, `buy`, for one listing:
@@ -309,6 +309,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 | 1 | 6.1 to 6.6 |
 | 2 | **Trends:** a daily summary per species (count; median, P25 and P75 per medal), kept across refreshes; a 30-day median line in the Market pane |
 | Later | **Sold, not just asked:** each listing's first sighting and time left. One gone with time left counts as likely sold, or withdrawn. Then time to sell, how often a price sells against Recommended, and which genes pay, from sales |
+| Later, an option | **Wider refreshes** (owner, 11.1 cc): a species with more than the Market's 120 listings refreshed under several sorts, price highest and lowest, genetics highest and lowest, and the reads merged into one, for more than one sort's 120. Slower: one refresh per sort |
 
 6.8. **TCM's price book**, against PZ2QoL's (which keeps species, sex, age group, gene score, medal, colour morph, price, currency (`isCC`, `pricebook.js:58`) and last seen, for 12 h, at most 3,000, cash and Frontier Zoo listings included). Its key stays PZ2QoL's `listingKey` (`pricing.js:79-87`):
 
@@ -317,7 +318,7 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 | Records CC listings from players only | 6.2. A listing is Frontier Zoo's when the row's source (`auctionSource`) names Frontier Zoo and no seller player is attached (`auctionSourcePlayerContext`; `AnimalMarketAndStorageSchema.js:932-933`, `AnimalMarketInfoPanel.js:95-120`). The first session checks the exact value | 1 |
 | V, L, F, I per listing, as fields | The chart's axes, which genes pay (6.3). PZ2QoL's book holds them only inside each key (`pricing.js:85`, × 10,000), so an import of it (BEAST plan section 12, T1) recovers them. PZ2QoL's `size` is the game's own name for the gene shown as Vitality (`GenealogySchema.js`, label `InfoPanel_Animal_Stat_Size`); the first session confirms the label | 1 |
 | The game's own listing ID, as a field | Buy (6.5). Not the key: a listing seen twice in one refresh (the list shifting while it pages) is one entry by its key. The key also merges two listings equal in every field it holds, which is rare; if the first session finds the ID stable (11.4), the book keys on it instead | 1 |
-| **Filled only by Refresh prices** (owner, 11.1 bb) | Each refresh replaces its species' listings with what it read; a refresh that stopped early changes nothing. Nothing is recorded from browsing the Market or from the trade history. No age limit and no cap: a species' prices are as old as its last refresh, which the refresh icon's tooltip shows (4.5, 5.1, 6.2), and the player decides. A species not refreshed since the game started has no prices: Recommended is 0 (3.8, 11.1 y) | 1 |
+| **Filled only by Refresh prices** (owner, 11.1 bb) | Each refresh replaces its species' listings with what it read; a refresh that stopped early changes nothing. Nothing is recorded from browsing the Market or from the trade history. No age limit and no cap: a species' prices are as old as its last refresh, which the refresh icon's tooltip shows (4.5, 5.1, 6.2), and the player decides. A species not refreshed since the game started has no prices: Recommended is 0 (3.8, 11.1 y). A refresh reads what the Market shows: at most 10 pages of 12, 120 listings, which ones depending on the Market's sort (owner, 11.1 cc). It uses the Market's default sort and marks a species that may hold more `truncated` (release 1 plan deviation 16) | 1 |
 | Daily summaries per species | Trends | 2 |
 | First sighting and time left per listing | Sold | Later |
 
@@ -406,6 +407,7 @@ Facts here are **offline** (read from PZ2QoL's code at the fork's `main`, `d9e56
 | z | Gene Lens Master's maths through BEAST? | No: TCM stands alone and needs no other mod. It has its own gene score, matching Gene Lens Master's (8.3) |
 | aa | Port PZ2QoL's code? | No: TCM's code is written new. PZ2QoL is the reference for what the game allows (1.1, 7), never copied: it has no licence. "That was the intent at the beginning" (8.3; release 1 plan 3.9) |
 | bb | The price book's 12 h? | No ageing at all: prices come only from explicit Refresh prices, each refresh replacing its species. Nothing kept from browsing or the trade history, no cap, no age rule: the tooltip shows how old a species' prices are and the player decides. "Only collect prices from explicit refreshes. That way there isn't a keep what we saw this session" (3.8, 6.8) |
+| cc | The Market's page limit, and the player's own listings? | "Yes only 10 pages, but it seems to also be different if you sort": the Market shows at most 10 pages, 120 listings, and which ones depends on its sort. "Self listings never show." Refreshing under several sorts, price and genetics top and bottom, for better data, slower: a future option (6.5, 6.7, 6.8) |
 
 11.2. **Proposed:** none.
 
@@ -445,6 +447,7 @@ Made in BEAST when this spec merges:
 | 2026-12-08 | Owner: TCM stands alone, no dependency on Gene Lens Master; copying the maths is fine (11.1 z) |
 | 2026-12-08 | Owner: rewrite TCM so it isn't PZ2QoL ported verbatim; that was the intent from the start (11.1 aa) |
 | 2026-12-08 | Owner: prices only from explicit refreshes, each replacing its species; no ageing, no age rule (11.1 bb) |
+| 2026-12-08 | Owner, after S26b: the Market's 10 pages differ by sort; his own listings never show; sorted refreshes a future option (11.1 cc) |
 
 ## 14. Reviews
 
@@ -526,3 +529,5 @@ Made in BEAST when this spec merges:
 14.12. **Draft 9:** the owner's decision of 2026-12-08, 11.1 bb: prices come only from explicit refreshes. 3.8, 6.2, 6.7, 6.8, 11.1, 13.
 
 14.13. **On T3 (TCM#11):** 3.10 says how High reads when the medals are unknown (Lilith, Kitten: PZ2QoL's own tiering).
+
+14.14. **Draft 10:** the owner's facts of 2026-12-08 after S26b, 11.1 cc: the Market's 10 pages and their sort (6.8), his own listings never in the Market (6.5), and wider refreshes as a later option (6.7).
