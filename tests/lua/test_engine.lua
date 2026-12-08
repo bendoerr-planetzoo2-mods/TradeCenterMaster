@@ -1219,7 +1219,103 @@ nCall = callAt("clear")
 check(readsBetween(nCall, nLoadEnds) == 0 and (callAt("select") or 0) >= nLoadEnds, "loading after the clear: no read, no select, until it has loaded")
 
 -----------------------------------------------------------------------
--- 12. needsBEAST, by BEAST's own VersionProblem
+-- 12. Kitten on #13, Old Man on #12: every row read behind the guards
+-----------------------------------------------------------------------
+-- find can start a frame of its own: the guards are checked again there
+boot()
+for i = 1, 6 do
+	animal("animal_" .. i, { auctionTimerSeconds = 100 })
+end
+animal("animal_7")
+animal("animal_8")
+local tFindLines = {}
+for i = 1, 8 do
+	tFindLines[i] = line("animal_" .. i, 500)
+end
+oView.tListeners.TCM_EngineStart("R1", job("list", tFindLines))
+local nFiredAt
+for _ = 1, 200 do
+	run(0.05)
+	local tRun = Engine.State().tRun
+	if tRun ~= nil and tRun.sStep == "find" then
+		Engine.OnGameRemoves()
+		nFiredAt = G.nMs
+		break
+	end
+end
+run(9.5)
+check(nFiredAt ~= nil and readsBetween(nFiredAt, nFiredAt + 9900) == 0, "a frame that ends on find, then the game's own quick trade: no row read in its 10 s")
+
+-- finish: no read while the list loads, none when Animal Storage closes; the action can't be told
+boot()
+animal("animal_1")
+G.fnOnList = function() G.bLoading = true end
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
+runUntil(function() return count("list") > 0 end, 10)
+run(0.3)
+local nReads = #G.tReads
+oView.tListeners.TCM_EngineStop()
+check(#G.tReads == nReads and statusOf("animal_1") == "unconfirmed", "Stop in confirm while the list loads: no read; unconfirmed")
+boot()
+animal("animal_1")
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
+runUntil(function() return count("list") > 0 end, 10)
+run(0.3)
+nReads = #G.tReads
+Engine.OnStorageOut(oMode)
+check(#G.tReads == nReads and statusOf("animal_1") == "unconfirmed" and has(state(), '"phase":"closed"'), "Animal Storage closing in confirm: no read; unconfirmed")
+
+-- Stop in confirm, not loading: one read tells it; and the next action waits for 3 s of idle (late errors)
+boot()
+G.nPause = 1
+animal("animal_1")
+animal("animal_2")
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
+runUntil(function() return count("list") > 0 end, 10)
+run(0.3)
+oView.tListeners.TCM_EngineStop()
+local nStopAt = G.nMs
+check(statusOf("animal_1") == "stopped" and count("list") == 1, "Stop after the send: one listing call, the animal stopped")
+G.fnOnList = function(sKey) G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5 end
+oView.tListeners.TCM_EngineStart("R2", job("list", { line("animal_2", 500) }))
+run(1.5)
+G.fnErr(6, "NotAllowed", 42) -- the stopped listing's late answer
+runUntil(function() return not has(state(), '"phase":"running"') end, 15)
+check((callAt("select id_animal_2") or 0) - nStopAt >= 3000 and statusOf("animal_2") == "listed",
+	"after a Stop in confirm, the next run waits 3 s of idle; a late answer doesn't land on it")
+
+-- the game's own quick trades keep the quiet going past 10 s: the animal is skipped as busy, nothing read
+boot()
+animal("animal_1")
+Engine.OnGameRemoves()
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
+run(8)
+Engine.OnGameRemoves()
+run(3)
+check(has(state(), '"kind":"busy"') and #G.tReads == 0 and count("select") == 0, "a quiet window over 10 s: skipped as busy, no read")
+
+-- the 30 s without an answer: not a moment sooner
+boot()
+animal("animal_1")
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
+runUntil(function() return count("list") > 0 end, 10)
+nCall = callAt("list animal_1")
+runUntil(function() return G.nMs - nCall >= 29800 end, 40)
+check(not has(state(), '"status":"timeout"'), "no answer: no timeout at 29.8 s")
+run(0.5)
+check(has(state(), '"status":"timeout"'), "and a timeout at 30 s")
+
+-- the row changed between the select and the listing: nothing listed
+boot()
+animal("animal_1")
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
+runUntil(function() return count("select") > 0 end, 10)
+G.DS["hubAnimalsData/animalStorageData/list/animal_1"].name = "Someone else now"
+run(3)
+check(count("list") == 0 and statusOf("animal_1") == "skipped" and has(state(), '"kind":"changed"'), "the row changed after the select: changed, nothing listed")
+
+-----------------------------------------------------------------------
+-- 13. needsBEAST, by BEAST's own VersionProblem
 -----------------------------------------------------------------------
 local sBeast = os.getenv("BEAST")
 if sBeast == nil then

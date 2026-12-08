@@ -748,9 +748,18 @@ local function finish(tRun, sPhase, sMessage)
 	tRun.sMessage = sMessage or tRun.sMessage
 	local tItem = tRun.tItems[tRun.nIndex]
 	if tItem ~= nil and tItem.sStatus == "working" then
+		if tItem.bSent then
+			-- an answer may still come (late errors): the next action waits for a quiet server (Old Man on #12)
+			E.bNeedQuiet = true
+		end
 		if tItem.bSent and tRun.sMode == "list" then
-			-- no list read here: Animal Storage may be closing
-			tItem.sStatus = (not quiet() and Engine.IsListed(tItem, false)) and "listed" or "stopped"
+			-- one row read, never while the list loads or in a quiet window, and none when Animal Storage
+			-- is closing or opening again: then it can't be told (Kitten on #13, Old Man on #12)
+			if sPhase == "closed" or quiet() or listLoading() then
+				tItem.sStatus, tItem.sKind, tItem.sDetail = "unconfirmed", "unconfirmed", "check storage"
+			else
+				tItem.sStatus = Engine.IsListed(tItem, false) and "listed" or "stopped"
+			end
 		elseif tItem.bSent then
 			tItem.sStatus = "stopped"
 		elseif tItem.bAfterRefusal then
@@ -1059,6 +1068,12 @@ end
 
 tSteps.find = function(tRun)
 	local tItem = tRun.tItems[tRun.nIndex]
+	-- the guards again: find can start a frame of its own (at most 4 steps a frame), so wait's check
+	-- may be a frame old; back to wait, which owns the 10 s limit (Kitten on #13)
+	if quiet() or listLoading() then
+		step(tRun, "wait")
+		return
+	end
 	local sNow = rowPrint(tItem.sKey)
 	if sNow == nil then
 		skip(tRun, "gone")
@@ -1615,7 +1630,8 @@ Engine.Tick = function(oMode)
 	if tRun == nil or tRun.sPhase ~= "running" then
 		return
 	end
-	-- a step may hand on to the next in the same frame (wait -> find, settle -> send, pause -> next)
+	-- a step may hand on to the next in the same frame (wait -> find, settle -> send, pause -> next), at most
+	-- 4 a frame: so a step can start a frame, and each step that reads rows checks the guards itself
 	for _ = 1, 4 do
 		local fn = tSteps[tRun.sStep]
 		if fn == nil or E.tRun ~= tRun then
