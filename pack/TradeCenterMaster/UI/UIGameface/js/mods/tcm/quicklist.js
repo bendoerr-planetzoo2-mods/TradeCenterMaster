@@ -210,7 +210,8 @@ export function createQuickList(env) {
     let key = null;             // the selected animal's row key
     let drawnFor = '';          // the selection, price limits and Send to Trading's state the row was last worked out for
     let tradeOff = false;       // the game's Send to Trading is greyed out
-    let run = null;             // this row's run: { req, state, status, detail, key, away }
+    let run = null;             // this row's run: { req, state, status, detail, key, away }; away: the row was out of
+                                // view for any reason (the listed view, trade options, a move, a rebuild)
     let online;                 // the engine's last "online"
     let helloAt = -Infinity;
     let scheduled = false;
@@ -382,8 +383,11 @@ export function createQuickList(env) {
         const host = el.querySelector(ACTIONS);
         // the game's preact, unmounting the last panel, took the row apart: it removes an element without its mark from
         // its parent, and that element's children too (preact.js:436-457, build 27123509). So the row is built again from
-        // this panel's buttons (a tooltip left showing hides on its timer)
-        if (ui && ui.list.parentNode !== ui.row) ui = null;
+        // this panel's buttons (a tooltip left showing hides on its timer). The row was out of view meanwhile
+        if (ui && ui.list.parentNode !== ui.row) {
+            ui = null;
+            if (run) run.away = true;
+        }
         const actions = !!host && gameActions(host, ui ? ui.row : null);
         // after a listing the panel shows the game's listed view, with no trade actions, until Cancel Trade (S26). Its
         // storage view back, "Listed" is no longer true: the button reads Quick List again (S26 follow-up b). A refusal

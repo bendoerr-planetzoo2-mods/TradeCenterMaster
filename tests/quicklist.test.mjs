@@ -481,6 +481,19 @@ test('Listed, then the game listed view, then Cancel Trade: the button reads Qui
     assert.equal(rowOf(s.p.host).children[0].title, '');
 });
 
+test('the listed view never seen, the row taken apart meanwhile: Quick List again all the same (Lilith on #19)', () => {
+    const s = setup();
+    s.keep();
+    rowOf(s.p.host).children[0].click();
+    s.engine.send({ req: 'R1', phase: 'done', results: [{ key: 'animal_7', status: 'listed' }] });
+    s.flush();
+    unmount(s.p.root);
+    const p2 = panel();
+    s.q.keep(p2.root);
+    s.flush();
+    assert.equal(rowOf(p2.host).children[0].querySelector('.Button_label').textContent, LABEL);
+});
+
 test('the listed view as a panel without trade actions: the same', () => {
     const s = setup();
     s.keep();
