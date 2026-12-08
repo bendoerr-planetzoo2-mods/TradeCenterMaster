@@ -56,7 +56,18 @@ local BEASTEntry = {
 			version = "0.1.0",
 			needsBEAST = "0.1",
 			overlay = "TradeCenterMaster/UI/TradeCenterMasterUI",
-			hub = { scripts = { "js/mods/tcm/engine.js", "js/mods/tcm/market.js" } },
+			hub = { css = { "css/mods/tcm.css" }, scripts = { "js/mods/tcm/engine.js", "js/mods/tcm/market.js", "js/mods/tcm/quicklist.js" } },
+			-- the global defaults every screen lists with (spec 5.2): the default price's rule and its value, Duration
+			-- and If refused. BEAST's settings page (release 1 plan B5) changes them
+			settings = {
+				{ key = "priceRule", type = "choice", options = { "recommended", "suggested", "cheapest", "undercut", "fixed" },
+					default = "recommended", help = "Default price" },
+				{ key = "recommendedPct", type = "number", default = -3, min = -50, max = 50, help = "Recommended ±%" },
+				{ key = "undercutPct", type = "number", default = 0, min = 0, max = 50, help = "Undercut by %" },
+				{ key = "fixedPrice", type = "number", default = 0, min = 0, max = 1000000, help = "Fixed price" },
+				{ key = "duration", type = "choice", options = { "longest", "default" }, default = "longest", help = "Duration" },
+				{ key = "ifRefused", type = "choice", options = { "leave", "quicktrade", "release" }, default = "leave", help = "If refused" },
+			},
 			onPage = function(oView, sWhere)
 				if sWhere == "hub" then
 					call("Attach", oView)
