@@ -8,7 +8,9 @@
 --  Stop); the guards (busy, requests after 2 s, loading, the game's own
 --  quick trade); the pause between animals; the page's events.
 --  The reference's guards Lilith probed on #12 are each tested (section
---  10).
+--  10). T5 (section 11): quick trade, release, rehome and unlist; the
+--  quick calls' crash guard (no read of the list from the call until the
+--  page shows its rebuild over); If refused; a key that moved.
 --  Run from the repo root with Lua 5.3: lua5.3 tests/lua/test_engine.lua
 --  With BEAST set to a BEAST checkout, the registration's needsBEAST is
 --  checked by BEAST's own VersionProblem; without it, a counted skip.
@@ -58,6 +60,12 @@ local function reset()
 	G.nLagMs = 0         -- > 0: the game's action data follows a new selection this late, and outlives a clear
 	G.tShown = nil       -- the action data the game shows (lag mode)
 	G.bRequestsOnSelect = false -- a background poll lights RequestsInProgress at the select
+	G.tReads = {}        -- times (ms) of every Lua read of the storage list or its rows
+	G.fnOnQuick = nil    -- function(mode, keys): what the game does with a quick call (default: rows leave in 330 ms)
+	G.fnOnCancel = nil   -- function(key): what the game does with a Cancel (default: the timer goes to 0 in 400 ms)
+	G.nPageRows = nil    -- the page's row count, when it isn't the list's
+	G.sPageId = nil      -- the reporting page's id, when it isn't the one that started the run
+	G.fnOnClear = nil    -- function(): what the game does when the selection is cleared
 	package.loaded["TCM.Engine"] = nil
 	package.loaded["BEAST.Log"] = { Append = function(sLevel, sSource, sText) G.tLog[#G.tLog + 1] = sLevel .. " " .. sText end }
 	TCMState = nil
@@ -65,6 +73,65 @@ end
 
 local function path(...)
 	return table.concat({ ... }, "/")
+end
+
+-- the storage list's keys, in position order
+function listKeys()
+	local t = {}
+	for k in pairs(G.DS) do
+		local sKey = string.match(k, "^hubAnimalsData/animalStorageData/list/([%w_]+)$")
+		if sKey then
+			t[#t + 1] = sKey
+		end
+	end
+	table.sort(t, function(a, b) return tonumber(string.match(a, "%d+")) < tonumber(string.match(b, "%d+")) end)
+	return t
+end
+
+-- rows leave the list, and the game gives the rest new keys: animal_1.. in order (keys are positions)
+function removeRows(tKeys)
+	local tGone = {}
+	for _, k in ipairs(tKeys) do
+		tGone[k] = true
+	end
+	local tKeep = {}
+	for _, k in ipairs(listKeys()) do
+		local r = "hubAnimalsData/animalStorageData/list/" .. k
+		local d = { row = G.DS[r], genes = {}, allowed = G.tAllowed[k] }
+		for _, g in ipairs({ "size", "longevity", "fertility", "immunity" }) do
+			d.genes[g] = G.DS[r .. "/genetics/" .. g]
+			G.DS[r .. "/genetics/" .. g] = nil
+		end
+		G.DS[r] = nil
+		G.tAllowed[k] = nil
+		if not tGone[k] then
+			tKeep[#tKeep + 1] = d
+		end
+	end
+	for i, d in ipairs(tKeep) do
+		local k = "animal_" .. i
+		local r = "hubAnimalsData/animalStorageData/list/" .. k
+		G.DS[r] = d.row
+		for g, v in pairs(d.genes) do
+			G.DS[r .. "/genetics/" .. g] = v
+		end
+		G.tAllowed[k] = d.allowed
+	end
+	G.tSelected = {}
+end
+
+function quickCall(sMode, tKeys)
+	G.tCalls[#G.tCalls + 1] = sMode .. " " .. table.concat(tKeys, ",")
+	G.tCallAt[#G.tCalls] = G.nMs
+	local tCopy = {}
+	for i, k in ipairs(tKeys) do
+		tCopy[i] = k
+	end
+	if G.fnOnQuick then
+		G.fnOnQuick(sMode, tCopy)
+	else
+		G.tLater[#G.tLater + 1] = { at = G.nMs + 330, fn = function() removeRows(tCopy) end }
+	end
 end
 
 api = {
@@ -75,10 +142,40 @@ api = {
 	ui2 = {
 		GetNoCreateDataStoreContext = function(...)
 			local p = path(...)
+			if string.find(p, "^hubAnimalsData/animalStorageData/list") then
+				G.tReads[#G.tReads + 1] = G.nMs
+			end
+			if p == "hubAnimalsData/animalStorageData/list" then
+				return p
+			end
 			return G.DS[p] ~= nil and p or nil
 		end,
 		GetDataStoreElement = function(c, sField)
+			if string.find(c, "^hubAnimalsData/animalStorageData/list") then
+				G.tReads[#G.tReads + 1] = G.nMs
+			end
 			return G.DS[c] and G.DS[c][sField]
+		end,
+		GetDataStoreContextAsTable = function(c)
+			G.tReads[#G.tReads + 1] = G.nMs
+			if c ~= "hubAnimalsData/animalStorageData/list" then
+				return nil
+			end
+			local t = {}
+			for _, k in ipairs(listKeys()) do
+				local r = "hubAnimalsData/animalStorageData/list/" .. k
+				local tRow = {}
+				for f, v in pairs(G.DS[r]) do
+					tRow[f] = v
+				end
+				tRow.genetics = {}
+				for _, g in ipairs({ "size", "longevity", "fertility", "immunity" }) do
+					local tG = G.DS[r .. "/genetics/" .. g]
+					tRow.genetics[g] = tG and { value = tG.value } or nil
+				end
+				t[k] = tRow
+			end
+			return t
 		end,
 	},
 	planetHub = {
@@ -86,6 +183,9 @@ api = {
 			G.tCalls[#G.tCalls + 1] = "clear"
 			G.tCallAt[#G.tCalls] = G.nMs
 			G.tSelected = {}
+			if G.fnOnClear then
+				G.fnOnClear()
+			end
 		end,
 		StorageUISelectItem = function(sId)
 			G.tCalls[#G.tCalls + 1] = "select " .. tostring(sId)
@@ -101,6 +201,27 @@ api = {
 			local sKey = G.tSelected[1]
 			if G.nLagMs > 0 then
 				G.tLater[#G.tLater + 1] = { at = G.nMs + G.nLagMs, fn = function() G.tShown = G.tAllowed[sKey] end }
+			end
+		end,
+		StorageUIQuickTradeAnimals = function(tKeys) quickCall("quicktrade", tKeys) end,
+		StorageUIReleaseAnimalsToWild = function(tKeys) quickCall("release", tKeys) end,
+		StorageUIRehomeAnimals = function(tKeys) quickCall("rehome", tKeys) end,
+		StorageUICancelAnimalAuction = function()
+			G.tCalls[#G.tCalls + 1] = "cancel " .. tostring(G.tSelected[1])
+			G.tCallAt[#G.tCalls] = G.nMs
+			local sKey = G.tSelected[1]
+			if G.fnOnCancel then
+				G.fnOnCancel(sKey)
+			elseif sKey then
+				local sId = G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].id
+				G.tLater[#G.tLater + 1] = { at = G.nMs + 400, fn = function()
+					for _, k in ipairs(listKeys()) do
+						local tRow = G.DS["hubAnimalsData/animalStorageData/list/" .. k]
+						if tRow.id == sId then
+							tRow.auctionTimerSeconds = 0
+						end
+					end
+				end }
 			end
 		end,
 		StorageUIStartAnimalAuction = function(sKey, nPrice, nHours)
@@ -136,7 +257,8 @@ local function animal(sKey, tOver)
 	for i, g in ipairs({ "size", "longevity", "fertility", "immunity" }) do
 		G.DS[r .. "/genetics/" .. g] = { value = 0.1 * (i + 4) }
 	end
-	G.tAllowed[sKey] = { trade = true, why = "", pmin = 100, pmax = 5000, pdef = 900, hmin = 1, hmax = 12, hdef = 6 }
+	G.tAllowed[sKey] = { trade = true, why = "", pmin = 100, pmax = 5000, pdef = 900, hmin = 1, hmax = 12, hdef = 6,
+		qt = true, qtWhy = "", qtValue = "1200 $", qr = true, qrWhy = "", qrValue = "10 CC", rehome = false, qtp = 1200, qrp = 10 }
 	return t
 end
 
@@ -167,7 +289,8 @@ local function report(sKey)
 	local function n(v) return v == nil and "-" or tostring(v) end
 	return table.concat({ "tcm1", sKey, table.concat(G.tSelected, ","), f(a.trade),
 		table.concat({ n(a.pmin), n(a.pmax), n(a.pdef), n(a.hmin), n(a.hmax), n(a.hdef) }, ","), enc(a.why or ""),
-		"0", "", "", "1", "", enc("10 CC"), "0", "250,10", "0," .. (G.bLoading and "1" or "0"), "abcde", "-" }, "|")
+		f(a.qt), enc(a.qtWhy or ""), enc(a.qtValue or ""), f(a.qr), enc(a.qrWhy or ""), enc(a.qrValue or ""), f(a.rehome),
+		n(a.qtp) .. "," .. n(a.qrp), "0," .. (G.bLoading and "1" or "0"), G.sPageId or "abcde", tostring(G.nPageRows or #listKeys()) }, "|")
 end
 
 -- the hub page's view
@@ -665,7 +788,438 @@ end
 check(nNewSelect > 0 and nStale == 0, "a check started at once after a Stop: no clear under its first selection")
 
 -----------------------------------------------------------------------
--- 11. needsBEAST, by BEAST's own VersionProblem
+-- 11. T5: quick trade, release, rehome, unlist; If refused; a moved key
+-----------------------------------------------------------------------
+local QREQ = "Rabcde_1"  -- a request naming the page that sends it (engine.js nextReq)
+
+local function statusOf(sKey)
+	return string.match(state(), '"key":"' .. sKey .. '"[^}]-"status":"(%a+)"')
+end
+
+local function runUntil(fnDone, nSeconds)
+	for _ = 1, math.floor(nSeconds * 20) do
+		if fnDone() then
+			return true
+		end
+		run(0.05)
+	end
+	return fnDone()
+end
+
+-- reads of the storage list (as a table or any row) between two times, exclusive
+local function readsBetween(nFrom, nTo)
+	local n = 0
+	for _, t in ipairs(G.tReads) do
+		if t > nFrom and t < nTo then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+-- quick trade of two animals: each checked, one call with both keys, no read until the page settles
+boot()
+animal("animal_1")
+animal("animal_2")
+animal("animal_3")
+local nRowsLeftAt
+G.fnOnQuick = function(sMode, tKeys)
+	G.tLater[#G.tLater + 1] = { at = G.nMs + 330, fn = function() removeRows(tKeys); nRowsLeftAt = G.nMs end }
+end
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1"), line("animal_2") }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+local nCall = callAt("quicktrade") or -1
+check(count("quicktrade") == 1 and count("quicktrade animal_1,animal_2") == 1, "quick trade: one call with both keys, as the game's own handlers pass them")
+check(G.tCalls[#G.tCalls - 1] == "clear" or count("clear") >= 3, "the selection cleared before the call")
+check(statusOf("animal_1") == "traded" and statusOf("animal_2") == "traded" and has(state(), '"phase":"done"'), "both traded once the list shows them gone")
+local nFirstRead = math.huge
+for _, t in ipairs(G.tReads) do
+	if t > nCall and t < nFirstRead then
+		nFirstRead = t
+	end
+end
+check(nRowsLeftAt ~= nil and nFirstRead - nCall >= 1000 and nFirstRead - nRowsLeftAt >= 1500,
+	"no read of the list from the call until 1 s after it and 1.5 s after the rows stopped changing (" .. (nFirstRead - nCall) .. " ms after the call)")
+check(has(state(), '"quickPrice":1200'), "the quick price the game pays is recorded")
+
+-- while the page shows the list loading, no read at all
+boot()
+animal("animal_1")
+animal("animal_2")
+G.fnOnQuick = function(sMode, tKeys)
+	G.bLoading = true
+	G.tLater[#G.tLater + 1] = { at = G.nMs + 330, fn = function() removeRows(tKeys) end }
+	G.tLater[#G.tLater + 1] = { at = G.nMs + 4000, fn = function() G.bLoading = false end }
+end
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1") }))
+runUntil(function() return count("quicktrade") > 0 end, 10)
+nCall = callAt("quicktrade")
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+check(readsBetween(nCall, nCall + 4000 + 1500) == 0 and statusOf("animal_1") == "traded", "loading: no read until the list has stopped loading and held 1.5 s")
+
+-- the list never settles in 30 s: nothing read, unconfirmed, the run stops
+boot()
+animal("animal_1")
+animal("animal_2")
+G.fnOnQuick = function() G.bLoading = true end
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1"), line("animal_2") }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 60)
+nCall = callAt("quicktrade") or 0
+check(statusOf("animal_1") == "unconfirmed" and has(state(), '"phase":"stopped"') and readsBetween(nCall, math.huge) == 0,
+	"no settle in 30 s: unconfirmed, nothing read after the call")
+
+-- an animal still there after the call: unconfirmed, and the run stops
+boot()
+animal("animal_1")
+animal("animal_2")
+G.fnOnQuick = function(sMode, tKeys) G.tLater[#G.tLater + 1] = { at = G.nMs + 330, fn = function() removeRows({ tKeys[1] }) end } end
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1"), line("animal_2") }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+check(statusOf("animal_1") == "traded" and statusOf("animal_2") == "unconfirmed" and has(state(), '"phase":"stopped"'),
+	"one still in storage after the call: unconfirmed, the run stops")
+
+-- some rows still shown after the call: no read until the count has held 5 s
+boot()
+animal("animal_1")
+animal("animal_2")
+local nOneLeftAt
+G.fnOnQuick = function(sMode, tKeys)
+	G.tLater[#G.tLater + 1] = { at = G.nMs + 330, fn = function() removeRows({ tKeys[1] }); nOneLeftAt = G.nMs end }
+end
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1"), line("animal_2") }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+nCall = callAt("quicktrade") or 0
+check(nOneLeftAt ~= nil and readsBetween(nCall, nOneLeftAt + 5000) == 0, "one row of two left: no read until the count has held 5 s")
+
+-- another row left at the same time: the list isn't exactly one shorter, so nothing counts as gone
+boot()
+animal("animal_1")
+animal("animal_2")
+animal("animal_3")
+G.fnOnQuick = function(sMode, tKeys)
+	G.tLater[#G.tLater + 1] = { at = G.nMs + 330, fn = function() removeRows({ tKeys[1], "animal_3" }) end }
+end
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1") }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+check(statusOf("animal_1") == "unconfirmed" and has(state(), '"kind":"ambiguous"') and has(state(), '"phase":"stopped"'),
+	"another row left with it: not confirmed, the run stops")
+
+-- unlisted only on two reads in a row: a timer that shows 0 once and comes back isn't off the market
+boot()
+animal("animal_1", { auctionTimerSeconds = 3600 })
+animal("animal_2")
+G.fnOnCancel = function(sKey)
+	local tRow = G.DS["hubAnimalsData/animalStorageData/list/" .. sKey]
+	G.tLater[#G.tLater + 1] = { at = G.nMs + 1000, fn = function() tRow.auctionTimerSeconds = 0 end }
+	G.tLater[#G.tLater + 1] = { at = G.nMs + 1200, fn = function() tRow.auctionTimerSeconds = 3600 end }
+	G.tLater[#G.tLater + 1] = { at = G.nMs + 3000, fn = function() tRow.auctionTimerSeconds = 0 end }
+end
+oView.tListeners.TCM_EngineStart(QREQ, job("unlist", { line("animal_1") }))
+runUntil(function() return count("cancel") > 0 end, 10)
+nCall = callAt("cancel")
+runUntil(function() return statusOf("animal_1") == "unlisted" end, 20)
+check(G.nMs - nCall >= 3000, "a timer at 0 on one read only: not unlisted until two reads in a row (" .. (G.nMs - nCall) .. " ms)")
+
+-- If refused, when the game keeps showing the refused animal's own data: taken for its quick action
+boot()
+G.nLagMs = 1
+G.nPause = 1
+animal("animal_1")
+animal("animal_2")
+G.fnOnList = function() G.fnErr(6, "NotAllowed", 42) end
+oView.tListeners.TCM_EngineStart(QREQ, "tcm1 list onrefused=quicktrade\n" .. line("animal_1", 500))
+runUntil(function() return not has(state(), '"phase":"running"') end, 30)
+check(count("quicktrade animal_1") == 1 and statusOf("animal_1") == "traded", "If refused: the refused animal's own data, still shown, is taken for its quick action")
+
+-- release: never an animal bought for cash; the action not allowed: skipped, and the run goes on
+boot()
+animal("animal_1")
+animal("animal_2")
+animal("animal_3")
+G.tAllowed.animal_1.qrWhy = "[AnimalList_Problem_CashSeeded]"
+G.tAllowed.animal_2.qr = false
+G.tAllowed.animal_2.qrWhy = "[AnimalList_Problem_Other]"
+oView.tListeners.TCM_EngineStart(QREQ, job("release", { line("animal_1"), line("animal_2"), line("animal_3") }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 25)
+check(statusOf("animal_1") == "skipped" and has(state(), "CashSeeded") and statusOf("animal_2") == "skipped" and has(state(), "Problem_Other"),
+	"release: cash-bought and not-allowed animals skipped")
+check(count("release animal_3") == 1 and statusOf("animal_3") == "released" and has(state(), '"phase":"done"'), "and the run goes on: the third released")
+
+-- Rehome: a quick trade skips an animal the game offers only Rehome for; a rehome run takes only those
+boot()
+animal("animal_1")
+animal("animal_2")
+G.tAllowed.animal_1.rehome = true
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1"), line("animal_2") }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+check(statusOf("animal_1") == "skipped" and has(state(), '"kind":"rehome"') and count("quicktrade animal_2") == 1, "quick trade: Rehome offered, skipped as rehome")
+boot()
+animal("animal_1")
+animal("animal_2")
+animal("animal_3")
+G.tAllowed.animal_1.rehome = true
+oView.tListeners.TCM_EngineStart(QREQ, job("rehome", { line("animal_1"), line("animal_2") }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+check(count("rehome animal_1") == 1 and statusOf("animal_1") == "rehomed" and statusOf("animal_2") == "skipped" and has(state(), '"kind":"notallowed"'),
+	"rehome: only when offered")
+
+-- a quick run stops on anything unexpected, before anything is sent
+boot()
+animal("animal_1")
+animal("animal_2")
+local sLine2 = line("animal_2")
+G.DS["hubAnimalsData/animalStorageData/list/animal_2"].name = "Someone else"
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1"), sLine2 }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+check(count("quicktrade") == 0 and has(state(), '"phase":"stopped"') and statusOf("animal_2") == "skipped" and statusOf("animal_1") == "pending",
+	"a changed animal stops a quick run: nothing sent, the checked one stays pending")
+
+-- data equal to the animal before's, after a clear that showed data: never taken for a quick action
+boot()
+G.nLagMs = 1
+animal("animal_1")
+animal("animal_2")
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1"), line("animal_2") }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 30)
+check(count("quicktrade") == 0 and statusOf("animal_2") == "skipped" and has(state(), "didn't change"),
+	"the game's data unchanged from the animal before: not taken, the run stops")
+
+-- more than 40: one call per 40, the pause between
+boot()
+G.nPause = 2
+for i = 1, 45 do
+	animal("animal_" .. i)
+end
+local tLines = {}
+for i = 1, 45 do
+	tLines[i] = line("animal_" .. i)
+end
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", tLines))
+runUntil(function() return not has(state(), '"phase":"running"') end, 200)
+local nCalls, nKeys1 = 0, 0
+for _, sCall in ipairs(G.tCalls) do
+	if string.sub(sCall, 1, 11) == "quicktrade " then
+		nCalls = nCalls + 1
+		if nCalls == 1 then
+			nKeys1 = select(2, string.gsub(sCall, ",", "")) + 1
+		end
+	end
+end
+check(nCalls == 2 and nKeys1 == 40 and has(state(), '"phase":"done"'), "45 animals: two calls, the first of 40")
+check((callAt("quicktrade", 2) or 0) - (callAt("quicktrade", 1) or 0) >= 2000 + 1500, "the second call waits for the first's settle, then the pause")
+
+-- Stop during a call: after its result
+boot()
+animal("animal_1")
+animal("animal_2")
+animal("animal_3")
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1"), line("animal_2") }))
+runUntil(function() return count("quicktrade") > 0 end, 20)
+oView.tListeners.TCM_EngineStop()
+check(has(state(), '"phase":"running"'), "Stop after a quick call: the run waits for its result")
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+check(statusOf("animal_1") == "traded" and has(state(), '"phase":"stopped"'), "then stops, the call's animals confirmed")
+
+-- tied to the page that started it
+boot()
+animal("animal_1")
+oView.tListeners.TCM_EngineStart("R1", job("quicktrade", { line("animal_1") }))
+check(has(state(), '"refused":true') and has(state(), "which page"), "a quick run needs the request to name its page")
+boot()
+animal("animal_1")
+animal("animal_2")
+G.sPageId = "other"
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1"), line("animal_2") }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 30)
+check(count("quicktrade") == 0 and has(state(), '"kind":"nopage"') and has(state(), '"phase":"stopped"'),
+	"another page's reports never count: no report twice in a row stops the run")
+
+-- the game's own quick trade: 10 s with no read, for a quick run too
+boot()
+animal("animal_1")
+Engine.OnGameRemoves()
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1") }))
+run(9.5)
+check(readsBetween(0, G.nMs + 1) == 0, "within 10 s of the game's own quick trade: no read")
+
+-- unlist: the selection, the game's Cancel, then no timer on two reads in a row
+boot()
+G.nPause = 1
+animal("animal_1", { auctionTimerSeconds = 3600, auctionPrice = 900 })
+animal("animal_2")
+oView.tListeners.TCM_EngineStart(QREQ, job("unlist", { line("animal_1"), line("animal_2") }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+nCall = callAt("cancel") or 0
+check(count("cancel animal_1") == 1 and statusOf("animal_1") == "unlisted" and has(state(), '"price":900'), "unlist: Cancel on the selected animal; unlisted")
+check(statusOf("animal_2") == "skipped" and has(state(), '"kind":"notlisted"'), "one not on the market: notlisted")
+check(readsBetween(nCall, nCall + 1000) == 0, "no read in the first second after the Cancel")
+
+-- unlist: still listed, a server error shortens the wait to 5 s
+boot()
+animal("animal_1", { auctionTimerSeconds = 3600 })
+G.fnOnCancel = function() G.fnErr(9, "Unknown", 77) end
+oView.tListeners.TCM_EngineStart(QREQ, job("unlist", { line("animal_1") }))
+runUntil(function() return count("cancel") > 0 end, 10)
+nCall = callAt("cancel")
+runUntil(function() return statusOf("animal_1") == "timeout" end, 40)
+local nDone = G.nMs
+check(has(state(), "Unknown") and nDone - nCall >= 5000 and nDone - nCall < 5500, "a server error during the wait: timeout 5 s after it (" .. (nDone - nCall) .. " ms)")
+
+-- unlist: the animal left storage (sold): gone after two reads
+boot()
+animal("animal_1", { auctionTimerSeconds = 3600 })
+animal("animal_2")
+G.fnOnCancel = function(sKey) G.tLater[#G.tLater + 1] = { at = G.nMs + 200, fn = function() removeRows({ sKey }) end } end
+oView.tListeners.TCM_EngineStart(QREQ, job("unlist", { line("animal_1") }))
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+check(statusOf("animal_1") == "skipped" and has(state(), '"kind":"gone"'), "left storage after the Cancel: gone")
+
+-- If refused, quick trade: the refused listing's animal checked again and quick-traded at the end
+boot()
+G.nPause = 1
+animal("animal_1")
+animal("animal_2")
+animal("animal_3")
+G.fnOnList = function(sKey)
+	if sKey == "animal_1" then
+		G.fnErr(6, "NotAllowed", 42)
+	else
+		G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5
+	end
+end
+oView.tListeners.TCM_EngineStart(QREQ, "tcm1 list onrefused=quicktrade\n" .. line("animal_1", 500) .. "\n" .. line("animal_2", 600))
+runUntil(function() return not has(state(), '"phase":"running"') end, 40)
+check(statusOf("animal_1") == "traded" and has(state(), '"listRefused":"NotAllowed"') and count("quicktrade") == 1 and statusOf("animal_2") == "listed",
+	"If refused: the refused animal quick-traded at the end, the other listed")
+check((callAt("select id_animal_1", 2) or 0) - (callAt("list animal_1") or 0) >= 1000, "the pause before the refused animal is checked again")
+
+-- If refused, release: an animal the game won't list (NoBirthZoo) released, nothing listed for it
+boot()
+animal("animal_1")
+animal("animal_2")
+G.tAllowed.animal_1.trade = false
+G.tAllowed.animal_1.why = "[AnimalList_Problem_NoBirthZoo]"
+oView.tListeners.TCM_EngineStart(QREQ, "tcm1 list onrefused=release\n" .. line("animal_1", 500))
+runUntil(function() return not has(state(), '"phase":"running"') end, 30)
+check(count("list") == 0 and count("release animal_1") == 1 and statusOf("animal_1") == "released", "If refused: untradeable but releasable: released, never listed")
+
+-- If refused: the quick check meets the unexpected: the listing stays refused, the run stops
+boot()
+animal("animal_1")
+animal("animal_2")
+G.fnOnList = function(sKey)
+	G.fnErr(6, "NotAllowed", 42)
+	G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].name = "Renamed meanwhile"
+end
+oView.tListeners.TCM_EngineStart(QREQ, "tcm1 list onrefused=quicktrade\n" .. line("animal_1", 500) .. "\n" .. line("animal_2", 600))
+runUntil(function() return not has(state(), '"phase":"running"') end, 30)
+check(statusOf("animal_1") == "refused" and has(state(), '"phase":"stopped"') and count("quicktrade") == 0 and count("list animal_2") == 0,
+	"If refused: the animal changed before its quick action: still refused, the run stops")
+for _, sBad in ipairs({ "tcm1 check onrefused=quicktrade", "tcm1 list onrefused=rehome", "tcm1 list onrefused=quicktrade onrefused=release" }) do
+	boot()
+	animal("animal_1")
+	oView.tListeners.TCM_EngineStart(QREQ, sBad .. "\n" .. line("animal_1", 500))
+	check(has(state(), '"refused":true'), "an option that isn't one is refused: " .. sBad)
+end
+
+-- a listing's row whose key moved (the game rebuilt the list): found again; another animal's timer never counts
+boot()
+animal("animal_1")
+animal("animal_2", { auctionTimerSeconds = 999, name = "Listed already" })
+G.fnOnList = function()
+	-- the rebuild: the listed animal now sits at animal_1, the one listed now at animal_2
+	G.tLater[#G.tLater + 1] = { at = G.nMs + 100, fn = function()
+		local a = G.DS["hubAnimalsData/animalStorageData/list/animal_1"]
+		local b = G.DS["hubAnimalsData/animalStorageData/list/animal_2"]
+		G.DS["hubAnimalsData/animalStorageData/list/animal_1"], G.DS["hubAnimalsData/animalStorageData/list/animal_2"] = b, a
+		a.auctionTimerSeconds = 0
+	end }
+	G.tLater[#G.tLater + 1] = { at = G.nMs + 2000, fn = function() G.DS["hubAnimalsData/animalStorageData/list/animal_2"].auctionTimerSeconds = 50 end }
+end
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
+run(1.5)
+check(not has(state(), '"status":"listed"'), "the key now holds a listed animal: not taken as this one listed")
+run(3)
+check(has(state(), '"status":"listed"') and has(state(), '"key":"animal_2"'), "found again at its new key once its own timer shows")
+
+-- what the engine can do
+boot()
+oView.tListeners.TCM_EngineHello("L1")
+check(has(lastSent("TCM_EngineCaps")[3], '"can":{') and has(lastSent("TCM_EngineCaps")[3], '"unlist":true') and has(lastSent("TCM_EngineCaps")[3], '"rehome":true'),
+	"Hello names the jobs this game can run")
+
+-- a run right after another's server action waits the pause first
+boot()
+G.nPause = 2
+animal("animal_1")
+animal("animal_2")
+G.fnOnList = function(sKey) G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5 end
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
+runUntil(function() return statusOf("animal_1") == "listed" end, 10)
+oView.tListeners.TCM_EngineStop()
+local nFirst = callAt("list animal_1")
+oView.tListeners.TCM_EngineStart("R2", job("list", { line("animal_2", 500) }))
+runUntil(function() return count("list animal_2") > 0 end, 10)
+check((callAt("select id_animal_2") or 0) - nFirst >= 2000, "stopped in the pause, a new run still waits it out after the last listing")
+
+-- the list changed between the checks and the call: nothing sent
+boot()
+animal("animal_1")
+animal("animal_2")
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1"), line("animal_2") }))
+-- every animal starts "pending": wait for the call's own step, both checked and queued
+runUntil(function() return Engine.State().tRun ~= nil and Engine.State().tRun.sStep == "batchsend" end, 20)
+G.DS["hubAnimalsData/animalStorageData/list/animal_2"].name = "Renamed meanwhile"
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+check(count("select id_animal_2") == 1 and count("quicktrade") == 0 and has(state(), '"phase":"stopped"')
+	and has(state(), "the storage list changed before the call"), "an animal changed after its check, before the call: nothing sent, the run stops")
+
+-- its key moved before the call (the list rebuilt): found by its look, the call takes its new key
+boot()
+animal("animal_1")
+animal("animal_2")
+animal("animal_3")
+oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_2"), line("animal_3") }))
+runUntil(function() return Engine.State().tRun ~= nil and Engine.State().tRun.sStep == "batchsend" end, 20)
+removeRows({ "animal_1" })
+runUntil(function() return not has(state(), '"phase":"running"') end, 20)
+check(count("quicktrade animal_1,animal_2") == 1 and statusOf("animal_2") == "traded" and statusOf("animal_3") == "traded",
+	"keys moved before the call: the animals found again, their new keys sent")
+
+-- the list loading while a listing is confirmed: no read until it has loaded
+boot()
+animal("animal_1")
+G.fnOnList = function(sKey)
+	G.bLoading = true
+	G.tLater[#G.tLater + 1] = { at = G.nMs + 2000, fn = function()
+		G.bLoading = false
+		G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5
+	end }
+end
+oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
+runUntil(function() return count("list") > 0 end, 10)
+nCall = callAt("list animal_1")
+runUntil(function() return statusOf("animal_1") == "listed" end, 10)
+check(readsBetween(nCall, nCall + 2000) == 0, "confirm: no read while the list loads")
+
+-- the list starts loading as the selection is cleared: the row's id isn't read until it has loaded
+boot()
+animal("animal_1")
+local nLoadEnds
+G.fnOnClear = function()
+	if nLoadEnds == nil then
+		G.bLoading = true
+		nLoadEnds = G.nMs + 1500
+		G.tLater[#G.tLater + 1] = { at = nLoadEnds, fn = function() G.bLoading = false end }
+	end
+end
+oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1") }))
+runUntil(function() return count("select") > 0 end, 10)
+nCall = callAt("clear")
+check(readsBetween(nCall, nLoadEnds) == 0 and (callAt("select") or 0) >= nLoadEnds, "loading after the clear: no read, no select, until it has loaded")
+
+-----------------------------------------------------------------------
+-- 12. needsBEAST, by BEAST's own VersionProblem
 -----------------------------------------------------------------------
 local sBeast = os.getenv("BEAST")
 if sBeast == nil then

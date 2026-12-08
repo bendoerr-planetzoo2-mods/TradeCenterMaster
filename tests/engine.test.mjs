@@ -40,6 +40,16 @@ test('the job: a line per animal; no price, 0 or under is "-"; hours max, defaul
     assert.deepEqual(job.skipped, []);
 });
 
+test('If refused: a list job carries onrefused=quicktrade or release; no other job, no other value', () => {
+    const item = { key: 'animal_1', print: 'p', price: 500 };
+    assert.equal(encodeJob('list', [item], { onRefused: 'quicktrade' }).text, 'tcm1 list onrefused=quicktrade\nanimal_1 p 500 max');
+    assert.equal(encodeJob('list', [item], { onRefused: 'release' }).text.split('\n')[0], 'tcm1 list onrefused=release');
+    assert.equal(encodeJob('list', [item], { onRefused: 'rehome' }).text.split('\n')[0], 'tcm1 list');
+    assert.equal(encodeJob('check', [item], { onRefused: 'quicktrade' }).text.split('\n')[0], 'tcm1 check');
+    assert.equal(encodeJob('quicktrade', [{ key: 'animal_1', print: 'p' }]).text, 'tcm1 quicktrade\nanimal_1 p - max');
+    assert.equal(encodeJob('unlist', [{ key: 'animal_1', print: 'p' }]).text, 'tcm1 unlist\nanimal_1 p - max');
+});
+
 test('the job leaves out a key the engine cannot take, and names it', () => {
     const job = encodeJob('check', [{ key: 'animal 1', print: 'p' }, { key: 'animal|2', print: 'p' }, { key: 'animal_3' }, null, { key: 'ok_4', print: 'p' }]);
     assert.equal(job.text, 'tcm1 check\nok_4 p - max');
@@ -222,6 +232,10 @@ test('run and stop: the job goes to Lua with a request id; state listeners hear 
     assert.deepEqual(r.skipped, ['bad key']);
     assert.equal(p.sent.at(-1).name, EVENTS.start);
     assert.deepEqual(p.sent.at(-1).args, [r.req, 'tcm1 list\nanimal_1 p 500 max']);
+    assert.match(r.req, /^Rpg_\d+$/, 'the req names the page (Lua ties quick and unlist runs to it)');
+    const q = e.run('list', [{ key: 'animal_1', print: 'p', price: 500 }], { onRefused: 'release' });
+    assert.equal(p.sent.at(-1).args[1].split('\n')[0], 'tcm1 list onrefused=release');
+    assert.notEqual(q.req, r.req);
     p.lua(EVENTS.state, JSON.stringify({ phase: 'running', req: r.req }));
     p.lua(EVENTS.state, JSON.stringify({ phase: 'running', refused: true, message: 'a run is going' }));
     assert.equal(e.state().phase, 'running');

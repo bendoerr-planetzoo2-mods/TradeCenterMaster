@@ -1,7 +1,7 @@
 -----------------------------------------------------------------------
 --  TCM.Engine: Trade Center Master's listing engine (spec 7; release 1
---  plan T4: the core, jobs list and check). Written new; PZ2QoL's lister
---  (d9e56bf) is the reference for the game facts only (plan 3.9, 5.2).
+--  plan T4, T5). Written new; PZ2QoL's lister (d9e56bf) is the reference
+--  for the game facts only (plan 3.9, 5.2).
 --
 --  One run at a time, one animal at a time, inside Animal Storage. It
 --  runs from the storage mode's Advance (a BEAST hook), talks to the hub
@@ -10,49 +10,77 @@
 --
 --  The page has to help: in game, Lua never sees the storage selection
 --  (2026-10-17), so the page reports the selection, what the game allows
---  for it and the price limits, every 100 ms while the engine watches a
---  row (TCM_EngineWatch -> TCM_EngineSeen; js/mods/tcm/engine.js).
+--  for it, the price limits and the storage row count, every 100 ms while
+--  the engine watches a row (TCM_EngineWatch -> TCM_EngineSeen;
+--  js/mods/tcm/engine.js).
 --
---  Per animal (list and check):
+--  Jobs: list, check (T4); quicktrade, release, rehome, unlist (T5). A
+--  list job may carry "onrefused=quicktrade|release" (If refused, spec
+--  5.2). Per animal:
 --    wait     the server idle (no database operation, no request after
---             2 s, not connecting, not loading) and no quiet window; busy
---             for 10 s: skipped "busy"
+--             2 s, not connecting, not loading) and no quiet window; after
+--             a timeout, idle 3 s in a row; busy for 10 s: "busy"
 --    find     the row at its key still shows the animal the page saw (its
---             fingerprint); listed, moving, pregnant, elderly past
---             breeding, juvenile: skipped
+--             fingerprint); listed (unlist: not listed), moving; list and
+--             check also skip pregnant, elderly past breeding, juvenile
 --    clear    clear the selection; wait until the page shows none, 1 s at most
 --    select   select the row by its id; wait for a fresh page report of it
---             (0.6 s at most old): selected, tradeAllowed known, limits
---             when allowed; 5 s: skipped "unselectable"
+--             (0.6 s at most old): selected, and what the job needs known
+--             (list, check: tradeAllowed, the limits when allowed; a quick
+--             action: its own flag; unlist: the selection only); 5 s:
+--             "unselectable"
 --    settle   0.6 s, then the report again; one equal to what the game
---             showed before the select is taken only 1.5 s after it
+--             showed before the select is taken only 1.5 s after it, and a
+--             quick action never takes it (unless the clear showed none)
 --    check:   the verdict recorded, "checked"
---    list:    not allowed: skipped "untradeable"; the job's price held to
---             the game's limits; no price (0, under 1): skipped "noprice"
---    send     busy (requests in progress ignored after 2 s, as in wait),
---             the row, the selection and the data again (a change:
---             settle again, at most 3 times), then the game's own
---             StorageUIStartAnimalAuction(key, price, hours)
---    confirm  every 0.25 s: the row shows a timer: "listed". A refusal is
---             a server error for request type 42 (the listing's): a named
---             one refuses at once, an unnamed or Unknown one after 3 s,
---             DidNotGetResponse times out 8 s after it; no answer in 30 s:
---             "timeout", and the next animal waits until the server has
---             been idle 3 s in a row (late errors land then)
+--    list:    not allowed: "untradeable"; the job's price held to the
+--             game's limits; no price (0, under 1): "noprice"
+--    quick:   Rehome offered (quick trade, release): "rehome"; release of
+--             an animal bought for cash, or the action not allowed now:
+--             "notallowed"; else queued (step queue, the same checks as
+--             send) and "pending": nothing is sent per animal
+--    send     busy (requests ignored after 2 s), the row, the selection
+--             and the data again (a change: settle again, at most 3 times),
+--             then StorageUIStartAnimalAuction(key, price, hours)
+--    confirm  every 0.25 s: the row (found again if its key moved) shows a
+--             timer: "listed". A refusal is a server error for request
+--             type 42: a named one refuses at once, an unnamed or Unknown
+--             one after 3 s, DidNotGetResponse times out 8 s after it; no
+--             answer in 30 s: "timeout". With If refused, a refusal (or
+--             "untradeable" with the quick action allowed) sends the same
+--             animal again, after the pause, as that quick action
+--    unlist   the row still listed, then the game's Cancel,
+--             StorageUICancelAnimalAuction() (it acts on the selection);
+--             off the market when its row shows no timer on two reads in a
+--             row, 0.25 s apart, the first 1 s after the call; gone twice:
+--             "gone"; 30 s, or 5 s after a server error: "timeout"
 --    pause    BEAST's action pause after an animal that reached the
---             server, a listing call that raised included; 0.15 s after
---             a check. A check run's end clears the selection, and again
---             0.5 s later (a select just made may still land)
+--             server, a call that raised included; 0.15 s after a check. A
+--             check run's end clears the selection, and again 0.5 s later
+--  The quick calls (spec 3.11, 3.12): once every animal is checked, up to
+--  40 keys a call, the selection cleared first; then no read until the
+--  page shows the list not loading and its row count unchanged for 1.5 s
+--  once every row has left, or 5 s while some remain, 1 s after the call
+--  at the soonest; then one read of the list decides each: gone (rows
+--  showing it one fewer, the list exactly that many shorter), or still
+--  there: "unconfirmed" and the run stops. Not settled in 30 s: nothing
+--  read, "unconfirmed". A quick run stops on anything unexpected: these
+--  actions can't be undone; only "notallowed", "rehome" and "nopage" (not
+--  twice in a row) skip and go on.
 --  Never a price the job didn't give: no fall-back to the game's default
---  (spec 3.8). Started only by the page's Start; ended by Stop, by Animal
---  Storage opening or closing ("closed": row keys mean nothing outside
---  it), or when every animal is done. Franchise only, but for check.
+--  (spec 3.8). Started only by the page's Start; ended by Stop (after a
+--  quick call already made), by Animal Storage opening or closing
+--  ("closed": row keys mean nothing outside it), or when every animal is
+--  done. Franchise only, but for check. Quick, unlist and If refused runs
+--  take only the reports of the page that started them.
 --
---  Crash guards (spec 7.3, plan deviation 9): the engine never reads the
---  storage list as a table, only single rows by key; it reads no row
---  while the game reports the list loading, within 1 s of a call of its
---  own that removes rows (T5's jobs arm it: a listing keeps its row), or
---  within 10 s of the game's own quick trade, release or rehome.
+--  Crash guards (spec 7.3, plan deviation 9): row keys are positions the
+--  game reassigns when it rebuilds the list (pz2qol.lister.lua:8-12). The
+--  engine reads single rows by key; it reads the list as a table only
+--  just before a quick call, once after the page shows its rebuild over,
+--  and to find an animal whose key moved. No read while the game reports
+--  the list loading, within 1 s of the engine's own quick call or Cancel,
+--  or within 10 s of the game's own quick trade, release or rehome.
 --
 --  State lives in the global TCMState (BEAST spec 2.46).
 -----------------------------------------------------------------------
@@ -79,14 +107,27 @@ local T = {
 	CLEAR_WAIT = 1, SELECT_LIMIT = 5, SETTLE = 0.6, ACCEPT_SAME = 1.5, REPORT_FRESH = 0.6, RESETTLES = 3,
 	CONFIRM_POLL = 0.25, CONFIRM_TIMEOUT = 30, LATE_CONFIRM = 8, REFUSE_GRACE = 3,
 	CHECK_PACE = 0.15, CHECK_CLEAR_AGAIN = 0.5, WATCH_RESEND = 1, STATE_EVERY = 1,
-	REMOVE_QUIET = 1,        -- after the engine's own row-removing calls: T5's jobs arm it (a listing keeps its row)
+	REMOVE_QUIET = 1,        -- after the engine's own quick call or Cancel: no read (the first look, :98-102, :131)
 	GAME_REMOVE_QUIET = 10,  -- after the game's own quick trade, release and Rehome
+	BATCH_MAX = 40, BATCH_SETTLE = 1.5, BATCH_QUIET = 5, BATCH_TIMEOUT = 30, -- the quick calls (:104-115)
+	UNLIST_TIMEOUT = 30, UNLIST_ERR_WAIT = 5, -- Cancel (:130-132)
+	QUICK_MISS_STOP = 2,     -- animals in a row without a fresh page report that stop a quick run (:103)
 }
 Engine.T = T
 Engine.LISTING_REQUEST = 42
 Engine.STORAGE_MODE = "StartScreen.Globe.AnimalStorageHubMode"
 
-local MODES = { list = true, check = true }
+local MODES = { list = true, check = true, quicktrade = true, release = true, rehome = true, unlist = true }
+-- the quick actions: the game's call (as its own handlers pass it a key list), the report's flag,
+-- reason and price, the status when it's done (pz2qol.lister.lua:94-97; the game's OnRehomeAnimals)
+local QUICK = {
+	quicktrade = { sNative = "StorageUIQuickTradeAnimals", sFlag = "bQuickTrade", sWhy = "sQuickTradeWhy", sPrice = "nQuickTradePrice", sDone = "traded" },
+	release = { sNative = "StorageUIReleaseAnimalsToWild", sFlag = "bQuickRelease", sWhy = "sQuickReleaseWhy", sPrice = "nQuickReleasePrice", sDone = "released" },
+	rehome = { sNative = "StorageUIRehomeAnimals", sFlag = "bRehome", sDone = "rehomed" },
+}
+Engine.QUICK = QUICK
+local CANCEL = "StorageUICancelAnimalAuction"
+local LIST = { "hubAnimalsData", "animalStorageData", "list" }
 local GENES = { "size", "longevity", "fertility", "immunity" }
 
 local S = global.TCMState
@@ -96,7 +137,7 @@ if type(S) ~= "table" then
 end
 if type(S.tEngine) ~= "table" then
 	S.tEngine = { oStorage = nil, oView = nil, tAttached = setmetatable({}, { __mode = "k" }), tRun = nil, nRuns = 0,
-		nWatches = 0, nQuietUntil = 0, bNeedQuiet = false, nCheckClearAt = nil, handle = nil }
+		nWatches = 0, nQuietUntil = 0, bNeedQuiet = false, nCheckClearAt = nil, nLastServer = nil, handle = nil }
 end
 local E = S.tEngine
 
@@ -202,8 +243,8 @@ end
 Engine.Json = json
 
 -----------------------------------------------------------------------
--- The game: its DataStore (single values, never a list as a table), its
--- storage calls and the franchise API
+-- The game: its DataStore (single values; the list as a table only as the
+-- crash guards allow), its storage calls and the franchise API
 -----------------------------------------------------------------------
 local function context(tPath)
 	local bOk, c = pcall(api.ui2.GetNoCreateDataStoreContext, table.unpack(tPath))
@@ -321,14 +362,27 @@ end
 
 local REQUIRED = { "StorageUISelectItem", "StorageUIClearSelectedItems", "StorageUIStartAnimalAuction" }
 
-local function missing()
+-- the game calls a job needs that this game lacks (without a job: what every run needs)
+local function missing(tJob)
 	local t = array()
+	local tNeed, tUi = {}, { "GetNoCreateDataStoreContext", "GetDataStoreElement" }
 	for _, s in ipairs(REQUIRED) do
+		tNeed[#tNeed + 1] = s
+	end
+	local sQuick = tJob and (QUICK[tJob.sMode] and tJob.sMode or tJob.sOnRefused)
+	if sQuick ~= nil then
+		tNeed[#tNeed + 1] = QUICK[sQuick].sNative
+		tUi[#tUi + 1] = "GetDataStoreContextAsTable"
+	end
+	if tJob and tJob.sMode == "unlist" then
+		tNeed[#tNeed + 1] = CANCEL
+	end
+	for _, s in ipairs(tNeed) do
 		if planetHub(s) == nil then
 			t[#t + 1] = "api.planetHub." .. s
 		end
 	end
-	for _, s in ipairs({ "GetNoCreateDataStoreContext", "GetDataStoreElement" }) do
+	for _, s in ipairs(tUi) do
 		local bOk, fn = pcall(function() return api.ui2[s] end)
 		if not bOk or type(fn) ~= "function" then
 			t[#t + 1] = "api.ui2." .. s
@@ -420,10 +474,136 @@ local function watch(sKey)
 end
 
 -----------------------------------------------------------------------
+-- The storage list as a table: keys are positions the game reassigns on
+-- a rebuild (pz2qol.lister.lua:8-12); read only as the guards allow
+-----------------------------------------------------------------------
+-- a row of the list table's fingerprint, as rowPrint reads it
+local function printOf(tRow)
+	if type(tRow) ~= "table" then
+		return nil
+	end
+	local function field(v)
+		if type(v) == "number" then
+			return numText(v)
+		end
+		return v == nil and "" or tostring(v)
+	end
+	local tParts = { field(tRow.species), field(tRow.name), field(tRow.gender), field(tRow.maturity), field(tRow.ratings), field(tRow.colormorphLabel) }
+	local tG = tRow.genetics
+	for _, g in ipairs(GENES) do
+		local v = type(tG) == "table" and tG[g] or nil
+		if type(v) == "table" then
+			v = v.value
+		end
+		tParts[#tParts + 1] = type(v) == "number" and numText(math.floor(v * 10000 + 0.5)) or ""
+	end
+	return table.concat(tParts, "|")
+end
+Engine.PrintOf = printOf
+
+local function rowCount(tList)
+	local n = 0
+	for k, tRow in pairs(tList) do
+		if type(k) == "string" and type(tRow) == "table" then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+-- a fingerprint's six text fields: rows are grouped by them, so finding an animal compares only its group
+local function headOf(sPrint)
+	return string.match(sPrint or "", "^([^|]*|[^|]*|[^|]*|[^|]*|[^|]*|[^|]*)")
+end
+
+-- the list's rows grouped by their text fields, built once per list read (weak: dropped with the list)
+local tIndexes = setmetatable({}, { __mode = "k" })
+local function indexOf(tList)
+	local tIndex = tIndexes[tList]
+	if tIndex == nil then
+		tIndex = {}
+		for k, tRow in pairs(tList) do
+			if type(k) == "string" and type(tRow) == "table" then
+				local sPrint = printOf(tRow)
+				local sHead = headOf(sPrint)
+				if sHead ~= nil then
+					local tGroup = tIndex[sHead] or {}
+					tGroup[#tGroup + 1] = { sKey = k, sPrint = sPrint }
+					tIndex[sHead] = tGroup
+				end
+			end
+		end
+		tIndexes[tList] = tIndex
+	end
+	return tIndex
+end
+
+-- the one key whose row shows this animal (else nil), and how many rows show it
+local function matches(tList, sPrint)
+	local n, sOnly = 0, nil
+	for _, t in ipairs(indexOf(tList)[headOf(sPrint) or ""] or {}) do
+		if samePrint(t.sPrint, sPrint) then
+			n = n + 1
+			sOnly = t.sKey
+		end
+	end
+	return n == 1 and sOnly or nil, n
+end
+Engine.Matches = matches
+
+-- the game says the list is loading: the page's fresh report first, else Lua's read
+local function listLoading()
+	local tRun = E.tRun
+	local tSeen = tRun and tRun.tSeen
+	if fresh(tSeen) then
+		return tSeen.bLoading == true
+	end
+	return value({ "hubAnimalsData", "network" }, "loadingItems") == true
+end
+
+-- the list, key -> row; nil and "wait" while loading or in a quiet window, "unreadable" else
+local function readList()
+	if quiet() or listLoading() then
+		return nil, "wait"
+	end
+	local c = context(LIST)
+	if c == nil then
+		return nil, "unreadable"
+	end
+	local bOk, t = pcall(api.ui2.GetDataStoreContextAsTable, c)
+	if not bOk or type(t) ~= "table" then
+		return nil, "unreadable"
+	end
+	return t
+end
+
+-- the animal's key now: its key while that row still shows it; else, with bList, the one row of a
+-- list read now that shows it (its key updated). nil and why: "moved", "wait", "unreadable",
+-- "gone" (no row shows it) or "ambiguous"
+local function locate(tItem, bList)
+	if samePrint(rowPrint(tItem.sKey), tItem.sPrint) then
+		return tItem.sKey
+	end
+	if not bList then
+		return nil, "moved"
+	end
+	local tList, sWhy = readList()
+	if tList == nil then
+		return nil, sWhy
+	end
+	local sKey, n = matches(tList, tItem.sPrint)
+	if sKey ~= nil then
+		tItem.sKey = sKey
+		return sKey
+	end
+	return nil, n == 0 and "gone" or "ambiguous"
+end
+
+-----------------------------------------------------------------------
 -- The job (engine.js encodeJob)
 -----------------------------------------------------------------------
---   tcm1 <mode>
---   <key> <fingerprint%> <price|-> <hours: max|default|number>
+--   tcm1 <mode>[ onrefused=quicktrade|release]   (the option for list only)
+--   <key> <fingerprint%> <price|-> <hours: max|default|number>   (quick and unlist: "- max")
 local function parseJob(sJob)
 	if type(sJob) ~= "string" then
 		return nil, "no job"
@@ -435,12 +615,24 @@ local function parseJob(sJob)
 			tLines[#tLines + 1] = sLine
 		end
 	end
-	local sMode = tLines[1] and string.match(tLines[1], "^tcm1%s+(%a+)$")
+	local sMode, sOpts = nil, nil
+	if tLines[1] ~= nil then
+		sMode, sOpts = string.match(tLines[1], "^tcm1%s+(%a+)(.*)$")
+	end
 	if sMode == nil then
 		return nil, "not a TCM job"
 	end
 	if not MODES[sMode] then
 		return nil, "a mode this engine doesn't run: " .. sMode
+	end
+	local sOnRefused = nil
+	for sOpt in string.gmatch(sOpts, "%S+") do
+		local sValue = string.match(sOpt, "^onrefused=(%a+)$")
+		if sMode == "list" and (sValue == "quicktrade" or sValue == "release") and sOnRefused == nil then
+			sOnRefused = sValue
+		else
+			return nil, "an option this engine doesn't take: " .. sOpt
+		end
 	end
 	local tItems, tSeen = {}, {}
 	for i = 2, #tLines do
@@ -466,7 +658,7 @@ local function parseJob(sJob)
 	if #tItems == 0 then
 		return nil, "no animals"
 	end
-	return { sMode = sMode, tItems = tItems }
+	return { sMode = sMode, tItems = tItems, sOnRefused = sOnRefused }
 end
 Engine.ParseJob = parseJob
 
@@ -489,10 +681,11 @@ local function stateJson(tRun, bRefused)
 	local tResults = array()
 	for i, r in ipairs(tRun.tResults) do
 		tResults[i] = { key = r.sKey, status = r.sStatus, kind = r.sKind, price = r.nPrice, hours = r.nHours,
-			capped = r.sCapped, detail = r.sDetail, verdict = verdictJson(r.tVerdict) }
+			capped = r.sCapped, detail = r.sDetail, quick = r.sQuick, quickPrice = r.nQuickPrice,
+			listRefused = r.sListRefused, verdict = verdictJson(r.tVerdict) }
 	end
 	return json({
-		run = tRun.nId, req = tRun.sReq, phase = tRun.sPhase, mode = tRun.sMode, refused = bRefused == true,
+		run = tRun.nId, req = tRun.sReq, phase = tRun.sPhase, mode = tRun.sMode, onRefused = tRun.sOnRefused, refused = bRefused == true,
 		total = #tRun.tItems, index = tRun.nIndex, step = tRun.sPhase == "running" and tRun.sStep or "",
 		waited = math.floor(now() - (tRun.nStepAt or now())), paceMs = math.floor(Engine.PaceSeconds(tRun) * 1000),
 		message = tRun.sMessage or "", results = tResults,
@@ -532,17 +725,56 @@ local function step(tRun, sStep)
 	end
 end
 
+-- the quick action this animal takes: the run's, or If refused's after its listing was refused; else nil
+local function quickOf(tRun, tItem)
+	if tItem ~= nil and tItem.sQuick ~= nil then
+		return tItem.sQuick
+	end
+	return QUICK[tRun.sMode] ~= nil and tRun.sMode or nil
+end
+
+-- the row shows a timer; with bList the animal is found again if its key moved
+Engine.IsListed = function(tItem, bList)
+	local sKey = locate(tItem, bList)
+	if sKey == nil then
+		return false
+	end
+	local nTimer = value(rowPath(sKey), "auctionTimerSeconds")
+	return type(nTimer) == "number" and nTimer > 0
+end
+
 local function finish(tRun, sPhase, sMessage)
 	tRun.sPhase = sPhase
 	tRun.sMessage = sMessage or tRun.sMessage
 	local tItem = tRun.tItems[tRun.nIndex]
 	if tItem ~= nil and tItem.sStatus == "working" then
-		if tItem.bSent then
-			tItem.sStatus = (not quiet() and Engine.IsListed(tItem)) and "listed" or "stopped"
+		if tItem.bSent and tRun.sMode == "list" then
+			-- no list read here: Animal Storage may be closing
+			tItem.sStatus = (not quiet() and Engine.IsListed(tItem, false)) and "listed" or "stopped"
+		elseif tItem.bSent then
+			tItem.sStatus = "stopped"
+		elseif tItem.bAfterRefusal then
+			tItem.sStatus, tItem.sKind = "refused", "refused"
 		else
 			tItem.sStatus, tItem.sKind = "pending", nil
 		end
 	end
+	-- a quick call made isn't read again (the game may still be rebuilding the list); one not made sent nothing
+	local tCall = tRun.tCall
+	for _, b in ipairs(tCall and tCall.tItems or {}) do
+		local t = tRun.tItems[b.nIndex]
+		if not b.bDone then
+			if tCall.bSent then
+				t.sStatus, t.sKind, t.sDetail = "unconfirmed", "unconfirmed", "check storage"
+			elseif t.bAfterRefusal then
+				t.sStatus, t.sKind = "refused", "refused"
+			else
+				t.sStatus, t.sKind = "pending", nil
+			end
+			b.bDone = true
+		end
+	end
+	tRun.tCall = nil
 	if tRun.sMode == "check" then
 		pcall(planetHub("StorageUIClearSelectedItems") or function() end)
 		-- once more a moment later: a select just made may still land after a Stop (reference :1801-1802)
@@ -559,8 +791,15 @@ local function result(tRun, sStatus, sKind, sDetail)
 	local tItem = tRun.tItems[tRun.nIndex]
 	tItem.sStatus, tItem.sKind, tItem.sDetail = sStatus, sKind, sDetail
 	tRun.bDirty = true
+	-- an action that timed out may still be answered (late errors): the next waits for a quiet server
+	if tItem.bSent and sStatus == "timeout" then
+		E.bNeedQuiet = true
+	end
 	if tItem.bSent or tRun.sMode == "check" and tItem.bSelected then
 		tRun.nPauseFrom = now()
+		if tItem.bSent then
+			E.nLastServer = tRun.nPauseFrom
+		end
 		step(tRun, "pause")
 	else
 		tRun.nPauseFrom = nil
@@ -568,13 +807,55 @@ local function result(tRun, sStatus, sKind, sDetail)
 	end
 end
 
+-- what a quick action skips and goes on after (reference :1563-1567); anything else stops the run
+local QUICK_SKIPS = { notallowed = true, rehome = true, nopage = true }
+
 local function skip(tRun, sKind, sDetail)
+	local tItem = tRun.tItems[tRun.nIndex]
+	local sQuick = quickOf(tRun, tItem)
+	if sQuick ~= nil then
+		if sKind == "nopage" then
+			tRun.nMiss = (tRun.nMiss or 0) + 1
+		end
+		local bStop = not QUICK_SKIPS[sKind] or (tRun.nMiss or 0) >= T.QUICK_MISS_STOP
+		local sWhy = sDetail or sKind
+		if tItem.bAfterRefusal then
+			-- the listing stays refused, and nothing more is sent for it
+			tItem.sStatus, tItem.sKind = "refused", "refused"
+			tItem.sDetail = (tItem.sListRefused or "refused") .. "; not " .. QUICK[sQuick].sDone .. ": " .. sWhy
+		else
+			tItem.sStatus, tItem.sKind, tItem.sDetail = "skipped", sKind, sDetail
+		end
+		if bStop then
+			-- these actions can't be undone: never go on after the unexpected
+			finish(tRun, "stopped", "stopped: " .. sWhy .. "; nothing more sent")
+			return
+		end
+		tRun.bDirty = true
+		step(tRun, "next")
+		return
+	end
 	result(tRun, "skipped", sKind, sDetail)
 end
 
-Engine.IsListed = function(tItem)
-	local nTimer = value(rowPath(tItem.sKey), "auctionTimerSeconds")
-	return type(nTimer) == "number" and nTimer > 0
+-- If refused (spec 5.2; reference :1588-1611): the listing's refusal is kept, and the same animal goes
+-- again as the run's quick action after the pause, with every quick guard, then with the others at the end
+local function refusedThenQuick(tRun, sDetail)
+	local tItem = tRun.tItems[tRun.nIndex]
+	if tRun.sOnRefused == nil or tItem.bAfterRefusal then
+		result(tRun, "refused", "refused", sDetail)
+		return
+	end
+	tItem.sListRefused = sDetail
+	tItem.sQuick = tRun.sOnRefused
+	tItem.bAfterRefusal = true
+	tItem.bRequeue = true
+	tItem.sStatus, tItem.sKind, tItem.sDetail = "working", nil, sDetail
+	tItem.bSent, tItem.tError = false, nil
+	tRun.nPauseFrom = now()
+	E.nLastServer = tRun.nPauseFrom
+	tRun.bDirty = true
+	step(tRun, "pause")
 end
 
 -- why the server isn't idle now, or nil
@@ -609,6 +890,17 @@ local function busy(tRun)
 		end
 	end
 	return nil
+end
+
+-- why the server isn't idle for this step, with RequestsInProgress ignored once it has lasted 2 s
+-- (it may stay on for background polls, reference :2563-2564)
+local function busyFor(tRun, nSince)
+	local sBusy = busy(tRun)
+	if sBusy == "requests" and now() - nSince >= T.REQUESTS_GRACE then
+		tRun.bIgnoreRequests = true
+		sBusy = busy(tRun)
+	end
+	return sBusy
 end
 
 -- the job's price held to the game's limits: price, capped; nil when there is none (spec 3.8)
@@ -651,7 +943,8 @@ local function hoursFor(sHours, tLimits)
 end
 Engine.HoursFor = hoursFor
 
--- the page's report on the watched row: selection exactly this key, tradeAllowed known, limits when allowed
+-- the page's report on the watched row: selection exactly this key, and what the job needs known
+-- (list, check: tradeAllowed, the limits when allowed; a quick action: its own flag; unlist: nothing more)
 local function selectionData(tRun, tItem)
 	local tSeen = tRun.tSeen
 	if not fresh(tSeen, tRun.nSelectAt) or tSeen.sKey ~= tItem.sKey or tRun.sSeenWatch ~= tRun.sWatch then
@@ -659,6 +952,13 @@ local function selectionData(tRun, tItem)
 	end
 	if tSeen.tSel == nil or #tSeen.tSel ~= 1 or tSeen.tSel[1] ~= tItem.sKey then
 		return nil
+	end
+	if tRun.sMode == "unlist" then
+		return tSeen
+	end
+	local sQuick = quickOf(tRun, tItem)
+	if sQuick ~= nil then
+		return type(tSeen[QUICK[sQuick].sFlag]) == "boolean" and tSeen or nil
 	end
 	if tSeen.bTrade == nil then
 		return nil
@@ -670,15 +970,59 @@ local function selectionData(tRun, tItem)
 	return tSeen
 end
 
+-- a fresh report that came after this step began, of the watched row selected alone; nil and why
+local function reportSince(tRun, tItem)
+	local tSeen = tRun.tSeen
+	if tSeen == nil or tRun.sSeenWatch ~= tRun.sWatch or not fresh(tSeen) or tSeen.nAt <= tRun.nStepAt then
+		return nil, "nopage"
+	end
+	if tSeen.tSel == nil or #tSeen.tSel ~= 1 or tSeen.tSel[1] ~= tItem.sKey then
+		return nil, "changed"
+	end
+	return tSeen
+end
+
+-- a quick call that won't be read: every animal of it gets this result, and the run stops
+local function batchStop(tRun, bSent, sKind, sDetail)
+	local tCall = tRun.tCall
+	for _, b in ipairs(tCall and tCall.tItems or {}) do
+		local t = tRun.tItems[b.nIndex]
+		if bSent then
+			t.sStatus, t.sKind, t.sDetail = "unconfirmed", sKind, sDetail
+		elseif t.bAfterRefusal then
+			t.sStatus, t.sKind = "refused", "refused"
+			t.sDetail = (t.sListRefused or "refused") .. "; the quick action wasn't sent: " .. sDetail
+		else
+			t.sStatus, t.sKind, t.sDetail = "skipped", sKind, sDetail
+		end
+		b.bDone = true
+	end
+	if bSent then
+		E.nLastServer = now()
+	end
+	finish(tRun, "stopped", "stopped: " .. sDetail)
+end
+
 local tSteps = {}
 
 tSteps.next = function(tRun)
-	tRun.nIndex = tRun.nIndex + 1
 	local tItem = tRun.tItems[tRun.nIndex]
+	-- an animal whose listing was refused goes again, as the If refused quick action
+	if tItem == nil or not tItem.bRequeue then
+		if tRun.nIndex <= #tRun.tItems then
+			tRun.nIndex = tRun.nIndex + 1
+		end
+		tItem = tRun.tItems[tRun.nIndex]
+	end
 	if tItem == nil then
+		if tRun.nBatchNext <= #tRun.tBatch then
+			step(tRun, "batch")
+			return true
+		end
 		finish(tRun, "done")
 		return
 	end
+	tItem.bRequeue = nil
 	tItem.sStatus = "working"
 	tItem.nResettles = 0
 	tRun.bIgnoreRequests = false
@@ -686,17 +1030,6 @@ tSteps.next = function(tRun)
 	tRun.nIdleSince = nil
 	step(tRun, "wait")
 	return true
-end
-
--- why the server isn't idle for this step, with RequestsInProgress ignored once it has lasted 2 s
--- (it may stay on for background polls, reference :2563-2564)
-local function busyFor(tRun, nSince)
-	local sBusy = busy(tRun)
-	if sBusy == "requests" and now() - nSince >= T.REQUESTS_GRACE then
-		tRun.bIgnoreRequests = true
-		sBusy = busy(tRun)
-	end
-	return sBusy
 end
 
 tSteps.wait = function(tRun)
@@ -737,23 +1070,34 @@ tSteps.find = function(tRun)
 	end
 	local r = rowPath(tItem.sKey)
 	local nTimer = value(r, "auctionTimerSeconds")
-	if type(nTimer) == "number" and nTimer > 0 then
+	local bListed = type(nTimer) == "number" and nTimer > 0
+	if tRun.sMode == "unlist" then
+		if not bListed then
+			skip(tRun, "notlisted")
+			return
+		end
+	elseif bListed then
 		skip(tRun, "listed")
 		return
-	elseif value(r, "isMoving") == true then
+	end
+	if value(r, "isMoving") == true then
 		skip(tRun, "moving")
 		return
-	elseif value(r, "isPregnant") == true then
-		skip(tRun, "pregnant")
-		return
 	end
-	local nMaturity = value(r, "maturity")
-	if nMaturity == 6 then
-		skip(tRun, "elderly")
-		return
-	elseif nMaturity == 0 then
-		skip(tRun, "juvenile")
-		return
+	-- list and check only: the quick actions take these (reference :2315-2317)
+	if tRun.sMode ~= "unlist" and quickOf(tRun, tItem) == nil then
+		if value(r, "isPregnant") == true then
+			skip(tRun, "pregnant")
+			return
+		end
+		local nMaturity = value(r, "maturity")
+		if nMaturity == 6 then
+			skip(tRun, "elderly")
+			return
+		elseif nMaturity == 0 then
+			skip(tRun, "juvenile")
+			return
+		end
 	end
 	local fnClear = planetHub("StorageUIClearSelectedItems")
 	pcall(fnClear)
@@ -765,12 +1109,21 @@ end
 tSteps.clear = function(tRun)
 	local tItem = tRun.tItems[tRun.nIndex]
 	local tSeen = tRun.tSeen
-	local bEmpty = fresh(tSeen, tRun.nClearAt) and tRun.sSeenWatch == tRun.sWatch and tSeen.tSel ~= nil and #tSeen.tSel == 0
+	local bMine = fresh(tSeen, tRun.nClearAt) and tRun.sSeenWatch == tRun.sWatch
+	local bEmpty = bMine and tSeen.tSel ~= nil and #tSeen.tSel == 0
 	if not bEmpty and now() - tRun.nClearAt < T.CLEAR_WAIT then
+		return
+	end
+	-- the row's id is a read: not while the list loads or in a quiet window
+	if quiet() or listLoading() then
+		if now() - tRun.nClearAt > T.BUSY_LIMIT then
+			skip(tRun, "busy", "the list kept loading")
+		end
 		return
 	end
 	-- what the game showed before the select, to tell the new selection's data from it
 	tRun.sBeforePrint = (tSeen ~= nil and tRun.sSeenWatch == tRun.sWatch) and tSeen.sPrint or nil
+	tRun.bClearedEmpty = bMine and tSeen.bTrade == nil and tSeen.bQuickTrade == nil and tSeen.bQuickRelease == nil and tSeen.bRehome == nil
 	local sId = value(rowPath(tItem.sKey), "id")
 	if sId == nil or sId == "" then
 		sId = tItem.sKey
@@ -795,7 +1148,9 @@ tSteps.select = function(tRun)
 		return
 	end
 	if now() - tRun.nSelectAt > T.SELECT_LIMIT then
-		skip(tRun, "unselectable")
+		-- a quick action counts a missing page report (two in a row stop the run); list and check say unselectable
+		local bNoPage = quickOf(tRun, tItem) ~= nil and not fresh(tRun.tSeen)
+		skip(tRun, bNoPage and "nopage" or "unselectable")
 	end
 end
 
@@ -809,16 +1164,58 @@ tSteps.settle = function(tRun)
 		step(tRun, "select")
 		return
 	end
-	if tRun.sBeforePrint ~= nil and tData.sPrint == tRun.sBeforePrint and now() - tRun.nSelectAt < T.ACCEPT_SAME then
+	local sQuick = quickOf(tRun, tItem)
+	local bSame = tRun.sBeforePrint ~= nil and tData.sPrint == tRun.sBeforePrint
+	-- a quick action never takes data equal to what showed before the select: the clear must have
+	-- shown none, or the data differ; unless it is this animal's own, its listing just refused (:2440-2455)
+	if sQuick ~= nil and bSame and not tRun.bClearedEmpty and not tItem.bAfterRefusal then
+		if now() - tRun.nSelectAt > T.SELECT_LIMIT then
+			skip(tRun, "unselectable", "the game's data didn't change from the animal before")
+		end
+		return
+	end
+	if bSame and now() - tRun.nSelectAt < T.ACCEPT_SAME then
 		return
 	end
 	tItem.tVerdict = tData
 	tItem.sDataPrint = tData.sPrint
+	tRun.nMiss = 0
 	if tRun.sMode == "check" then
 		result(tRun, "checked")
 		return
 	end
+	if tRun.sMode == "unlist" then
+		step(tRun, "unlist")
+		return true
+	end
+	if sQuick ~= nil then
+		local q = QUICK[sQuick]
+		if sQuick ~= "rehome" and tData.bRehome == true then
+			-- the game offers only Rehome for it (spec 3.12)
+			skip(tRun, "rehome")
+			return
+		end
+		-- a release never takes an animal bought for cash (the game's own rule, :2490-2494)
+		if sQuick == "release" and type(tData.sQuickReleaseWhy) == "string" and string.find(tData.sQuickReleaseWhy, "CashSeeded", 1, true) then
+			skip(tRun, "notallowed", "[AnimalList_Problem_CashSeeded]")
+			return
+		end
+		if tData[q.sFlag] ~= true then
+			local sWhy = q.sWhy and tData[q.sWhy] or nil
+			skip(tRun, "notallowed", (sWhy ~= nil and sWhy ~= "") and sWhy or nil)
+			return
+		end
+		tItem.nQuickPrice = q.sPrice and tData[q.sPrice] or nil
+		step(tRun, "queue")
+		return true
+	end
 	if not tData.bTrade then
+		-- If refused: the game won't list it but allows the run's quick action now (:2518-2526)
+		local q = tRun.sOnRefused and QUICK[tRun.sOnRefused] or nil
+		if q ~= nil and tData[q.sFlag] == true then
+			refusedThenQuick(tRun, "not listed: " .. ((tData.sTradeWhy ~= nil and tData.sTradeWhy ~= "") and tData.sTradeWhy or "the game doesn't allow it"))
+			return
+		end
 		skip(tRun, "untradeable", tData.sTradeWhy)
 		return
 	end
@@ -833,6 +1230,22 @@ tSteps.settle = function(tRun)
 	return true
 end
 
+-- the data again before acting on it: settled again on a change, at most 3 times; true when unchanged
+local function dataHolds(tRun, tItem)
+	local tData = selectionData(tRun, tItem)
+	if tData ~= nil and tData.sPrint == tItem.sDataPrint then
+		return true
+	end
+	tItem.nResettles = tItem.nResettles + 1
+	if tItem.nResettles > T.RESETTLES then
+		skip(tRun, "unselectable", "its data kept changing")
+		return false
+	end
+	tRun.nSettleAt = now()
+	step(tRun, "settle")
+	return false
+end
+
 tSteps.send = function(tRun)
 	local tItem = tRun.tItems[tRun.nIndex]
 	if busyFor(tRun, tRun.nStepAt) ~= nil or quiet() then
@@ -845,15 +1258,7 @@ tSteps.send = function(tRun)
 		skip(tRun, "changed")
 		return
 	end
-	local tData = selectionData(tRun, tItem)
-	if tData == nil or tData.sPrint ~= tItem.sDataPrint then
-		tItem.nResettles = tItem.nResettles + 1
-		if tItem.nResettles > T.RESETTLES then
-			skip(tRun, "unselectable", "its data kept changing")
-			return
-		end
-		tRun.nSettleAt = now()
-		step(tRun, "settle")
+	if not dataHolds(tRun, tItem) then
 		return
 	end
 	tItem.bSent = true
@@ -874,9 +1279,9 @@ end
 tSteps.confirm = function(tRun)
 	local tItem = tRun.tItems[tRun.nIndex]
 	local nNow = now()
-	if nNow - tRun.nPolled >= T.CONFIRM_POLL and not quiet() then
+	if nNow - tRun.nPolled >= T.CONFIRM_POLL and not quiet() and not listLoading() then
 		tRun.nPolled = nNow
-		if Engine.IsListed(tItem) then
+		if Engine.IsListed(tItem, true) then
 			result(tRun, "listed", nil, tItem.sCapped and ("held to the game's " .. tItem.sCapped) or nil)
 			return
 		end
@@ -885,32 +1290,318 @@ tSteps.confirm = function(tRun)
 	if tErr ~= nil then
 		if tErr.sName == "DidNotGetResponse" then
 			if nNow - tErr.nAt >= T.LATE_CONFIRM then
-				E.bNeedQuiet = true
 				result(tRun, "timeout", "timeout", "DidNotGetResponse")
 			end
 		elseif tErr.sName == nil or tErr.sName == "Unknown" then
 			if nNow - tErr.nAt >= T.REFUSE_GRACE then
-				result(tRun, "refused", "refused", tErr.sName or ("code " .. tostring(tErr.nError)))
+				refusedThenQuick(tRun, tErr.sName or ("code " .. tostring(tErr.nError)))
 			end
 		else
-			result(tRun, "refused", "refused", tErr.sName)
+			refusedThenQuick(tRun, tErr.sName)
 		end
 		return
 	end
 	if nNow - tRun.nSentAt >= T.CONFIRM_TIMEOUT then
-		E.bNeedQuiet = true
 		result(tRun, "timeout", "timeout")
+	end
+end
+
+-- a quick action, checked as for a call of its own, then queued for the run's quick calls (:2655-2724)
+tSteps.queue = function(tRun)
+	local tItem = tRun.tItems[tRun.nIndex]
+	if busyFor(tRun, tRun.nStepAt) ~= nil or quiet() then
+		if now() - tRun.nStepAt > T.BUSY_LIMIT then
+			skip(tRun, "busy")
+		end
+		return
+	end
+	local tSeen, sWhy = reportSince(tRun, tItem)
+	if tSeen == nil then
+		if sWhy == "changed" then
+			skip(tRun, "changed", "the selection changed")
+		elseif now() - tRun.nStepAt > T.SELECT_LIMIT then
+			skip(tRun, "nopage")
+		end
+		return
+	end
+	if not samePrint(rowPrint(tItem.sKey), tItem.sPrint) then
+		skip(tRun, "changed")
+		return
+	end
+	if not dataHolds(tRun, tItem) then
+		return
+	end
+	local sQuick = quickOf(tRun, tItem)
+	tRun.tBatch[#tRun.tBatch + 1] = { nIndex = tRun.nIndex, sKey = tItem.sKey, sPrint = tItem.sPrint, sQuick = sQuick }
+	if tItem.bAfterRefusal then
+		result(tRun, "refused", "refused", tItem.sListRefused .. "; " .. QUICK[sQuick].sDone .. " with the others at the end")
+	else
+		result(tRun, "pending", nil, "with the others at the end")
+	end
+end
+
+-- the next quick call: up to 40 animals, in the order checked (:2726-2745)
+tSteps.batch = function(tRun)
+	local tItems = {}
+	local i = tRun.nBatchNext
+	while i <= #tRun.tBatch and #tItems < T.BATCH_MAX do
+		tItems[#tItems + 1] = tRun.tBatch[i]
+		i = i + 1
+	end
+	tRun.nBatchNext = i
+	tRun.tCall = { tItems = tItems, sQuick = tItems[1].sQuick }
+	for _, b in ipairs(tItems) do
+		tRun.tItems[b.nIndex].sStatus = "working"
+	end
+	tRun.bIgnoreRequests = false
+	watch(tItems[1].sKey)
+	step(tRun, "batchsend")
+	return true
+end
+
+-- the call, in one frame: idle; a page report since this step began, of the list not loading; every
+-- key read again in the list and still its animal's; the selection cleared; then the game's call
+-- with the keys, as its own handlers pass them (:2786-2872)
+tSteps.batchsend = function(tRun)
+	local tCall = tRun.tCall
+	local sBusy = busyFor(tRun, tRun.nStepAt)
+	if sBusy == nil and quiet() then
+		sBusy = "quiet"
+	end
+	if sBusy ~= nil then
+		if now() - tRun.nStepAt > T.BUSY_LIMIT then
+			batchStop(tRun, false, "busy", "the game stayed busy; nothing sent")
+		end
+		return
+	end
+	local tSeen = tRun.tSeen
+	if tSeen == nil or tRun.sSeenWatch ~= tRun.sWatch or not fresh(tSeen) or tSeen.nAt <= tRun.nStepAt
+		or tSeen.nRows == nil or tSeen.bLoading == true then
+		if now() - tRun.nStepAt > T.SELECT_LIMIT then
+			batchStop(tRun, false, "nopage", "no fresh report from the page; nothing sent")
+		end
+		return
+	end
+	local q = QUICK[tCall.sQuick]
+	local fn = planetHub(q.sNative)
+	if fn == nil then
+		batchStop(tRun, false, "error", "the game has no api.planetHub." .. q.sNative)
+		return
+	end
+	local tList = readList()
+	if tList == nil then
+		batchStop(tRun, false, "changed", "the storage list couldn't be read; nothing sent")
+		return
+	end
+	local tKeys, tUsed = {}, {}
+	for _, b in ipairs(tCall.tItems) do
+		local sOnly, n = matches(tList, b.sPrint)
+		local sKey = samePrint(printOf(tList[b.sKey]), b.sPrint) and b.sKey or sOnly
+		if sKey == nil or tUsed[sKey] then
+			batchStop(tRun, false, n > 1 and "ambiguous" or "changed", "the storage list changed before the call; nothing sent")
+			return
+		end
+		tUsed[sKey] = true
+		b.sKey, b.nAtSend = sKey, n
+		tKeys[#tKeys + 1] = sKey
+	end
+	tCall.nRowsAtSend = rowCount(tList)
+	pcall(planetHub("StorageUIClearSelectedItems") or function() end)
+	-- sent even if the call raises: the page and one read decide (:2859-2871)
+	tCall.bSent = true
+	tCall.nSentAt = now()
+	tCall.nDeadline = tCall.nSentAt + T.BATCH_TIMEOUT
+	E.nQuietUntil = math.max(E.nQuietUntil, tCall.nSentAt + T.REMOVE_QUIET)
+	step(tRun, "batchgone")
+	-- a new watch: only what the page sees after the call counts
+	watch(tKeys[1])
+	local bOk, sErr = pcall(fn, tKeys)
+	if not bOk then
+		log("warn", "run " .. tRun.nId .. ": the quick call raised: " .. tostring(sErr))
+	end
+end
+
+-- no read until the page shows the rebuild over: its list not loading and its row count unchanged for
+-- 1.5 s once every row has left, or 5 s while some remain, 1 s after the call at the soonest; then one
+-- read decides each animal. None in 30 s: nothing read, the run stops (:2874-2948)
+tSteps.batchgone = function(tRun)
+	local tCall = tRun.tCall
+	local tSeen = tRun.tSeen
+	local nNow = now()
+	local bMine = tSeen ~= nil and tRun.sSeenWatch == tRun.sWatch and tSeen.nAt > tCall.nSentAt
+	if bMine and tSeen.nAt ~= tCall.nSeenAt then
+		tCall.nSeenAt = tSeen.nAt
+		if tSeen.nRows == nil or tSeen.bLoading == true then
+			tCall.nStableSince = nil
+		elseif tSeen.nRows ~= tCall.nPageRows or tCall.nStableSince == nil then
+			tCall.nPageRows = tSeen.nRows
+			tCall.nStableSince = tSeen.nAt
+		end
+	end
+	local bAllOut = tCall.nPageRows ~= nil and tCall.nPageRows <= tCall.nRowsAtSend - #tCall.tItems
+	local bSettled = bMine and fresh(tSeen) and tCall.nStableSince ~= nil and nNow - tCall.nSentAt >= T.REMOVE_QUIET
+		and nNow - tCall.nStableSince >= (bAllOut and T.BATCH_SETTLE or T.BATCH_QUIET)
+	local tList = nil
+	if bSettled then
+		tList = readList()
+	end
+	if tList == nil then
+		if nNow >= tCall.nDeadline then
+			batchStop(tRun, true, "unconfirmed", "the storage list didn't settle; check storage")
+		end
+		return
+	end
+	-- gone: one row fewer shows it than at the call, and the list is exactly that many rows shorter;
+	-- there: as many; else unclear (:1646-1702)
+	local tState, nGone = {}, 0
+	for _, b in ipairs(tCall.tItems) do
+		local _, n = matches(tList, b.sPrint)
+		if n < b.nAtSend then
+			tState[b] = "gone"
+			nGone = nGone + 1
+		elseif n == b.nAtSend then
+			tState[b] = "there"
+		else
+			tState[b] = "unclear"
+		end
+	end
+	if rowCount(tList) ~= tCall.nRowsAtSend - nGone then
+		for b, s in pairs(tState) do
+			if s == "gone" then
+				tState[b] = "unclear"
+			end
+		end
+	end
+	local nLeft = 0
+	for _, b in ipairs(tCall.tItems) do
+		local t = tRun.tItems[b.nIndex]
+		if tState[b] == "gone" then
+			t.sStatus, t.sKind, t.sDetail = QUICK[b.sQuick].sDone, nil, t.sListRefused
+		else
+			nLeft = nLeft + 1
+			t.sStatus = "unconfirmed"
+			t.sKind = tState[b] == "there" and "unconfirmed" or "ambiguous"
+			t.sDetail = tState[b] == "there" and "still in storage after the call; check storage" or "not confirmed; check storage"
+		end
+		b.bDone = true
+	end
+	tRun.bDirty = true
+	E.nLastServer = nNow
+	if nLeft > 0 then
+		finish(tRun, "stopped", nLeft .. " of " .. #tCall.tItems .. " not confirmed after the call; check storage")
+		return
+	end
+	if tRun.bStopAfter then
+		finish(tRun, "stopped", "stopped")
+		return
+	end
+	tRun.tCall = nil
+	if tRun.nBatchNext <= #tRun.tBatch then
+		tRun.nPauseFrom = nNow
+		tRun.sAfterPause = "batch"
+		step(tRun, "pause")
+		return
+	end
+	finish(tRun, "done")
+end
+
+-- taking it off the market, in one frame: idle; a page report since this step began of it selected
+-- alone; the row still its and listed; then the game's Cancel, which acts on the selection (:2950-3006)
+tSteps.unlist = function(tRun)
+	local tItem = tRun.tItems[tRun.nIndex]
+	if busyFor(tRun, tRun.nStepAt) ~= nil or quiet() then
+		if now() - tRun.nStepAt > T.BUSY_LIMIT then
+			skip(tRun, "busy")
+		end
+		return
+	end
+	local tSeen, sWhy = reportSince(tRun, tItem)
+	if tSeen == nil then
+		if sWhy == "changed" then
+			skip(tRun, "changed", "the selection changed")
+		elseif now() - tRun.nStepAt > T.SELECT_LIMIT then
+			skip(tRun, "nopage")
+		end
+		return
+	end
+	if not samePrint(rowPrint(tItem.sKey), tItem.sPrint) then
+		skip(tRun, "changed")
+		return
+	end
+	local nTimer = value(rowPath(tItem.sKey), "auctionTimerSeconds")
+	if not (type(nTimer) == "number" and nTimer > 0) then
+		skip(tRun, "notlisted")
+		return
+	end
+	local fn = planetHub(CANCEL)
+	if fn == nil then
+		skip(tRun, "error", "the game has no api.planetHub." .. CANCEL)
+		return
+	end
+	tItem.nPrice = value(rowPath(tItem.sKey), "auctionPrice")
+	-- sent even if the call raises: the row decides
+	tItem.bSent = true
+	tItem.tError = nil
+	tItem.nOff, tItem.nGone = 0, 0
+	tRun.nSentAt = now()
+	tRun.nPolled = tRun.nSentAt
+	tRun.nDeadline = tRun.nSentAt + T.UNLIST_TIMEOUT
+	E.nQuietUntil = math.max(E.nQuietUntil, tRun.nSentAt + T.REMOVE_QUIET)
+	step(tRun, "unconfirm")
+	local bOk, sErr = pcall(fn)
+	if not bOk then
+		log("warn", "run " .. tRun.nId .. ": Cancel raised: " .. tostring(sErr))
+	end
+end
+
+-- off the market when its row (found again if its key moved) shows no timer on two reads in a row;
+-- gone from storage twice: it sold meanwhile; still listed at the deadline: a timeout (:3008-3053)
+tSteps.unconfirm = function(tRun)
+	local tItem = tRun.tItems[tRun.nIndex]
+	local nNow = now()
+	if nNow < tRun.nDeadline and (quiet() or nNow - tRun.nPolled < T.CONFIRM_POLL) then
+		return
+	end
+	tRun.nPolled = nNow
+	if not quiet() and not listLoading() then
+		local sKey, sWhy = locate(tItem, true)
+		if sKey ~= nil then
+			tItem.nGone = 0
+			local nTimer = value(rowPath(sKey), "auctionTimerSeconds")
+			if not (type(nTimer) == "number" and nTimer > 0) then
+				tItem.nOff = tItem.nOff + 1
+				if tItem.nOff >= 2 then
+					result(tRun, "unlisted")
+				end
+				return
+			end
+		elseif sWhy == "gone" then
+			tItem.nOff = 0
+			tItem.nGone = tItem.nGone + 1
+			if tItem.nGone >= 2 then
+				result(tRun, "skipped", "gone", "it left storage just then (sold?)")
+			end
+			return
+		end
+	end
+	tItem.nOff = 0
+	if nNow >= tRun.nDeadline then
+		local tErr = tItem.tError
+		result(tRun, "timeout", "timeout", tErr and ("the server answered " .. (tErr.sName or ("code " .. tostring(tErr.nError)))) or nil)
 	end
 end
 
 tSteps.pause = function(tRun)
 	if now() - (tRun.nPauseFrom or 0) >= Engine.PaceSeconds(tRun) then
-		step(tRun, "next")
+		local sNext = tRun.sAfterPause or "next"
+		tRun.sAfterPause = nil
+		step(tRun, sNext)
 		return true
 	end
 end
 
--- one frame of the run (the storage mode's Advance); a step that throws skips the animal
+-- one frame of the run (the storage mode's Advance); a step that throws skips the animal, or stops a
+-- quick run (these actions never go on after the unexpected)
 Engine.Tick = function(oMode)
 	E.oStorage = oMode or E.oStorage
 	if E.nCheckClearAt ~= nil and now() >= E.nCheckClearAt then
@@ -933,8 +1624,12 @@ Engine.Tick = function(oMode)
 		local bOk, vMore = pcall(fn, tRun)
 		if not bOk then
 			log("error", "run " .. tRun.nId .. ": step " .. tostring(tRun.sStep) .. " failed: " .. tostring(vMore))
-			if tRun.tItems[tRun.nIndex] ~= nil and tRun.sStep ~= "next" then
-				skip(tRun, "error", tostring(vMore))
+			if E.tRun == tRun then
+				if tRun.tCall ~= nil then
+					batchStop(tRun, tRun.tCall.bSent == true, "error", "a mod error: " .. tostring(vMore))
+				elseif tRun.tItems[tRun.nIndex] ~= nil and tRun.sStep ~= "next" then
+					skip(tRun, "error", tostring(vMore))
+				end
 			end
 			break
 		end
@@ -964,9 +1659,15 @@ Engine.Hello = function(sReq)
 	if bOnline == nil then
 		bOnline = NULL
 	end
+	-- the jobs beyond list and check this game can run
+	local tCan = {}
+	for sQuick, q in pairs(QUICK) do
+		tCan[sQuick] = planetHub(q.sNative) ~= nil
+	end
+	tCan.unlist = planetHub(CANCEL) ~= nil
 	return send("TCM_EngineCaps", sReq, json({
 		ok = #tMissing == 0, missing = tMissing, storage = E.oStorage ~= nil, online = bOnline,
-		running = E.tRun ~= nil, version = 1,
+		running = E.tRun ~= nil, version = 1, can = tCan,
 	}))
 end
 
@@ -986,7 +1687,7 @@ Engine.Start = function(sReq, sJob)
 	if tJob == nil then
 		return refuseStart(sReq, sWhy)
 	end
-	local tMissing = missing()
+	local tMissing = missing(tJob)
 	if #tMissing > 0 then
 		return refuseStart(sReq, "the game lacks " .. table.concat(tMissing, ", "))
 	end
@@ -996,23 +1697,46 @@ Engine.Start = function(sReq, sJob)
 	if tJob.sMode ~= "check" and online() == false then
 		return refuseStart(sReq, "not in an online Franchise")
 	end
+	-- a run that acts on the page's reports alone is tied to the page that sent it: another page's
+	-- reports never count, so a reload stops it (reference :3465-3473)
+	local sPage = string.match(tostring(sReq or ""), "^R(%w+)_%d+$")
+	local bTied = QUICK[tJob.sMode] ~= nil or tJob.sMode == "unlist" or tJob.sOnRefused ~= nil
+	if bTied and sPage == nil then
+		return refuseStart(sReq, "the request doesn't say which page sent it")
+	end
 	E.nRuns = E.nRuns + 1
 	for _, t in ipairs(tJob.tItems) do
 		t.sStatus = "pending"
 	end
-	local tRun = { nId = E.nRuns, sReq = sReq, sMode = tJob.sMode, tItems = tJob.tItems, tResults = tJob.tItems,
-		nIndex = 0, sPhase = "running", sWatch = "", sWatchKey = "", nWatchSent = 0, nEmitted = 0 }
+	local tRun = { nId = E.nRuns, sReq = sReq, sMode = tJob.sMode, sOnRefused = tJob.sOnRefused, tItems = tJob.tItems,
+		tResults = tJob.tItems, nIndex = 0, sPhase = "running", sWatch = "", sWatchKey = "", nWatchSent = 0, nEmitted = 0,
+		sPage = bTied and sPage or nil, tBatch = {}, nBatchNext = 1 }
 	E.tRun = tRun
-	step(tRun, "next")
+	if tRun.sMode ~= "check" and E.nLastServer ~= nil and now() - E.nLastServer < Engine.PaceSeconds(tRun) then
+		-- the last run's server action was moments ago: its pause first
+		tRun.nPauseFrom = E.nLastServer
+		step(tRun, "pause")
+	else
+		step(tRun, "next")
+	end
 	log("info", "run " .. tRun.nId .. " started: " .. tRun.sMode .. ", " .. #tRun.tItems .. " animals")
 	emit()
 	return true
 end
 
+-- Stop: at once, but after a quick call already made (its animals are read once the list settles)
 Engine.Stop = function()
-	if E.tRun ~= nil then
-		finish(E.tRun, "stopped", "stopped")
+	local tRun = E.tRun
+	if tRun == nil then
+		return
 	end
+	if tRun.sStep == "batchgone" then
+		tRun.bStopAfter = true
+		tRun.sMessage = "stopping after this call"
+		tRun.bDirty = true
+		return
+	end
+	finish(tRun, "stopped", "stopped")
 end
 
 Engine.OnSeen = function(sWatch, sText)
@@ -1021,7 +1745,7 @@ Engine.OnSeen = function(sWatch, sText)
 		return
 	end
 	local t = parseSeen(sText)
-	if t ~= nil then
+	if t ~= nil and (tRun.sPage == nil or t.sPage == tRun.sPage) then
 		t.nAt = now()
 		tRun.tSeen = t
 		tRun.sSeenWatch = sWatch
@@ -1082,10 +1806,17 @@ Engine.OnGameRemoves = function()
 	E.nQuietUntil = math.max(E.nQuietUntil, now() + T.GAME_REMOVE_QUIET)
 end
 
--- a server error (BEAST.Errors): counts only for the animal sent, the listing's request type, its first
+-- a server error (BEAST.Errors): for a listing, only the animal sent, request type 42, its first error;
+-- for a Cancel, whose request type is unknown, any error, and it only shortens the wait (reference :3190-3199)
 Engine.OnServerError = function(nError, sName, nRequestType)
 	local tRun = E.tRun
 	local tItem = tRun and tRun.tItems[tRun.nIndex]
+	if tItem ~= nil and tItem.bSent and tRun.sStep == "unconfirm" then
+		tItem.tError = tItem.tError or { nError = nError, sName = sName, nAt = now() }
+		tRun.nDeadline = math.min(tRun.nDeadline, now() + T.UNLIST_ERR_WAIT)
+		tRun.bDirty = true
+		return
+	end
 	if tItem == nil or not tItem.bSent or tRun.sStep ~= "confirm" or tItem.tError ~= nil then
 		return
 	end
