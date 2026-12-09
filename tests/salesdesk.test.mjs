@@ -48,6 +48,8 @@ function data(over = {}) {
 }
 
 let typingNow = false;
+const clock = { now: 0 };
+let settings = { priceRule: 'recommended', recommendedPct: -3, duration: 'longest', ifRefused: 'leave' };
 function setup(list, opts = {}) {
     const body = node();
     const page = { body, shown: true, isShown() { return this.shown; } };
@@ -65,6 +67,9 @@ function setup(list, opts = {}) {
         addTip: () => {},
         setTimeout: opts.setTimeout || (fn => fn()),
         typing: () => typingNow,
+        listPrice: (rule, a) => (rule.kind === 'fixed' ? rule.price : a.name === 'A1' ? 1500 : 0),
+        setting: key => settings[key],
+        now: () => clock.now,
     });
     desk.show();
     const q = sel => body.all(sel);
@@ -258,4 +263,66 @@ test("typing: an input inside the desk has the keyboard, whatever the tag name's
     outside.tagName = 'input';
     assert.equal(typingIn({ activeElement: outside }, body), false, 'not on the desk');
     assert.equal(typingIn({ activeElement: null }, body), false);
+});
+
+// ----- T9: the actions -----
+test('List on market: opens on the global defaults; List N sends the rule\'s prices, leaves out 0s, with If refused', () => {
+    settings = { priceRule: 'fixed', fixedPrice: 1000000, duration: 'default', ifRefused: 'release' };
+    const list = [data(), data(), data({ isPregnant: true })];
+    const s = setup(list);
+    assert.deepEqual(s.desk.state().opts, { rule: { kind: 'fixed', price: 1000000 }, hours: 'default', onRefused: 'release' });
+    s.chips('Tick all shown')[0].fire('click');
+    const go = s.q('.TradeCenterMaster_go')[0];
+    assert.equal(go.textContent, 'List 2');
+    go.fire('click');
+    const runs = s.runs;
+    assert.equal(runs.length, 1);
+    assert.equal(runs[0].mode, 'list');
+    assert.deepEqual(runs[0].items.map(i => i.price), [1000000, 1000000]);
+    assert.equal(runs[0].items[0].hours, 'default');
+    s.desk.onState({ req: 'R1', phase: 'done', results: [{ key: runs[0].items[0].key, status: 'listed' }, { key: runs[0].items[1].key, status: 'refused' }] });
+    assert.equal(s.q('.TradeCenterMaster_progress')[0].textContent, '1 listed, 1 refused');
+    assert.deepEqual(s.desk.state().ticked, [], 'the run\'s ticks go');
+    settings = { priceRule: 'recommended', recommendedPct: -3, duration: 'longest', ifRefused: 'leave' };
+});
+
+test('List N with Recommended: an animal with no price is left out and counted', () => {
+    const list = [data({ name: 'A1' }), data()];
+    const s = setup(list);
+    s.chips('Tick all shown')[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_sideTotal')[0].textContent, '1 at 1,500 CC, 1 with no price');
+    s.q('.TradeCenterMaster_go')[0].fire('click');
+    assert.equal(s.runs[0].items.length, 1);
+});
+
+test('a quick tab: what the game pays per animal and in all; a second click within the limit runs it', () => {
+    const list = [data(), data(), data({ auctionTimerSeconds: 50 })];
+    const s = setup(list);
+    s.desk.checkStorage();
+    const slots = s.runs[0].items.map(i => i.key);
+    s.desk.onState({ req: 'R1', phase: 'done', results: [
+        { key: slots[0], verdict: { trade: true, quickTrade: true, quickRelease: true, quickTradePrice: 356305, quickReleasePrice: 185 } },
+        { key: slots[1], verdict: { trade: true, quickTrade: true, quickRelease: true, quickTradePrice: 100000, quickReleasePrice: 90 } },
+    ] });
+    s.desk.setTab('quicktrade');
+    assert.equal(s.rows()[0].all('.TradeCenterMaster_c_price')[0].textContent, '$3,563.05', 'the Price column shows what the game pays');
+    s.chips('Tick all shown')[0].fire('click');
+    assert.equal(s.desk.state().ticked.length, 2, 'not the one on the market');
+    assert.deepEqual(s.q('.TradeCenterMaster_sheetValue').map(v => v.textContent), ['$3,563.05', '$1,000.00']);
+    assert.equal(s.q('.TradeCenterMaster_sideTotal')[0].textContent, 'Total $4,563.05');
+    const go = () => s.q('.TradeCenterMaster_go')[0];
+    assert.equal(go().textContent, 'Quick trade 2');
+    go().fire('click');
+    assert.equal(s.runs.length, 1, 'the first click only asks');
+    assert.equal(go().textContent, 'Confirm');
+    clock.now += 5000;
+    s.desk.render();
+    assert.equal(go().textContent, 'Quick trade 2', 'unconfirmed in time: asks again');
+    go().fire('click');
+    go().fire('click');
+    assert.equal(s.runs.length, 2);
+    assert.equal(s.runs[1].mode, 'quicktrade');
+    assert.deepEqual(s.runs[1].items.map(i => i.key).sort(), slots.slice().sort());
+    s.desk.setTab('release');
+    assert.deepEqual(s.q('.TradeCenterMaster_sheetValue').map(v => v.textContent), ['185 CC', '90 CC']);
 });

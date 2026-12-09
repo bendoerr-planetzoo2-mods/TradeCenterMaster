@@ -109,3 +109,23 @@
 .TradeCenterMaster_tools { flex-direction: row; }
 .TradeCenterMaster_icon { width: 2.2rem; height: 2.2rem; margin-right: 0.5rem; border-radius: 1.1rem; background-color: #3c2d1e; background-size: 1.4rem 1.4rem; background-position: center; background-repeat: no-repeat; cursor: pointer; }
 .TradeCenterMaster_icon.TradeCenterMaster_disabled { opacity: 0.4; cursor: default; }
+
+/* the Sales Desk's actions (deskactions.js; release 1 plan T9): the right panel's tabs, options, quick preview and
+   its one button */
+.TradeCenterMaster_sideGroup, .TradeCenterMaster_sideLine, .TradeCenterMaster_sideWrap, .TradeCenterMaster_sideTotal,
+.TradeCenterMaster_sheet, .TradeCenterMaster_sheetLine, .TradeCenterMaster_sheetName, .TradeCenterMaster_sheetValue,
+.TradeCenterMaster_go {
+    display: flex;
+}
+.TradeCenterMaster_sideGroup { flex-direction: column; margin-bottom: 0.5rem; }
+.TradeCenterMaster_sideLine { flex-direction: row; flex-wrap: wrap; }
+.TradeCenterMaster_sideWrap { flex-direction: row; flex-wrap: wrap; }
+.TradeCenterMaster_sideGroup .TradeCenterMaster_chip { margin-bottom: 0.25rem; }
+.TradeCenterMaster_sideTotal { margin: 0.3rem 0 0.5rem 0; font-weight: bold; }
+.TradeCenterMaster_sheet { flex-direction: column; flex-shrink: 1; min-height: 0; overflow: hidden; max-height: 14rem; }
+.TradeCenterMaster_sheetLine { flex-direction: row; flex-shrink: 0; padding: 0.1rem 0; }
+.TradeCenterMaster_sheetName { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
+.TradeCenterMaster_sheetValue { margin-left: 0.4rem; white-space: nowrap; }
+.TradeCenterMaster_go { align-items: center; justify-content: center; height: 2.2rem; border-radius: 1.1rem; background-color: #3c2d1e; color: #f7f1e6; font-weight: bold; cursor: pointer; }
+.TradeCenterMaster_go.TradeCenterMaster_armed { background-color: #b8433a; }
+.TradeCenterMaster_go.TradeCenterMaster_disabled { opacity: 0.4; cursor: default; }
