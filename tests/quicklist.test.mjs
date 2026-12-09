@@ -620,6 +620,25 @@ test('a look that throws is reported once and ends the looks (Old Man on #22)', 
     assert.equal(warns().length, 1, 'reported once');
 });
 
+test('another animal at a refused animal key: Quick List, not Refused; the refused animal back: Refused (follow-up i)', () => {
+    const s = setup();
+    s.keep();
+    const label = () => rowOf(s.p.host).children[0].querySelector('.Button_label').textContent;
+    rowOf(s.p.host).children[0].click();
+    s.engine.send({ req: 'R1', phase: 'done', results: [{ key: 'animal_7', status: 'refused', kind: 'market', detail: 'price' }] });
+    s.flush();
+    s.keep();
+    assert.equal(label(), 'Refused');
+    // the game rebuilt its list: another animal sits at animal_7, still the selected key (S26e: animal_39), no hook call
+    Object.assign(s.data, row('animal_7', { [`${STORE}/list/animal_7/name`]: 'Tinashe', [`${STORE}/list/animal_7/ratings`]: 'Gold' }));
+    s.look();
+    assert.equal(label(), LABEL, 'the next look redraws for the other animal');
+    assert.equal(rowOf(s.p.host).children[0].title, '');
+    Object.assign(s.data, row('animal_7'));
+    s.keep();
+    assert.equal(label(), 'Refused', 'the refusal is still true of its own animal');
+});
+
 test('Refused stays after the panel redraws; Listed stays while the storage view never left', () => {
     const s = setup();
     s.keep();
