@@ -121,8 +121,9 @@ export function createEngine(env) {
     const stateFns = new Set();
     const asks = new Map(); // req -> resolve
     // the length of each listing this page's list runs made, by its animal's print: the Trades Desk's time up. The
-    // game's default listing is 6 h, its longest 12 h (BEAST S27, S26a); a listing TCM didn't make is taken as 12 h
-    const sentLists = new Map(); // req -> the items a list run sent
+    // game's default listing is 6 h, its longest 12 h (BEAST S27, S26a); a listing TCM didn't make is taken as 12 h.
+    // In memory, for this run of the game; an unlist this page made drops the animal's entry (Old Man on #27)
+    const sentLists = new Map(); // req -> { mode, items } of a list or unlist run
     const lengths = new Map();   // print -> hours
 
     function stopWatch() {
@@ -186,7 +187,10 @@ export function createEngine(env) {
                 // results by their place in the job (encodeJob); before the listeners, so a desk redrawn on this state
                 // already has them
                 (Array.isArray(s.results) ? s.results : []).forEach((r, i) => {
-                    if (r && r.status === 'listed' && r.hours > 0 && sent[i]) lengths.set(sent[i].print, r.hours);
+                    const it = sent.items[i];
+                    if (!r || !it) return;
+                    if (sent.mode === 'list' && r.status === 'listed' && r.hours > 0) lengths.set(it.print, r.hours);
+                    if (sent.mode === 'unlist' && r.status === 'unlisted') lengths.delete(it.print);
                 });
             }
         }
@@ -238,7 +242,7 @@ export function createEngine(env) {
         run(mode, items, opts) {
             const job = encodeJob(mode, items, opts);
             const req = nextReq('R');
-            if (mode === 'list') sentLists.set(req, job.items);
+            if (mode === 'list' || mode === 'unlist') sentLists.set(req, { mode, items: job.items });
             env.engine.trigger(EVENTS.start, req, job.text);
             return { req, skipped: job.skipped, items: job.items };
         },

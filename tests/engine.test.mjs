@@ -287,7 +287,10 @@ test('listedHours: the length of each listing a list run of this page made, by i
     assert.equal(e.listedHours('pB'), undefined);
     const other = e.run('unlist', [{ key: 'animal_3', print: 'pC' }]);
     p.lua(EVENTS.state, JSON.stringify({ req: other.req, phase: 'done', results: [{ key: 'animal_3', status: 'unlisted', hours: 12 }] }));
-    assert.equal(e.listedHours('pC'), undefined, 'only list runs');
+    assert.equal(e.listedHours('pC'), undefined, 'only list runs record');
+    const off = e.run('unlist', [{ key: 'animal_9', print: 'pA' }]);
+    p.lua(EVENTS.state, JSON.stringify({ req: off.req, phase: 'done', results: [{ key: 'animal_9', status: 'unlisted' }] }));
+    assert.equal(e.listedHours('pA'), undefined, 'an unlist drops it (Old Man on #27)');
     const seenByListener = [];
     e.onState(() => seenByListener.push(e.listedHours('pD')));
     const last = e.run('list', [{ key: 'animal_4', print: 'pD', price: 700, hours: 'max' }]);
