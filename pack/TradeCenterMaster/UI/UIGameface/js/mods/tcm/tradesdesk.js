@@ -102,7 +102,12 @@ export function createTradesDesk(env) {
         const out = [];
         for (const d of env.data()) {
             const r = deskRow(d, {});
-            if (!r || !isListing(r)) continue;
+            if (!r) continue;
+            if (!isListing(r)) {
+                // off the market: a length on record is that listing's, over now (Lilith on #27)
+                if (env.engine && typeof env.engine.forgetListed === 'function') env.engine.forgetListed(env.printOf(r));
+                continue;
+            }
             r.displayName = env.names.animal(r.animal.name);
             const hours = env.engine && typeof env.engine.listedHours === 'function' ? env.engine.listedHours(env.printOf(r)) : undefined;
             out.push({ row: r, a: assess(r, listingsOf(r.species), hours) });

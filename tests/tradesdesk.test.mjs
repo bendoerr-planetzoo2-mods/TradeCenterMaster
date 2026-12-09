@@ -43,7 +43,7 @@ function setup(list, settings = {}, over = {}) {
         data: () => list,
         book: () => ({ forSpecies: sp => (sp === 'Warthog_Common' ? BOOK : []), refreshedAt: () => undefined }),
         names: { animal: s => `n:${s}`, species: s => (s === 'Warthog_Common' ? 'Warthog' : 'Cheetah'), morph: s => s },
-        engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}`, items }; }, stop: () => stops.push(1), listedHours: over.listedHours },
+        engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}`, items }; }, stop: () => stops.push(1), listedHours: over.listedHours, forgetListed: over.forgetListed },
         market: { refresh: async sp => { refreshed.push(sp); return { complete: true }; }, busy: () => false },
         printOf: printOfRow,
         setting: key => settings[key],
@@ -213,4 +213,11 @@ test('On market uses the length a listing was made for when this page made it (B
     const row = name => s.rows().find(r => s.cell(r, 'animal') === `n:${name}`);
     assert.equal(s.cell(row(a.values.name), 'market'), '0m · 6h', 'made for 6 h: just up');
     assert.equal(s.cell(row(b.values.name), 'market'), '6h · 6h', 'unknown: taken as 12 h');
+});
+
+test("a length on record goes once the desk sees the animal back in storage, so a later listing doesn't inherit it (Lilith on #27)", () => {
+    const a = data({ auctionTimerSeconds: -1 });
+    const forgotten = [];
+    setup([a], {}, { listedHours: () => 6, forgetListed: print => forgotten.push(print) });
+    assert.deepEqual(forgotten, [printOfRow(a)]);
 });
