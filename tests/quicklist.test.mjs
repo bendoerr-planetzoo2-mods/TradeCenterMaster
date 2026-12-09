@@ -556,16 +556,51 @@ test('the Quick trade confirm in place of the buttons, with no hook call: the ro
     assert.equal(s.p.host.lastChild, r);
 });
 
+test('the first hook call lands while the buttons are away; they come back with no hook call: the row on the next look (Lilith on #22)', () => {
+    const s = setup();
+    const quick = s.p.host.children[0];
+    s.p.host.removeChild(quick);
+    s.keep();
+    assert.equal(rowOf(s.p.host), undefined, 'no row while the game shows no trade actions');
+    s.p.host.insertBefore(quick, s.p.host.firstChild);
+    s.look();
+    assert.ok(rowOf(s.p.host), `the row after the next look (looks due: ${s.looks.length})`);
+    assert.equal(rowOf(s.p.host).style.display, '');
+});
+
 test('the looks stop once the panel goes (S26e)', () => {
     const s = setup();
     s.keep();
     s.keep();
-    assert.equal(s.looks.length, 1, 'one look due while the row is in the panel, however often the hook runs');
+    assert.equal(s.looks.length, 1, 'one look due while the panel is open, however often the hook runs');
     s.look();
     assert.equal(s.looks.length, 1, 'and the next');
-    unmount(s.p.root);
+    // the unmount as the game's preact does it: the actions container is a component (FDiv), whose base leaves the
+    // panel (preact.js:711, AnimalStorageInfoPanel.js:127), the row and the buttons with it
+    s.p.root.removeChild(s.p.host);
     s.look();
     assert.equal(s.looks.length, 0, 'none once the panel went');
+});
+
+test('a look that throws is reported once and ends the looks (Old Man on #22)', () => {
+    const s = setup();
+    s.keep();
+    // a throw after the next look is already scheduled: Send to Trading's search (gameTradeOff) comes after it
+    const all = s.p.host.querySelectorAll.bind(s.p.host);
+    s.p.host.querySelectorAll = sel => {
+        if (sel === '.Button_root') throw new Error('boom');
+        return all(sel);
+    };
+    s.look();
+    const warns = () => s.reports.filter(r => r[1] === 'warn' && /stopped looking/.test(r[2]));
+    assert.equal(warns().length, 1);
+    assert.match(warns()[0][2], /boom/);
+    s.look();
+    s.look();
+    assert.equal(s.looks.length, 0, 'no look after it');
+    assert.throws(() => s.q.keep(s.p.root), /boom/, 'the hook call still throws to E8, which counts it');
+    assert.equal(s.looks.length, 0, 'and schedules no look');
+    assert.equal(warns().length, 1, 'reported once');
 });
 
 test('Refused stays after the panel redraws; Listed stays while the storage view never left', () => {

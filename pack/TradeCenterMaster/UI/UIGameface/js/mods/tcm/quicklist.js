@@ -227,8 +227,9 @@ export function createQuickList(env) {
     let online;                 // the engine's last "online"
     let helloAt = -Infinity;
     let scheduled = false;
-    let lastEl = null;          // the panel the hook last ran on
+    let lastEl = null;          // the panel the hook last ran on, while its actions are there
     let rechecking = false;     // a look again is due
+    let lookFailed = false;     // a look threw: no more looks on this page
     const get = k => (env.settings ? env.settings.get(k) : undefined);
 
     const animalOf = k => {
@@ -395,20 +396,30 @@ export function createQuickList(env) {
 
     // The hook doesn't hear every change of the panel's actions: the game draws "Connecting" during its rename, and the
     // Quick trade confirm, in their place, and its buttons again after, with no update the hook runs on (S26e: the row
-    // stayed hidden after a rename until another selection, and stayed shown under the confirm). So while the row is in
-    // the panel, keep runs again every RECHECK_MS: the same few DOM reads. It stops once the panel goes: preact takes
-    // the panel's actions apart (see keep), and keep returns before it looks again
+    // stayed hidden after a rename until another selection, and stayed shown under the confirm). So while the panel's
+    // actions container is there, row or not yet, keep runs again every RECHECK_MS: the same few DOM reads. It stops
+    // once the panel goes: the container is a component (FDiv, AnimalStorageInfoPanel.js:127), whose base preact takes
+    // out of the panel on unmount (preact.js:711, build 27123509), so keep finds none and returns before it looks again.
+    // A look runs outside E8's guard: one that throws is reported once and ends the looks for good, so a fault can't
+    // repeat every RECHECK_MS nor outlive E8 switching the hook off (Old Man on #22)
     function recheck() {
-        if (rechecking) return;
+        if (rechecking || lookFailed) return;
         rechecking = true;
         env.setTimeout(() => {
             rechecking = false;
-            if (lastEl) keep(lastEl);
+            if (lookFailed || !lastEl) return;
+            try {
+                keep(lastEl);
+            } catch (e) {
+                lookFailed = true;
+                if (env.report) env.report('TradeCenterMaster', 'warn', `Quick List stopped looking at the panel again: ${(e && e.message) || e}`);
+            }
         }, RECHECK_MS);
     }
 
     // the component hook's after(el): keep the row at the end of the panel's actions, shown only beside the game's own
-    // trade actions; work out the row again when the selection changed. Cheap: a few DOM reads
+    // trade actions; work out the row again when the selection changed. Cheap: a few DOM reads, and it must stay so: it
+    // also runs every RECHECK_MS while the panel is open (recheck), not only on the game's updates
     function keep(el) {
         lastEl = el;
         const host = el.querySelector(ACTIONS);
@@ -428,14 +439,19 @@ export function createQuickList(env) {
             run = null;
             schedule();
         }
-        if (!host) return;
+        if (!host) {
+            lastEl = null;
+            return;
+        }
+        // before the build: a first hook call under Connecting or the confirm builds no row, and the look must still
+        // come, or the row never shows when the buttons come back (Lilith on #22)
+        recheck();
         if (!ui) {
             if (!actions || !build(host)) return;
             schedule();
         }
         if (ui.row.parentNode !== host || host.lastChild !== ui.row) host.appendChild(ui.row);
         ui.row.style.display = actions ? '' : 'none';
-        recheck();
         // the game fills the new animal's price limits a moment after the selection: their arrival redraws the badge too
         const k = selectedKey(env.read);
         const lim = limitsOf(env.read);
