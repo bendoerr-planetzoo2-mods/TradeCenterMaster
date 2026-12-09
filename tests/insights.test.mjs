@@ -36,19 +36,19 @@ function setup(rows, over = {}) {
     const body = node();
     const page = { body, shown: true, isShown() { return this.shown; } };
     const book = createPriceBook({ now: () => 1000 });
-    book.replace('[Animal_Warthog_Common]', BOOK);
+    book.replace('[Animal_Warthog_Common]', over.book || BOOK);
     const refreshed = [];
     const ins = createInsights({
         document: { createElement: t => node(t), body: node() },
         page,
         data: () => rows,
         book: () => book,
-        names: { animal: s => `n:${s}`, species: s => (String(s).includes('Warthog') ? 'Warthog' : 'Cheetah'), morph: s => s },
+        names: { animal: s => `n:${s}`, species: s => (String(s).includes('Warthog') ? 'Warthog' : 'Cheetah'), morph: s => `m:${s}` },
         market: { refresh: async sp => { refreshed.push(sp); return { complete: true, listings: 6 }; }, busy: () => false },
         setting: key => ({ priceRule: 'recommended', recommendedPct: -3, undercutPct: 5 })[key],
         verdictOf: key => (over.verdicts || {})[key],
         selectedSlot: () => over.selected || null,
-        limits: () => ({ min: 100, max: 10000, def: 1234 }),
+        limits: () => ({ min: 100, max: 10000, def: 1234, ...(over.limits || {}) }),
         addTip: () => {},
         report: () => {},
         now: () => 61000,
@@ -119,4 +119,17 @@ test('listingRow reads a book entry as the desk cells read an animal; openInsigh
     assert.equal(r.animal.price, 1500);
     assert.equal(r.animal.isCC, true);
     assert.equal(openInsights({}), false);
+});
+
+test('S28a: colour morphs in the game’s words; the quick prices from the game for the selected animal', () => {
+    const a = data();
+    const morphs = [...BOOK, entry('silver', 3000, 61), entry('silver', 3200, 62)].map((e, i) => (i >= 6 ? { ...e, colourMorph: '[Wolf_Variation_ColourMorph1]' } : e));
+    const s = setup([a], { selected: a.context.at(-1), book: morphs, limits: { quickTrade: 73944, quickRelease: 48 } });
+    s.ins.open();
+    const cellsText = s.texts('.TradeCenterMaster_statCell');
+    assert.ok(cellsText.includes('m:[Wolf_Variation_ColourMorph1]'), 'the stats row');
+    assert.ok(s.texts('.TradeCenterMaster_premium').some(t => t.startsWith('m:[Wolf_Variation_ColourMorph1] / normal')), 'the premium');
+    const after = label => cellsText[cellsText.indexOf(label) + 1];
+    assert.equal(after('Quick trade pays'), '$739.44', 'no Check storage yet: the game’s own, in hundredths');
+    assert.equal(after('Quick release pays'), '48');
 });

@@ -12,14 +12,18 @@ const BOOK = [
     l('e', 'silver', 60, 1500), l('f', 'silver', 70, 2500),
 ];
 
-test('layout: dots by axis value across and price up; the y top a little over the dearest', () => {
+test('layout: dots by axis value across and price up; the top 1.25 x the 90th percentile', () => {
     const g = layout(BOOK, 'score');
     assert.deepEqual(g.x, { lo: 60, hi: 86 });
-    assert.equal(g.y.hi, 3600 * 1.08);
+    assert.equal(g.y.hi, 3600 * 1.25);
     const a = g.dots.find(d => d.listing.key === 'a');
     assert.equal(a.medal, 'gold');
     assert.equal(a.left, ((80 - 60) / 26) * 100);
-    assert.equal(a.top, (1 - 3000 / (3600 * 1.08)) * 100);
+    assert.equal(a.top, (1 - 3000 / (3600 * 1.25)) * 100);
+    // one dear listing doesn't flatten the rest: it sits on the top edge (S28a)
+    const lone = layout([...BOOK, ...BOOK.map(x => ({ ...x, key: `${x.key}2` })), l('z', 'gold', 90, 90000)], 'score');
+    assert.equal(lone.y.hi, 3600 * 1.25);
+    assert.equal(lone.dots.find(d => d.listing.key === 'z').top, 0);
 });
 
 test('layout: a median line per medal with 4 or more points, as a trail; medal bands only on the gene score', () => {

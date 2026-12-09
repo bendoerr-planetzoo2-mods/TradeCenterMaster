@@ -160,12 +160,15 @@ export function createInsights(env) {
 
     function table(headers, rows) {
         const t = div('TradeCenterMaster_statTable');
-        const head = div('TradeCenterMaster_statRow TradeCenterMaster_head');
-        for (const h of headers) head.appendChild(div('TradeCenterMaster_statCell', h));
-        t.appendChild(head);
+        const cell = (v, i) => div(`TradeCenterMaster_statCell${i === 0 ? ' TradeCenterMaster_statLabel' : ''}`, v == null ? '–' : String(v));
+        if (headers.some(h => h)) {
+            const head = div('TradeCenterMaster_statRow TradeCenterMaster_head');
+            headers.forEach((h, i) => head.appendChild(cell(h, i)));
+            t.appendChild(head);
+        }
         for (const r of rows) {
             const line = div('TradeCenterMaster_statRow');
-            for (const v of r) line.appendChild(div('TradeCenterMaster_statCell', v));
+            r.forEach((v, i) => line.appendChild(cell(v, i)));
             t.appendChild(line);
         }
         return t;
@@ -206,10 +209,13 @@ export function createInsights(env) {
             });
             content.appendChild(chart.el);
             content.appendChild(table(['', 'Count', 'Min', 'P25', 'Median', 'Average', 'P75', 'Max', 'Genes'],
-                segments(list).map(s => [s.label, String(s.count), cc(s.min), cc(s.p25), cc(s.median), cc(s.avg), cc(s.p75), cc(s.max),
+                segments(list).map(s => [s.morph ? env.names.morph(s.morph) : s.label, String(s.count), cc(s.min), cc(s.p25), cc(s.median), cc(s.avg), cc(s.p75), cc(s.max),
                     s.score == null ? '–' : String(Math.round(s.score))])));
             const prem = div('TradeCenterMaster_premiums');
-            for (const p of premiums(list)) prem.appendChild(div('TradeCenterMaster_premium', `${p.label} ${p.ratio == null ? '–' : `×${p.ratio.toFixed(2)}`}`));
+            for (const p of premiums(list)) {
+                const label = p.morph ? `${env.names.morph(p.morph)} / normal` : p.label;
+                prem.appendChild(div('TradeCenterMaster_premium', `${label} ${p.ratio == null ? '–' : `×${p.ratio.toFixed(2)}`}`));
+            }
             content.appendChild(prem);
             const lad = div('TradeCenterMaster_ladder');
             const steps = ladder(list);
@@ -257,7 +263,9 @@ export function createInsights(env) {
                 const lim = env.selectedSlot() === slot ? env.limits() : {};
                 content.appendChild(table(['Price steps', ''], priceSteps(animal, list, rule(), lim || {})
                     .map(s => [s.label, typeof s.value === 'number' ? cc(s.value) : String(s.value)])));
-                const v = env.verdictOf(r.key);
+                // what the quick actions pay: Check storage's verdict, else the game's own for the selected animal (S28a)
+                const v = env.verdictOf(r.key) || (lim && (lim.quickTrade != null || lim.quickRelease != null)
+                    ? { quickTradePrice: lim.quickTrade, quickReleasePrice: lim.quickRelease } : null);
                 const quick = v ? { tradeCash: typeof v.quickTradePrice === 'number' ? v.quickTradePrice / 100 : null,
                     releaseCC: typeof v.quickReleasePrice === 'number' ? v.quickReleasePrice : null } : {};
                 content.appendChild(table(['Price', '', 'In line'], everyPrice(animal, list, {
@@ -265,8 +273,8 @@ export function createInsights(env) {
                 }).map(p => [p.label, p.cash ? moneyText(p.price != null ? { amount: p.price, cash: true } : null) : cc(p.price),
                     p.place ? `${p.place} of ${p.of}` : '–'])));
                 const d = confidenceDrivers(animal, list);
-                content.appendChild(table(['Confidence', ''], [[CONFIDENCE_WORDS[d.level] || 'None', `${d.count} comparables`],
-                    ['Match', d.closeness], ['Scaled', d.scaled ? 'Yes' : 'No'], ['Guessed step', d.guessed ? 'Yes' : 'No']]));
+                content.appendChild(table(['Confidence', ''], [[CONFIDENCE_WORDS[d.level] || 'None', `${d.count} comparables`]]
+                    .concat(d.count ? [['Match', d.closeness], ['Scaled', d.scaled ? 'Yes' : 'No'], ['Guessed step', d.guessed ? 'Yes' : 'No']] : [])));
             }
         }
         pane.appendChild(vp);
@@ -450,8 +458,12 @@ export async function start(mod) {
         selectedSlot: () => quick.selectedKey(read),
         limits: () => {
             const l = quick.limitsOf(read);
-            const def = read(['animalTradeListingData'], 'tradePriceDefault');
-            return { ...l, def: typeof def === 'number' ? def : undefined };
+            const num = f => {
+                const v = read(['animalTradeListingData'], f);
+                return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+            };
+            // the game's default listing price, and what its quick actions pay (Quick trade in hundredths, S26e)
+            return { ...l, def: num('tradePriceDefault'), quickTrade: num('quickTradePrice'), quickRelease: num('quickReleasePrice') };
         },
         report: (level, text) => report('TradeCenterMaster', level, text),
         addTip,

@@ -25,9 +25,13 @@ export function layout(listings, axis, ring = null) {
         hi = Math.min(100, hi + 5);
         if (hi - lo < 10) hi = lo + 10;
     }
-    const yHi = (ys.length ? Math.max(...ys) : 1) * 1.08;
+    // the top: 1.25 x the 90th percentile, or the ring, so one dear listing doesn't flatten the rest; any dearer dot sits
+    // on the top edge (S28a: a 9,052 among a median of 900)
+    const sorted = pts.map(p => p.y).sort((a, b) => a - b);
+    const p90 = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))] : 1;
+    const yHi = Math.max(p90 * 1.25, ring && ring.y > 0 ? ring.y * 1.08 : 0, 1);
     const left = x => ((x - lo) / (hi - lo)) * 100;
-    const top = y => (1 - y / yHi) * 100;
+    const top = y => Math.max(0, (1 - y / yHi) * 100);
     const lines = medalLines(listings, axis).map(m => ({
         ...m,
         trail: m.from ? Array.from({ length: LINE_STEPS + 1 }, (_, i) => {

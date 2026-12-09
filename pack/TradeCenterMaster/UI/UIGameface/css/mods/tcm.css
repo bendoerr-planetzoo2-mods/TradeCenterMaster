@@ -155,10 +155,11 @@
 .TradeCenterMaster_ladderCount {
     display: flex;
 }
-.TradeCenterMaster_insRight { flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
-.TradeCenterMaster_insTop { flex-direction: row; flex: 3; min-height: 0; }
-.TradeCenterMaster_insBottom { flex-direction: column; flex: 2; min-height: 0; border-top: 0.08rem solid #cbbda5; padding-top: 0.3rem; }
-.TradeCenterMaster_pane { flex-direction: column; min-width: 0; min-height: 0; padding: 0.3rem 0.6rem; }
+/* overflow: hidden, as the desks' middle column: a long list otherwise grew the bottom over the panes (S28a) */
+.TradeCenterMaster_insRight { flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.TradeCenterMaster_insTop { flex-direction: row; flex: 3; min-height: 0; overflow: hidden; }
+.TradeCenterMaster_insBottom { flex-direction: column; flex: 2; min-height: 0; overflow: hidden; border-top: 0.08rem solid #cbbda5; padding-top: 0.3rem; }
+.TradeCenterMaster_pane { flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; padding: 0.3rem 0.6rem; }
 .TradeCenterMaster_marketPane { flex: 2; }
 .TradeCenterMaster_animalPane { flex: 1; border-left: 0.08rem solid #cbbda5; }
 .TradeCenterMaster_paneHead { flex-direction: row; align-items: center; flex-shrink: 0; margin-bottom: 0.3rem; }
@@ -184,6 +185,8 @@
 .TradeCenterMaster_statTable { flex-direction: column; flex-shrink: 0; margin: 0.4rem 0; }
 .TradeCenterMaster_statRow { flex-direction: row; align-items: center; height: 1.45rem; flex-shrink: 0; border-bottom: 0.05rem solid #e2d6c1; }
 .TradeCenterMaster_statCell { flex: 1; padding: 0 0.3rem; white-space: nowrap; overflow: hidden; }
+.TradeCenterMaster_statLabel { flex: 2.2; }
+.TradeCenterMaster_animalPane .TradeCenterMaster_statLabel { flex: 1.4; }
 .TradeCenterMaster_premiums { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; margin: 0.3rem 0; }
 .TradeCenterMaster_premium { margin-right: 1rem; white-space: nowrap; }
 .TradeCenterMaster_ladder { flex-direction: column; flex-shrink: 0; margin: 0.3rem 0; }

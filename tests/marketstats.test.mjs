@@ -76,8 +76,13 @@ test('the price steps, in 3.9\'s order, then the default\'s', () => {
     const steps = priceSteps(ANIMAL, BOOK, { kind: 'recommended', pct: -3 });
     assert.deepEqual(steps.map(s => [s.label, s.value]), [
         ['Comparables', 6], ['Group', 'Same sex and age'], ['Median', 1750], ['Fitted to genes', 1700],
-        ['0.75 × cheapest – 1.25 × dearest', '1125 – 2500'], ['Recommended', 1700], ['Default (Recommended −3%)', 1650],
+        ['×0.75 – ×1.25', '1,125 – 2,500'], ['Recommended', 1700], ['Default (Recommended −3%)', 1650],
     ]);
+    const held = priceSteps(ANIMAL, BOOK, { kind: 'recommended', pct: -3 }, { min: 100, max: 1600 });
+    assert.deepEqual(held.slice(4, 7).map(s => [s.label, s.value]), [['×0.75 – ×1.25', '1,125 – 2,500'], ["Game's limits", '100 – 1,600'], ['Recommended', 1600]],
+        'the selected animal: the game’s limits, which hold Recommended (S28a)');
+    assert.deepEqual(priceSteps(ANIMAL, [], { kind: 'recommended', pct: -3 }).map(s => [s.label, s.value]), [['Comparables', 0], ['Recommended', 0]],
+        'none: nothing else holds a figure (S28a)');
     const thin = priceSteps({ ...ANIMAL, medal: 'Gold', sex: Sex.male }, BRONZE, { kind: 'recommended', pct: -3 });
     assert.equal(thin.at(-1).label, 'Recommended');
     assert.equal(thin.at(-1).value, 0, 'under 6 comparables: no price');

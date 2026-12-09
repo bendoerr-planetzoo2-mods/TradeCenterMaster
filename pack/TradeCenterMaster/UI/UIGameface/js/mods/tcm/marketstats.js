@@ -94,7 +94,7 @@ export function premiums(listings) {
     }
     const normal = list.filter(l => morphOf(l, usual) === '');
     for (const m of [...new Set(list.map(l => morphOf(l, usual)).filter(Boolean))].sort()) {
-        out.push({ label: `${m} / normal`, ratio: ratio(list.filter(l => morphOf(l, usual) === m), normal) });
+        out.push({ label: `${m} / normal`, morph: m, ratio: ratio(list.filter(l => morphOf(l, usual) === m), normal) });
     }
     out.push({ label: 'Female / male', ratio: ratio(list.filter(l => l.sex === Sex.female), list.filter(l => l.sex === Sex.male)) });
     out.push({ label: 'Juvenile / adult', ratio: ratio(list.filter(l => stageOf(l.maturity) === 'juvenile'), list.filter(l => stageOf(l.maturity) === 'adult')) });
@@ -156,15 +156,17 @@ export function priceSteps(animal, listings, rule, limits = {}) {
     const s = rec.steps;
     const scaled = [s.medalMode === 'scaled' ? 'medals scaled' : '', s.morphMode === 'scaled' ? 'colour morph scaled' : '',
         s.morphMode === 'any morph' ? 'any colour morph' : ''].filter(Boolean).join(', ');
-    const steps = [
-        { label: 'Comparables', value: s.count },
-        { label: 'Group', value: TIER_WORDS[s.tier] || '–' },
-    ];
+    const steps = [{ label: 'Comparables', value: s.count }];
+    // with none, nothing else holds a figure (S28a)
+    if (!s.count) return steps.concat([{ label: 'Recommended', value: 0 }]);
+    steps.push({ label: 'Group', value: TIER_WORDS[s.tier] || '–' });
     if (scaled) steps.push({ label: 'Scaled', value: scaled });
     steps.push({ label: 'Median', value: s.median });
     if (rec.price > 0) {
         steps.push({ label: s.method === 'fit' ? 'Fitted to genes' : s.method === 'median, gene-adjusted' ? 'Gene-adjusted' : 'Median used', value: s.fitted });
-        steps.push({ label: '0.75 × cheapest – 1.25 × dearest', value: `${Math.round(s.lowest * 0.75)} – ${Math.round(s.highest * 1.25)}` });
+        steps.push({ label: '×0.75 – ×1.25', value: `${cc(s.lowest * 0.75)} – ${cc(s.highest * 1.25)}` });
+        // the game's limits for this animal, when it gives them (the selected animal only)
+        if (limits.min > 0 || limits.max > 0) steps.push({ label: "Game's limits", value: `${cc(limits.min)} – ${cc(limits.max)}` });
         steps.push({ label: 'Recommended', value: rec.price });
         const def = priceBy(rule, animal, listings, { limits });
         steps.push({ label: `Default (${ruleText(rule)})`, value: def });
