@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     ROOT, ACTIONS, ROW_CLASS, ICON_LIST, ICON_CC, ICON_REFRESH, HELLO_MS, TIP_MS, LABEL, WORKING, NOT_LISTED,
-    ruleOf, hoursOf, onRefusedOf, selectedKey, limitsOf, priceText, ago, clickLine, quickModel, createQuickList,
+    ruleOf, hoursOf, onRefusedOf, selectedKey, limitsOf, priceText, ago, clickLine, redrawLine, quickModel, createQuickList,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/quicklist.js';
 import { fingerprint } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js';
 import { createPriceBook } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
@@ -677,6 +677,7 @@ test('a click lists only the animal the row shows: a selection not yet redrawn i
     list.click();
     assert.equal(s.engine.runs.length, 0);
     assert.notEqual(list.querySelector('.StatItem_value').textContent, before, 'the new animal\'s price shows');
+    assert.deepEqual(s.reports, [['TradeCenterMaster', 'info', 'Quick List animal_8: the click redrew first (the row showed animal_7)']], 'logged, not a silence (Kitten on #21)');
     list.click();
     assert.equal(s.engine.runs.length, 1);
     assert.equal(s.engine.runs[0].items[0].key, 'animal_8');
@@ -720,9 +721,12 @@ test('each click logs the badge, the price sent and the limits read, to the BEAS
 });
 
 test('clickLine: numbers as they are; a missing one as "-"', () => {
-    assert.equal(clickLine('animal_3', { price: 4100, ask: 1000000 }, { min: 100, max: 4100 }, 'R7'),
+    assert.equal(clickLine('animal_3', { price: 4100, ask: 1000000, limits: { min: 100, max: 4100 } }, 'R7'),
         'Quick List animal_3 (R7): badge 4100, sent 1000000, limits 100 to 4100');
-    assert.equal(clickLine('animal_3', { price: 0, ask: 0 }, {}, 'R8'), 'Quick List animal_3 (R8): badge 0, sent 0, limits - to -');
+    assert.equal(clickLine('animal_3', { price: 0, ask: 0, limits: {} }, 'R8'), 'Quick List animal_3 (R8): badge 0, sent 0, limits - to -');
+    assert.equal(redrawLine('animal_7', 'animal_8'), 'Quick List animal_7: the click redrew first (the row showed animal_8)');
+    assert.deepEqual(base({ limits: { max: 500 } }).limits, { max: 500 }, 'the model keeps the limits it used');
+    assert.deepEqual(base({ limits: undefined }).limits, {});
 });
 
 test('during a refresh both are greyed out; a refresh needs an animal', () => {
