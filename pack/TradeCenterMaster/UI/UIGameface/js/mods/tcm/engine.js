@@ -73,11 +73,15 @@ export function encodeJob(mode, items, opts = {}) {
     const lines = [`tcm1 ${mode}${onRefused}`];
     const skipped = [];
     const sent = [];
+    const seen = new Set();
     for (const it of items) {
-        if (!it || typeof it.key !== 'string' || !/^[A-Za-z0-9_]+$/.test(it.key) || typeof it.print !== 'string') {
+        // a slot the job already holds is left out here, as the engine would drop it without a word (tcm.engine.lua
+        // parseJob): items must be the job's lines exactly, or results matched by place shift (Old Man on #26)
+        if (!it || typeof it.key !== 'string' || !/^[A-Za-z0-9_]+$/.test(it.key) || typeof it.print !== 'string' || seen.has(it.key)) {
             skipped.push(it && it.key);
             continue;
         }
+        seen.add(it.key);
         sent.push(it);
         const price = it.price > 0 ? String(Math.round(it.price)) : '-';
         const hours = it.hours === 'default' || typeof it.hours === 'number' ? String(it.hours) : 'max';
