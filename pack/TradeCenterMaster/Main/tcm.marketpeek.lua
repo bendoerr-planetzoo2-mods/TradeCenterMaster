@@ -142,7 +142,8 @@ end
 
 -- the engine's run, through its module (loaded beside this one)
 local function engineRunning()
-	-- through require, as the registration reaches it: the game's module(...) doesn't fill package.loaded (S28)
+	-- through require, as the registration reaches it: the game keeps a module in package.loaded under its name
+	-- lower-cased (BEAST's lab, S6), so a look-up of the name as written found nothing (BEAST S28; Lilith on #29)
 	local bReq, Engine = pcall(global.require, "TCM.Engine")
 	if not bReq then
 		return false

@@ -22,10 +22,23 @@ local function check(bOk, sWhat)
 	end
 end
 
+-- The game's module(...) and require, as BEAST's lab measured them (BEAST S6 logged "ui.controllers.frontendui";
+-- BEAST tests/standins.lua, beast.core.lua): a module's table is kept in package.loaded under its name lower-cased,
+-- and require finds it so. A look-up of the name as written, package.loaded["TCM.MarketPeek"], misses, as it did in
+-- the game (BEAST S28; Lilith, Kitten, Old Man on #29)
 function module(sName)
-	local t = package.loaded[sName] or {}
-	package.loaded[sName] = t
+	local sKey = string.lower(sName)
+	local t = package.loaded[sKey] or {}
+	package.loaded[sKey] = t
 	return t
+end
+local fnRequire = require
+function require(sName)
+	local t = package.loaded[string.lower(sName)]
+	if t ~= nil then
+		return t
+	end
+	return fnRequire(sName)
 end
 
 local G = {}
@@ -67,8 +80,8 @@ local function reset()
 	h.MarketUIHasPendingDataRequests = function() return G.bPending end
 	api.planetHub = h
 	package.loaded["BEAST.Log"] = { Append = function() end }
-	package.loaded["TCM.Engine"] = { State = function() return { tRun = G.bEngineRun and {} or nil } end }
-	package.loaded["TCM.MarketPeek"] = nil
+	package.loaded["tcm.engine"] = { State = function() return { tRun = G.bEngineRun and {} or nil } end }
+	package.loaded["tcm.marketpeek"] = nil
 	TCMState = nil
 end
 
@@ -87,7 +100,7 @@ local function boot()
 	reset()
 	oView.tListeners = {}
 	assert(loadfile("pack/TradeCenterMaster/Main/tcm.marketpeek.lua"))("TCM.MarketPeek")
-	Peek = package.loaded["TCM.MarketPeek"]
+	Peek = package.loaded["tcm.marketpeek"]
 	Peek.Attach(oView)
 	Peek.OnStorageIn({})
 end
@@ -389,7 +402,7 @@ check(n == 3 and n2 == 3, "three listeners, attached once per view")
 -- 10. The engine waits while a refresh goes (one server request at a time)
 -----------------------------------------------------------------------
 boot()
-package.loaded["TCM.Engine"] = nil
+package.loaded["tcm.engine"] = nil
 local tSelects = 0
 api.ui2 = {
 	GetNoCreateDataStoreContext = function(...) return table.concat({ ... }, "/") end,
@@ -403,7 +416,7 @@ api.planetHub.StorageUISelectItem = function() tSelects = tSelects + 1 end
 api.planetHub.StorageUIClearSelectedItems = function() end
 api.planetHub.StorageUIStartAnimalAuction = function() end
 assert(loadfile("pack/TradeCenterMaster/Main/tcm.engine.lua"))("TCM.Engine")
-local Engine = package.loaded["TCM.Engine"]
+local Engine = package.loaded["tcm.engine"]
 local oMode = { tWorldAPIs = { franchise = { PlanetHubType_FranchiseOnline = 1, GetPlanetHubType = function() return 1 end,
 	IsDatabaseOperationInProgress = function() return false end, RequestsInProgress = function() return 0 end } } }
 Engine.Attach(oView)

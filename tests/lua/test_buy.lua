@@ -22,10 +22,23 @@ local function check(bOk, sWhat)
 	end
 end
 
+-- The game's module(...) and require, as BEAST's lab measured them (BEAST S6 logged "ui.controllers.frontendui";
+-- BEAST tests/standins.lua, beast.core.lua): a module's table is kept in package.loaded under its name lower-cased,
+-- and require finds it so. A look-up of the name as written, package.loaded["TCM.MarketPeek"], misses, as it did in
+-- the game (BEAST S28; Lilith, Kitten, Old Man on #29)
 function module(sName)
-	local t = package.loaded[sName] or {}
-	package.loaded[sName] = t
+	local sKey = string.lower(sName)
+	local t = package.loaded[sKey] or {}
+	package.loaded[sKey] = t
 	return t
+end
+local fnRequire = require
+function require(sName)
+	local t = package.loaded[string.lower(sName)]
+	if t ~= nil then
+		return t
+	end
+	return fnRequire(sName)
 end
 
 local G = {}
@@ -52,9 +65,9 @@ local function reset()
 	G.nPause = 1.5
 	G.sPageId = nil
 	G.fnErr = nil
-	package.loaded["TCM.Engine"] = nil
+	package.loaded["tcm.engine"] = nil
 	package.loaded["BEAST.Log"] = { Append = function() end }
-	package.loaded["TCM.MarketPeek"] = { Shown = function() return G.bShown end, Busy = function() return G.bPeekBusy end }
+	package.loaded["tcm.marketpeek"] = { Shown = function() return G.bShown end, Busy = function() return G.bPeekBusy end }
 	TCMState = nil
 end
 
@@ -183,7 +196,7 @@ local function boot()
 	reset()
 	oView.tListeners = {}
 	assert(loadfile("pack/TradeCenterMaster/Main/tcm.engine.lua"))("TCM.Engine")
-	Engine = package.loaded["TCM.Engine"]
+	Engine = package.loaded["tcm.engine"]
 	Engine.Setup({
 		beastSettings = { Get = function(k) return k == "actionPause" and G.nPause or nil end },
 		AddServerErrorListener = function(self, fn) G.fnErr = fn; return function() end end,
