@@ -23,3 +23,89 @@
     pointer-events: none;
     transform: translate(-100%, -100%);
 }
+
+/* the Sales Desk (salesdesk.js; spec 3; release 1 plan T8): a BEAST page, so its own styles (spec 1.3). The button
+   at the end of the Storage tab's filters is a round icon, as the game's location toggle beside it */
+.TradeCenterMaster_toolButton {
+    display: flex;
+    width: 2.4rem;
+    height: 2.4rem;
+    margin-left: 0.6rem;
+    border-radius: 1.2rem;
+    background-color: rgba(60, 45, 30, 0.85);
+    background-size: 1.5rem 1.5rem;
+    background-position: center;
+    background-repeat: no-repeat;
+    cursor: pointer;
+}
+.TradeCenterMaster_deskTip {
+    display: none;
+    position: fixed;
+    z-index: 60;
+    padding: 0.3rem 0.6rem;
+    border-radius: 0.3rem;
+    background-color: #3c2d1e;
+    color: #f7f1e6;
+    font-size: 0.85rem;
+    pointer-events: none;
+}
+.TradeCenterMaster_deskTip.TradeCenterMaster_tipOn { display: flex; }
+.TradeCenterMaster_desk, .TradeCenterMaster_species, .TradeCenterMaster_speciesRow, .TradeCenterMaster_speciesName,
+.TradeCenterMaster_speciesCount, .TradeCenterMaster_middle, .TradeCenterMaster_filters, .TradeCenterMaster_group,
+.TradeCenterMaster_groupLabel, .TradeCenterMaster_chip, .TradeCenterMaster_dash, .TradeCenterMaster_shown,
+.TradeCenterMaster_table, .TradeCenterMaster_row, .TradeCenterMaster_cell, .TradeCenterMaster_viewport,
+.TradeCenterMaster_meter, .TradeCenterMaster_bar, .TradeCenterMaster_side, .TradeCenterMaster_tickedCount,
+.TradeCenterMaster_grow, .TradeCenterMaster_progress, .TradeCenterMaster_tools, .TradeCenterMaster_icon {
+    display: flex;
+}
+.TradeCenterMaster_desk { flex-direction: row; flex: 1; min-width: 0; min-height: 0; font-size: 0.85rem; }
+.TradeCenterMaster_species { flex-direction: column; width: 14rem; flex-shrink: 0; overflow: hidden; border-right: 0.08rem solid #cbbda5; padding: 0.4rem 0; }
+.TradeCenterMaster_speciesRow { flex-direction: row; align-items: center; padding: 0.3rem 0.8rem; cursor: pointer; }
+.TradeCenterMaster_speciesRow.TradeCenterMaster_on { background-color: #e6d9c2; font-weight: bold; }
+.TradeCenterMaster_speciesName { flex-grow: 1; white-space: nowrap; overflow: hidden; }
+.TradeCenterMaster_speciesCount { margin-left: 0.4rem; color: #6b5844; white-space: nowrap; }
+/* flex: 1 (a basis of 0): Gameface doesn't shrink a flex box below its content, min-width 0 or not, so a box that
+   grows from its content pushed the right panel off the card and the table past the page (S27c, measured; PZ2QoL's
+   viewport, d9e56bf, is flex: 1) */
+.TradeCenterMaster_middle { flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.TradeCenterMaster_filters { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 0.3rem 0.6rem; border-bottom: 0.08rem solid #cbbda5; }
+.TradeCenterMaster_group { flex-direction: row; align-items: center; margin: 0.2rem 0.9rem 0.2rem 0; }
+.TradeCenterMaster_groupLabel { margin-right: 0.35rem; color: #6b5844; }
+.TradeCenterMaster_chip { align-items: center; height: 1.5rem; padding: 0 0.55rem; margin-right: 0.25rem; border-radius: 0.75rem; border: 0.08rem solid #a8977d; cursor: pointer; white-space: nowrap; }
+.TradeCenterMaster_chip.TradeCenterMaster_on { background-color: #3c2d1e; color: #f7f1e6; }
+.TradeCenterMaster_box { height: 1.5rem; padding: 0 0.4rem; margin-right: 0.25rem; border-radius: 0.3rem; border: 0.08rem solid #a8977d; background-color: #ffffff; color: #3c2d1e; }
+.TradeCenterMaster_small { width: 2.6rem; }
+.TradeCenterMaster_mid { width: 6rem; }
+.TradeCenterMaster_dash { margin: 0 0.25rem 0 0; }
+.TradeCenterMaster_shown { margin-left: 0.4rem; color: #6b5844; }
+.TradeCenterMaster_table { flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.TradeCenterMaster_viewport { flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.TradeCenterMaster_content { display: flex; flex-direction: column; flex-shrink: 0; }
+.TradeCenterMaster_row { flex-direction: row; align-items: center; flex-shrink: 0; height: 1.9rem; border-bottom: 0.05rem solid #e2d6c1; cursor: pointer; }
+.TradeCenterMaster_head { font-weight: bold; cursor: default; background-color: #efe6d6; }
+.TradeCenterMaster_blocked { color: #9a8a74; }
+.TradeCenterMaster_ticked { background-color: #e9dcc4; }
+.TradeCenterMaster_cell { padding: 0 0.35rem; white-space: nowrap; overflow: hidden; }
+.TradeCenterMaster_tick { width: 1.6rem; flex-shrink: 0; justify-content: center; }
+.TradeCenterMaster_c_animal { width: 9rem; }
+.TradeCenterMaster_c_species { width: 10rem; }
+.TradeCenterMaster_c_age, .TradeCenterMaster_c_genes, .TradeCenterMaster_c_v, .TradeCenterMaster_c_l, .TradeCenterMaster_c_f,
+.TradeCenterMaster_c_i { width: 3rem; justify-content: flex-end; }
+.TradeCenterMaster_c_rating { width: 4.5rem; }
+.TradeCenterMaster_c_morph { width: 8rem; }
+.TradeCenterMaster_c_price { width: 5.5rem; justify-content: flex-end; }
+.TradeCenterMaster_c_confidence { width: 5.5rem; justify-content: center; }
+.TradeCenterMaster_c_state { flex-grow: 1; }
+.TradeCenterMaster_meter { flex-direction: row; align-items: flex-end; height: 0.9rem; }
+.TradeCenterMaster_bar { width: 0.35rem; margin-right: 0.12rem; background-color: #d6cab4; }
+.TradeCenterMaster_bar:nth-child(1) { height: 0.4rem; }
+.TradeCenterMaster_bar:nth-child(2) { height: 0.65rem; }
+.TradeCenterMaster_bar:nth-child(3) { height: 0.9rem; }
+.TradeCenterMaster_bar.TradeCenterMaster_on { background-color: #3c2d1e; }
+.TradeCenterMaster_side { flex-direction: column; width: 16rem; flex-shrink: 0; padding: 0.6rem; border-left: 0.08rem solid #cbbda5; }
+.TradeCenterMaster_tickedCount { font-weight: bold; }
+.TradeCenterMaster_grow { flex-grow: 1; }
+.TradeCenterMaster_progress { margin-bottom: 0.4rem; color: #6b5844; }
+.TradeCenterMaster_tools { flex-direction: row; }
+.TradeCenterMaster_icon { width: 2.2rem; height: 2.2rem; margin-right: 0.5rem; border-radius: 1.1rem; background-color: #3c2d1e; background-size: 1.4rem 1.4rem; background-position: center; background-repeat: no-repeat; cursor: pointer; }
+.TradeCenterMaster_icon.TradeCenterMaster_disabled { opacity: 0.4; cursor: default; }
