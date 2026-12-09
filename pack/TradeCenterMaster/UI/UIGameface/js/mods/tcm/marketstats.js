@@ -143,9 +143,10 @@ export function medalLines(listings, axis) {
     return out;
 }
 
-// where a price stands among the comparables: { place, of } with 1 the cheapest
+// where a price stands among the comparables' asking prices, as the Market lists them: { place, of } with 1 the cheapest.
+// A comparable scaled from another medal or colour morph counts at its own asking price, not the scaled one (Old Man on #28)
 export function placeOf(price, comps) {
-    const ladderPrices = (comps && comps.list ? comps.list : []).map(l => l.price).filter(p => p > 0);
+    const ladderPrices = (comps && comps.list ? comps.list : []).map(l => l.rawPrice ?? l.price).filter(p => p > 0);
     return { place: ladderPrices.filter(p => p < price).length + 1, of: ladderPrices.length + 1 };
 }
 

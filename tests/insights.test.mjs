@@ -38,6 +38,7 @@ function setup(rows, over = {}) {
     const book = createPriceBook({ now: () => 1000 });
     book.replace('[Animal_Warthog_Common]', over.book || BOOK);
     const refreshed = [];
+    const hidden = { n: 0 };
     const ins = createInsights({
         document: { createElement: t => node(t), body: node() },
         page,
@@ -50,13 +51,14 @@ function setup(rows, over = {}) {
         selectedSlot: () => over.selected || null,
         limits: () => ({ min: 100, max: 10000, def: 1234, ...(over.limits || {}) }),
         addTip: () => {},
+        hideTip: () => { hidden.n += 1; },
         report: () => {},
         now: () => 61000,
         setTimeout: fn => fn(),
     });
     const q = sel => body.all(sel);
     const texts = sel => q(sel).map(x => x.textContent);
-    return { ins, body, q, texts, refreshed };
+    return { ins, body, q, texts, refreshed, hidden, book };
 }
 
 test('opens on the storage panel\'s selected animal: its species, the chart, the stats, the Animal pane', () => {
@@ -149,4 +151,21 @@ test("a listing's countdown redraws nothing; a change to what the page shows of 
     const again = s.q('.TradeCenterMaster_chart')[0];
     s.ins.onBook();
     assert.notEqual(s.q('.TradeCenterMaster_chart')[0], again, 'a refresh redraws');
+});
+
+test('the selected animal’s Recommended under its game limits in the list too; a redraw hides a tip; a listing a refresh drops leaves the pane (Old Man on #28)', () => {
+    const a = data();
+    const b = data();
+    const s = setup([a, b], { selected: a.context.at(-1), limits: { min: 100, max: 1000 } });
+    s.ins.open();
+    const rows = s.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children;
+    const price = r => r.all('.TradeCenterMaster_c_price')[0].textContent;
+    assert.deepEqual(rows.map(price).sort(), ['1,000', '1,130'], 'the selected one held to the game’s 1,000');
+    const before = s.hidden.n;
+    s.ins.setTab('market');
+    assert.ok(s.hidden.n > before, 'each redraw hides a tip');
+    s.ins.pick({ kind: 'market', listing: BOOK[0] });
+    s.book.replace('[Animal_Warthog_Common]', BOOK.slice(1));
+    s.ins.onBook();
+    assert.equal(s.ins.state().focus, null, 'gone from the book: gone from the pane');
 });

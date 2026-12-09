@@ -120,6 +120,10 @@ export function createInsights(env) {
         return r ? r.species : species;
     };
     const rule = () => (typeof env.setting === 'function' ? ruleOf(env.setting) : { kind: 'recommended', pct: -3 });
+    // the game's limits for a storage row, when it is the storage panel's selected animal (the only one the game gives them
+    // for); so the ring, the list and the steps agree on its Recommended (Old Man on #28)
+    const limitsFor = r => (r && env.selectedSlot() === r.context[r.context.length - 1] ? env.limits() || {} : {});
+    const focusRow = () => (focus && focus.kind === 'storage' ? ofSpecies(deskRows()).find(x => x.key === focus.rowKey) : null);
 
     // ----- the left column
     function speciesColumn() {
@@ -200,7 +204,7 @@ export function createInsights(env) {
             content.appendChild(axes);
             const animal = focusAnimal();
             const comps = animal ? comparables(animal, list).list : [];
-            const ringY = animal ? (focus.kind === 'market' ? animal.price : recommend(animal, list).price) : 0;
+            const ringY = animal ? (focus.kind === 'market' ? animal.price : recommend(animal, list, limitsFor(focusRow())).price) : 0;
             const ringX = animal ? (axis === 'score' ? animal.score : Math.round(((animal.genes || {})[axis] ?? NaN) * 100)) : null;
             const chart = buildChart(doc, {
                 listings: list, axis, ring: animal && Number.isFinite(ringX) ? { x: ringX, y: ringY } : null,
@@ -293,7 +297,7 @@ export function createInsights(env) {
         }
         const rows = ofSpecies(deskRows()).filter(r => (tab === 'mine' ? isListing(r) : !isListing(r)));
         return rows.map(r => {
-            const rec = recommend(r.animal, list);
+            const rec = recommend(r.animal, list, limitsFor(r));
             const v = env.verdictOf(r.key);
             const extra = tab === 'mine'
                 ? { asking: cc(r.animal.price), vs: rec.price > 0 && r.animal.price > 0 ? pctText(r.animal.price / rec.price - 1) : '–' }
@@ -333,6 +337,8 @@ export function createInsights(env) {
 
     function render() {
         if (!env.page.isShown()) return;
+        // a tooltip up on an element this redraw takes away never gets its mouseleave (Old Man on #28)
+        if (typeof env.hideTip === 'function') env.hideTip();
         rowsSig = storageSig();
         const body = env.page.body;
         while (body.firstChild) body.removeChild(body.firstChild);
@@ -352,6 +358,7 @@ export function createInsights(env) {
         if (!env.market || refreshing || !species) return;
         refreshing = true;
         render();
+        const sp = species;
         let r;
         try {
             r = await env.market.refresh(rawSpecies());
@@ -359,7 +366,7 @@ export function createInsights(env) {
             r = { complete: false, reason: String((e && e.message) || e) };
         }
         refreshing = false;
-        env.report('info', `Market Insights: Refresh prices ${species}: ${r && r.complete ? `${r.listings} listings` : (r && r.reason) || 'failed'}`);
+        env.report('info', `Market Insights: Refresh prices ${sp}: ${r && r.complete ? `${r.listings} listings` : (r && r.reason) || 'failed'}`);
         render();
     }
 
@@ -390,8 +397,9 @@ export function createInsights(env) {
         onRows() {
             if (env.page.isShown() && storageSig() !== rowsSig) render();
         },
-        // the price book changed (a refresh)
+        // the price book changed (a refresh): a listing in the Animal pane the refresh no longer has goes (Old Man on #28)
         onBook() {
+            if (focus && focus.kind === 'market' && !listings().some(l => l.key === focus.listing.key)) focus = null;
             if (env.page.isShown()) render();
         },
         refreshPrices,

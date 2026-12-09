@@ -121,3 +121,9 @@ test('the species column and the footprint', () => {
         [['Warthog_Common', 16, 1850, 1000], ['Cheetah', 1, 3000, 2000]]);
     assert.deepEqual(footprint([2000, 0, 3000], BOOK), { mine: 2, share: 2 / 18, median: 2500 });
 });
+
+test("place in line counts the comparables' own asking prices, not their scaled ones (Old Man on #28); premiums need 2 of each (Lilith on #28)", () => {
+    assert.deepEqual(placeOf(1600, { list: [{ price: 3000, rawPrice: 1000 }, { price: 1700 }] }), { place: 2, of: 3 });
+    const p = Object.fromEntries(premiums([GOLD[0], ...SILVER]).map(x => [x.label, x.ratio]));
+    assert.equal(p['Gold / Silver'], null, 'one Gold listing: no ratio');
+});
