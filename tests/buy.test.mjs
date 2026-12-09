@@ -84,5 +84,8 @@ test('the game\'s gate, the engine refusing, a listing not found, no answer', as
     assert.deepEqual(await buyListing(s.env, LISTING), { status: 'notfound', detail: 'gone' });
     assert.equal(s.jobs.length, 0, 'nothing sent');
     s = setup([{ phase: 'running', results: [{ status: 'working' }] }], { quiet: true });
-    assert.deepEqual(await buyListing(s.env, LISTING), { status: 'noanswer' });
+    assert.deepEqual(await buyListing(s.env, LISTING), { status: 'unconfirmed', detail: 'check the trade centre' },
+        'quiet after a state: the Adopt may have gone (Old Man on #29)');
+    s = setup([], { quiet: true });
+    assert.deepEqual(await buyListing(s.env, LISTING), { status: 'noanswer' }, 'no state at all: the run never started');
 });

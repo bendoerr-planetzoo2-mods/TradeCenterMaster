@@ -11,8 +11,10 @@ export const QUIET_MS = 5000;   // the engine sends its state at least every sec
 // One listing (a price book entry). env: { market (find), engine (run, onState), read(path, field), setTimeout,
 // clearTimeout }; onUpdate(state) gets each engine state of the buy. Resolves { status, kind, detail, price }: the
 // engine's result for the listing, or status 'notfound' (no row read as it), 'refused' (the engine didn't start: detail
-// says why) or 'noanswer'
+// says why), 'noanswer' (no state at all: the run never started, nothing sent) or 'unconfirmed' (the engine went quiet
+// mid-run: the Adopt may have gone, so it reads as one cut off after it; Old Man on #29)
 export async function buyListing(env, listing, onUpdate = () => {}) {
+    let heard = false;
     const found = await env.market.find(listing.species, listing.key, ctx => new Promise(resolve => {
         const key = ctx[ctx.length - 1];
         let req = null;
@@ -29,6 +31,7 @@ export async function buyListing(env, listing, onUpdate = () => {}) {
         };
         off = env.engine.onState(s => {
             if (!s || s.req !== req) return;
+            heard = true;
             onUpdate(s);
             if (s.refused || s.phase !== 'running') end(s);
             else wait();
@@ -38,7 +41,7 @@ export async function buyListing(env, listing, onUpdate = () => {}) {
     }));
     if (!found.found) return { status: 'notfound', detail: found.reason };
     const s = found.result;
-    if (!s) return { status: 'noanswer' };
+    if (!s) return heard ? { status: 'unconfirmed', detail: 'check the trade centre' } : { status: 'noanswer' };
     if (s.refused) return { status: 'refused', detail: s.message };
     const r = (Array.isArray(s.results) ? s.results : [])[0] || {};
     return { status: r.status || s.phase, kind: r.kind, detail: r.detail, price: r.price };

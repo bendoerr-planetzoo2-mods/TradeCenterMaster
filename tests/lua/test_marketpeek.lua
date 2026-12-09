@@ -453,6 +453,17 @@ check(Peek.Shown() == true, "the 8 s count from the buy's end")
 run(1)
 check(select(2, last()) == "done" and has("display 0"), "then the end, as before")
 G.nMs = G.nMs + 3000
+oView.tListeners.TCM_PeekStart("P3", 77)
+G.bPending = false
+run(0.5)
+G.bEngineRun = true
+oView.tListeners.TCM_PeekRelease("P3")
+run(1)
+check(Peek.Shown() == true and select(2, last()) == "ready", "a Release while the buy runs: the page stays (Old Man on #29)")
+G.bEngineRun = false
+run(0.1)
+check(select(2, last()) == "done" and not Peek.Shown(), "the Release takes effect once the buy has ended")
+G.nMs = G.nMs + 3000
 oView.tListeners.TCM_PeekStart("P2", 77)
 G.bPending = false
 run(0.5)

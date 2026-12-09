@@ -314,10 +314,15 @@ Peek.Page = function(sReq, vPage)
 	send(sReq, "loading", tostring(n))
 end
 
--- the page is done (or gave up): the Market back as it was
+-- the page is done (or gave up): the Market back as it was. A buy still running keeps the page it acts on:
+-- the end waits for the engine's (Tick; Old Man on #29)
 Peek.Release = function(sReq)
 	local tRun = P.tRun
 	if tRun ~= nil and tRun.sReq == tostring(sReq or "") then
+		if tRun.sState == "ready" and engineRunning() then
+			tRun.bReleased = true
+			return
+		end
 		finish("done", "")
 	end
 end
@@ -370,9 +375,11 @@ Peek.Tick = function()
 			settle(tRun)
 		end
 	elseif tRun.sState == "ready" then
-		-- a buy on the page shown: the page's 8 s count from its end
+		-- a buy on the page shown: the page's 8 s count from its end, and a Release made meanwhile takes effect then
 		if engineRunning() then
 			tRun.nReady = now()
+		elseif tRun.bReleased then
+			finish("done", "")
 		elseif now() - tRun.nReady > T.RELEASE_TIMEOUT then
 			finish("done", "the page didn't say it was done")
 		end

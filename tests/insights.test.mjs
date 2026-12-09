@@ -56,7 +56,7 @@ function setup(rows, over = {}) {
         addTip: () => {},
         hideTip: () => { hidden.n += 1; },
         report: (level, text) => reports.push(text),
-        now: () => 61000,
+        now: over.now || (() => 61000),
         setTimeout: fn => fn(),
     });
     const q = sel => body.all(sel);
@@ -239,7 +239,7 @@ test('a market listing in the Animal pane: its Recommended, the default, the mar
     assert.equal(s.q('.TradeCenterMaster_buy').length, 0, 'and no Buy for it');
 });
 
-test('Buy: one click for one buy; the live price once told; the end on the button; disabled during runs and refreshes', async () => {
+test('Buy: a second click within 4 s confirms; one buy; the live price once told; the end on the button; disabled during runs', async () => {
     let calls = 0;
     let finish;
     let update;
@@ -254,8 +254,13 @@ test('Buy: one click for one buy; the live price once told; the end on the butto
     });
     s.ins.open();
     s.ins.pick({ kind: 'market', listing: CHEAP });
-    s.q('.TradeCenterMaster_buy')[0].fire('click');
     const button = () => s.q('.TradeCenterMaster_buy')[0];
+    button().fire('click');
+    assert.equal(calls, 0, 'one click spends nothing');
+    assert.equal(button().textContent, 'Confirm: Buy 1,000');
+    assert.ok(button().classList.contains('TradeCenterMaster_armed'));
+    button().fire('click');
+    assert.equal(calls, 1);
     assert.equal(button().textContent, 'Buy …');
     assert.ok(button().classList.contains('TradeCenterMaster_disabled'));
     button().fire('click');
@@ -282,11 +287,49 @@ test("Buy: the game's reason in its own words; a listing not found can be tried 
     const s = setup([data()], { book: T12_BOOK, buy: async () => outs.shift() });
     s.ins.open();
     s.ins.pick({ kind: 'market', listing: CHEAP });
-    s.q('.TradeCenterMaster_buy')[0].fire('click');
-    await new Promise(r => setImmediate(r));
-    assert.equal(s.q('.TradeCenterMaster_buy')[0].textContent, 'n:[AnimalExchange_CannotAfford]', 'through the game\'s text');
-    s.q('.TradeCenterMaster_buy')[0].fire('click');
-    await new Promise(r => setImmediate(r));
+    const twice = async () => {
+        s.q('.TradeCenterMaster_buy')[0].fire('click');
+        s.q('.TradeCenterMaster_buy')[0].fire('click');
+        await new Promise(r => setImmediate(r));
+    };
+    await twice();
+    assert.equal(s.q('.TradeCenterMaster_buy')[0].textContent, 'n:[AnimalExchange_CannotAfford]', "through the game's text");
+    await twice();
     assert.equal(s.q('.TradeCenterMaster_buy')[0].textContent, 'Not found');
     assert.ok(!s.q('.TradeCenterMaster_buy')[0].classList.contains('TradeCenterMaster_disabled'));
+});
+
+test('Buy: the confirm lapses after 4 s and belongs to its listing; after an Adopt that may have gone, the button stays off (Old Man on #29)', async () => {
+    let t = 61000;
+    let calls = 0;
+    const outs = [{ status: 'timeout', kind: 'timeout' }, { status: 'unconfirmed', detail: 'check the trade centre' }];
+    const other = entry('silver', 1100, 62);
+    const s = setup([data()], { book: [...T12_BOOK, other], now: () => t, buy: async () => { calls += 1; return outs.shift(); } });
+    s.ins.open();
+    s.ins.pick({ kind: 'market', listing: CHEAP });
+    const button = () => s.q('.TradeCenterMaster_buy')[0];
+    button().fire('click');
+    t += 4001;
+    button().fire('click');
+    assert.equal(calls, 0, 'four seconds on: the second click only arms again');
+    assert.equal(button().textContent, 'Confirm: Buy 1,000');
+    s.ins.pick({ kind: 'market', listing: other });
+    button().fire('click');
+    assert.equal(calls, 0, 'armed for another listing: this one arms, nothing bought');
+    s.ins.pick({ kind: 'market', listing: CHEAP });
+    button().fire('click');
+    button().fire('click');
+    await new Promise(r => setImmediate(r));
+    assert.equal(calls, 1);
+    assert.equal(button().textContent, 'Check the trade centre', 'a timeout after the Adopt: not "No answer"');
+    assert.ok(button().classList.contains('TradeCenterMaster_disabled'));
+    button().fire('click');
+    button().fire('click');
+    assert.equal(calls, 1, 'and never clicked again into a second Adopt');
+    s.ins.pick({ kind: 'market', listing: other });
+    button().fire('click');
+    button().fire('click');
+    await new Promise(r => setImmediate(r));
+    assert.equal(button().textContent, 'Check the trade centre');
+    assert.ok(button().classList.contains('TradeCenterMaster_disabled'), 'the engine gone quiet mid-run: the same');
 });
