@@ -1,0 +1,118 @@
+// Market Insights' numbers (marketstats.js; spec 6.2-6.4; release 1 plan T11) on a fixed book whose answers can be
+// worked out by hand: the stats, the premiums, the ladder, the median lines, the price steps, every price and its place
+// in line, the confidence, a listing against the curve, the species column, the footprint.
+// Run from the repo root:  node --test "tests/**/*.test.mjs"
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    axisValue, confidenceDrivers, everyPrice, footprint, ladder, medalLines, placeOf, premiums, priceSteps, quantile, ruleText,
+    segments, speciesRows, statsOf, vsCurve,
+} from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
+import { comparables, recommend } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
+import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
+import { createPriceBook, listingKey } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
+
+let n = 0;
+function entry(medal, sex, price, score) {
+    n += 1;
+    const e = { species: 'Warthog_Common', name: `W${n}`, sex, maturity: Maturity.adult, isShoal: false, isExhibit: false,
+        medal, colourMorph: undefined, genes: { size: score / 100, longevity: 0.5, fertility: 0.5, immunity: 0.5 }, score, price };
+    // the key a refresh gives it (pricebook.js readListing: a CC listing)
+    return { key: listingKey({ ...e, isCC: true }), ...e };
+}
+// gold and silver females, prices 100 a gene point; bronze males
+const GOLD = [0, 1, 2, 3, 4, 5].map(i => entry('gold', Sex.female, 3000 + 100 * i, 80 + i));
+const SILVER = [0, 1, 2, 3, 4, 5].map(i => entry('silver', Sex.female, 1500 + 100 * i, 60 + i));
+const BRONZE = [0, 1, 2, 3].map(i => entry('bronze', Sex.male, 800 + 100 * i, 40 + i));
+const BOOK = [...GOLD, ...SILVER, ...BRONZE];
+const ANIMAL = { id: 'storage_1', species: 'Warthog_Common', name: 'Ayo', sex: Sex.female, maturity: Maturity.adult, isShoal: false,
+    isExhibit: false, medal: 'Silver', colourMorph: '', genes: {}, score: 62 };
+
+test('quantiles and one segment\'s row', () => {
+    assert.equal(quantile([1, 2, 3, 4], 0.25), 1.75);
+    assert.equal(quantile([1, 2, 3, 4], 0.5), 2.5);
+    assert.equal(quantile([], 0.5), null);
+    assert.deepEqual(statsOf(BRONZE), { count: 4, min: 800, p25: 875, median: 950, avg: 950, p75: 1025, max: 1100, score: 41.5 });
+    assert.deepEqual(statsOf([]), { count: 0 });
+});
+
+test('the stats table: all, each sex and age group, each medal', () => {
+    const rows = segments(BOOK);
+    assert.deepEqual(rows.map(r => [r.label, r.count]), [
+        ['All', 16], ['Female adult', 12], ['Male adult', 4], ['Gold', 6], ['Silver', 6], ['Bronze', 4],
+    ]);
+    assert.equal(rows[0].median, 1850, 'the 8th and 9th of 16: 1,800 and 1,900');
+    assert.equal(rows[3].score, 82.5);
+});
+
+test('the premiums: each medal over the one below, female over male; none where the book can\'t say', () => {
+    const p = Object.fromEntries(premiums(BOOK).map(x => [x.label, x.ratio]));
+    assert.equal(p['Bronze / No medal'], null);
+    assert.equal(p['Silver / Bronze'], 1750 / 950);
+    assert.equal(p['Gold / Silver'], 3250 / 1750);
+    assert.equal(p['Female / male'], 2500 / 950);
+    assert.equal(p['Juvenile / adult'], null);
+});
+
+test('the ladder: equal steps from the cheapest to the dearest, each count and the place in line up to it', () => {
+    assert.deepEqual(ladder(BRONZE, 4).map(b => [b.from, b.to, b.count, b.upTo]),
+        [[800, 875, 1, 1], [875, 950, 1, 2], [950, 1025, 1, 3], [1025, 1100, 1, 4]]);
+    assert.deepEqual(ladder([], 4), []);
+    assert.deepEqual(ladder([GOLD[0]], 4).map(b => b.count), [1], 'one price: one bin');
+});
+
+test('the median lines: slope in CC a point per medal; none under 4 points to fit', () => {
+    const lines = Object.fromEntries(medalLines(BOOK, 'score').map(l => [l.medal, l]));
+    assert.equal(lines.gold.slope, 100);
+    assert.deepEqual(lines.gold.from, { x: 80, y: 3000 });
+    assert.deepEqual(lines.gold.to, { x: 85, y: 3500 });
+    assert.equal(lines.bronze.slope, null, 'four points but one pair 3 apart');
+    assert.deepEqual(lines.bronze.band, { lo: 40, hi: 43 });
+    assert.equal(axisValue(GOLD[0], 'size'), 80, 'Vitality shown as the game shows it');
+    assert.equal(axisValue({ genes: {} }, 'longevity'), null);
+});
+
+test('the price steps, in 3.9\'s order, then the default\'s', () => {
+    const steps = priceSteps(ANIMAL, BOOK, { kind: 'recommended', pct: -3 });
+    assert.deepEqual(steps.map(s => [s.label, s.value]), [
+        ['Comparables', 6], ['Group', 'Same sex and age'], ['Median', 1750], ['Fitted to genes', 1700],
+        ['0.75 × cheapest – 1.25 × dearest', '1125 – 2500'], ['Recommended', 1700], ['Default (Recommended −3%)', 1650],
+    ]);
+    const thin = priceSteps({ ...ANIMAL, medal: 'Gold', sex: Sex.male }, BRONZE, { kind: 'recommended', pct: -3 });
+    assert.equal(thin.at(-1).label, 'Recommended');
+    assert.equal(thin.at(-1).value, 0, 'under 6 comparables: no price');
+    assert.equal(ruleText({ kind: 'fixed', price: 5000 }), 'Fixed 5000');
+});
+
+test('every price with the place in line it takes; the quick prices from Check storage', () => {
+    const rows = everyPrice(ANIMAL, BOOK, { rule: { kind: 'recommended', pct: -3 }, undercutPct: 5, quick: { tradeCash: 3563.05, releaseCC: 185 } });
+    assert.deepEqual(rows.map(r => [r.label, r.price, r.place, r.of]), [
+        ['Recommended', 1700, 3, 7], ['Suggested', 1470, 1, 7], ['Match cheapest', 1500, 1, 7], ['Undercut by 5%', 1430, 1, 7],
+        ['Default', 1650, 3, 7], ['Quick trade pays', 3563.05, null, null], ['Quick release pays', 185, null, null],
+    ]);
+    assert.deepEqual(placeOf(1600, { list: [{ price: 1500 }, { price: 1600 }, { price: 1700 }] }), { place: 2, of: 4 });
+});
+
+test('the confidence and its drivers', () => {
+    assert.deepEqual(confidenceDrivers(ANIMAL, BOOK), { level: 'high', count: 6, closeness: 'Same sex and age', scaled: false, guessed: false });
+});
+
+test('a market listing against the curve leaves itself out of its comparables', () => {
+    const l = SILVER[5];
+    assert.ok(!comparables({ ...l, isCC: true }, BOOK).list.some(c => c.key === l.key));
+    const without = recommend({ ...l, isCC: true }, BOOK.filter(x => x.key !== l.key)).price;
+    assert.equal(vsCurve(l, BOOK), l.price / without - 1, 'as if it weren’t in the book');
+    assert.notEqual(vsCurve(l, BOOK), 0, 'with itself among them it would sit on its own curve');
+    assert.equal(vsCurve(BRONZE[0], BRONZE), null, 'no Recommended: no figure');
+});
+
+test('the species column and the footprint', () => {
+    let t = 1000;
+    const book = createPriceBook({ now: () => t });
+    book.replace('[Animal_Warthog_Common]', BOOK.map(e => ({ ...e })));
+    t = 2000;
+    book.replace('[Animal_Cheetah]', [{ ...GOLD[0], key: 'c1', species: 'Cheetah' }]);
+    assert.deepEqual(speciesRows(book).map(r => [r.species, r.count, r.median, r.at]),
+        [['Warthog_Common', 16, 1850, 1000], ['Cheetah', 1, 3000, 2000]]);
+    assert.deepEqual(footprint([2000, 0, 3000], BOOK), { mine: 2, share: 2 / 18, median: 2500 });
+});
