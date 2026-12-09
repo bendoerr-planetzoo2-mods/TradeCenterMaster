@@ -145,6 +145,28 @@ test('Check storage: the shown species\' animals the market might take, by their
     assert.equal(s.rows()[0].all('.TradeCenterMaster_c_state')[0].textContent, '');
 });
 
+test("a verdict and a tick stay with the animal when a rebuild hands the game's slots to other animals (Old Man on #24)", () => {
+    const a = data({ name: 'Ayo' });
+    const b = data({ name: 'Bisi' });
+    const list = [a, b];
+    const s = setup(list);
+    const slotA = a.context.at(-1);
+    s.desk.checkStorage();
+    s.desk.onState({ req: 'R1', phase: 'done', results: [{ key: slotA, verdict: { trade: false, quickTrade: true } }] });
+    s.rows().find(r => r.all('.TradeCenterMaster_c_animal')[0].textContent === 'n:Bisi').fire('click');
+    // the game rebuilds the list: the two animals swap slots; BEAST's keys (from their values) stay theirs
+    const ctxA = a.context;
+    a.context = b.context;
+    b.context = ctxA;
+    s.desk.onRows();
+    const state = name => s.rows().find(r => r.all('.TradeCenterMaster_c_animal')[0].textContent === name).all('.TradeCenterMaster_c_state')[0].textContent;
+    assert.equal(state('n:Ayo'), 'Quick trade only', "the verdict is still Ayo's");
+    assert.equal(state('n:Bisi'), '', "not handed to the animal now in Ayo's old slot");
+    assert.deepEqual(s.desk.state().ticked, [b.key], "the tick is still Bisi's");
+    s.desk.checkStorage();
+    assert.deepEqual(s.runs.at(-1).items.map(it => it.key).sort(), [a.context.at(-1), b.context.at(-1)].sort(), "a new check takes each animal's slot as it is now");
+});
+
 test('nothing is drawn while the page is closed; rows that left drop their ticks', () => {
     const list = [data(), data()];
     const s = setup(list);

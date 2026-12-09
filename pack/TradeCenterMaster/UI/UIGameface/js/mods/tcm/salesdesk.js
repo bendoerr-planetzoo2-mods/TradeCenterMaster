@@ -56,6 +56,10 @@ export function createSalesDesk(env) {
     let moreOpen = false;
     let run = null;                 // the check going: { req, byKey: Map(context key -> row key), total, done }
     let scroll = 0;
+    // Ticks and verdicts are kept by BEAST's row key, which the data layer builds from the animal's values (species,
+    // name, sex, the four genes, colour morph, source; BEAST datacore.js), not the game's slot (animal_N): a rebuild,
+    // which hands slots to other animals (S26e), leaves an animal its key. A rename makes a new key, so its tick and
+    // verdict go (Old Man on #24). A job takes each animal's slot and print as they are when it starts
     const ticked = new Set();
     const verdicts = new Map();     // row key -> the engine's verdict
 
@@ -180,7 +184,9 @@ export function createSalesDesk(env) {
         bar.appendChild(group('Pregnant', ...['any', 'hide', 'only'].map(v => chip(v === 'any' ? 'Any' : v === 'hide' ? 'Hide' : 'Only',
             filters.pregnant === v, () => setFilters({ pregnant: v })))));
         bar.appendChild(group('Tag', ...TAG_LABELS.map((t, i) => chip(t, filters.tags.includes(i), () => setFilters({ tags: toggleIn(filters.tags, i) })))));
-        bar.appendChild(group('Past the best', box(filters.keepBest || '', v => setFilters({ keepBest: v }), 'TradeCenterMaster_small')));
+        const best = group('Past the best', box(filters.keepBest || '', v => setFilters({ keepBest: v }), 'TradeCenterMaster_small'));
+        env.addTip(best, 'Sellable animals past the best N of each species and sex');
+        bar.appendChild(best);
         bar.appendChild(group('Price', box(filters.priceMin || '', v => setFilters({ priceMin: String(v).replace(/,/g, '') }), 'TradeCenterMaster_mid'),
             el('div', 'TradeCenterMaster_dash', '–'), box(filters.priceMax || '', v => setFilters({ priceMax: String(v).replace(/,/g, '') }), 'TradeCenterMaster_mid')));
         bar.appendChild(group('Name', box(filters.text, v => setFilters({ text: v }), 'TradeCenterMaster_mid')));
