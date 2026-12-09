@@ -220,6 +220,7 @@ function setDisabled(button, on) {
 export function createQuickList(env) {
     let ui = null;              // the built row
     let key = null;             // the selected animal's row key
+    let drawnPrint = '';        // and the print of the animal at it, as the row shows it
     let drawnFor = '';          // the selection, its animal, price limits and Send to Trading's state the row was last
                                 // worked out for
     let tradeOff = false;       // the game's Send to Trading is greyed out
@@ -313,12 +314,15 @@ export function createQuickList(env) {
         schedule();
     }
 
-    // the click lists only the animal the row shows: a selection the panel hasn't redrawn for yet is shown first
+    // the click lists only the animal the row shows: a selection the panel hasn't redrawn for yet, or another animal at
+    // the same key after the game rebuilt its list, is shown first (Kitten on #23)
     function list() {
         const k = selectedKey(env.read);
-        if (k !== key) {
-            if (env.report) env.report('TradeCenterMaster', 'info', redrawLine(k, key));
+        const p = k ? fingerprint(env.read, k) : '';
+        if (k !== key || p !== drawnPrint) {
+            if (env.report) env.report('TradeCenterMaster', 'info', redrawLine(k, k !== key ? key : `another animal at ${k}`));
             key = k;
+            drawnPrint = p;
             render();
             return;
         }
@@ -472,10 +476,12 @@ export function createQuickList(env) {
         const k = selectedKey(env.read);
         const lim = limitsOf(env.read);
         tradeOff = gameTradeOff(host, ui.row);
-        const shown = `${k}|${k ? fingerprint(env.read, k) : ''}|${lim.min}|${lim.max}|${tradeOff}`;
+        const p = k ? fingerprint(env.read, k) : '';
+        const shown = `${k}|${p}|${lim.min}|${lim.max}|${tradeOff}`;
         if (shown !== drawnFor) {
             drawnFor = shown;
             key = k;
+            drawnPrint = p;
             schedule();
         }
         hello();
