@@ -333,3 +333,21 @@ test('Buy: the confirm lapses after 4 s and belongs to its listing; after an Ado
     assert.equal(button().textContent, 'Check the trade centre');
     assert.ok(button().classList.contains('TradeCenterMaster_disabled'), 'the engine gone quiet mid-run: the same');
 });
+
+test('the Market tab works its bargains out again when the Bargains setting or the book changes, not on every redraw (S28)', () => {
+    const settings = { bargainPct: 30 };
+    const s = setup([data()], { book: T12_BOOK, settings });
+    s.ins.open();
+    s.ins.setTab('market');
+    s.q('.TradeCenterMaster_chip').filter(c => c.textContent === 'Bargains')[1].fire('click');
+    assert.equal(marketRowsOf(s).length, 1);
+    settings.bargainPct = 60;
+    s.ins.render();
+    assert.equal(marketRowsOf(s).length, 0, 'a new setting: worked out again');
+    settings.bargainPct = 30;
+    s.ins.render();
+    assert.equal(marketRowsOf(s).length, 1);
+    s.book.replace('[Animal_Warthog_Common]', BOOK);
+    s.ins.onBook();
+    assert.equal(marketRowsOf(s).length, 0, 'a refresh without the cheap one: worked out again');
+});

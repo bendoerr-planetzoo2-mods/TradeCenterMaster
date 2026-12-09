@@ -150,12 +150,23 @@ export function createInsights(env) {
         const v = typeof env.setting === 'function' ? env.setting('bargainPct') : undefined;
         return typeof v === 'number' && Number.isFinite(v) ? v : BARGAIN_PCT;
     };
-    // the Market tab's listings, the player's own left out (6.5), each with its bargain and margin, best margin first
+    // the Market tab's listings, the player's own left out (6.5), each with its bargain and margin, best margin first.
+    // Worked out again only when the species' refresh, the default rule or the Bargains setting changes: two Recommended
+    // prices a listing on every redraw made one 108 ms frame on 88 listings (S28)
+    let bargainCache = { key: null, rows: [] };
     function marketRows(list) {
         const r = rule();
         const pct = bargainPct();
-        return list.filter(l => l.isOwn !== true).map(l => ({ l, b: bargainOf(l, list, r, pct) }))
-            .sort((x, y) => (y.b.margin ?? -Infinity) - (x.b.margin ?? -Infinity));
+        const b = book();
+        const key = JSON.stringify([species, b && species ? b.refreshedAt(species) : null, list.length, r, pct]);
+        if (bargainCache.key !== key) {
+            bargainCache = {
+                key,
+                rows: list.filter(l => l.isOwn !== true).map(l => ({ l, b: bargainOf(l, list, r, pct) }))
+                    .sort((x, y) => (y.b.margin ?? -Infinity) - (x.b.margin ?? -Infinity)),
+            };
+        }
+        return bargainCache.rows;
     }
     const bargainsChip = () => chip('Bargains', bargainsOnly, () => { bargainsOnly = !bargainsOnly; render(); });
 

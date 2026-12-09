@@ -157,11 +157,14 @@
 }
 /* overflow: hidden, as the desks' middle column: a long list otherwise grew the bottom over the panes (S28a) */
 .TradeCenterMaster_insRight { flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
-.TradeCenterMaster_insTop { flex-direction: row; flex: 3; min-height: 0; overflow: hidden; }
-.TradeCenterMaster_insBottom { flex-direction: column; flex: 2; min-height: 0; overflow: hidden; border-top: 0.08rem solid #cbbda5; padding-top: 0.3rem; }
+/* the list a fixed share, the panes the rest: Gameface grew the list's box to its content, a long Market tab
+   squeezing the panes to a strip (S28, tried live) */
+.TradeCenterMaster_insTop { flex-direction: row; flex: 1; min-height: 0; overflow: hidden; }
+.TradeCenterMaster_insBottom { flex-direction: column; flex: 0 0 auto; height: 40%; min-height: 0; overflow: hidden; border-top: 0.08rem solid #cbbda5; padding-top: 0.3rem; }
 .TradeCenterMaster_pane { flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; padding: 0.3rem 0.6rem; }
-.TradeCenterMaster_marketPane { flex: 2; }
-.TradeCenterMaster_animalPane { flex: 1; border-left: 0.08rem solid #cbbda5; }
+.TradeCenterMaster_marketPane { flex: 1; }
+/* a fixed share too: an empty or short pane gave its width to the chart (S28) */
+.TradeCenterMaster_animalPane { flex: 0 0 auto; width: 32%; border-left: 0.08rem solid #cbbda5; }
 .TradeCenterMaster_paneHead { flex-direction: row; align-items: center; flex-shrink: 0; margin-bottom: 0.3rem; }
 .TradeCenterMaster_paneTitle { font-weight: bold; margin-right: 0.6rem; white-space: nowrap; }
 .TradeCenterMaster_paneNote { color: #6b5844; white-space: nowrap; margin: 0.2rem 0; }
