@@ -170,3 +170,11 @@ test("a run's results by their place; done counts neither pending nor working", 
     assert.equal(doneCount(results), 1);
     assert.equal(doneCount(undefined), 0);
 });
+
+test('time up with a known length: a fresh 6 h listing is fresh, not half-way (BEAST S27 a)', () => {
+    assert.equal(clockOf(6 * 3600 - 5, 6).frac < 0.001, true);
+    assert.equal(clockOf(6 * 3600 - 5).frac > 0.49, true, 'unknown: taken as 12 h');
+    const r = listing(nicePrice(REC * 1.4), 6 * 3600 - 5);
+    assert.equal(assess(r, BOOK, 6).score, 50, 'pressure 1 at half weight');
+    assert.equal(assess(r, BOOK).score, 75, 'as S27 read it with the 12 h guess');
+});

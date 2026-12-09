@@ -3,8 +3,8 @@
 // the reference for the game facts only (plan 3.9):
 //  - the player's own listings are the storage rows on the market (auctionTimerSeconds over 0), asking the row's
 //    auctionPrice; the game's Market never shows them (S26b), so the price book holds none of them;
-//  - the game's longest listing is 12 h (S26a); its default is 6 h (the reference, game 1.0.5; S27 checks). A listing
-//    with more than 6 h left is a 12 h one; a shorter one is taken as 12 h too, the desks' default (spec 5.2);
+//  - the game's longest listing is 12 h (S26a), its default 6 h (BEAST S27). A listing this page's engine made has its
+//    length on record (engine.js listedHours); any other is taken as 12 h, the desks' default (spec 5.2);
 //  - the game has no "change price": a reprice takes a listing off the market and lists it again, after a short wait
 //    (5 s) for the game to have it back in storage;
 //  - staleness: the price's premium over Recommended (0 at 5% under, 1 at 30% over) and its place in line among the
@@ -46,10 +46,10 @@ const clamp01 = x => Math.max(0, Math.min(1, x));
 // a desk row (deskrows.js deskRow) that is one of the player's listings
 export const isListing = r => r.timer > 0;
 
-// how long it has been up: { left, duration, up, frac } in seconds
-export function clockOf(left) {
+// how long it has been up: { left, duration, up, frac } in seconds. hours: its length when known (S27 follow-up a)
+export function clockOf(left, hours) {
     const l = Math.max(0, Number(left) || 0);
-    const duration = Math.max(MAX_HOURS * 3600, l);
+    const duration = Math.max((hours > 0 ? hours : MAX_HOURS) * 3600, l);
     const up = Math.max(0, duration - l);
     return { left: l, duration, up, frac: duration > 0 ? clamp01(up / duration) : 0 };
 }
@@ -63,9 +63,10 @@ export function spanText(seconds) {
     return h ? `${h}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`;
 }
 
-// One listing against the market. r: a desk row on the market; listings: its species' price book entries.
-// { asking, recommended, confidence, count, place, of, cheapest, clock, premium, score, verdict, expiring }
-export function assess(r, listings) {
+// One listing against the market. r: a desk row on the market; listings: its species' price book entries; hours: its
+// length when known. { asking, recommended, confidence, count, place, of, cheapest, clock, premium, score, verdict,
+// expiring }
+export function assess(r, listings, hours) {
     const asking = r.animal.price > 0 ? r.animal.price : 0;
     const rec = recommend(r.animal, listings);
     const recommended = rec.price > 0 ? rec.price : 0;
@@ -78,7 +79,7 @@ export function assess(r, listings) {
     }
     const n = ladder.length;
     const queue = n && asking ? (cheaper + level / 2) / n : null;
-    const clock = clockOf(r.timer);
+    const clock = clockOf(r.timer, hours);
     const premium = asking && recommended ? asking / recommended - 1 : null;
     const premScore = premium == null ? null : clamp01((premium - PREMIUM_FROM) / PREMIUM_SPAN);
     const pressure = premScore == null ? null : queue == null ? premScore : (premScore + queue) / 2;

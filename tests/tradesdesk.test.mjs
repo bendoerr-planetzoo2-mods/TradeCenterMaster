@@ -43,7 +43,7 @@ function setup(list, settings = {}, over = {}) {
         data: () => list,
         book: () => ({ forSpecies: sp => (sp === 'Warthog_Common' ? BOOK : []), refreshedAt: () => undefined }),
         names: { animal: s => `n:${s}`, species: s => (s === 'Warthog_Common' ? 'Warthog' : 'Cheetah'), morph: s => s },
-        engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}`, items }; }, stop: () => stops.push(1) },
+        engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}`, items }; }, stop: () => stops.push(1), listedHours: over.listedHours },
         market: { refresh: async sp => { refreshed.push(sp); return { complete: true }; }, busy: () => false },
         printOf: printOfRow,
         setting: key => settings[key],
@@ -204,4 +204,13 @@ test('Reprice waits for each listing to read back in storage, 30 s at most; prog
     assert.deepEqual(s.runs[1].items.map(i => i.rowKey), [a.key]);
     s.desk.onState({ req: 'R2', phase: 'done', results: [{ key: a.context.at(-1), status: 'listed' }] });
     assert.equal(s.desk.state().lastResult, '1 listed, 1 off the market');
+});
+
+test('On market uses the length a listing was made for when this page made it (BEAST S27 a)', () => {
+    const a = data({ auctionTimerSeconds: 6 * 3600 });
+    const b = data({ auctionTimerSeconds: 6 * 3600 });
+    const s = setup([a, b], {}, { listedHours: print => (print === printOfRow(a) ? 6 : undefined) });
+    const row = name => s.rows().find(r => s.cell(r, 'animal') === `n:${name}`);
+    assert.equal(s.cell(row(a.values.name), 'market'), '0m · 6h', 'made for 6 h: just up');
+    assert.equal(s.cell(row(b.values.name), 'market'), '6h · 6h', 'unknown: taken as 12 h');
 });

@@ -97,12 +97,20 @@
 .TradeCenterMaster_c_price { width: 5.5rem; justify-content: flex-end; }
 .TradeCenterMaster_c_confidence { width: 5.5rem; justify-content: center; }
 .TradeCenterMaster_c_state { flex-grow: 1; }
-/* the Trades Desk's columns (spec 4.4) */
-.TradeCenterMaster_c_asking, .TradeCenterMaster_c_new { width: 5.5rem; justify-content: flex-end; }
+/* the Trades Desk's columns (spec 4.4): its 17 fit the table, narrower than the Sales Desk's (BEAST S27 follow-up b) */
+.TradeCenterMaster_trades .TradeCenterMaster_c_animal { width: 8rem; }
+.TradeCenterMaster_trades .TradeCenterMaster_c_species { width: 7rem; }
+.TradeCenterMaster_trades .TradeCenterMaster_c_age, .TradeCenterMaster_trades .TradeCenterMaster_c_v,
+.TradeCenterMaster_trades .TradeCenterMaster_c_l, .TradeCenterMaster_trades .TradeCenterMaster_c_f,
+.TradeCenterMaster_trades .TradeCenterMaster_c_i { width: 2.6rem; }
+.TradeCenterMaster_trades .TradeCenterMaster_c_rating { width: 4rem; }
+.TradeCenterMaster_trades .TradeCenterMaster_c_morph { width: 6rem; }
+.TradeCenterMaster_trades .TradeCenterMaster_c_confidence { width: 5rem; }
+.TradeCenterMaster_c_asking, .TradeCenterMaster_c_new { width: 5rem; justify-content: flex-end; }
 .TradeCenterMaster_c_vs { width: 7.5rem; justify-content: flex-end; }
-.TradeCenterMaster_c_line { width: 4.5rem; justify-content: flex-end; }
-.TradeCenterMaster_c_market { width: 8rem; }
-.TradeCenterMaster_c_stale { width: 8rem; }
+.TradeCenterMaster_c_line { width: 4rem; justify-content: flex-end; }
+.TradeCenterMaster_c_market { width: 7rem; }
+.TradeCenterMaster_c_stale { width: 6.5rem; }
 .TradeCenterMaster_meter { flex-direction: row; align-items: flex-end; height: 0.9rem; }
 .TradeCenterMaster_bar { width: 0.35rem; margin-right: 0.12rem; background-color: #d6cab4; }
 .TradeCenterMaster_bar:nth-child(1) { height: 0.4rem; }

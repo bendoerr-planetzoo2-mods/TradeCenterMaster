@@ -104,7 +104,8 @@ export function createTradesDesk(env) {
             const r = deskRow(d, {});
             if (!r || !isListing(r)) continue;
             r.displayName = env.names.animal(r.animal.name);
-            out.push({ row: r, a: assess(r, listingsOf(r.species)) });
+            const hours = env.engine && typeof env.engine.listedHours === 'function' ? env.engine.listedHours(env.printOf(r)) : undefined;
+            out.push({ row: r, a: assess(r, listingsOf(r.species), hours) });
         }
         rows = sortRows(out);
         const keys = new Set(rows.map(x => x.row.key));
@@ -343,7 +344,7 @@ export function createTradesDesk(env) {
         const body = env.page.body;
         while (body.firstChild) body.removeChild(body.firstChild);
         const shown = filterRows(rows, filters);
-        const wrap = el('div', 'TradeCenterMaster_desk');
+        const wrap = el('div', 'TradeCenterMaster_desk TradeCenterMaster_trades');
         wrap.appendChild(speciesColumn());
         const middle = el('div', 'TradeCenterMaster_middle');
         middle.appendChild(filterBar(shown));
