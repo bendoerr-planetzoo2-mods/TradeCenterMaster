@@ -231,16 +231,22 @@ export function vsCurve(listing, listings) {
 
 // Bargains (6.5): a listing at least this many percent under its own Recommended, a TCM setting (bargainPct)
 export const BARGAIN_PCT = 30;
+// The game's listing cap a market animal's Recommended and margin are held to: the game gives an animal's own limits only once it is the
+// storage panel's selection, and 10,000 is the cap the owner knows across animals (owner, 2026-12-09; BEAST S28 5 a)
+export const LISTING_CAP = 10000;
 
 // A market listing as a buy (6.5): its own Recommended and confidence, with itself left out of its comparables (as
 // vsCurve); its price against it; a bargain when that is at least pct% under, with Medium or High confidence, and never
-// the player's own; its margin: what it would list at under the default price (rule; 5.2), less its asking price, in CC
-// and as a fraction of the asking price. { recommended, confidence, vs, bargain, price, margin, marginPct }
+// the player's own; its margin: what it would list at under the default price (rule; 5.2), held to LISTING_CAP, less its
+// asking price, in CC and as a fraction of the asking price. { recommended, confidence, vs, bargain, price, margin,
+// marginPct }
 export function bargainOf(listing, listings, rule, pct = BARGAIN_PCT) {
     const animal = { ...listing, isCC: true };
-    const rec = recommend(animal, listings);
+    // Recommended held to the same cap, as 3.9 holds it to the limits it knows: a bargain and its margin side by side
+    // agree (Old Man on #30)
+    const rec = recommend(animal, listings, { max: LISTING_CAP });
     const vs = rec.price > 0 && listing.price > 0 ? listing.price / rec.price - 1 : null;
-    const price = rule ? priceBy(rule, animal, listings) : 0;
+    const price = rule ? priceBy(rule, animal, listings, { limits: { max: LISTING_CAP } }) : 0;
     const margin = price > 0 && listing.price > 0 ? price - listing.price : null;
     return {
         recommended: rec.price, confidence: rec.confidence, vs,

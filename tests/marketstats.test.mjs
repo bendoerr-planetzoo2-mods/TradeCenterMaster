@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    axisValue, BARGAIN_PCT, bargainOf, confidenceDrivers, everyPrice, footprint, ladder, medalLines, placeOf, premiums, priceSteps, quantile, ruleText,
+    axisValue, BARGAIN_PCT, bargainOf, LISTING_CAP, confidenceDrivers, everyPrice, footprint, ladder, medalLines, placeOf, premiums, priceSteps, quantile, ruleText,
     segments, speciesRows, statsOf, vsCurve,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
 import { comparables, priceBy, recommend } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
@@ -170,4 +170,22 @@ test('Bargains: never on a Low price (a guessed medal step), however cheap', () 
     assert.equal(b.confidence, 'low', 'no gold to compare with: scaled from silver by a guess');
     assert.ok(b.vs <= -0.3);
     assert.equal(b.bargain, false);
+});
+
+test('the margin holds the default price to the 10,000 listing cap (owner, 2026-12-09)', () => {
+    const dear = [0, 1, 2, 3, 4, 5].map(i => entry('gold', Sex.female, 12000 + 500 * i, 80 + i));
+    const cheap = entry('gold', Sex.female, 4000, 83);
+    const all = [...dear, cheap];
+    assert.equal(LISTING_CAP, 10000);
+    const b = bargainOf(cheap, all, { kind: 'recommended', pct: 0 });
+    assert.ok(recommend({ ...cheap, isCC: true }, all).price > 10000, 'its fitted Recommended is over the cap');
+    assert.equal(b.recommended, 10000, 'held to the cap, as 3.9 holds it to known limits (Old Man on #30)');
+    assert.equal(b.vs, 4000 / 10000 - 1, 'its price against the capped Recommended');
+    assert.equal(b.price, 10000, 'what it would list at: no more than the cap');
+    assert.equal(b.margin, 6000);
+    const near = entry('gold', Sex.female, 9000, 83);
+    const n = bargainOf(near, [...dear, near], { kind: 'recommended', pct: 0 });
+    assert.equal(n.bargain, false, '9,000 against a capped 10,000 is 10% under: not a bargain, and its margin +1,000 agrees');
+    const fixed = bargainOf(cheap, all, { kind: 'fixed', price: 25000 });
+    assert.equal(fixed.price, 10000, 'a Fixed default too');
 });
