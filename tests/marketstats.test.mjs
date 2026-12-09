@@ -178,9 +178,14 @@ test('the margin holds the default price to the 10,000 listing cap (owner, 2026-
     const all = [...dear, cheap];
     assert.equal(LISTING_CAP, 10000);
     const b = bargainOf(cheap, all, { kind: 'recommended', pct: 0 });
-    assert.ok(b.recommended > 10000, 'its Recommended is over the cap');
+    assert.ok(recommend({ ...cheap, isCC: true }, all).price > 10000, 'its fitted Recommended is over the cap');
+    assert.equal(b.recommended, 10000, 'held to the cap, as 3.9 holds it to known limits (Old Man on #30)');
+    assert.equal(b.vs, 4000 / 10000 - 1, 'its price against the capped Recommended');
     assert.equal(b.price, 10000, 'what it would list at: no more than the cap');
     assert.equal(b.margin, 6000);
+    const near = entry('gold', Sex.female, 9000, 83);
+    const n = bargainOf(near, [...dear, near], { kind: 'recommended', pct: 0 });
+    assert.equal(n.bargain, false, '9,000 against a capped 10,000 is 10% under: not a bargain, and its margin +1,000 agrees');
     const fixed = bargainOf(cheap, all, { kind: 'fixed', price: 25000 });
     assert.equal(fixed.price, 10000, 'a Fixed default too');
 });
