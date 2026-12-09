@@ -26,6 +26,8 @@ export const TRADE_ICON = 'IconTrade.svg';   // the game's Send to Trading, know
 export const HELLO_MS = 60000;      // how long the engine's "online" holds before it's asked again
 export const TIP_MS = 3000;         // a tooltip hides after this, as the game's (Tooltip.js TooltipAutoHide): a panel
                                     // closed under the mouse sends no mouseleave
+export const RECHECK_MS = 250;      // while the row is in the panel, it looks at the panel's actions again this often:
+                                    // the hook misses some of the game's changes there (S26e)
 const STORAGE = ['hubAnimalsData', 'animalStorageData'];
 const LISTING = ['animalTradeListingData'];
 const TRANSIENT = ['hover', 'down', 'focused', 'disabled', 'toggled'];
@@ -225,6 +227,9 @@ export function createQuickList(env) {
     let online;                 // the engine's last "online"
     let helloAt = -Infinity;
     let scheduled = false;
+    let lastEl = null;          // the panel the hook last ran on, while its actions are there
+    let rechecking = false;     // a look again is due
+    let lookFailed = false;     // a look threw: no more looks on this page
     const get = k => (env.settings ? env.settings.get(k) : undefined);
 
     const animalOf = k => {
@@ -389,9 +394,45 @@ export function createQuickList(env) {
         return false;
     }
 
-    // the component hook's after(el): keep the row at the end of the panel's actions, shown only beside the game's own
-    // trade actions; work out the row again when the selection changed. Cheap: a few DOM reads
+    // The hook doesn't hear every change of the panel's actions: the game draws "Connecting" during its rename, and the
+    // Quick trade confirm, in their place, and its buttons again after, with no update the hook runs on (S26e: the row
+    // stayed hidden after a rename until another selection, and stayed shown under the confirm). So while the panel's
+    // actions container is there, row or not yet, keep runs again every RECHECK_MS: the same few DOM reads. It stops
+    // once the panel goes: the container is a component (FDiv, AnimalStorageInfoPanel.js:127), whose base preact takes
+    // out of the panel on unmount (preact.js:711, build 27123509), so keep finds none and returns before it looks again.
+    // A look runs outside E8's guard, so any throw from keep, on either path, ends the looks for good (keep): a fault
+    // can't repeat every RECHECK_MS, nor leave looks running once E8 switches the hook off. A timed throw is reported
+    // once; a hook one still goes to E8, which counts it (Old Man, Lilith on #22)
+    function recheck() {
+        if (rechecking || lookFailed) return;
+        rechecking = true;
+        env.setTimeout(() => {
+            rechecking = false;
+            if (lookFailed || !lastEl) return;
+            try {
+                keep(lastEl);
+            } catch (e) {
+                lookFailed = true;
+                if (env.report) env.report('TradeCenterMaster', 'warn', `Quick List stopped looking at the panel again: ${(e && e.message) || e}`);
+            }
+        }, RECHECK_MS);
+    }
+
+    // the component hook's after(el), and each look's: any throw ends the looks, and goes on to the caller (recheck)
     function keep(el) {
+        try {
+            keepRow(el);
+        } catch (e) {
+            lookFailed = true;
+            throw e;
+        }
+    }
+
+    // keep the row at the end of the panel's actions, shown only beside the game's own trade actions; work out the row
+    // again when the selection changed. Cheap: a few DOM reads, and it must stay so: it also runs every RECHECK_MS while
+    // the panel is open (recheck), not only on the game's updates
+    function keepRow(el) {
+        lastEl = el;
         const host = el.querySelector(ACTIONS);
         // the game's preact, unmounting the last panel, took the row apart: it removes an element without its mark from
         // its parent, and that element's children too (preact.js:436-457, build 27123509). So the row is built again from
@@ -409,7 +450,13 @@ export function createQuickList(env) {
             run = null;
             schedule();
         }
-        if (!host) return;
+        if (!host) {
+            lastEl = null;
+            return;
+        }
+        // before the build: a first hook call under Connecting or the confirm builds no row, and the look must still
+        // come, or the row never shows when the buttons come back (Lilith on #22)
+        recheck();
         if (!ui) {
             if (!actions || !build(host)) return;
             schedule();

@@ -8,6 +8,7 @@ import {
     nicePrice, priceBy, recommend, suggested, usualMorph, withinLimits,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
+import { listingKey } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
 import { parity } from './parity.mjs';
 
 const F = Sex.female;
@@ -19,7 +20,7 @@ let n = 0;
 // a book entry (pricebook.js readListing's shape)
 function entry(over = {}) {
     n += 1;
-    const e = { listingId: `animal_${n}`, species: 'Warthog_Common', name: `W${n}`, sex: F, maturity: ADULT,
+    const e = { species: 'Warthog_Common', name: `W${n}`, sex: F, maturity: ADULT,
         isShoal: false, isExhibit: false, medal: 'silver', colourMorph: undefined, score: 60, price: 1000, ...over };
     e.key = e.key || `k${n}`;
     return e;
@@ -104,17 +105,25 @@ test('comparables: a medal step the book doesn\'t know is guessed', () => {
 });
 
 test('comparables never cross the filters: species, shoal, the player\'s own, the animal itself', () => {
-    const me = animal({ id: 'animal_x' });
+    // a listed animal priced: the animal itself is the listing its key matches
+    const me = animal({ name: 'Me', price: 900, genes: {} });
     const book = [
         ...entries(6, { species: 'Meerkat' }),
         ...entries(6, { isShoal: true, medal: undefined }),
         ...entries(6, { isOwn: true }),
-        entry({ listingId: 'animal_x' }),
+        entry({ key: listingKey(me) }),
         ...entries(2),
     ];
     const c = comparables(me, book);
     assert.equal(c.list.length, 2);
-    assert.ok(c.list.every(l => !l.isOwn && l.listingId !== 'animal_x' && !l.isShoal && l.species === 'Warthog_Common'));
+    assert.ok(c.list.every(l => !l.isOwn && l.key !== listingKey(me) && !l.isShoal && l.species === 'Warthog_Common'));
+});
+
+test('a Market row has no ID: a listing never drops out because its place on its page equals the animal id (S26e)', () => {
+    // a Market row's id is its place on its page, 0 to 11 on every page; an animal in storage has an id too
+    const me = animal({ id: '1' });
+    const book = entries(8, { listingId: '1' });
+    assert.equal(comparables(me, book).list.length, 8);
 });
 
 test('comparables: a normal animal ignores colour-morph listings; a morph uses its own, any morph, or scaled normal ones', () => {
