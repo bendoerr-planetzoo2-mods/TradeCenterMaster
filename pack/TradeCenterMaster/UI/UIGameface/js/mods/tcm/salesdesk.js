@@ -425,6 +425,16 @@ export function createTips(doc) {
     return addTip;
 }
 
+// a box on the desk has the keyboard. The tag name's case isn't relied on: Gameface may give it in lower case
+// (Lilith on #24)
+export function typingIn(doc, body) {
+    const active = doc.activeElement;
+    for (let n = active; n; n = n.parentNode) {
+        if (n === body) return String(active.tagName || '').toUpperCase() === 'INPUT';
+    }
+    return false;
+}
+
 // the game's text for a name or a colour morph token; the raw text when the game has none
 function gameText(translate, raw) {
     const s = raw == null ? '' : String(raw);
@@ -474,13 +484,7 @@ export async function start(mod) {
         report: (level, text) => report('TradeCenterMaster', level, text),
         addTip,
         hideTip: addTip.hide,
-        // a box on the desk has the keyboard
-        typing: () => {
-            for (let n = doc.activeElement; n; n = n.parentNode) {
-                if (n === page.body) return doc.activeElement.tagName === 'INPUT';
-            }
-            return false;
-        },
+        typing: () => typingIn(doc, page.body),
         setTimeout: (fn, n) => globalThis.setTimeout(fn, n),
     });
     data.subscribe('storage', DESK_FIELDS, ({ complete }) => {

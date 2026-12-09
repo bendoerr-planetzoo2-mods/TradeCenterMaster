@@ -3,7 +3,7 @@
 // button. Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkItems, createSalesDesk, keepButton, BUTTON_CLASS, TOOL_HOST } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
+import { checkItems, createSalesDesk, keepButton, typingIn, BUTTON_CLASS, REDRAW_MS, TOOL_HOST } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { genesOf } from './rows.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 
@@ -48,7 +48,7 @@ function data(over = {}) {
 }
 
 let typingNow = false;
-function setup(list) {
+function setup(list, opts = {}) {
     const body = node();
     const page = { body, shown: true, isShown() { return this.shown; } };
     const runs = [];
@@ -63,7 +63,7 @@ function setup(list) {
         printOf: key => `print-${key}`,
         report: (lvl, t) => reports.push(t),
         addTip: () => {},
-        setTimeout: fn => fn(),
+        setTimeout: opts.setTimeout || (fn => fn()),
         typing: () => typingNow,
     });
     desk.show();
@@ -215,4 +215,47 @@ test('rows that change while a box is typed in wait for the box to be left (Kitt
     name.fire('blur');
     assert.equal(s.rows().length, 1, 'left: the filter taken and the new rows read');
     assert.equal(s.desk.state().rows.length, 3);
+});
+
+test("a run's burst of states redraws once in REDRAW_MS, and not while a box is typed in (Lilith on #24)", () => {
+    const list = [data({ name: 'Ayo' }), data({ name: 'Bisi' }), data({ name: 'Chidi' })];
+    const timers = [];
+    const s = setup(list, { setTimeout: (fn, ms) => { timers.push({ fn, ms }); } });
+    const redraws = () => timers.filter(t => t.ms === REDRAW_MS);
+    const progress = () => s.q('.TradeCenterMaster_progress')[0].textContent;
+    s.chips('More filters')[0].fire('click');
+    s.desk.checkStorage();
+    const slots = list.map(d => d.context.at(-1));
+    const results = n => slots.slice(0, n).map(key => ({ key, verdict: { trade: true } }));
+    for (let n = 1; n <= 3; n += 1) s.desk.onState({ req: 'R1', phase: 'running', results: results(n) });
+    assert.equal(redraws().length, 1, 'three states, one redraw queued');
+    assert.equal(progress(), 'Checking 0 of 3', 'not drawn before it falls due');
+    const name = s.q('.TradeCenterMaster_filters')[1].all('.TradeCenterMaster_mid').at(-1);
+    typingNow = true;
+    name.value = 'Ch';
+    redraws()[0].fn();
+    assert.equal(progress(), 'Checking 0 of 3', 'not redrawn while a box is typed in');
+    assert.equal(s.q('.TradeCenterMaster_filters')[1].all('.TradeCenterMaster_mid').at(-1), name, 'the box kept');
+    s.desk.onState({ req: 'R1', phase: 'running', results: results(3) });
+    assert.equal(redraws().length, 2, 'fired: the next state queues another');
+    typingNow = false;
+    name.fire('blur');
+    assert.equal(progress(), 'Checking 3 of 3', 'left: redrawn');
+    assert.equal(s.rows().length, 1, 'the filter taken');
+});
+
+test("typing: an input inside the desk has the keyboard, whatever the tag name's case (Lilith on #24)", () => {
+    const body = node();
+    const input = body.appendChild(node('input'));
+    for (const tagName of ['input', 'INPUT']) {
+        input.tagName = tagName;
+        assert.equal(typingIn({ activeElement: input }, body), true, tagName);
+    }
+    const chip = body.appendChild(node());
+    chip.tagName = 'DIV';
+    assert.equal(typingIn({ activeElement: chip }, body), false, 'not a box');
+    const outside = node('input');
+    outside.tagName = 'input';
+    assert.equal(typingIn({ activeElement: outside }, body), false, 'not on the desk');
+    assert.equal(typingIn({ activeElement: null }, body), false);
 });
