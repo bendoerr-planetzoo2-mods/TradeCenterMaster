@@ -120,6 +120,13 @@ export function createEngine(env) {
     let state = null;
     const stateFns = new Set();
     const asks = new Map(); // req -> resolve
+    // the length of each listing this page's list runs made, by its animal's print: the Trades Desk's time up. The
+    // game's default listing is 6 h, its longest 12 h (BEAST S27, S26a); a listing TCM didn't make is taken as 12 h.
+    // In memory, for this run of the game; an unlist this page made drops the animal's entry (Old Man on #27), as does
+    // the Trades Desk seeing the animal back in storage, so an expired listing listed again by the game's own Trade
+    // doesn't inherit it (Lilith on #27)
+    const sentLists = new Map(); // req -> { mode, items } of a list or unlist run
+    const lengths = new Map();   // print -> hours
 
     function stopWatch() {
         if (watchTimer !== null) env.clearInterval(watchTimer);
@@ -176,6 +183,18 @@ export function createEngine(env) {
         if (!s.refused) {
             state = s;
             if (s.phase !== 'running') stopWatch();
+            const sent = s.phase !== 'running' ? sentLists.get(s.req) : undefined;
+            if (sent) {
+                sentLists.delete(s.req);
+                // results by their place in the job (encodeJob); before the listeners, so a desk redrawn on this state
+                // already has them
+                (Array.isArray(s.results) ? s.results : []).forEach((r, i) => {
+                    const it = sent.items[i];
+                    if (!r || !it) return;
+                    if (sent.mode === 'list' && r.status === 'listed' && r.hours > 0) lengths.set(it.print, r.hours);
+                    if (sent.mode === 'unlist' && r.status === 'unlisted') lengths.delete(it.print);
+                });
+            }
         }
         for (const fn of [...stateFns]) {
             try {
@@ -225,6 +244,7 @@ export function createEngine(env) {
         run(mode, items, opts) {
             const job = encodeJob(mode, items, opts);
             const req = nextReq('R');
+            if (mode === 'list' || mode === 'unlist') sentLists.set(req, { mode, items: job.items });
             env.engine.trigger(EVENTS.start, req, job.text);
             return { req, skipped: job.skipped, items: job.items };
         },
@@ -237,6 +257,9 @@ export function createEngine(env) {
             return () => stateFns.delete(fn);
         },
         state: () => state,
+        // the hours a listing of this animal was made for by this page, or undefined
+        listedHours: print => lengths.get(print),
+        forgetListed: print => lengths.delete(print),
         watching: () => (watchId ? { id: watchId, key: watchKey } : null),
     };
 }

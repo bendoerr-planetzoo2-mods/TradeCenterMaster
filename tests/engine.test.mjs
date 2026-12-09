@@ -273,3 +273,30 @@ test("encodeJob: a slot the job already holds is left out and named, so the item
     assert.deepEqual(job.skipped, ['animal_1']);
     assert.equal(job.text.split('\n').length - 1, job.items.length);
 });
+
+test('listedHours: the length of each listing a list run of this page made, by its print, matched by place (BEAST S27 a)', () => {
+    const p = page();
+    const e = createEngine(p.env);
+    e.start();
+    const { req } = e.run('list', [{ key: 'animal_2', print: 'pB', price: 800, hours: 'max' }, { key: 'animal_1', print: 'pA', price: 900, hours: 'default' }]);
+    // pB refused, with hours named; the engine found pA at another slot
+    p.lua(EVENTS.state, JSON.stringify({ req, phase: 'running', results: [{ key: 'animal_2', status: 'working' }, { key: 'animal_9', status: 'listed', hours: 6 }] }));
+    assert.equal(e.listedHours('pA'), undefined, 'kept only at the run\'s end');
+    p.lua(EVENTS.state, JSON.stringify({ req, phase: 'done', results: [{ key: 'animal_2', status: 'refused', hours: 12 }, { key: 'animal_9', status: 'listed', hours: 6 }] }));
+    assert.equal(e.listedHours('pA'), 6, 'by place: the second item (Lilith on #27)');
+    assert.equal(e.listedHours('pB'), undefined, 'listed only (Lilith on #27)');
+    const other = e.run('unlist', [{ key: 'animal_3', print: 'pC' }]);
+    p.lua(EVENTS.state, JSON.stringify({ req: other.req, phase: 'done', results: [{ key: 'animal_3', status: 'unlisted', hours: 12 }] }));
+    assert.equal(e.listedHours('pC'), undefined, 'only list runs record');
+    const failed = e.run('unlist', [{ key: 'animal_9', print: 'pA' }]);
+    p.lua(EVENTS.state, JSON.stringify({ req: failed.req, phase: 'done', results: [{ key: 'animal_9', status: 'timeout' }] }));
+    assert.equal(e.listedHours('pA'), 6, 'an unlist that failed keeps it (Lilith on #27)');
+    const off = e.run('unlist', [{ key: 'animal_9', print: 'pA' }]);
+    p.lua(EVENTS.state, JSON.stringify({ req: off.req, phase: 'done', results: [{ key: 'animal_9', status: 'unlisted' }] }));
+    assert.equal(e.listedHours('pA'), undefined, 'an unlist drops it (Old Man on #27)');
+    const seenByListener = [];
+    e.onState(() => seenByListener.push(e.listedHours('pD')));
+    const last = e.run('list', [{ key: 'animal_4', print: 'pD', price: 700, hours: 'max' }]);
+    p.lua(EVENTS.state, JSON.stringify({ req: last.req, phase: 'done', results: [{ key: 'animal_4', status: 'listed', hours: 12 }] }));
+    assert.deepEqual(seenByListener, [12], 'recorded before the listeners hear the state');
+});
