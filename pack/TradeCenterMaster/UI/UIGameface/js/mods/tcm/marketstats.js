@@ -1,0 +1,251 @@
+// Trade Center Master: Market Insights' numbers (spec 6.2-6.4, 6.6; release 1 plan T11). Written new; PZ2QoL's market
+// lister (d9e56bf) is the reference for the game facts only (plan 3.9). Everything here works on one species' price
+// book entries (pricebook.js readListing): CC listings from players only, the player's own never among them (6.2).
+// No game imports, so Node tests it.
+import { medalOf, MEDALS, Sex, stageOf } from './animal.js';
+import { comparables, fitToScore, median, morphOf, priceBy, recommend, suggested, usualMorph } from './pricing.js';
+
+export const AXES = Object.freeze({ score: 'Gene score', size: 'Vitality', longevity: 'Longevity' });
+const MEDAL_WORDS = Object.freeze({ none: 'No medal', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' });
+const STAGE_WORDS = Object.freeze({ juvenile: 'Juvenile', adult: 'Adult', elderly: 'Elderly' });
+const SEX_WORDS = Object.freeze({ [Sex.male]: 'Male', [Sex.female]: 'Female', [Sex.unisex]: 'Unisex' });
+const TIER_WORDS = Object.freeze({ 1: 'Same sex and age', 2: 'Same age', 3: 'Whole species' });
+
+const priced = list => (Array.isArray(list) ? list : []).filter(l => l && l.price > 0);
+
+// the q-quantile (0 to 1) of sorted values, linear between ranks; null for none
+export function quantile(sorted, q) {
+    if (!sorted.length) return null;
+    const at = (sorted.length - 1) * q;
+    const lo = Math.floor(at);
+    const hi = Math.ceil(at);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (at - lo);
+}
+
+// one segment's row: count, min, P25, median, average, P75, max, median gene score
+export function statsOf(list) {
+    const prices = priced(list).map(l => l.price).sort((a, b) => a - b);
+    if (!prices.length) return { count: 0 };
+    const scores = priced(list).map(l => l.score).filter(s => typeof s === 'number');
+    return {
+        count: prices.length,
+        min: prices[0],
+        p25: quantile(prices, 0.25),
+        median: quantile(prices, 0.5),
+        avg: prices.reduce((s, p) => s + p, 0) / prices.length,
+        p75: quantile(prices, 0.75),
+        max: prices[prices.length - 1],
+        score: median(scores),
+    };
+}
+
+// a listing's axis value, 0 to 100: the gene score, or a gene shown as the game shows it; null when unknown
+export function axisValue(l, axis) {
+    if (axis === 'score') return typeof l.score === 'number' ? l.score : null;
+    const g = l.genes ? l.genes[axis] : undefined;
+    return typeof g === 'number' && Number.isFinite(g) ? Math.round(g * 100) : null;
+}
+
+// The stats table (6.2): all, each sex and age group, each medal, each colour morph. { label, ...statsOf }
+export function segments(listings) {
+    const list = priced(listings);
+    const usual = usualMorph(list);
+    const rows = [{ label: 'All', ...statsOf(list) }];
+    const groups = new Map();
+    for (const l of list) {
+        const k = `${SEX_WORDS[l.sex] || '?'} ${(STAGE_WORDS[stageOf(l.maturity)] || '?').toLowerCase()}`;
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(l);
+    }
+    for (const [k, g] of [...groups].sort()) rows.push({ label: k, ...statsOf(g) });
+    for (const m of [...MEDALS].reverse()) {
+        const g = list.filter(l => medalOf(l) === m);
+        if (g.length) rows.push({ label: MEDAL_WORDS[m], ...statsOf(g) });
+    }
+    const morphs = new Map();
+    for (const l of list) {
+        const m = morphOf(l, usual);
+        if (!m) continue;
+        if (!morphs.has(m)) morphs.set(m, []);
+        morphs.get(m).push(l);
+    }
+    for (const [m, g] of [...morphs].sort()) rows.push({ label: m, morph: m, ...statsOf(g) });
+    return rows;
+}
+
+// median of a over median of b, with 2 or more of each; null otherwise
+function ratio(a, b) {
+    const pa = priced(a).map(l => l.price);
+    const pb = priced(b).map(l => l.price);
+    if (pa.length < 2 || pb.length < 2) return null;
+    const r = median(pa) / median(pb);
+    return Number.isFinite(r) && r > 0 ? r : null;
+}
+
+// The premiums (6.2): each medal against the one below, each colour morph against normal, female against male,
+// juvenile against adult, from this species' listings. { label, ratio } with ratio null where the book can't say
+export function premiums(listings) {
+    const list = priced(listings);
+    const usual = usualMorph(list);
+    const out = [];
+    for (let i = 1; i < MEDALS.length; i += 1) {
+        out.push({ label: `${MEDAL_WORDS[MEDALS[i]]} / ${MEDAL_WORDS[MEDALS[i - 1]]}`,
+            ratio: ratio(list.filter(l => medalOf(l) === MEDALS[i]), list.filter(l => medalOf(l) === MEDALS[i - 1])) });
+    }
+    const normal = list.filter(l => morphOf(l, usual) === '');
+    for (const m of [...new Set(list.map(l => morphOf(l, usual)).filter(Boolean))].sort()) {
+        out.push({ label: `${m} / normal`, morph: m, ratio: ratio(list.filter(l => morphOf(l, usual) === m), normal) });
+    }
+    out.push({ label: 'Female / male', ratio: ratio(list.filter(l => l.sex === Sex.female), list.filter(l => l.sex === Sex.male)) });
+    out.push({ label: 'Juvenile / adult', ratio: ratio(list.filter(l => stageOf(l.maturity) === 'juvenile'), list.filter(l => stageOf(l.maturity) === 'adult')) });
+    return out;
+}
+
+// The price ladder (6.2): asking prices in `bins` equal steps from the cheapest to the dearest, each bin's count and
+// the running count up to its top: the place in line at that price. [{ from, to, count, upTo }]
+export function ladder(listings, bins = 10) {
+    const prices = priced(listings).map(l => l.price).sort((a, b) => a - b);
+    if (!prices.length) return [];
+    const lo = prices[0];
+    const hi = prices[prices.length - 1];
+    const n = hi > lo ? bins : 1;
+    const step = hi > lo ? (hi - lo) / n : 1;
+    const out = [];
+    let upTo = 0;
+    for (let i = 0; i < n; i += 1) {
+        const from = lo + step * i;
+        const to = i === n - 1 ? hi : lo + step * (i + 1);
+        const count = prices.filter(p => (i === n - 1 ? p >= from && p <= to : p >= from && p < to)).length;
+        upTo += count;
+        out.push({ from, to, count, upTo });
+    }
+    return out;
+}
+
+// The chart's lines (6.3): for each medal with 4 or more listings, the median line of price against the axis (the
+// same robust fit Recommended uses) between its lowest and highest axis value, and its slope in CC a point.
+// [{ medal, slope, from: { x, y }, to: { x, y }, band: { lo, hi } }]
+export function medalLines(listings, axis) {
+    const out = [];
+    for (const m of MEDALS) {
+        const pts = priced(listings).filter(l => medalOf(l) === m).map(l => ({ score: axisValue(l, axis), price: l.price }))
+            .filter(p => p.score != null);
+        if (!pts.length) continue;
+        const xs = pts.map(p => p.score);
+        const lo = Math.min(...xs);
+        const hi = Math.max(...xs);
+        const fit = pts.length >= 4 ? fitToScore(pts) : null;
+        out.push({
+            medal: m, band: { lo, hi }, slope: fit ? fit.slope : null,
+            from: fit ? { x: lo, y: fit.at(lo) } : null, to: fit ? { x: hi, y: fit.at(hi) } : null,
+        });
+    }
+    return out;
+}
+
+// where a price stands among the comparables' asking prices, as the Market lists them: { place, of } with 1 the cheapest.
+// A comparable scaled from another medal or colour morph counts at its own asking price, not the scaled one (Old Man on #28)
+export function placeOf(price, comps) {
+    const ladderPrices = (comps && comps.list ? comps.list : []).map(l => l.rawPrice ?? l.price).filter(p => p > 0);
+    return { place: ladderPrices.filter(p => p < price).length + 1, of: ladderPrices.length + 1 };
+}
+
+// The price steps (6.4), as numbers in 3.9's order, then the default's: [{ label, value }] with value a number or text.
+// rule: the default price rule (5.2); limits: the game's for this animal when known
+export function priceSteps(animal, listings, rule, limits = {}) {
+    const rec = recommend(animal, listings, limits);
+    const s = rec.steps;
+    const scaled = [s.medalMode === 'scaled' ? 'medals scaled' : '', s.morphMode === 'scaled' ? 'colour morph scaled' : '',
+        s.morphMode === 'any morph' ? 'any colour morph' : ''].filter(Boolean).join(', ');
+    const steps = [{ label: 'Comparables', value: s.count }];
+    // with none, nothing else holds a figure (S28a)
+    if (!s.count) return steps.concat([{ label: 'Recommended', value: 0 }]);
+    steps.push({ label: 'Group', value: TIER_WORDS[s.tier] || '–' });
+    if (scaled) steps.push({ label: 'Scaled', value: scaled });
+    steps.push({ label: 'Median', value: s.median });
+    if (rec.price > 0) {
+        steps.push({ label: s.method === 'fit' ? 'Fitted to genes' : s.method === 'median, gene-adjusted' ? 'Gene-adjusted' : 'Median used', value: s.fitted });
+        steps.push({ label: '×0.75 – ×1.25', value: `${cc(s.lowest * 0.75)} – ${cc(s.highest * 1.25)}` });
+        // the game's limits for this animal, when it gives them (the selected animal only)
+        if (limits.min > 0 || limits.max > 0) steps.push({ label: "Game's limits", value: `${cc(limits.min)} – ${cc(limits.max)}` });
+        steps.push({ label: 'Recommended', value: rec.price });
+        const def = priceBy(rule, animal, listings, { limits });
+        steps.push({ label: `Default (${ruleText(rule)})`, value: def });
+    } else {
+        steps.push({ label: 'Recommended', value: 0 });
+    }
+    return steps;
+}
+
+// "Recommended −3%", "Suggested", "Fixed 5,000"
+export function ruleText(rule) {
+    const pct = Number(rule.pct) || 0;
+    switch (rule.kind) {
+        case 'recommended': return `Recommended ${pct > 0 ? '+' : pct < 0 ? '−' : '±'}${Math.abs(pct)}%`;
+        case 'suggested': return 'Suggested';
+        case 'cheapest': return 'Match cheapest';
+        case 'undercut': return `Undercut by ${pct}%`;
+        case 'fixed': return `Fixed ${Math.round(Number(rule.price) || 0)}`;
+        default: return String(rule.kind);
+    }
+}
+
+// Every price (6.4), each with the place in line it takes: [{ label, price, place, of, cash }]. opts: { rule (the
+// default), undercutPct, limits, quick: { tradeCash, releaseCC } from Check storage when known }
+export function everyPrice(animal, listings, opts = {}) {
+    const limits = opts.limits || {};
+    const comps = comparables(animal, listings);
+    const rows = [
+        ['Recommended', recommend(animal, listings, limits).price],
+        ['Suggested', suggested(animal, listings, limits)],
+        ['Match cheapest', priceBy({ kind: 'cheapest' }, animal, listings, { limits })],
+        [`Undercut by ${Number(opts.undercutPct) || 0}%`, priceBy({ kind: 'undercut', pct: Number(opts.undercutPct) || 0 }, animal, listings, { limits })],
+        ['Default', opts.rule ? priceBy(opts.rule, animal, listings, { limits }) : 0],
+    ].map(([label, price]) => ({ label, price, ...(price > 0 ? placeOf(price, comps) : { place: null, of: null }) }));
+    const q = opts.quick || {};
+    rows.push({ label: 'Quick trade pays', price: q.tradeCash ?? null, cash: true, place: null, of: null });
+    rows.push({ label: 'Quick release pays', price: q.releaseCC ?? null, place: null, of: null });
+    return rows;
+}
+
+// The confidence and its drivers (6.4, 3.10): { level, count, closeness, scaled, guessed }
+export function confidenceDrivers(animal, listings) {
+    const rec = recommend(animal, listings);
+    const s = rec.steps;
+    return {
+        level: rec.confidence,
+        count: s.count,
+        closeness: TIER_WORDS[s.tier] || '–',
+        scaled: s.medalMode === 'scaled' || s.morphMode === 'scaled' || s.morphMode === 'any morph',
+        guessed: !!(rec.comps && rec.comps.guessed),
+    };
+}
+
+// A market listing against the curve (6.4): its asking price over its own Recommended, the listing itself left out of
+// its comparables (comparables leaves out a listing whose key is the animal's; a book entry is a CC listing, which its
+// key holds). A fraction, or null without one
+export function vsCurve(listing, listings) {
+    const r = recommend({ ...listing, isCC: true }, listings).price;
+    return r > 0 && listing.price > 0 ? listing.price / r - 1 : null;
+}
+
+// The left column (6.1): each species in the book with its listings known, median price and when it was checked.
+// book: the price book. [{ species, count, median, at }], most listings first
+export function speciesRows(book) {
+    return book.species().map(sp => {
+        const list = priced(book.forSpecies(sp));
+        return { species: sp, count: list.length, median: median(list.map(l => l.price)), at: book.refreshedAt(sp) };
+    }).sort((a, b) => b.count - a.count || String(a.species).localeCompare(String(b.species)));
+}
+
+// Your footprint (6.2): your live listings of the species against the market's. mine: their asking prices
+export function footprint(mine, listings) {
+    const own = (mine || []).filter(p => p > 0);
+    const market = priced(listings).length;
+    return { mine: own.length, share: own.length + market > 0 ? own.length / (own.length + market) : 0, median: median(own) };
+}
+
+// A price as the panes show it: "3,450", or "–"
+export const cc = v => (typeof v === 'number' && Number.isFinite(v) && v > 0
+    ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '–');
+

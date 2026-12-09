@@ -22,6 +22,7 @@ export const ROW_CLASS = 'TradeCenterMaster_quickList';
 export const ICON_LIST = 'img/icons/IconTrade.svg';
 export const ICON_CC = 'img/icons/Icon_ConservationCutout.svg';
 export const ICON_REFRESH = 'img/icons/Icon_Cycle.svg';
+export const ICON_LENS = 'img/icons/IconInspect.svg';   // the magnifier: Market Insights for the animal (spec 5.1; T11)
 export const TRADE_ICON = 'IconTrade.svg';   // the game's Send to Trading, known by its icon
 export const HELLO_MS = 60000;      // how long the engine's "online" holds before it's asked again
 export const TIP_MS = 3000;         // a tooltip hides after this, as the game's (Tooltip.js TooltipAutoHide): a panel
@@ -173,9 +174,13 @@ export function buildRow(doc, t) {
     const refresh = copy(t.round);
     refresh.classList.add('TradeCenterMaster_refreshButton');
     setIcon(refresh, '.Button_icon', ICON_REFRESH);
+    const lens = copy(t.round);
+    lens.classList.add('TradeCenterMaster_lensButton');
+    setIcon(lens, '.Button_icon', ICON_LENS);
     row.appendChild(list);
     row.appendChild(refresh);
-    return { row, list, label, valueText, dot, refresh };
+    row.appendChild(lens);
+    return { row, list, label, valueText, dot, refresh, lens };
 }
 
 // el is inside own, looking up no further than host
@@ -285,8 +290,10 @@ export function createQuickList(env) {
         ui.dot.className = `TradeCenterMaster_dot TradeCenterMaster_dot_${m.confidence}`;
         setDisabled(ui.list, m.disabled);
         setDisabled(ui.refresh, m.refreshDisabled);
+        setDisabled(ui.lens, !animalOf(key));
         ui.list.title = m.title;
         ui.refresh.title = m.refreshTitle;
+        ui.lens.title = 'Market Insights';
         ui.model = m;
     }
 
@@ -350,7 +357,11 @@ export function createQuickList(env) {
         ui = buildRow(env.doc, t);
         ui.list.addEventListener('click', list);
         ui.refresh.addEventListener('click', refresh);
-        for (const b of [ui.list, ui.refresh]) {
+        // the magnifier opens Market Insights on this animal (spec 5.1)
+        ui.lens.addEventListener('click', () => {
+            if (key && animalOf(key) && typeof env.openInsights === 'function') env.openInsights(key);
+        });
+        for (const b of [ui.list, ui.refresh, ui.lens]) {
             b.addEventListener('mouseenter', () => hover(b, true));
             b.addEventListener('mouseleave', () => hover(b, false));
         }
@@ -361,7 +372,7 @@ export function createQuickList(env) {
     let tip = null;
     let tipSeq = 0;
     function hover(b, on) {
-        for (const x of ui ? [ui.list, ui.refresh] : []) {
+        for (const x of ui ? [ui.list, ui.refresh, ui.lens] : []) {
             each(x, e => {
                 if (e.classList && !e.classList.contains('TradeCenterMaster_dot')) {
                     if (on && x === b) e.classList.add('hover');
@@ -516,6 +527,7 @@ export async function start(mod) {
     const q = createQuickList({
         doc: globalThis.document, read, engine: tcmEngine(), market: tcmMarket(), book: priceBook(), settings: mod.settings,
         now: () => Date.now(), setTimeout: (fn, n) => globalThis.setTimeout(fn, n), report,
+        openInsights: slot => import('/js/mods/tcm/insights.js').then(m => m.openInsights({ slot })),
     });
     hooks.addComponentHook({ mod: 'TradeCenterMaster', id: 'quicklist', root: ROOT, after: el => q.keep(el) });
     return q;

@@ -535,6 +535,8 @@ export function createSalesDesk(env) {
             render();
         },
         state: () => ({ filters, ticked: [...ticked], verdicts: new Map(verdicts), run, rows, tab, opts, lastResult }),
+        // Check storage's verdict for a row key, for Market Insights' quick prices (T11)
+        verdictOf: rowKey => verdicts.get(rowKey),
         setTab(t) {
             if (TABS[t]) {
                 tab = t;
@@ -621,6 +623,10 @@ function gameText(translate, raw) {
     }
 }
 
+// the page's Sales Desk, once BEAST has started the mod: its verdicts for Market Insights
+let currentDesk = null;
+export const deskVerdict = rowKey => (currentDesk ? currentDesk.verdictOf(rowKey) : undefined);
+
 // BEAST calls it once the script has imported (beast.js)
 export async function start(mod) {
     if (!mod.pages) throw new Error('no pages on the handle (BEAST 0.1 with mod pages needed)');
@@ -661,6 +667,7 @@ export async function start(mod) {
         typing: () => typingIn(doc, page.body),
         setTimeout: (fn, n) => globalThis.setTimeout(fn, n),
     });
+    currentDesk = desk;
     data.subscribe('storage', DESK_FIELDS, ({ complete }) => {
         if (complete) desk.onRows();
     }, 'TradeCenterMaster');
