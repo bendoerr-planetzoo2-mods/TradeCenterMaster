@@ -25,6 +25,7 @@ import {
     RULES, RUN_WORDS, TABS,
 } from './deskactions.js';
 import { hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
+import { printOfValues } from './engine.js';
 
 export const PAGE = 'SalesDesk';
 export const TOOL_ROOT = 'AnimalMarketStorage_root';
@@ -49,6 +50,10 @@ const CONFIDENCE_BARS = { high: 3, medium: 2, low: 1, none: 0 };
 const CONFIDENCE_WORDS = { high: 'High', medium: 'Medium', low: 'Low', none: 'None' };
 
 // the check job's animals: the shown species' rows the market might take (not checked yet or checked)
+// the print of the animal a desk row shows, from the row's own values, never from its slot (Kitten on #25): the desk's
+// printOf in the game
+export const printOfRow = r => printOfValues(r.values);
+
 export function checkItems(rows, species, printOf) {
     return rows
         .filter(r => (!species || r.species === species) && !OWN_BLOCKS.has(r.block))
@@ -636,7 +641,7 @@ export async function start(mod) {
         now: () => Date.now(),
         names: { animal: s => gameText(Loc.translate, s), species: speciesName, morph: s => gameText(Loc.translate, s) },
         engine: engineMod.tcmEngine(),
-        printOf: r => engineMod.printOfValues(r.values),
+        printOf: printOfRow,
         report: (level, text) => report('TradeCenterMaster', level, text),
         addTip,
         hideTip: addTip.hide,

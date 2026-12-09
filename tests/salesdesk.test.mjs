@@ -3,7 +3,7 @@
 // button. Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkItems, createSalesDesk, keepButton, typingIn, BUTTON_CLASS, REDRAW_MS, TOOL_HOST } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
+import { checkItems, createSalesDesk, keepButton, printOfRow, typingIn, BUTTON_CLASS, REDRAW_MS, TOOL_HOST } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { genesOf } from './rows.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 
@@ -399,4 +399,12 @@ test('a list read that drops a ticked row disarms Confirm (Kitten on #25)', () =
     assert.equal(go().textContent, 'Quick release 1');
     go().fire('click');
     assert.equal(s.runs.length, 0, 'asks again, for the one left');
+});
+
+test("the desk's print in the game is the row's values, whatever its slot (Kitten on #25)", async () => {
+    const { printOfValues } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js');
+    const ayo = data({ name: 'Ayo' });
+    const moved = { ...ayo, context: ['hubAnimalsData', 'animalStorageData', 'list', 'animal_999'] };
+    assert.equal(printOfRow(ayo), printOfValues(ayo.values));
+    assert.equal(printOfRow(moved), printOfRow(ayo), 'the slot plays no part');
 });
