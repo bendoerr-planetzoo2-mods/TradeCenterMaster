@@ -64,7 +64,7 @@ test('the player\'s own listing: the seller profile\'s flag, else its name again
 
 test('readListing keeps CC listings from players, with the fields the book needs', () => {
     const l = readListing(row(listing()));
-    assert.equal(l.listingId, 'animal_1');
+    assert.ok(!('listingId' in l), 'no listing ID: a Market row has none, its id is its place on its page (S26e)');
     assert.equal(l.species, 'Warthog_Common');
     assert.equal(l.medal, 'silver');
     assert.equal(l.colourMorph, 'Normal');

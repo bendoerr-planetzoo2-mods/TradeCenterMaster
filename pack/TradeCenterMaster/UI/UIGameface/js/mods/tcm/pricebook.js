@@ -85,6 +85,8 @@ export function isOwnListing(row, read) {
 // The book's entry for a market row, or null when the book doesn't keep it: a cash listing,
 // Frontier Zoo's own, or a row without a species or a price above 0 (spec 6.2, 6.8). opts.read, the
 // game's DataStore read, gives isOwn: the player's own live listing (spec 3.8 leaves those out).
+// No listing ID: the page has none. A Market row's `id` is its place on its page, 0 to 11 on every
+// page (S26e), so the book keeps none (release 1 plan deviation 25).
 export function readListing(row, opts = {}) {
     const animal = readAnimal(row);
     const key = listingKey(animal);
@@ -94,7 +96,6 @@ export function readListing(row, opts = {}) {
     const morph = typeof animal.colourMorph === 'string' ? animal.colourMorph.trim() : '';
     return {
         key,
-        listingId: animal.id,
         species: animal.species,
         name: animal.name,
         sex: animal.sex,
