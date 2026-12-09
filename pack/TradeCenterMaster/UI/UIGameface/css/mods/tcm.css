@@ -104,10 +104,10 @@
 .TradeCenterMaster_trades .TradeCenterMaster_c_l, .TradeCenterMaster_trades .TradeCenterMaster_c_f,
 .TradeCenterMaster_trades .TradeCenterMaster_c_i { width: 2.6rem; }
 .TradeCenterMaster_trades .TradeCenterMaster_c_rating { width: 4rem; }
-.TradeCenterMaster_trades .TradeCenterMaster_c_morph { width: 6rem; }
+.TradeCenterMaster_trades .TradeCenterMaster_c_morph { width: 6.5rem; }
 .TradeCenterMaster_trades .TradeCenterMaster_c_confidence { width: 5rem; }
 .TradeCenterMaster_c_asking, .TradeCenterMaster_c_new { width: 5rem; justify-content: flex-end; }
-.TradeCenterMaster_c_vs { width: 7.5rem; justify-content: flex-end; }
+.TradeCenterMaster_c_vs { width: 8.5rem; justify-content: flex-end; }
 .TradeCenterMaster_c_line { width: 4rem; justify-content: flex-end; }
 .TradeCenterMaster_c_market { width: 7rem; }
 .TradeCenterMaster_c_stale { width: 6.5rem; }
