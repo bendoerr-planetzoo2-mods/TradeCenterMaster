@@ -49,13 +49,14 @@ test('the quick preview: a line per animal the tab takes, the total of the known
 
 test('List N: each sellable animal at its rule\'s price, by its slot and print now; a 0 left out', () => {
     const rows = [r('a'), r('b'), r('c', 'pregnant')];
-    const job = listJob(rows, x => (x.key === 'a' ? 4100 : 0), 'max', x => x.context[1], slot => `print-${slot}`);
-    assert.deepEqual(job.items, [{ key: 'animal_a', print: 'print-animal_a', price: 4100, hours: 'max' }]);
+    const job = listJob(rows, x => (x.key === 'a' ? 4100 : 0), 'max', x => x.context[1], x => `print-${x.key}`);
+    assert.deepEqual(job.items, [{ key: 'animal_a', print: 'print-a', price: 4100, hours: 'max' }]);
     assert.equal(job.left, 1);
     assert.equal(job.total, 4100);
     assert.equal(job.byKey.get('animal_a'), 'a');
-    const q = quickJob(rows, 'release', x => x.context[1], slot => `p-${slot}`);
+    const q = quickJob(rows, 'release', x => x.context[1], x => `p-${x.key}`);
     assert.deepEqual(q.items.map(i => i.key), ['animal_a', 'animal_b', 'animal_c']);
+    assert.deepEqual(q.items.map(i => i.print), ['p-a', 'p-b', 'p-c'], 'the print of the row, not of its slot (Kitten on #25)');
     assert.equal(buttonText('list', 3), 'List 3');
     assert.equal(buttonText('rehome', 1), 'Rehome 1');
     assert.equal(resultText([{ status: 'listed' }, { status: 'refused' }, { status: 'listed' }]), '2 listed, 1 refused');

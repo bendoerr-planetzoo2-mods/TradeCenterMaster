@@ -21,7 +21,7 @@ import {
 } from './deskrows.js';
 import { MEDALS } from './animal.js';
 import {
-    buttonText, CONFIRM_MS, DURATIONS, eligible, listJob, moneyText, quickJob, quickSheet, quickValue, REFUSED, resultText,
+    buttonText, CONFIRM_MS, confirmText, DURATIONS, eligible, listJob, moneyText, quickJob, quickSheet, quickValue, REFUSED, resultText,
     RULES, RUN_WORDS, TABS,
 } from './deskactions.js';
 import { hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
@@ -52,13 +52,14 @@ const CONFIDENCE_WORDS = { high: 'High', medium: 'Medium', low: 'Low', none: 'No
 export function checkItems(rows, species, printOf) {
     return rows
         .filter(r => (!species || r.species === species) && !OWN_BLOCKS.has(r.block))
-        .map(r => ({ rowKey: r.key, key: r.context[r.context.length - 1], print: printOf(r.context[r.context.length - 1]) }))
+        .map(r => ({ rowKey: r.key, key: r.context[r.context.length - 1], print: printOf(r) }))
         .filter(it => typeof it.print === 'string' && it.print !== '');
 }
 
 // env: { document, page (BEAST page), data() -> BEAST's storage rows, priceFor(animal) -> { price, confidence, count },
 //        listPrice(rule, animal) -> the rule's price, setting(key) -> TCM's setting, names: { animal, species, morph },
-//        engine (tcmEngine), printOf(key), report(level, text), addTip(el, text), setTimeout, now() }
+//        engine (tcmEngine), printOf(row) -> the print of the row's animal, report(level, text), addTip(el, text),
+//        setTimeout, now() }
 export function createSalesDesk(env) {
     const doc = env.document;
     let filters = normalize(null);
@@ -67,7 +68,7 @@ export function createSalesDesk(env) {
     let run = null;                 // the run going: { req, mode, byKey: Map(slot -> row key), total, done }
     let tab = 'list';
     let opts = { rule: { kind: 'recommended', pct: -3 }, hours: 'max', onRefused: 'leave' };
-    let armed = 0;                  // until when a quick action's button waits for its second click
+    let armed = null;               // a quick action waiting for its second click: { until, tab, keys }
     let lastResult = '';            // the last run's results, counted
     let scroll = 0;
     let pending = false;            // rows changed while a box was being typed in
@@ -360,15 +361,15 @@ export function createSalesDesk(env) {
             run = { req: started.req, mode: 'list', byKey: job.byKey, total: job.items.length, done: 0 };
             env.report('info', `Sales Desk: List ${job.items.length} (${opts.rule.kind}, ${opts.hours}, if refused ${opts.onRefused}); ${job.left} left out with no price`);
         } else {
-            // a quick action: its animals leave storage for good, so its button wants a second click
-            const now = env.now();
-            if (!(armed > now)) {
-                armed = now + CONFIRM_MS;
+            // a quick action: its animals leave storage for good, so its button wants a second click, for the same
+            // animals (Lilith on #25)
+            if (!isArmed()) {
+                armed = { until: env.now() + CONFIRM_MS, tab, keys: quickSet() };
                 env.setTimeout(() => render(), CONFIRM_MS + 50);
                 render();
                 return;
             }
-            armed = 0;
+            armed = null;
             const job = quickJob(chosen, tab, slotOf, env.printOf);
             if (!job.items.length) return;
             const started = env.engine.run(tab, job.items);
@@ -379,19 +380,25 @@ export function createSalesDesk(env) {
         render();
     }
 
+    // the rows a quick action would take now, by row key
+    const quickSet = () => tickedRows().filter(r => eligible(r, tab)).map(r => r.key).sort().join('\n');
+    // armed for this tab and the very animals of the first click, until CONFIRM_MS has passed: a tick, an untick or a
+    // filter that changes the set asks again (Lilith on #25)
+    const isArmed = () => !!armed && armed.tab === tab && armed.keys === quickSet() && armed.until > env.now();
+
     function rightPanel() {
         const p = el('div', 'TradeCenterMaster_side');
         p.appendChild(sideGroup('', ...Object.entries(TABS).map(([k, label]) => chip(label, tab === k, () => {
             tab = k;
-            armed = 0;
+            armed = null;
             render();
         }))));
         const chosen = tickedRows().filter(r => eligible(r, tab));
         p.appendChild(el('div', 'TradeCenterMaster_tickedCount', `${chosen.length} ticked`));
         const n = tab === 'list' ? listOptions(p, chosen) : quickLines(p, chosen);
-        const armedNow = tab !== 'list' && armed > env.now();
+        const armedNow = tab !== 'list' && isArmed();
         const button = el('div', `TradeCenterMaster_go${!n || run ? ' TradeCenterMaster_disabled' : ''}${armedNow ? ' TradeCenterMaster_armed' : ''}`,
-            armedNow ? 'Confirm' : buttonText(tab, n));
+            armedNow ? confirmText(tab, n) : buttonText(tab, n));
         button.addEventListener('click', () => {
             if (n && !run) go();
         });
@@ -493,7 +500,7 @@ export function createSalesDesk(env) {
         if (typeof env.setting === 'function') {
             opts = { rule: ruleOf(env.setting), hours: hoursOf(env.setting), onRefused: onRefusedOf(env.setting) || 'leave' };
         }
-        armed = 0;
+        armed = null;
         refresh();
         render();
     }
@@ -519,7 +526,7 @@ export function createSalesDesk(env) {
         setTab(t) {
             if (TABS[t]) {
                 tab = t;
-                armed = 0;
+                armed = null;
                 render();
             }
         },
@@ -601,21 +608,14 @@ export async function start(mod) {
     if (!mod.pages) throw new Error('no pages on the handle (BEAST 0.1 with mod pages needed)');
     const page = mod.pages.get(PAGE);
     if (!page) throw new Error(`page ${PAGE} not declared`);
-    const [{ addComponentHook }, data, { report }, DS, Loc, species, engineMod, marketMod, pricing] = await Promise.all([
+    const [{ addComponentHook }, data, { report }, Loc, species, engineMod, marketMod, pricing] = await Promise.all([
         import('/js/beast/hooks.js'), import('/js/beast/data.js'), import('/js/beast/beast.js'),
-        import('/js/common/core/DataStore.js'), import('/js/common/core/Localisation.js'),
+        import('/js/common/core/Localisation.js'),
         import('/js/mods/tcm/species.js'), import('/js/mods/tcm/engine.js'), import('/js/mods/tcm/market.js'), import('/js/mods/tcm/pricing.js'),
     ]);
     const { DESK_FIELDS } = await import('/js/mods/tcm/deskrows.js');
     const doc = globalThis.document;
     const addTip = createTips(doc);
-    const read = (path, field) => {
-        try {
-            return DS.getValue(path, field);
-        } catch (e) {
-            return undefined;
-        }
-    };
     const speciesName = species.createSpeciesNames({ has: id => Loc.doesTextSymbolExist(id), translate: s => Loc.translate(s) },
         e => report('TradeCenterMaster', 'warn', `species names: ${(e && e.message) || e}`));
     const desk = createSalesDesk({
@@ -636,7 +636,7 @@ export async function start(mod) {
         now: () => Date.now(),
         names: { animal: s => gameText(Loc.translate, s), species: speciesName, morph: s => gameText(Loc.translate, s) },
         engine: engineMod.tcmEngine(),
-        printOf: key => engineMod.fingerprint(read, key),
+        printOf: r => engineMod.printOfValues(r.values),
         report: (level, text) => report('TradeCenterMaster', level, text),
         addTip,
         hideTip: addTip.hide,

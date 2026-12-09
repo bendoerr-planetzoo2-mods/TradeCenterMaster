@@ -72,7 +72,8 @@ export function quickSheet(rows, tab, nameOf) {
 }
 
 // List N's job: each ticked sellable row at its rule's price; a price of 0 is no price, so the row is left out
-// (spec 3.8). priceOf(row) -> the rule's price; slotOf(row) -> the game's slot now; printOf(slot) -> its print
+// (spec 3.8). priceOf(row) -> the rule's price; slotOf(row) -> the row's slot; printOf(row) -> the print of the animal
+// the row shows (Kitten on #25)
 export function listJob(rows, priceOf, hours, slotOf, printOf) {
     const items = [];
     const byKey = new Map();
@@ -85,20 +86,20 @@ export function listJob(rows, priceOf, hours, slotOf, printOf) {
             continue;
         }
         const key = slotOf(r);
-        items.push({ key, print: printOf(key), price, hours });
+        items.push({ key, print: printOf(r), price, hours });
         byKey.set(key, r.key);
         total += price;
     }
     return { items, byKey, left, total };
 }
 
-// a quick tab's job: each ticked row it takes, by its slot and print now
+// a quick tab's job: each ticked row it takes, by its slot and the print of the animal it shows
 export function quickJob(rows, tab, slotOf, printOf) {
     const items = [];
     const byKey = new Map();
     for (const r of rows.filter(x => eligible(x, tab))) {
         const key = slotOf(r);
-        items.push({ key, print: printOf(key) });
+        items.push({ key, print: printOf(r) });
         byKey.set(key, r.key);
     }
     return { items, byKey };
@@ -106,6 +107,8 @@ export function quickJob(rows, tab, slotOf, printOf) {
 
 // the button's text: "List 3", "Quick trade 2"
 export const buttonText = (tab, n) => `${BUTTON_WORDS[tab]} ${n}`;
+// the armed button's text: what the second click does, "Confirm: Quick release 1" (Lilith on #25)
+export const confirmText = (tab, n) => `Confirm: ${buttonText(tab, n)}`;
 
 // a finished run's results counted by status, for the panel: "2 listed, 1 refused"
 export function resultText(results) {
