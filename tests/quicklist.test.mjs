@@ -179,15 +179,16 @@ function setup({ values = {}, settings = {}, listings = entries(8), trade = true
     const settingFns = new Set();
     const reports = [];
     const vals = { ...settings };
+    const opened = [];
     const q = createQuickList({
-        doc, read, engine, market, book,
+        doc, read, engine, market, book, openInsights: slot => opened.push(slot),
         settings: { get: k => vals[k], onChange: fn => settingFns.add(fn) },
         now: () => clock, setTimeout: (fn, ms) => (ms === RECHECK_MS ? looks : timers).push(fn),
         report: (mod, st, text) => reports.push([mod, st, text]),
     });
     const p = panel({ trade });
     return {
-        q, p, data, read, book, engine, market, reports,
+        q, p, data, read, book, engine, market, reports, opened,
         set(k, v) { vals[k] = v; for (const fn of settingFns) fn(k, v); },
         tick(ms) { clock += ms; },
         flush() { while (timers.length) timers.shift()(); },
@@ -909,4 +910,14 @@ test('offline (not an online Franchise): greyed out; the engine is asked at most
     s.keep();
     await s.settle();
     assert.ok(!list.classList.contains('disabled'), 'no answer is not offline');
+});
+
+test("the magnifier opens Market Insights on the row's animal (spec 5.1; T11)", () => {
+    const s = setup();
+    s.keep();
+    const lens = rowOf(s.p.host).children[2];
+    assert.ok(lens.classList.contains('TradeCenterMaster_lensButton'));
+    assert.equal(lens.title, 'Market Insights');
+    lens.click();
+    assert.deepEqual(s.opened, ['animal_7']);
 });
