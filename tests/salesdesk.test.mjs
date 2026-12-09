@@ -3,7 +3,7 @@
 // button. Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkItems, createSalesDesk, keepButton, typingIn, BUTTON_CLASS, REDRAW_MS, TOOL_HOST } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
+import { checkItems, createSalesDesk, keepButton, printOfRow, typingIn, BUTTON_CLASS, REDRAW_MS, TOOL_HOST } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { genesOf } from './rows.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 
@@ -48,6 +48,8 @@ function data(over = {}) {
 }
 
 let typingNow = false;
+const clock = { now: 0 };
+let settings = { priceRule: 'recommended', recommendedPct: -3, duration: 'longest', ifRefused: 'leave' };
 function setup(list, opts = {}) {
     const body = node();
     const page = { body, shown: true, isShown() { return this.shown; } };
@@ -60,11 +62,14 @@ function setup(list, opts = {}) {
         priceFor: a => ({ price: a.name === 'A1' ? 1500 : 0, confidence: a.name === 'A1' ? 'high' : 'none', count: a.name === 'A1' ? 8 : 0 }),
         names: { animal: s => `n:${s}`, species: s => (s === '[Animal_Cheetah]' ? 'Cheetah' : 'Warthog'), morph: s => s },
         engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}` }; } },
-        printOf: key => `print-${key}`,
+        printOf: opts.printOf || (r => `print-${r.values.name}`),
         report: (lvl, t) => reports.push(t),
         addTip: () => {},
         setTimeout: opts.setTimeout || (fn => fn()),
         typing: () => typingNow,
+        listPrice: (rule, a) => (rule.kind === 'fixed' ? rule.price : a.name === 'A1' ? 1500 : 0),
+        setting: key => settings[key],
+        now: () => clock.now,
     });
     desk.show();
     const q = sel => body.all(sel);
@@ -130,7 +135,7 @@ test('Check storage: the shown species\' animals the market might take, by their
     assert.equal(s.runs.length, 1);
     assert.equal(s.runs[0].mode, 'check');
     const ctx = list[0].context.at(-1);
-    assert.deepEqual(s.runs[0].items, [{ key: ctx, print: `print-${ctx}` }], 'not the pregnant one, not the other species');
+    assert.deepEqual(s.runs[0].items, [{ key: ctx, print: `print-${list[0].values.name}` }], 'not the pregnant one, not the other species');
     assert.ok(s.q('.TradeCenterMaster_icon')[0].classList.contains('TradeCenterMaster_disabled'), 'no second run while one goes');
     s.desk.checkStorage();
     assert.equal(s.runs.length, 1);
@@ -258,4 +263,148 @@ test("typing: an input inside the desk has the keyboard, whatever the tag name's
     outside.tagName = 'input';
     assert.equal(typingIn({ activeElement: outside }, body), false, 'not on the desk');
     assert.equal(typingIn({ activeElement: null }, body), false);
+});
+
+// ----- T9: the actions -----
+test('List on market: opens on the global defaults; List N sends the rule\'s prices, leaves out 0s, with If refused', () => {
+    settings = { priceRule: 'fixed', fixedPrice: 1000000, duration: 'default', ifRefused: 'release' };
+    const list = [data(), data(), data({ isPregnant: true })];
+    const s = setup(list);
+    assert.deepEqual(s.desk.state().opts, { rule: { kind: 'fixed', price: 1000000 }, hours: 'default', onRefused: 'release' });
+    s.chips('Tick all shown')[0].fire('click');
+    const go = s.q('.TradeCenterMaster_go')[0];
+    assert.equal(go.textContent, 'List 2');
+    go.fire('click');
+    const runs = s.runs;
+    assert.equal(runs.length, 1);
+    assert.equal(runs[0].mode, 'list');
+    assert.deepEqual(runs[0].items.map(i => i.price), [1000000, 1000000]);
+    assert.equal(runs[0].items[0].hours, 'default');
+    s.desk.onState({ req: 'R1', phase: 'done', results: [{ key: runs[0].items[0].key, status: 'listed' }, { key: runs[0].items[1].key, status: 'refused' }] });
+    assert.equal(s.q('.TradeCenterMaster_progress')[0].textContent, '1 listed, 1 refused');
+    assert.deepEqual(s.desk.state().ticked, [], 'the run\'s ticks go');
+    settings = { priceRule: 'recommended', recommendedPct: -3, duration: 'longest', ifRefused: 'leave' };
+});
+
+test('List N with Recommended: an animal with no price is left out and counted', () => {
+    const list = [data({ name: 'A1' }), data()];
+    const s = setup(list);
+    s.chips('Tick all shown')[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_sideTotal')[0].textContent, '1 at 1,500 CC, 1 with no price');
+    s.q('.TradeCenterMaster_go')[0].fire('click');
+    assert.equal(s.runs[0].items.length, 1);
+});
+
+test('a quick tab: what the game pays per animal and in all; a second click within the limit runs it', () => {
+    const list = [data(), data(), data({ auctionTimerSeconds: 50 })];
+    const s = setup(list);
+    s.desk.checkStorage();
+    const slots = s.runs[0].items.map(i => i.key);
+    s.desk.onState({ req: 'R1', phase: 'done', results: [
+        { key: slots[0], verdict: { trade: true, quickTrade: true, quickRelease: true, quickTradePrice: 356305, quickReleasePrice: 185 } },
+        { key: slots[1], verdict: { trade: true, quickTrade: true, quickRelease: true, quickTradePrice: 100000, quickReleasePrice: 90 } },
+    ] });
+    s.desk.setTab('quicktrade');
+    assert.equal(s.rows()[0].all('.TradeCenterMaster_c_price')[0].textContent, '$3,563.05', 'the Price column shows what the game pays');
+    s.chips('Tick all shown')[0].fire('click');
+    assert.equal(s.desk.state().ticked.length, 2, 'not the one on the market');
+    assert.deepEqual(s.q('.TradeCenterMaster_sheetValue').map(v => v.textContent), ['$3,563.05', '$1,000.00']);
+    assert.equal(s.q('.TradeCenterMaster_sideTotal')[0].textContent, 'Total $4,563.05');
+    const go = () => s.q('.TradeCenterMaster_go')[0];
+    assert.equal(go().textContent, 'Quick trade 2');
+    go().fire('click');
+    assert.equal(s.runs.length, 1, 'the first click only asks');
+    assert.equal(go().textContent, 'Confirm: Quick trade 2', 'it says what the second click does');
+    clock.now += 5000;
+    s.desk.render();
+    assert.equal(go().textContent, 'Quick trade 2', 'unconfirmed in time: asks again');
+    go().fire('click');
+    go().fire('click');
+    assert.equal(s.runs.length, 2);
+    assert.equal(s.runs[1].mode, 'quicktrade');
+    assert.deepEqual(s.runs[1].items.map(i => i.key).sort(), slots.slice().sort());
+    s.desk.setTab('release');
+    assert.deepEqual(s.q('.TradeCenterMaster_sheetValue').map(v => v.textContent), ['185 CC', '90 CC']);
+});
+
+test('Confirm is for the animals and the tab of the first click: a changed set or a tab change asks again (Lilith on #25)', () => {
+    const list = [data(), data(), data(), data()];
+    const s = setup(list);
+    s.desk.setTab('release');
+    const go = () => s.q('.TradeCenterMaster_go')[0];
+    s.rows()[0].fire('click');
+    assert.equal(go().textContent, 'Quick release 1');
+    go().fire('click');
+    assert.equal(go().textContent, 'Confirm: Quick release 1');
+    s.chips('Tick all shown')[0].fire('click');
+    assert.equal(go().textContent, 'Quick release 4', 'four ticked now: not armed');
+    go().fire('click');
+    assert.equal(s.runs.length, 0, 'that click only asks, for the four');
+    assert.equal(go().textContent, 'Confirm: Quick release 4');
+    s.desk.setTab('quicktrade');
+    s.desk.setTab('release');
+    assert.equal(go().textContent, 'Quick release 4', 'a tab change disarms');
+    go().fire('click');
+    assert.equal(s.runs.length, 0, 'asks again');
+    s.rows()[3].fire('click');
+    assert.equal(go().textContent, 'Quick release 3', 'an untick changes the set');
+    go().fire('click');
+    go().fire('click');
+    assert.equal(s.runs.length, 1);
+    assert.equal(s.runs[0].mode, 'release');
+    assert.equal(s.runs[0].items.length, 3, 'the three confirmed');
+});
+
+test('the tab chip disarms a quick action (Lilith on #25)', () => {
+    const s = setup([data(), data()]);
+    s.desk.setTab('release');
+    const go = () => s.q('.TradeCenterMaster_go')[0];
+    s.rows()[0].fire('click');
+    go().fire('click');
+    assert.equal(go().textContent, 'Confirm: Quick release 1');
+    const chip = label => s.q('.TradeCenterMaster_chip').find(c => c.textContent === label);
+    chip('Quick trade').fire('click');
+    chip('Quick release').fire('click');
+    go().fire('click');
+    assert.equal(s.runs.length, 0, 'the click after the tab chips only asks');
+});
+
+test("a job's print is the ticked row's animal, whoever the game has put in its slot since (Kitten on #25)", async () => {
+    const { printOfValues } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js');
+    const ayo = data({ name: 'Ayo' });
+    const bisi = data({ name: 'Bisi' });
+    const s = setup([ayo, bisi], { printOf: r => printOfValues(r.values) });
+    s.desk.setTab('release');
+    s.rows().find(r => r.all('.TradeCenterMaster_c_animal')[0].textContent === 'n:Ayo').fire('click');
+    const slot = ayo.context.at(-1);
+    // the game rebuilds: Bisi now sits in Ayo's slot; the desk hasn't read the list again
+    [ayo.context, bisi.context] = [bisi.context, ayo.context];
+    const go = () => s.q('.TradeCenterMaster_go')[0];
+    go().fire('click');
+    go().fire('click');
+    assert.deepEqual(s.runs[0].items, [{ key: slot, print: printOfValues(ayo.values) }], "Ayo's print: the engine finds Ayo, or stops");
+    assert.equal(s.runs[0].items[0].print.split('\x1f')[1], 'Ayo');
+});
+
+test('a list read that drops a ticked row disarms Confirm (Kitten on #25)', () => {
+    const list = [data(), data()];
+    const s = setup(list);
+    s.desk.setTab('release');
+    s.chips('Tick all shown')[0].fire('click');
+    const go = () => s.q('.TradeCenterMaster_go')[0];
+    go().fire('click');
+    assert.equal(go().textContent, 'Confirm: Quick release 2');
+    list.pop();
+    s.desk.onRows();
+    assert.equal(go().textContent, 'Quick release 1');
+    go().fire('click');
+    assert.equal(s.runs.length, 0, 'asks again, for the one left');
+});
+
+test("the desk's print in the game is the row's values, whatever its slot (Kitten on #25)", async () => {
+    const { printOfValues } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js');
+    const ayo = data({ name: 'Ayo' });
+    const moved = { ...ayo, context: ['hubAnimalsData', 'animalStorageData', 'list', 'animal_999'] };
+    assert.equal(printOfRow(ayo), printOfValues(ayo.values));
+    assert.equal(printOfRow(moved), printOfRow(ayo), 'the slot plays no part');
 });
