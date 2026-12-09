@@ -620,6 +620,38 @@ test('a look that throws is reported once and ends the looks (Old Man on #22)', 
     assert.equal(warns().length, 1, 'reported once');
 });
 
+test('another animal at a refused animal key: Quick List, not Refused; the refused animal back: Refused (follow-up i)', () => {
+    const s = setup();
+    s.keep();
+    const label = () => rowOf(s.p.host).children[0].querySelector('.Button_label').textContent;
+    rowOf(s.p.host).children[0].click();
+    s.engine.send({ req: 'R1', phase: 'done', results: [{ key: 'animal_7', status: 'refused', kind: 'market', detail: 'price' }] });
+    s.flush();
+    s.keep();
+    assert.equal(label(), 'Refused');
+    // the game rebuilt its list: another animal sits at animal_7, still the selected key (S26e: animal_39), no hook call
+    Object.assign(s.data, row('animal_7', { [`${STORE}/list/animal_7/name`]: 'Tinashe', [`${STORE}/list/animal_7/ratings`]: 'Gold' }));
+    s.look();
+    assert.equal(label(), LABEL, 'the next look redraws for the other animal');
+    assert.equal(rowOf(s.p.host).children[0].title, '');
+    Object.assign(s.data, row('animal_7'));
+    s.keep();
+    assert.equal(label(), 'Refused', 'the refusal is still true of its own animal');
+});
+
+test('a click while the row still shows the last animal at the same key: it redraws first and lists nothing (Kitten on #23)', () => {
+    const s = setup();
+    s.keep();
+    // the game rebuilt its list: another animal at animal_7, before any look or hook call
+    Object.assign(s.data, row('animal_7', { [`${STORE}/list/animal_7/name`]: 'Tinashe', [`${STORE}/list/animal_7/ratings`]: 'Gold' }));
+    rowOf(s.p.host).children[0].click();
+    assert.equal(s.engine.runs.length, 0, 'nothing listed on that click');
+    assert.ok(s.reports.some(r => r[2] === 'Quick List animal_7: the click redrew first (the row showed another animal at animal_7)'));
+    rowOf(s.p.host).children[0].click();
+    assert.equal(s.engine.runs.length, 1, 'the next click lists the animal shown');
+    assert.equal(s.engine.runs[0].items[0].print, fingerprint(s.read, 'animal_7'));
+});
+
 test('Refused stays after the panel redraws; Listed stays while the storage view never left', () => {
     const s = setup();
     s.keep();
