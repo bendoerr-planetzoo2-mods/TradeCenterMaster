@@ -70,6 +70,16 @@ export function ago(ms) {
     return h < 24 ? `${h} h ago` : `${Math.floor(h / 24)} d ago`;
 }
 
+// BEAST's log line for a click: the badge and the price sent, and the limits the badge was worked out from (the
+// model's own reading), so a session can see whether a click came while the page still held the last animal's limits
+// (BEAST#73, S26d a0)
+export function clickLine(key, m, req) {
+    const n = v => (typeof v === 'number' ? String(v) : '-');
+    return `Quick List ${key} (${req}): badge ${n(m.price)}, sent ${n(m.ask)}, limits ${n(m.limits.min)} to ${n(m.limits.max)}`;
+}
+// and for a click that only redrew the row, as it still showed another animal: the event a0 looks for (Kitten on #21)
+export const redrawLine = (k, shown) => `Quick List ${k}: the click redrew first (the row showed ${shown})`;
+
 // what the run's result shows on the button
 export const RESULT_LABEL = Object.freeze({ listed: 'Listed', refused: 'Refused', traded: 'Quick traded', released: 'Released' });
 export const LABEL = 'Quick List';
@@ -98,7 +108,7 @@ export function quickModel(i) {
     const disabled = !animal || !(price > 0) || working || !!i.busy || !!i.refreshing || i.online === false || !!i.tradeOff;
     const refreshTitle = typeof i.refreshedAt === 'number' ? `Refreshed ${ago(i.now - i.refreshedAt)}` : 'Not refreshed';
     return {
-        price, ask, confidence, label, title, disabled,
+        price, ask, limits: i.limits || {}, confidence, label, title, disabled,
         refreshDisabled: !animal || !!i.busy || !!i.refreshing,
         refreshTitle,
     };
@@ -298,6 +308,7 @@ export function createQuickList(env) {
     function list() {
         const k = selectedKey(env.read);
         if (k !== key) {
+            if (env.report) env.report('TradeCenterMaster', 'info', redrawLine(k, key));
             key = k;
             render();
             return;
@@ -307,6 +318,7 @@ export function createQuickList(env) {
         const item = { key, print: fingerprint(env.read, key), price: m.ask, hours: hoursOf(get) };
         const started = env.engine.run('list', [item], { onRefused: onRefusedOf(get) });
         run = { req: started.req, state: 'working', key };
+        if (env.report) env.report('TradeCenterMaster', 'info', clickLine(key, m, started.req));
         render();
     }
 
