@@ -56,7 +56,12 @@ local BEASTEntry = {
 			version = "0.1.0",
 			needsBEAST = "0.1",
 			overlay = "TradeCenterMaster/UI/TradeCenterMasterUI",
-			hub = { css = { "css/mods/tcm.css" }, scripts = { "js/mods/tcm/engine.js", "js/mods/tcm/market.js", "js/mods/tcm/quicklist.js" } },
+			hub = { css = { "css/mods/tcm.css" }, scripts = { "js/mods/tcm/engine.js", "js/mods/tcm/market.js", "js/mods/tcm/quicklist.js",
+				"js/mods/tcm/salesdesk.js" } },
+			-- the desks (release 1 plan T8-T10): BEAST pages (E1, BEAST plan section 9 row 8)
+			pages = {
+				{ name = "SalesDesk", title = "Trade Center Master - Sales Desk" },
+			},
 			-- the global defaults every screen lists with (spec 5.2): the default price's rule and its value, Duration
 			-- and If refused. BEAST's settings page (release 1 plan B5) changes them
 			settings = {

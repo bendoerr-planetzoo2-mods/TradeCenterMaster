@@ -1,0 +1,177 @@
+// The Sales Desk page (salesdesk.js; spec 3.1-3.7, 2.1; release 1 plan T8) on a small fake DOM: the species column,
+// the filters, the table and its ticks, More filters, Check storage's verdicts and Read storage again, the toolbar
+// button. Run from the repo root:  node --test "tests/**/*.test.mjs"
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { checkItems, createSalesDesk, keepButton, BUTTON_CLASS, TOOL_HOST } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
+import { genesOf } from './rows.mjs';
+import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
+
+function node(tag = 'div') {
+    const classes = new Set();
+    const listeners = {};
+    const n = {
+        tag, children: [], textContent: '', value: '', type: '', style: {}, scrollTop: 0,
+        get className() { return [...classes].join(' '); },
+        set className(v) { classes.clear(); for (const c of String(v).split(/\s+/).filter(Boolean)) classes.add(c); },
+        classList: { contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c) },
+        get firstChild() { return n.children[0] || null; },
+        appendChild(c) { n.children.push(c); c.parentNode = n; return c; },
+        removeChild(c) { n.children.splice(n.children.indexOf(c), 1); return c; },
+        addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
+        fire(ev, extra = {}) { for (const fn of listeners[ev] || []) fn({ preventDefault() {}, stopPropagation() {}, ...extra }); },
+        querySelector(sel) { return n.all(sel)[0] || null; },
+        all(sel) {
+            const cls = sel.replace(/^\./, '');
+            const out = [];
+            for (const c of n.children) {
+                if (c.classList.contains(cls)) out.push(c);
+                out.push(...c.all(sel));
+            }
+            return out;
+        },
+    };
+    return n;
+}
+
+let k = 0;
+function data(over = {}) {
+    k += 1;
+    return {
+        key: `r${k}`, context: ['hubAnimalsData', 'animalStorageData', 'list', `animal_${k}`],
+        values: {
+            name: `A${k}`, species: '[Animal_Cheetah]', gender: Sex.female, maturity: Maturity.adult, ratings: 'Silver',
+            colormorphLabel: '', isShoal: false, isExhibit: false, isPregnant: false, age: 5, isMoving: false, storageTag: 0,
+            auctionTimerSeconds: -1, ...genesOf(0.6, 0.6, 0.6, 0.6), ...over,
+        },
+    };
+}
+
+function setup(list) {
+    const body = node();
+    const page = { body, shown: true, isShown() { return this.shown; } };
+    const runs = [];
+    const reports = [];
+    const desk = createSalesDesk({
+        document: { createElement: t => node(t), body: node() },
+        page,
+        data: () => list,
+        priceFor: a => ({ price: a.name === 'A1' ? 1500 : 0, confidence: a.name === 'A1' ? 'high' : 'none', count: a.name === 'A1' ? 8 : 0 }),
+        names: { animal: s => `n:${s}`, species: s => (s === '[Animal_Cheetah]' ? 'Cheetah' : 'Warthog'), morph: s => s },
+        engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}` }; } },
+        printOf: key => `print-${key}`,
+        report: (lvl, t) => reports.push(t),
+        addTip: () => {},
+        setTimeout: fn => fn(),
+    });
+    desk.show();
+    const q = sel => body.all(sel);
+    const rows = () => q('.TradeCenterMaster_viewport')[0].children;
+    const chips = label => q('.TradeCenterMaster_chip').filter(c => c.textContent === label);
+    return { desk, body, page, runs, reports, q, rows, chips };
+}
+
+test('the species column, the table and the shown count', () => {
+    const s = setup([data(), data({ species: '[Animal_Warthog]' }), data({ isPregnant: true }), data({ isShoal: true })]);
+    const names = s.q('.TradeCenterMaster_speciesName').map(n => n.textContent);
+    assert.deepEqual(names, ['All species', 'Cheetah', 'Warthog']);
+    assert.deepEqual(s.q('.TradeCenterMaster_speciesCount').map(n => n.textContent), ['2', '1', '1'], 'sellable counts; the shoal left out');
+    assert.equal(s.rows().length, 3);
+    assert.equal(s.q('.TradeCenterMaster_shown')[0].textContent, '3 shown');
+    const first = s.rows()[0];
+    assert.equal(first.all('.TradeCenterMaster_c_animal')[0].textContent, 'n:A1');
+    assert.equal(first.all('.TradeCenterMaster_c_price')[0].textContent, '1,500');
+    assert.equal(first.all('.TradeCenterMaster_bar').filter(b => b.classList.contains('TradeCenterMaster_on')).length, 3, 'High: three bars');
+    assert.equal(s.rows()[2].all('.TradeCenterMaster_c_state')[0].textContent, 'Pregnant');
+    s.q('.TradeCenterMaster_speciesRow')[2].fire('click');
+    assert.equal(s.rows().length, 1, 'a species picked');
+    assert.equal(s.desk.state().filters.species, '[Animal_Warthog]');
+});
+
+test('filters by chip; Tick all shown takes only what can be sold; a row click ticks; Reset keeps the species', () => {
+    const s = setup([data({ gender: Sex.male }), data({ gender: Sex.female }), data({ gender: Sex.female, auctionTimerSeconds: 99 })]);
+    s.chips('Female')[0].fire('click');
+    assert.equal(s.rows().length, 2);
+    s.chips('Tick all shown')[0].fire('click');
+    assert.deepEqual(s.desk.state().ticked, ['r6'], 'the listed one is not ticked');
+    assert.equal(s.q('.TradeCenterMaster_tickedCount')[0].textContent, '1 ticked');
+    s.chips('Untick shown')[0].fire('click');
+    assert.deepEqual(s.desk.state().ticked, []);
+    s.rows()[0].fire('click');
+    assert.deepEqual(s.desk.state().ticked, ['r6']);
+    s.rows()[1].fire('click');
+    assert.deepEqual(s.desk.state().ticked, ['r6'], 'a blocked row can\'t be ticked');
+    s.desk.setFilters({ species: '[Animal_Cheetah]' });
+    s.chips('Reset')[0].fire('click');
+    assert.equal(s.desk.state().filters.sex, 'any');
+    assert.equal(s.desk.state().filters.species, '[Animal_Cheetah]');
+});
+
+test('More filters opens its bar and counts what it holds; a box commits on Enter', () => {
+    const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi' })]);
+    assert.equal(s.q('.TradeCenterMaster_filters').length, 1);
+    s.chips('More filters')[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_filters').length, 2);
+    const name = s.q('.TradeCenterMaster_filters')[1].all('.TradeCenterMaster_mid').at(-1);
+    name.value = 'bis';
+    name.fire('keydown', { key: 'Enter' });
+    assert.equal(s.rows().length, 1);
+    assert.equal(s.chips('More filters (1)').length, 1);
+});
+
+test('Check storage: the shown species\' animals the market might take, by their row key and print; verdicts kept', () => {
+    const list = [data(), data({ isPregnant: true }), data({ species: '[Animal_Warthog]' })];
+    assert.deepEqual(checkItems([], null, () => 'p'), []);
+    const s = setup(list);
+    s.desk.setFilters({ species: '[Animal_Cheetah]' });
+    s.desk.checkStorage();
+    assert.equal(s.runs.length, 1);
+    assert.equal(s.runs[0].mode, 'check');
+    const ctx = list[0].context.at(-1);
+    assert.deepEqual(s.runs[0].items, [{ key: ctx, print: `print-${ctx}` }], 'not the pregnant one, not the other species');
+    assert.ok(s.q('.TradeCenterMaster_icon')[0].classList.contains('TradeCenterMaster_disabled'), 'no second run while one goes');
+    s.desk.checkStorage();
+    assert.equal(s.runs.length, 1);
+    s.desk.onState({ req: 'R1', phase: 'running', results: [{ key: ctx, status: 'checked', verdict: { trade: false, quickTrade: true } }] });
+    assert.equal(s.q('.TradeCenterMaster_progress')[0].textContent, 'Checking 1 of 1');
+    s.desk.onState({ req: 'R1', phase: 'done', results: [{ key: ctx, status: 'checked', verdict: { trade: false, quickTrade: true } }] });
+    assert.equal(s.desk.state().run, null);
+    assert.equal(s.rows()[0].all('.TradeCenterMaster_c_state')[0].textContent, 'Quick trade only');
+    const cheetah = s.q('.TradeCenterMaster_speciesRow').find(r => r.all('.TradeCenterMaster_speciesName')[0].textContent === 'Cheetah');
+    assert.equal(cheetah.all('.TradeCenterMaster_speciesCount')[0].textContent, '0 · 1', 'the quick-only animal counts as Quick trade, not sellable');
+    s.desk.onState({ req: 'R9', phase: 'done', results: [] });
+    s.desk.readAgain();
+    assert.equal(s.desk.state().verdicts.size, 0, 'Read storage again forgets the verdicts');
+    assert.equal(s.rows()[0].all('.TradeCenterMaster_c_state')[0].textContent, '');
+});
+
+test('nothing is drawn while the page is closed; rows that left drop their ticks', () => {
+    const list = [data(), data()];
+    const s = setup(list);
+    s.rows()[0].fire('click');
+    s.page.shown = false;
+    list.shift();
+    s.desk.onRows();
+    assert.equal(s.rows().length, 2, 'closed: not redrawn');
+    s.page.shown = true;
+    s.desk.onRows();
+    assert.equal(s.rows().length, 1);
+    assert.deepEqual(s.desk.state().ticked, []);
+});
+
+test('the toolbar button: once, at the end of the Storage tab\'s filters; it opens the desk', () => {
+    const root = node();
+    const host = root.appendChild(node());
+    host.className = TOOL_HOST.slice(1);
+    host.appendChild(node());
+    let opened = 0;
+    const doc = { createElement: () => node() };
+    keepButton(doc, root, () => { opened += 1; }, () => {});
+    keepButton(doc, root, () => { opened += 1; }, () => {});
+    assert.equal(host.children.length, 2);
+    const b = host.children[1];
+    assert.ok(b.classList.contains(BUTTON_CLASS));
+    b.fire('click');
+    assert.equal(opened, 1);
+    keepButton(doc, node(), () => {}, () => {});
+});

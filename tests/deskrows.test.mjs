@@ -1,0 +1,152 @@
+// The Sales Desk's rows, counts, filters and cells (deskrows.js; spec 3.3-3.5; release 1 plan T8).
+// Run from the repo root:  node --test "tests/**/*.test.mjs"
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    activeCount, ageYears, beyondBest, cells, deskRow, filterRows, FILTERS, GENE_PRESETS, normalize, reset, sortRows,
+    speciesCounts, STATE_WORDS, tickable, verdictBlock,
+} from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskrows.js';
+import { genesOf } from './rows.mjs';
+import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
+
+let n = 0;
+// a storage row of BEAST's data layer
+function data(over = {}) {
+    n += 1;
+    const values = {
+        name: `[STRING_LITERAL:Value=|A${n}|]`, species: '[Animal_Cheetah]', gender: Sex.female, maturity: Maturity.adult,
+        ratings: 'Silver', colormorphLabel: '', isShoal: false, isExhibit: false, isPregnant: false,
+        age: '[AnimalExchange_Animal_Age:Years=(4.8)]', isMoving: false, storageTag: 0, auctionTimerSeconds: -1,
+        ...genesOf(0.6, 0.6, 0.6, 0.6),
+        ...over,
+    };
+    return { key: `k${n}`, context: `animal_${n}`, values };
+}
+const row = (over, ctx) => deskRow(data(over), ctx);
+
+test('a row: the animal, its age in years, its medal and tag; a shoal is left out', () => {
+    const r = row({ storageTag: 4, ...genesOf(0.81, 0.62, 0.5, 0.4) });
+    assert.equal(r.age, 4.8);
+    assert.equal(r.medal, 'silver');
+    assert.equal(r.tag, 4);
+    assert.equal(r.animal.score, 58);
+    assert.equal(r.block, null);
+    assert.equal(row({ isShoal: true }), null);
+    assert.equal(ageYears(7.25), 7.25);
+    assert.equal(ageYears('[AnimalExchange_Animal_Age:Years=(13.711668)]'), 13.711668);
+    assert.equal(ageYears('soon'), null);
+});
+
+test('the State: the row\'s own blocks first, then Check storage\'s verdict', () => {
+    assert.equal(row({ auctionTimerSeconds: 3600 }).block, 'listed');
+    assert.equal(row({ isMoving: true }).block, 'moving');
+    assert.equal(row({ isPregnant: true }).block, 'pregnant');
+    assert.equal(row({ maturity: Maturity.infant }).block, 'juvenile');
+    assert.equal(row({ maturity: Maturity.elderlyInfertile }).block, 'elderly');
+    assert.equal(verdictBlock({ trade: true, quickTrade: true }), null);
+    assert.equal(verdictBlock({ trade: false, quickTrade: true }), 'quick');
+    assert.equal(verdictBlock({ trade: false, quickRelease: true }), 'quick');
+    assert.equal(verdictBlock({ trade: false, rehome: true, quickTrade: false }), 'rehome');
+    assert.equal(verdictBlock({ trade: false }), 'untradeable');
+    assert.equal(verdictBlock(null), null, 'not checked: the market may take it');
+    const d = data();
+    const verdicts = new Map([[d.key, { trade: false, quickTrade: true }]]);
+    assert.equal(deskRow(d, { verdicts }).block, 'quick');
+    assert.equal(cells(deskRow(d, { verdicts })).state, STATE_WORDS.quick);
+});
+
+test('species counts: total, sellable, quick only; most sellable first', () => {
+    const rows = [
+        row({ species: '[Animal_Warthog]' }),
+        row({ species: '[Animal_Cheetah]' }), row({ species: '[Animal_Cheetah]' }), row({ species: '[Animal_Cheetah]', isPregnant: true }),
+    ];
+    rows.push({ ...row({ species: '[Animal_Warthog]' }), block: 'quick' });
+    assert.deepEqual(speciesCounts(rows), [
+        { species: '[Animal_Cheetah]', total: 3, sellable: 2, quick: 0 },
+        { species: '[Animal_Warthog]', total: 2, sellable: 1, quick: 1 },
+    ]);
+});
+
+test('the main filters: species, sex, age, fertile, rating, genes, show', () => {
+    const rows = [
+        row({ gender: Sex.male, maturity: Maturity.adult, ratings: 'Gold', ...genesOf(0.9, 0.9, 0.9, 0.9) }),
+        row({ gender: Sex.female, maturity: Maturity.youngAdultInfertile, ratings: 'Bronze', ...genesOf(0.3, 0.3, 0.3, 0.3) }),
+        row({ gender: Sex.female, maturity: Maturity.elderly, ratings: 'None', ...genesOf(0.5, 0.5, 0.5, 0.5), auctionTimerSeconds: 100 }),
+        row({ species: '[Animal_Warthog]', gender: Sex.male, maturity: Maturity.infant }),
+    ];
+    const names = f => filterRows(rows, f).map(r => r.key);
+    const [a, b, c, d] = rows.map(r => r.key);
+    assert.deepEqual(names({}), [a, b, c, d]);
+    assert.deepEqual(names({ species: '[Animal_Warthog]' }), [d]);
+    assert.deepEqual(names({ sex: 'male' }), [a, d]);
+    assert.deepEqual(names({ ages: ['young', 'elderly'] }), [b, c]);
+    assert.deepEqual(names({ fertile: 'yes' }), [a, c]);
+    assert.deepEqual(names({ fertile: 'no' }), [b, d]);
+    assert.deepEqual(names({ medals: ['gold', 'bronze'] }), [a, b]);
+    const p = GENE_PRESETS.find(x => x.label === '≥ 70');
+    assert.deepEqual(names({ geneMin: p.min, geneMax: p.max }), [a]);
+    assert.deepEqual(names({ geneMax: 40 }), [b]);
+    assert.deepEqual(names({ show: 'sellable' }), [a, b]);
+    assert.deepEqual(names({ show: 'listed' }), [c]);
+    assert.deepEqual(names({ show: 'blocked' }), [d]);
+});
+
+test('More filters: one gene, pregnancy, tags, the best N kept out, Recommended, the name', () => {
+    const price = { a: 900, b: 0, c: 2500 };
+    const rows = [
+        row({ name: 'Ayo', gender: Sex.male, ...genesOf(0.95, 0.4, 0.8, 0.7), storageTag: 1 }, { price: () => ({ price: price.a, confidence: 'high', count: 9 }) }),
+        row({ name: 'Bisi', gender: Sex.male, ...genesOf(0.6, 0.6, 0.6, 0.6), isPregnant: false }, { price: () => ({ price: price.b }) }),
+        row({ name: 'Chidi', gender: Sex.male, ...genesOf(0.3, 0.3, 0.3, 0.3) }, { price: () => ({ price: price.c, confidence: 'low', count: 6 }) }),
+        row({ name: 'Dayo', gender: Sex.female, isPregnant: true }),
+    ];
+    const keys = f => filterRows(rows, f).map(r => r.animal.name);
+    assert.deepEqual(keys({ vMin: 90 }), ['Ayo']);
+    assert.deepEqual(keys({ lMax: 50 }), ['Ayo', 'Chidi']);
+    assert.deepEqual(keys({ pregnant: 'only' }), ['Dayo']);
+    assert.deepEqual(keys({ pregnant: 'hide' }), ['Ayo', 'Bisi', 'Chidi']);
+    assert.deepEqual(keys({ tags: [1] }), ['Ayo']);
+    assert.deepEqual(keys({ keepBest: 1 }), ['Bisi', 'Chidi'], 'the best male is kept out; the pregnant female takes no place');
+    assert.deepEqual([...beyondBest(rows, 2)].length, 1);
+    assert.deepEqual(keys({ priceMin: 1000 }), ['Chidi']);
+    assert.deepEqual(keys({ priceMax: 1000 }), ['Ayo'], 'an upper bound leaves out rows with no price');
+    assert.deepEqual(keys({ text: 'AY' }), ['Ayo', 'Dayo']);
+});
+
+test('filters: normalised, counted, reset keeping the species', () => {
+    assert.deepEqual(normalize(null), { ...FILTERS, ages: [], medals: [], tags: [] });
+    const f = normalize({ sex: 'robot', ages: ['adult', 'nope', 'adult'], geneMin: 80, geneMax: 20, vMin: 150, priceMin: 500, priceMax: 100 });
+    assert.equal(f.sex, 'any');
+    assert.deepEqual(f.ages, ['adult']);
+    assert.equal(f.geneMin, 20);
+    assert.equal(f.geneMax, 80);
+    assert.equal(f.vMin, 100);
+    assert.equal(f.priceMax, 500);
+    assert.deepEqual(activeCount({ sex: 'male', geneMin: 10, vMax: 50, text: ' x ', keepBest: 2 }), { main: 2, more: 3, total: 5 });
+    assert.deepEqual(activeCount({}), { main: 0, more: 0, total: 0 });
+    assert.deepEqual(reset({ species: '[Animal_Cheetah]', sex: 'male' }), { ...normalize(null), species: '[Animal_Cheetah]' });
+});
+
+test('order and ticks: sellable first, best genes, name; Keep-tagged rows not ticked unless filtered to Keep', () => {
+    const rows = [
+        row({ name: 'Low', ...genesOf(0.2, 0.2, 0.2, 0.2) }),
+        row({ name: 'Listed', ...genesOf(0.99, 0.99, 0.99, 0.99), auctionTimerSeconds: 50 }),
+        row({ name: 'High', ...genesOf(0.9, 0.9, 0.9, 0.9) }),
+        row({ name: 'Kept', ...genesOf(0.5, 0.5, 0.5, 0.5), storageTag: 4 }),
+    ];
+    assert.deepEqual(sortRows(rows).map(r => r.animal.name), ['High', 'Kept', 'Low', 'Listed']);
+    assert.deepEqual(rows.filter(r => tickable(r, {})).map(r => r.animal.name), ['Low', 'High']);
+    assert.deepEqual(rows.filter(r => tickable(r, { tags: [4] })).map(r => r.animal.name), ['Low', 'High', 'Kept']);
+});
+
+test('cells: names through the game\'s text, the age rounded down, V L F I as the game shows them', () => {
+    const r = row({ name: 'N', species: '[Animal_Cheetah]', age: 3.99, ratings: 'Gold', colormorphLabel: '[Morph_King]', ...genesOf(0.812, 0.5, 0.3, 0.99) },
+        { price: () => ({ price: 12500, confidence: 'medium', count: 7 }) });
+    const c = cells(r, { animal: s => `name:${s}`, species: s => `sp:${s}`, morph: s => `m:${s}` });
+    assert.deepEqual(c, {
+        animal: 'name:N', species: 'sp:[Animal_Cheetah]', age: '3.9', rating: 'Gold', genes: '65',
+        v: '81', l: '50', f: '30', i: '99', morph: 'm:[Morph_King]', price: '12,500', confidence: 'medium', state: '',
+    });
+    const exhibit = cells(row({ isExhibit: true, ...genesOf(0.9, 0.4, 0.6, 0.9) }));
+    assert.deepEqual([exhibit.v, exhibit.l, exhibit.f, exhibit.i, exhibit.genes], ['–', '40', '60', '–', '50']);
+    assert.equal(cells(row({})).price, '–');
+});

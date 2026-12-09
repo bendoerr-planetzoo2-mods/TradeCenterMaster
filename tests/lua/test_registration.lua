@@ -61,8 +61,10 @@ check(type(tMod.version) == "string" and string.find(tMod.version, "^%d+%.%d+%.%
 check(tMod.needsBEAST == "0.1", "needs BEAST 0.1")
 check(tMod.overlay == "TradeCenterMaster/UI/TradeCenterMasterUI", "its overlay")
 check(type(tMod.hub) == "table" and tMod.hub.scripts[1] == "js/mods/tcm/engine.js" and tMod.hub.scripts[2] == "js/mods/tcm/market.js"
-	and tMod.hub.scripts[3] == "js/mods/tcm/quicklist.js" and #tMod.hub.scripts == 3,
-	"the engine's, Refresh prices' and Quick List's page scripts on the hub page, in that order")
+	and tMod.hub.scripts[3] == "js/mods/tcm/quicklist.js" and tMod.hub.scripts[4] == "js/mods/tcm/salesdesk.js" and #tMod.hub.scripts == 4,
+	"the engine's, Refresh prices', Quick List's and the Sales Desk's page scripts on the hub page, in that order")
+check(type(tMod.pages) == "table" and #tMod.pages == 1 and tMod.pages[1].name == "SalesDesk"
+	and tMod.pages[1].title == "Trade Center Master - Sales Desk", "the Sales Desk page (BEAST E1)")
 check(tMod.hub.css ~= nil and tMod.hub.css[1] == "css/mods/tcm.css", "its stylesheet")
 check(type(tMod.onPage) == "function", "onPage is a function")
 
