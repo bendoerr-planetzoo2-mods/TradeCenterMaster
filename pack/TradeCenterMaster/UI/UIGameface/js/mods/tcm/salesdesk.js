@@ -27,6 +27,7 @@ export const ICON_CHECK = 'img/icons/IconInspect.svg';
 export const ICON_REREAD = 'img/icons/Icon_Cycle.svg';
 export const WHEEL_ROWS = 3;       // rows a wheel step scrolls
 export const ROW_PX = 30;          // a table row's height, for the wheel
+export const REDRAW_MS = 250;      // a run's results redraw the desk at most this often
 const OWN_BLOCKS = new Set(['listed', 'moving', 'pregnant', 'juvenile', 'elderly']);
 const AGE_LABELS = { juvenile: 'Juvenile', young: 'Young', adult: 'Adult', elderly: 'Elderly' };
 const MEDAL_LABELS = { none: 'None', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
@@ -56,6 +57,9 @@ export function createSalesDesk(env) {
     let moreOpen = false;
     let run = null;                 // the check going: { req, byKey: Map(context key -> row key), total, done }
     let scroll = 0;
+    let pending = false;            // rows changed while a box was being typed in
+    let redrawTimer = null;
+    const typing = () => typeof env.typing === 'function' && env.typing();
     // Ticks and verdicts are kept by BEAST's row key, which the data layer builds from the animal's values (species,
     // name, sex, the four genes, colour morph, source; BEAST datacore.js), not the game's slot (animal_N): a rebuild,
     // which hands slots to other animals (S26e), leaves an animal its key. A rename makes a new key, so its tick and
@@ -84,7 +88,14 @@ export function createSalesDesk(env) {
         b.addEventListener('keydown', e => {
             if (e.key === 'Enter' || e.keyCode === 13) go();
         });
-        b.addEventListener('blur', go);
+        b.addEventListener('blur', () => {
+            go();
+            if (pending) {
+                pending = false;
+                refresh();
+                render();
+            }
+        });
         return b;
     }
 
@@ -320,9 +331,24 @@ export function createSalesDesk(env) {
         if (s.phase !== 'running') {
             env.report('info', `Sales Desk: Check storage ended (${s.phase}), ${verdicts.size} verdicts kept`);
             run = null;
+            redrawSoon(0);
+            return;
         }
-        refresh();
-        render();
+        redrawSoon(REDRAW_MS);
+    }
+
+    // a run's states come one per animal: the desk redraws at most once in REDRAW_MS for them (Kitten on #24)
+    function redrawSoon(ms) {
+        if (redrawTimer !== null && ms > 0) return;
+        redrawTimer = env.setTimeout(() => {
+            redrawTimer = null;
+            if (typing()) {
+                pending = true;
+                return;
+            }
+            refresh();
+            render();
+        }, ms);
     }
 
     function show() {
@@ -336,11 +362,17 @@ export function createSalesDesk(env) {
         render,
         refresh,
         onState,
+        // the data layer's rows changed (every 10 s while an animal is listed: its countdown). Not while a box on
+        // the page is being typed in: the redraw would take its text and focus; it comes when the box is left
+        // (Kitten on #24)
         onRows() {
-            if (env.page.isShown()) {
-                refresh();
-                render();
+            if (!env.page.isShown()) return;
+            if (typing()) {
+                pending = true;
+                return;
             }
+            refresh();
+            render();
         },
         state: () => ({ filters, ticked: [...ticked], verdicts: new Map(verdicts), run, rows }),
         setFilters,
@@ -442,6 +474,13 @@ export async function start(mod) {
         report: (level, text) => report('TradeCenterMaster', level, text),
         addTip,
         hideTip: addTip.hide,
+        // a box on the desk has the keyboard
+        typing: () => {
+            for (let n = doc.activeElement; n; n = n.parentNode) {
+                if (n === page.body) return doc.activeElement.tagName === 'INPUT';
+            }
+            return false;
+        },
         setTimeout: (fn, n) => globalThis.setTimeout(fn, n),
     });
     data.subscribe('storage', DESK_FIELDS, ({ complete }) => {

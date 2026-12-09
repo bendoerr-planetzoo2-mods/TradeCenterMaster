@@ -47,6 +47,7 @@ function data(over = {}) {
     };
 }
 
+let typingNow = false;
 function setup(list) {
     const body = node();
     const page = { body, shown: true, isShown() { return this.shown; } };
@@ -63,6 +64,7 @@ function setup(list) {
         report: (lvl, t) => reports.push(t),
         addTip: () => {},
         setTimeout: fn => fn(),
+        typing: () => typingNow,
     });
     desk.show();
     const q = sel => body.all(sel);
@@ -196,4 +198,21 @@ test('the toolbar button: once, at the end of the Storage tab\'s filters; it ope
     b.fire('click');
     assert.equal(opened, 1);
     keepButton(doc, node(), () => {}, () => {});
+});
+
+test('rows that change while a box is typed in wait for the box to be left (Kitten on #24)', () => {
+    const list = [data({ name: 'Ayo' }), data({ name: 'Bisi' })];
+    const s = setup(list);
+    s.chips('More filters')[0].fire('click');
+    const name = s.q('.TradeCenterMaster_filters')[1].all('.TradeCenterMaster_mid').at(-1);
+    typingNow = true;
+    name.value = 'Ay';
+    list.push(data({ name: 'Chidi' }));
+    s.desk.onRows();
+    assert.equal(s.rows().length, 2, 'not redrawn while typing');
+    assert.equal(name.value, 'Ay');
+    typingNow = false;
+    name.fire('blur');
+    assert.equal(s.rows().length, 1, 'left: the filter taken and the new rows read');
+    assert.equal(s.desk.state().rows.length, 3);
 });

@@ -150,3 +150,13 @@ test('cells: names through the game\'s text, the age rounded down, V L F I as th
     assert.deepEqual([exhibit.v, exhibit.l, exhibit.f, exhibit.i, exhibit.genes], ['–', '40', '60', '–', '50']);
     assert.equal(cells(row({})).price, '–');
 });
+
+test('Past the best: a blocked animal takes no kept place, so the best sellable one is kept out (Lilith on #24)', () => {
+    const rows = [
+        row({ name: 'BestPregnant', gender: Sex.female, isPregnant: true, ...genesOf(0.99, 0.99, 0.99, 0.99) }),
+        row({ name: 'Good', gender: Sex.female, ...genesOf(0.8, 0.8, 0.8, 0.8) }),
+        row({ name: 'Weak', gender: Sex.female, ...genesOf(0.3, 0.3, 0.3, 0.3) }),
+    ];
+    assert.deepEqual(filterRows(rows, { keepBest: 1 }).map(r => r.animal.name), ['Weak'],
+        'Good is the best sellable female and is kept; the pregnant one never counts');
+});
