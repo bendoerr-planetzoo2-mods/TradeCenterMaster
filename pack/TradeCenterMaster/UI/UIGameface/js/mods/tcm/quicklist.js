@@ -220,10 +220,15 @@ function setDisabled(button, on) {
 export function createQuickList(env) {
     let ui = null;              // the built row
     let key = null;             // the selected animal's row key
-    let drawnFor = '';          // the selection, price limits and Send to Trading's state the row was last worked out for
+    let drawnPrint = '';        // and the print of the animal at it, as the row shows it
+    let drawnFor = '';          // the selection, its animal, price limits and Send to Trading's state the row was last
+                                // worked out for
     let tradeOff = false;       // the game's Send to Trading is greyed out
-    let run = null;             // this row's run: { req, state, status, detail, key, away }; away: the row was out of
-                                // view for any reason (the listed view, trade options, a move, a rebuild)
+    let run = null;             // this row's run: { req, state, status, detail, key, print, away }; away: the row was
+                                // out of view for any reason (the listed view, trade options, a move, a rebuild). It
+                                // belongs to the animal it listed, its key and print: row keys change hands when the
+                                // game rebuilds the list (S26e, animal_39), so a key alone would hand "Refused" to the
+                                // next animal at it (follow-up i, Lilith on BEAST#74)
     let online;                 // the engine's last "online"
     let helloAt = -Infinity;
     let scheduled = false;
@@ -252,7 +257,7 @@ export function createQuickList(env) {
             listings: species ? env.book.forSpecies(species) : [],
             rule: ruleOf(get),
             limits: limitsOf(env.read),
-            run: run && run.key === key ? run : null,
+            run: run && run.key === key && run.print === fingerprint(env.read, key) ? run : null,
             busy: busy(),
             refreshing: !!(env.market && env.market.busy()),
             tradeOff,
@@ -309,12 +314,15 @@ export function createQuickList(env) {
         schedule();
     }
 
-    // the click lists only the animal the row shows: a selection the panel hasn't redrawn for yet is shown first
+    // the click lists only the animal the row shows: a selection the panel hasn't redrawn for yet, or another animal at
+    // the same key after the game rebuilt its list, is shown first (Kitten on #23)
     function list() {
         const k = selectedKey(env.read);
-        if (k !== key) {
-            if (env.report) env.report('TradeCenterMaster', 'info', redrawLine(k, key));
+        const p = k ? fingerprint(env.read, k) : '';
+        if (k !== key || p !== drawnPrint) {
+            if (env.report) env.report('TradeCenterMaster', 'info', redrawLine(k, k !== key ? key : `another animal at ${k}`));
             key = k;
+            drawnPrint = p;
             render();
             return;
         }
@@ -322,7 +330,7 @@ export function createQuickList(env) {
         if (!ui || m.disabled || !key) return;
         const item = { key, print: fingerprint(env.read, key), price: m.ask, hours: hoursOf(get) };
         const started = env.engine.run('list', [item], { onRefused: onRefusedOf(get) });
-        run = { req: started.req, state: 'working', key };
+        run = { req: started.req, state: 'working', key, print: item.print };
         if (env.report) env.report('TradeCenterMaster', 'info', clickLine(key, m, started.req));
         render();
     }
@@ -463,14 +471,17 @@ export function createQuickList(env) {
         }
         if (ui.row.parentNode !== host || host.lastChild !== ui.row) host.appendChild(ui.row);
         ui.row.style.display = actions ? '' : 'none';
-        // the game fills the new animal's price limits a moment after the selection: their arrival redraws the badge too
+        // the game fills the new animal's price limits a moment after the selection: their arrival redraws the badge too.
+        // So does another animal at the same key (run)
         const k = selectedKey(env.read);
         const lim = limitsOf(env.read);
         tradeOff = gameTradeOff(host, ui.row);
-        const shown = `${k}|${lim.min}|${lim.max}|${tradeOff}`;
+        const p = k ? fingerprint(env.read, k) : '';
+        const shown = `${k}|${p}|${lim.min}|${lim.max}|${tradeOff}`;
         if (shown !== drawnFor) {
             drawnFor = shown;
             key = k;
+            drawnPrint = p;
             schedule();
         }
         hello();
