@@ -400,8 +400,9 @@ export function createQuickList(env) {
     // actions container is there, row or not yet, keep runs again every RECHECK_MS: the same few DOM reads. It stops
     // once the panel goes: the container is a component (FDiv, AnimalStorageInfoPanel.js:127), whose base preact takes
     // out of the panel on unmount (preact.js:711, build 27123509), so keep finds none and returns before it looks again.
-    // A look runs outside E8's guard: one that throws is reported once and ends the looks for good, so a fault can't
-    // repeat every RECHECK_MS nor outlive E8 switching the hook off (Old Man on #22)
+    // A look runs outside E8's guard, so any throw from keep, on either path, ends the looks for good (keep): a fault
+    // can't repeat every RECHECK_MS, nor leave looks running once E8 switches the hook off. A timed throw is reported
+    // once; a hook one still goes to E8, which counts it (Old Man, Lilith on #22)
     function recheck() {
         if (rechecking || lookFailed) return;
         rechecking = true;
@@ -417,10 +418,20 @@ export function createQuickList(env) {
         }, RECHECK_MS);
     }
 
-    // the component hook's after(el): keep the row at the end of the panel's actions, shown only beside the game's own
-    // trade actions; work out the row again when the selection changed. Cheap: a few DOM reads, and it must stay so: it
-    // also runs every RECHECK_MS while the panel is open (recheck), not only on the game's updates
+    // the component hook's after(el), and each look's: any throw ends the looks, and goes on to the caller (recheck)
     function keep(el) {
+        try {
+            keepRow(el);
+        } catch (e) {
+            lookFailed = true;
+            throw e;
+        }
+    }
+
+    // keep the row at the end of the panel's actions, shown only beside the game's own trade actions; work out the row
+    // again when the selection changed. Cheap: a few DOM reads, and it must stay so: it also runs every RECHECK_MS while
+    // the panel is open (recheck), not only on the game's updates
+    function keepRow(el) {
         lastEl = el;
         const host = el.querySelector(ACTIONS);
         // the game's preact, unmounting the last panel, took the row apart: it removes an element without its mark from

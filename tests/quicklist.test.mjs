@@ -582,6 +582,23 @@ test('the looks stop once the panel goes (S26e)', () => {
     assert.equal(s.looks.length, 0, 'none once the panel went');
 });
 
+test('a hook call that throws ends the looks too, so none outlive E8 switching the hook off (Lilith on #22)', () => {
+    const s = setup();
+    s.keep();
+    // a passing fault: it throws on the hook path once, and the looks after it would run clean
+    let fault = true;
+    const all = s.p.host.querySelectorAll.bind(s.p.host);
+    s.p.host.querySelectorAll = sel => {
+        if (fault && sel === '.Button_root') throw new Error('passing');
+        return all(sel);
+    };
+    assert.throws(() => s.q.keep(s.p.root), /passing/, 'the throw still goes to E8, which counts it');
+    fault = false;
+    s.look();
+    s.look();
+    assert.equal(s.looks.length, 0, 'no looks after it');
+});
+
 test('a look that throws is reported once and ends the looks (Old Man on #22)', () => {
     const s = setup();
     s.keep();
