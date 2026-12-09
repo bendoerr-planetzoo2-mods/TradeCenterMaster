@@ -409,8 +409,15 @@ export function createSalesDesk(env) {
         });
         p.appendChild(button);
         p.appendChild(el('div', 'TradeCenterMaster_grow'));
-        if (run) p.appendChild(el('div', 'TradeCenterMaster_progress', `${RUN_WORDS[run.mode] || 'Working'} ${run.done} of ${run.total}`));
-        else if (lastResult) p.appendChild(el('div', 'TradeCenterMaster_progress', lastResult));
+        if (run) {
+            // Stop ends a run (spec 7.2): the engine stops before its next animal
+            const line = el('div', 'TradeCenterMaster_sideLine');
+            line.appendChild(el('div', 'TradeCenterMaster_progress', `${RUN_WORDS[run.mode] || 'Working'} ${run.done} of ${run.total}`));
+            line.appendChild(chip('Stop', false, () => {
+                if (run && env.engine) env.engine.stop();
+            }));
+            p.appendChild(line);
+        } else if (lastResult) p.appendChild(el('div', 'TradeCenterMaster_progress', lastResult));
         const tools = el('div', 'TradeCenterMaster_tools');
         tools.appendChild(iconButton(ICON_CHECK, 'Check storage', checkStorage, !!run));
         tools.appendChild(iconButton(ICON_REREAD, 'Read storage again', readAgain, !!run));
@@ -543,19 +550,25 @@ export function createSalesDesk(env) {
 }
 
 // the Sales Desk button at the end of the Storage tab's filters, rebuilt when the game's redraw drops it
-export function keepButton(doc, el, open, addTip) {
+// The Trades Desk's (tradesdesk.js) is the same, after it: kind { cls, icon, tip, before }, before the class of a
+// button this one goes in front of, when that one is there (both sit after the game's own children, E8's end rule)
+export const TRADES_BUTTON_CLASS = 'TradeCenterMaster_tradesButton';
+const SALES_KIND = Object.freeze({ cls: BUTTON_CLASS, icon: ICON_DESK, tip: 'Sales Desk', before: TRADES_BUTTON_CLASS });
+export function keepButton(doc, el, open, addTip, kind = SALES_KIND) {
     const host = el.querySelector(TOOL_HOST);
-    if (!host || host.querySelector(`.${BUTTON_CLASS}`)) return;
+    if (!host || host.querySelector(`.${kind.cls}`)) return;
     const b = doc.createElement('div');
-    b.className = `${BUTTON_CLASS} TradeCenterMaster_toolButton`;
-    b.style.backgroundImage = `url(/${ICON_DESK})`;
-    addTip(b, 'Sales Desk');
+    b.className = `${kind.cls} TradeCenterMaster_toolButton`;
+    b.style.backgroundImage = `url(/${kind.icon})`;
+    addTip(b, kind.tip);
     // the page covers the button, so its mouseleave never comes: the tip goes with the click (S27c)
     b.addEventListener('click', () => {
         if (typeof addTip.hide === 'function') addTip.hide();
         open();
     });
-    host.appendChild(b);
+    const next = kind.before ? host.querySelector(`.${kind.before}`) : null;
+    if (next) host.insertBefore(b, next);
+    else host.appendChild(b);
 }
 
 // a tooltip under an element, on the page's own layer

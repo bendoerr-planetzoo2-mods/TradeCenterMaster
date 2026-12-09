@@ -5,34 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkItems, createSalesDesk, keepButton, printOfRow, typingIn, BUTTON_CLASS, REDRAW_MS, TOOL_HOST } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { genesOf } from './rows.mjs';
+import { node } from './dom.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
-
-function node(tag = 'div') {
-    const classes = new Set();
-    const listeners = {};
-    const n = {
-        tag, children: [], textContent: '', value: '', type: '', style: {}, scrollTop: 0,
-        get className() { return [...classes].join(' '); },
-        set className(v) { classes.clear(); for (const c of String(v).split(/\s+/).filter(Boolean)) classes.add(c); },
-        classList: { contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c) },
-        get firstChild() { return n.children[0] || null; },
-        appendChild(c) { n.children.push(c); c.parentNode = n; return c; },
-        removeChild(c) { n.children.splice(n.children.indexOf(c), 1); return c; },
-        addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
-        fire(ev, extra = {}) { for (const fn of listeners[ev] || []) fn({ preventDefault() {}, stopPropagation() {}, ...extra }); },
-        querySelector(sel) { return n.all(sel)[0] || null; },
-        all(sel) {
-            const cls = sel.replace(/^\./, '');
-            const out = [];
-            for (const c of n.children) {
-                if (c.classList.contains(cls)) out.push(c);
-                out.push(...c.all(sel));
-            }
-            return out;
-        },
-    };
-    return n;
-}
 
 let k = 0;
 function data(over = {}) {
@@ -61,7 +35,7 @@ function setup(list, opts = {}) {
         data: () => list,
         priceFor: a => ({ price: a.name === 'A1' ? 1500 : 0, confidence: a.name === 'A1' ? 'high' : 'none', count: a.name === 'A1' ? 8 : 0 }),
         names: { animal: s => `n:${s}`, species: s => (s === '[Animal_Cheetah]' ? 'Cheetah' : 'Warthog'), morph: s => s },
-        engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}` }; } },
+        engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}` }; }, stop: () => runs.push({ mode: "stop" }) },
         printOf: opts.printOf || (r => `print-${r.values.name}`),
         report: (lvl, t) => reports.push(t),
         addTip: () => {},
@@ -407,4 +381,15 @@ test("the desk's print in the game is the row's values, whatever its slot (Kitte
     const moved = { ...ayo, context: ['hubAnimalsData', 'animalStorageData', 'list', 'animal_999'] };
     assert.equal(printOfRow(ayo), printOfValues(ayo.values));
     assert.equal(printOfRow(moved), printOfRow(ayo), 'the slot plays no part');
+});
+
+test('Stop beside a run\'s progress asks the engine to stop (spec 7.2)', () => {
+    const s = setup([data(), data()]);
+    s.desk.checkStorage();
+    const stop = s.q('.TradeCenterMaster_chip').find(c => c.textContent === 'Stop');
+    assert.ok(stop, 'shown while the run goes');
+    stop.fire('click');
+    assert.equal(s.runs.at(-1).mode, 'stop');
+    s.desk.onState({ req: 'R1', phase: 'stopped', results: [] });
+    assert.equal(s.q('.TradeCenterMaster_chip').find(c => c.textContent === 'Stop'), undefined, 'gone with the run');
 });
