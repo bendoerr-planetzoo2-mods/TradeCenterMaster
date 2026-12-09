@@ -21,6 +21,12 @@ const LISTING = ['animalTradeListingData'];
 const NETWORK = ['hubAnimalsData', 'network'];
 const GENES = ['size', 'longevity', 'fertility', 'immunity'];
 const rowPath = key => ['hubAnimalsData', 'animalStorageData', 'list', key];
+const MARKET = ['hubAnimalsData', 'animalMarketData'];
+const MARKET_ACTIONS = ['hubAnimalsData', 'animalMarketData', 'actions'];
+const CURRENCY = ['currency'];
+const marketPath = key => ['hubAnimalsData', 'animalMarketData', 'list', key];
+// a watch on a Market row (Buy, tcm.engine.lua) names its key with this
+export const MARKET_WATCH = 'market:';
 
 // a row's or field's value as text, as Lua writes it: whole numbers without a decimal point
 function text(v) {
@@ -40,9 +46,10 @@ export const PRINT_SEP = '\x1f';
 const printField = v => text(v).replace(/\x1f/g, ' ');
 
 // The row's fingerprint, as the engine checks it (tcm.engine.lua rowPrint): species, name, sex, maturity,
-// medal, colour morph, the four genes x 10,000. read(path, field) is the game's DataStore.
-export function fingerprint(read, key) {
-    const r = rowPath(key);
+// medal, colour morph, the four genes x 10,000. read(path, field) is the game's DataStore; path: the list's row
+// path, storage's when left out.
+export function fingerprint(read, key, path = rowPath) {
+    const r = path(key);
     const parts = ['species', 'name', 'gender', 'maturity', 'ratings', 'colormorphLabel'].map(f => printField(read(r, f)));
     for (const g of GENES) {
         const v = read([...r, 'genetics', g], 'value');
@@ -60,6 +67,9 @@ export function printOfValues(values) {
     const base = rowPath('').length;
     return fingerprint((path, field) => v[[...path.slice(base), field].join('/')], '');
 }
+
+// The same print of a row of the Market's list on show (Buy)
+export const marketPrint = (read, key) => fingerprint(read, key, marketPath);
 
 // The job: "tcm1 <mode>[ onrefused=quicktrade|release]", then "<key> <fingerprint%> <price|-> <hours>" per
 // animal. mode: list, check, quicktrade, release, rehome, unlist. items: [{ key, print, price, hours }]; price
@@ -109,6 +119,28 @@ export function reportText(read, key, pageId, rows) {
     ].join('|');
 }
 
+// The report on a watched Market row (tcm.engine.lua parseMarketSeen: 13 fields): the game's selected id, its market
+// actions, the row's researched, adopted, time left, asking price and currency, whether the player can afford it as the
+// game's Adopt button works it out (AnimalMarketInfoPanel.js:197-202; SimulationDataModel.js canAffordCash,
+// canAffordConservationCredits), the rank it needs, the network.
+export function marketReportText(read, key, pageId) {
+    const r = marketPath(key);
+    const price = read(r, 'auctionPrice');
+    const p = typeof price === 'number' && Number.isFinite(price) ? price : 0;
+    const isCC = read(r, 'auctionIsConservationCredits');
+    const credits = read(CURRENCY, 'conservationCredits');
+    const cash = read(CURRENCY, 'cash');
+    const afford = isCC === true ? typeof credits === 'number' && credits >= p
+        : isCC === false ? read(CURRENCY, 'hasUnlimitedCash') === true || (typeof cash === 'number' && cash >= p) : undefined;
+    return [
+        'tcm1m', text(key).replace(/[|,\s]/g, ''), enc(read(MARKET, 'selectedAnimalID')), flag(read(MARKET_ACTIONS, 'adoptAllowed')),
+        flag(read(r, 'isResearched')), flag(read(r, 'isAdopted')), num(read(r, 'auctionTimerSeconds')), num(price), flag(isCC),
+        flag(afford), num(read(r, 'accreditationRankRequired')),
+        `${flag(read(NETWORK, 'connectingAction'))},${flag(read(NETWORK, 'loadingItems'))}`,
+        text(pageId).replace(/[|,\s]/g, ''),
+    ].join('|');
+}
+
 // env: { engine: { on, trigger }, read(path, field), rows() (storage rows, optional), now(), setInterval,
 //        clearInterval, setTimeout, clearTimeout, pageId }
 export function createEngine(env) {
@@ -148,7 +180,10 @@ export function createEngine(env) {
             rows = undefined;
         }
         try {
-            env.engine.trigger(EVENTS.seen, watchId, reportText(env.read, watchKey, env.pageId, rows));
+            const text = watchKey.startsWith(MARKET_WATCH)
+                ? marketReportText(env.read, watchKey.slice(MARKET_WATCH.length), env.pageId)
+                : reportText(env.read, watchKey, env.pageId, rows);
+            env.engine.trigger(EVENTS.seen, watchId, text);
         } catch (e) {
             // the next report tries again
         }
@@ -238,7 +273,7 @@ export function createEngine(env) {
                 env.engine.trigger(EVENTS.hello, req);
             });
         },
-        // a run: mode list, check, quicktrade, release, rehome or unlist; items [{ key, print, price, hours }];
+        // a run: mode list, check, quicktrade, release, rehome, unlist or buy; items [{ key, print, price, hours }];
         // opts.onRefused for a list. The req (it names this page: quick and unlist runs take only its reports),
         // the keys left out, and the items sent, in the order the results come back
         run(mode, items, opts) {

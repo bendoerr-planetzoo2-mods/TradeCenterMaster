@@ -8,20 +8,27 @@
 // price steps, every price with its place in line, the confidence); below, the animal list: Storage, My listings, Market.
 // - The book holds CC listings from players only, the player's own never among them (6.2), and only what Refresh prices
 //   read (6.8): a species not refreshed shows no market.
-// - Bargains, the Market tab's margin and Buy are T12's; your past sales from the game's trade history wait for a check
-//   of its rows in the game (plan deviation 29).
+// - Bargains (6.5): a listing at least bargainPct% under its own Recommended, at Medium or High confidence; a chip on the
+//   chart and in the Market tab shows only them. The Market tab has each listing's margin (what it would list at under the
+//   default price, less its asking price) and sorts by it, and leaves out the player's own (T12).
+// - Buy (6.5): the Animal pane's button for a market listing (buy.js; plan deviation 30), confirmed by a second click
+//   within 4 s for that listing; disabled while a run or a
+//   refresh goes and from the click until the game answers; the live price once the game has selected the listing.
+// - Your past sales from the game's trade history wait for a check of its rows in the game (plan deviation 29).
 // - No explanations (spec 1.3): labels, numbers and tooltips.
 // No game imports at the top, so Node tests it.
 import { cells, deskRow } from './deskrows.js';
-import { moneyText } from './deskactions.js';
+import { CONFIRM_MS, moneyText } from './deskactions.js';
 import { ago, ruleOf } from './quicklist.js';
 import { createTips, keepButton, TOOL_ROOT, BUTTON_CLASS, deskVerdict } from './salesdesk.js';
 import { isListing } from './reprice.js';
 import { speciesId } from './species.js';
 import { buildChart } from './chart.js';
 import { recommend, comparables } from './pricing.js';
+import { buyListing } from './buy.js';
 import {
-    AXES, cc, confidenceDrivers, everyPrice, footprint, ladder, premiums, priceSteps, segments, speciesRows, vsCurve,
+    AXES, BARGAIN_PCT, bargainOf, cc, confidenceDrivers, everyPrice, footprint, ladder, premiums, priceSteps, ruleText,
+    segments, speciesRows,
 } from './marketstats.js';
 
 export const PAGE = 'MarketInsights';
@@ -39,8 +46,19 @@ const COLUMNS = {
     mine: [['animal', 'Animal'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'], ['v', 'V'], ['l', 'L'], ['f', 'F'],
         ['i', 'I'], ['morph', 'Colour morph'], ['asking', 'Asking'], ['vs', 'vs Recommended']],
     market: [['animal', 'Animal'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'], ['v', 'V'], ['l', 'L'], ['f', 'F'],
-        ['i', 'I'], ['morph', 'Colour morph'], ['asking', 'Asking'], ['vs', 'vs curve']],
+        ['i', 'I'], ['morph', 'Colour morph'], ['asking', 'Asking'], ['vs', 'vs curve'], ['margin', 'Margin']],
 };
+// "+450 · +35%", "−120 · −8%", "–"
+const marginText = b => (b.margin == null ? '–'
+    : `${b.margin > 0 ? '+' : b.margin < 0 ? '−' : '±'}${b.margin ? cc(Math.abs(b.margin)) : '0'} · ${pctText(b.marginPct)}`);
+// a buy's end on its button (spec 1.3: words, no sentences); the game's reasons come as its own text. A timeout comes
+// only after the Adopt, which may have gone through: it reads as unconfirmed (Old Man on #29)
+const BUY_WORDS = Object.freeze({ bought: 'Bought', notfound: 'Not found', noanswer: 'No answer', timeout: 'Check the trade centre',
+    refused: 'Refused', unconfirmed: 'Check the trade centre', stopped: 'Stopped', failed: 'Failed' });
+// the ends after which the CC may be spent: the button stays off for that listing
+const SPENT = Object.freeze(['bought', 'timeout', 'unconfirmed']);
+const SKIP_WORDS = Object.freeze({ adopted: 'Adopted', notallowed: 'Not allowed', noanswer: 'No answer', changed: 'Not found',
+    gone: 'Not found', busy: 'Busy', unselectable: 'No answer' });
 
 // a book entry as the desk rows' cells read an animal
 export function listingRow(l) {
@@ -53,8 +71,8 @@ export function listingRow(l) {
 
 // env: { document, page, data() -> BEAST's storage rows, book() -> the price book, names: { animal, species, morph },
 //        market (tcmMarket: refresh, busy), setting(key), verdictOf(rowKey), selectedSlot() -> the storage panel's
-//        selected slot, limits() -> the game's limits for it { min, max, def }, addTip, hideTip, report, now(),
-//        setTimeout }
+//        selected slot, limits() -> the game's limits for it { min, max, def }, buy(listing, onUpdate) -> a buy's end
+//        (buy.js buyListing), running() -> an engine run goes, addTip, hideTip, report, now(), setTimeout }
 export function createInsights(env) {
     const doc = env.document;
     let species = null;             // the species id shown
@@ -62,6 +80,10 @@ export function createInsights(env) {
     let tab = 'storage';
     let focus = null;               // { kind: 'storage', rowKey } | { kind: 'market', listing }
     let refreshing = false;
+    let bargainsOnly = false;       // the Bargains filter, on the chart and in the Market tab
+    let buying = null;              // the buy going: { key, price } (price: the live one, once the game selected it)
+    let armed = null;               // Buy waiting for its second click: { key, until } (Lilith, Kitten, Old Man on #29)
+    const outcomes = new Map();     // listing key -> its last buy's end (buy.js)
     let rowsSig = '';              // what the page shows of storage, at the last redraw
     const scrolls = { market: 0, animal: 0, list: 0 };
 
@@ -124,6 +146,29 @@ export function createInsights(env) {
     // for); so the ring, the list and the steps agree on its Recommended (Old Man on #28)
     const limitsFor = r => (r && env.selectedSlot() === r.context[r.context.length - 1] ? env.limits() || {} : {});
     const focusRow = () => (focus && focus.kind === 'storage' ? ofSpecies(deskRows()).find(x => x.key === focus.rowKey) : null);
+    const bargainPct = () => {
+        const v = typeof env.setting === 'function' ? env.setting('bargainPct') : undefined;
+        return typeof v === 'number' && Number.isFinite(v) ? v : BARGAIN_PCT;
+    };
+    // the Market tab's listings, the player's own left out (6.5), each with its bargain and margin, best margin first.
+    // Worked out again only when the species' refresh, the default rule or the Bargains setting changes: two Recommended
+    // prices a listing on every redraw made one 108 ms frame on 88 listings (S28)
+    let bargainCache = { key: null, rows: [] };
+    function marketRows(list) {
+        const r = rule();
+        const pct = bargainPct();
+        const b = book();
+        const key = JSON.stringify([species, b && species ? b.refreshedAt(species) : null, list.length, r, pct]);
+        if (bargainCache.key !== key) {
+            bargainCache = {
+                key,
+                rows: list.filter(l => l.isOwn !== true).map(l => ({ l, b: bargainOf(l, list, r, pct) }))
+                    .sort((x, y) => (y.b.margin ?? -Infinity) - (x.b.margin ?? -Infinity)),
+            };
+        }
+        return bargainCache.rows;
+    }
+    const bargainsChip = () => chip('Bargains', bargainsOnly, () => { bargainsOnly = !bargainsOnly; render(); });
 
     // ----- the left column
     function speciesColumn() {
@@ -201,6 +246,7 @@ export function createInsights(env) {
         if (list.length) {
             const axes = div('TradeCenterMaster_sideLine');
             for (const [k, label] of Object.entries(AXES)) axes.appendChild(chip(label, axis === k, () => { axis = k; render(); }));
+            axes.appendChild(bargainsChip());
             content.appendChild(axes);
             const animal = focusAnimal();
             const comps = animal ? comparables(animal, list).list : [];
@@ -209,6 +255,7 @@ export function createInsights(env) {
             const chart = buildChart(doc, {
                 listings: list, axis, ring: animal && Number.isFinite(ringX) ? { x: ringX, y: ringY } : null,
                 highlight: new Set(comps.map(c => c.key)),
+                only: bargainsOnly ? new Set(marketRows(list).filter(x => x.b.bargain).map(x => x.l.key)) : null,
                 onPick: l => { focus = { kind: 'market', listing: l }; render(); },
                 addTip: env.addTip, priceText: cc,
             });
@@ -256,13 +303,17 @@ export function createInsights(env) {
             const c = cells(r, env.names);
             content.appendChild(div('TradeCenterMaster_paneTitle', c.animal));
             const card = [['Age', c.age], ['Rating', c.rating], ['Genes', c.genes], ['V L F I', `${c.v} ${c.l} ${c.f} ${c.i}`], ['Colour morph', c.morph || '–']];
-            if (focus.kind === 'market') card.push(['Asking', cc(animal.price)], ['vs curve', pctText(vsCurve(focus.listing, list))]);
-            else {
+            if (focus.kind === 'market') {
+                const b = bargainOf(focus.listing, list, rule(), bargainPct());
+                card.push(['Asking', cc(animal.price)], ['vs curve', pctText(b.vs)], ['Recommended', cc(b.recommended)],
+                    [`Default (${ruleText(rule())})`, cc(b.price)], ['Margin', marginText(b)], ['Bargain', b.bargain ? 'Yes' : 'No']);
+            } else {
                 const slot = r.context[r.context.length - 1];
                 const lim = env.selectedSlot() === slot ? env.limits() : null;
                 card.push(["Game's price", lim && lim.def > 0 ? cc(lim.def) : '–']);
             }
             content.appendChild(table(['', ''], card));
+            if (focus.kind === 'market') content.appendChild(buyButton(focus.listing));
             if (focus.kind === 'storage') {
                 const slot = r.context[r.context.length - 1];
                 const lim = env.selectedSlot() === slot ? env.limits() : {};
@@ -286,13 +337,64 @@ export function createInsights(env) {
         return pane;
     }
 
+    // ----- Buy (6.5)
+    function buyButton(listing) {
+        const out = outcomes.get(listing.key);
+        const mine = buying && buying.key === listing.key;
+        const busy = !!buying || (typeof env.running === 'function' && env.running()) || refreshing || !!(env.market && env.market.busy());
+        const done = !!out && SPENT.includes(out.status);
+        const isArmed = !!armed && armed.key === listing.key && armed.until > env.now() && !busy && !done;
+        let label = 'Buy';
+        if (mine) label = buying.price > 0 ? `Buy ${cc(buying.price)}` : 'Buy …';
+        else if (isArmed) label = `Confirm: Buy ${cc(listing.price)}`;
+        else if (out) {
+            const why = out.status === 'skipped' ? (SKIP_WORDS[out.kind] || (out.detail ? env.names.animal(out.detail) : 'Skipped')) : BUY_WORDS[out.status];
+            label = `${why || out.status}${out.status === 'bought' && out.price > 0 ? ` ${cc(out.price)}` : ''}`;
+        }
+        const b = div(`TradeCenterMaster_go TradeCenterMaster_buy${busy || done || !env.buy ? ' TradeCenterMaster_disabled' : ''}${isArmed ? ' TradeCenterMaster_armed' : ''}`, label);
+        if (out && out.detail && !isArmed) env.addTip(b, String(out.detail));
+        // a spend can't be undone: a second click within CONFIRM_MS, for this listing, as the Sales Desk's quick actions
+        b.addEventListener('click', () => {
+            if (busy || done || !env.buy) return;
+            if (!(armed && armed.key === listing.key && armed.until > env.now())) {
+                armed = { key: listing.key, until: env.now() + CONFIRM_MS };
+                env.setTimeout(() => render(), CONFIRM_MS + 50);
+                render();
+                return;
+            }
+            armed = null;
+            buy(listing);
+        });
+        return b;
+    }
+
+    async function buy(listing) {
+        buying = { key: listing.key, price: null };
+        outcomes.delete(listing.key);
+        render();
+        let out;
+        try {
+            out = await env.buy(listing, s => {
+                const r = (s && Array.isArray(s.results) ? s.results : [])[0];
+                if (buying && r && r.price > 0) buying.price = r.price;
+                render();
+            });
+        } catch (e) {
+            out = { status: 'failed', detail: String((e && e.message) || e) };
+        }
+        outcomes.set(listing.key, out);
+        buying = null;
+        env.report('info', `Market Insights: Buy ${listing.species} at ${cc(listing.price)}: ${out.status}${out.kind ? ` (${out.kind})` : ''}${out.detail ? `: ${out.detail}` : ''}`);
+        render();
+    }
+
     // ----- the animal list
     function listRows() {
         const list = listings();
         if (tab === 'market') {
-            return list.map(l => {
+            return marketRows(list).filter(x => !bargainsOnly || x.b.bargain).map(({ l, b }) => {
                 const r = listingRow(l);
-                return { r, focus: { kind: 'market', listing: l }, extra: { asking: cc(l.price), vs: pctText(vsCurve(l, list)) } };
+                return { r, focus: { kind: 'market', listing: l }, extra: { asking: cc(l.price), vs: pctText(b.vs), margin: marginText(b) } };
             });
         }
         const rows = ofSpecies(deskRows()).filter(r => (tab === 'mine' ? isListing(r) : !isListing(r)));
@@ -311,6 +413,7 @@ export function createInsights(env) {
         const box = div('TradeCenterMaster_insBottom');
         const tabs = div('TradeCenterMaster_sideLine');
         for (const [k, label] of Object.entries(TABS)) tabs.appendChild(chip(label, tab === k, () => { tab = k; scrolls.list = 0; render(); }));
+        if (tab === 'market') tabs.appendChild(bargainsChip());
         box.appendChild(tabs);
         const t = div('TradeCenterMaster_table');
         const head = div('TradeCenterMaster_row TradeCenterMaster_head');
@@ -403,7 +506,7 @@ export function createInsights(env) {
             if (env.page.isShown()) render();
         },
         refreshPrices,
-        state: () => ({ species, axis, tab, focus, refreshing }),
+        state: () => ({ species, axis, tab, focus, refreshing, bargainsOnly, buying, outcomes }),
         setAxis(a) {
             if (AXES[a]) {
                 axis = a;
@@ -438,10 +541,10 @@ export async function start(mod) {
     if (!mod.pages) throw new Error('no pages on the handle (BEAST 0.1 with mod pages needed)');
     const page = mod.pages.get(PAGE);
     if (!page) throw new Error(`page ${PAGE} not declared`);
-    const [{ addComponentHook }, data, { report }, DS, Loc, speciesMod, marketMod, quick] = await Promise.all([
+    const [{ addComponentHook }, data, { report }, DS, Loc, speciesMod, marketMod, quick, engineMod] = await Promise.all([
         import('/js/beast/hooks.js'), import('/js/beast/data.js'), import('/js/beast/beast.js'),
         import('/js/common/core/DataStore.js'), import('/js/common/core/Localisation.js'), import('/js/mods/tcm/species.js'),
-        import('/js/mods/tcm/market.js'), import('/js/mods/tcm/quicklist.js'),
+        import('/js/mods/tcm/market.js'), import('/js/mods/tcm/quicklist.js'), import('/js/mods/tcm/engine.js'),
     ]);
     const { DESK_FIELDS } = await import('/js/mods/tcm/deskrows.js');
     const doc = globalThis.document;
@@ -483,6 +586,15 @@ export async function start(mod) {
             };
             // the game's default listing price, and what its quick actions pay (Quick trade in hundredths, S26e)
             return { ...l, def: num('tradePriceDefault'), quickTrade: num('quickTradePrice'), quickRelease: num('quickReleasePrice') };
+        },
+        buy: (listing, onUpdate) => buyListing({
+            market: marketMod.tcmMarket(), engine: engineMod.tcmEngine(), read,
+            setTimeout: (fn, n) => globalThis.setTimeout(fn, n), clearTimeout: id => globalThis.clearTimeout(id),
+        }, listing, onUpdate),
+        running: () => {
+            const e = engineMod.tcmEngine();
+            const st = e ? e.state() : null;
+            return !!(st && st.phase === 'running');
         },
         report: (level, text) => report('TradeCenterMaster', level, text),
         addTip,

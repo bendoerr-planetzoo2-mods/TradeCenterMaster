@@ -30,7 +30,10 @@
 --       4.4). Animal Storage closing ends it at once, without page 0,
 --       as the game's own Market tab leaves.
 --  One at a time and 3 s apart; never during an engine run, and no
---  engine run starts while one goes: one server request at a time. Only
+--  engine run starts while one goes: one server request at a time. The
+--  one exception is Buy (spec 6.5): the page finds the listing on a page
+--  shown and starts the engine's buy there (Shown); while it runs the
+--  page stays, and the refresh waits for its end. Only
 --  started by the page; Animal Storage closing ends it first. Each answer
 --  carries the page's request id, so a late answer from one refresh can't
 --  be taken for the next one's.
@@ -48,7 +51,6 @@ local ipairs       = global.ipairs
 local setmetatable = global.setmetatable
 local math         = global.math
 local string       = global.string
-local package      = global.package
 
 local Peek = module(...)
 
@@ -140,7 +142,12 @@ end
 
 -- the engine's run, through its module (loaded beside this one)
 local function engineRunning()
-	local Engine = package.loaded["TCM.Engine"]
+	-- through require, as the registration reaches it: the game keeps a module in package.loaded under its name
+	-- lower-cased (BEAST's lab, S6), so a look-up of the name as written found nothing (BEAST S28; Lilith on #29)
+	local bReq, Engine = pcall(global.require, "TCM.Engine")
+	if not bReq then
+		return false
+	end
 	if type(Engine) ~= "table" or type(Engine.State) ~= "function" then
 		return false
 	end
@@ -151,6 +158,12 @@ end
 -- a refresh is going: the engine starts no run (one server request at a time)
 Peek.Busy = function()
 	return P.tRun ~= nil
+end
+
+-- the Market shows a page and its request is answered: the engine's buy runs then, and only then (spec 6.5;
+-- plan deviation 30). While it runs the page waits: no other page, and no end for want of a word from the page
+Peek.Shown = function()
+	return P.tRun ~= nil and P.tRun.sState == "ready"
 end
 
 -- a note added to the end's detail
@@ -288,6 +301,9 @@ Peek.Page = function(sReq, vPage)
 	if tRun.sState ~= "ready" then
 		return send(sReq, "busy", "the last page is still loading")
 	end
+	if engineRunning() then
+		return send(sReq, "busy", "a run is going")
+	end
 	local n = tonumber(vPage)
 	if n == nil or n ~= math.floor(n) or n < 1 or n >= T.MAX_PAGES then
 		return send(sReq, "failed", "no such page: " .. tostring(vPage))
@@ -302,10 +318,15 @@ Peek.Page = function(sReq, vPage)
 	send(sReq, "loading", tostring(n))
 end
 
--- the page is done (or gave up): the Market back as it was
+-- the page is done (or gave up): the Market back as it was. A buy still running keeps the page it acts on:
+-- the end waits for the engine's (Tick; Old Man on #29)
 Peek.Release = function(sReq)
 	local tRun = P.tRun
 	if tRun ~= nil and tRun.sReq == tostring(sReq or "") then
+		if tRun.sState == "ready" and engineRunning() then
+			tRun.bReleased = true
+			return
+		end
 		finish("done", "")
 	end
 end
@@ -357,8 +378,15 @@ Peek.Tick = function()
 			addDetail(tRun, "page 0 didn't load in " .. T.CLOSE_TIMEOUT .. " s")
 			settle(tRun)
 		end
-	elseif tRun.sState == "ready" and now() - tRun.nReady > T.RELEASE_TIMEOUT then
-		finish("done", "the page didn't say it was done")
+	elseif tRun.sState == "ready" then
+		-- a buy on the page shown: the page's 8 s count from its end, and a Release made meanwhile takes effect then
+		if engineRunning() then
+			tRun.nReady = now()
+		elseif tRun.bReleased then
+			finish("done", "")
+		elseif now() - tRun.nReady > T.RELEASE_TIMEOUT then
+			finish("done", "the page didn't say it was done")
+		end
 	end
 end
 

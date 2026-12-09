@@ -22,10 +22,23 @@ local function check(bOk, sWhat)
 	end
 end
 
+-- The game's module(...) and require, as BEAST's lab measured them (BEAST S6 logged "ui.controllers.frontendui";
+-- BEAST tests/standins.lua, beast.core.lua): a module's table is kept in package.loaded under its name lower-cased,
+-- and require finds it so. A look-up of the name as written, package.loaded["TCM.MarketPeek"], misses, as it did in
+-- the game (BEAST S28; Lilith, Kitten, Old Man on #29)
 function module(sName)
-	local t = package.loaded[sName] or {}
-	package.loaded[sName] = t
+	local sKey = string.lower(sName)
+	local t = package.loaded[sKey] or {}
+	package.loaded[sKey] = t
 	return t
+end
+local fnRequire = require
+function require(sName)
+	local t = package.loaded[string.lower(sName)]
+	if t ~= nil then
+		return t
+	end
+	return fnRequire(sName)
 end
 
 local G = {}
@@ -67,8 +80,8 @@ local function reset()
 	h.MarketUIHasPendingDataRequests = function() return G.bPending end
 	api.planetHub = h
 	package.loaded["BEAST.Log"] = { Append = function() end }
-	package.loaded["TCM.Engine"] = { State = function() return { tRun = G.bEngineRun and {} or nil } end }
-	package.loaded["TCM.MarketPeek"] = nil
+	package.loaded["tcm.engine"] = { State = function() return { tRun = G.bEngineRun and {} or nil } end }
+	package.loaded["tcm.marketpeek"] = nil
 	TCMState = nil
 end
 
@@ -87,7 +100,7 @@ local function boot()
 	reset()
 	oView.tListeners = {}
 	assert(loadfile("pack/TradeCenterMaster/Main/tcm.marketpeek.lua"))("TCM.MarketPeek")
-	Peek = package.loaded["TCM.MarketPeek"]
+	Peek = package.loaded["tcm.marketpeek"]
 	Peek.Attach(oView)
 	Peek.OnStorageIn({})
 end
@@ -389,7 +402,7 @@ check(n == 3 and n2 == 3, "three listeners, attached once per view")
 -- 10. The engine waits while a refresh goes (one server request at a time)
 -----------------------------------------------------------------------
 boot()
-package.loaded["TCM.Engine"] = nil
+package.loaded["tcm.engine"] = nil
 local tSelects = 0
 api.ui2 = {
 	GetNoCreateDataStoreContext = function(...) return table.concat({ ... }, "/") end,
@@ -403,7 +416,7 @@ api.planetHub.StorageUISelectItem = function() tSelects = tSelects + 1 end
 api.planetHub.StorageUIClearSelectedItems = function() end
 api.planetHub.StorageUIStartAnimalAuction = function() end
 assert(loadfile("pack/TradeCenterMaster/Main/tcm.engine.lua"))("TCM.Engine")
-local Engine = package.loaded["TCM.Engine"]
+local Engine = package.loaded["tcm.engine"]
 local oMode = { tWorldAPIs = { franchise = { PlanetHubType_FranchiseOnline = 1, GetPlanetHubType = function() return 1 end,
 	IsDatabaseOperationInProgress = function() return false end, RequestsInProgress = function() return 0 end } } }
 Engine.Attach(oView)
@@ -430,6 +443,45 @@ for _ = 1, 40 do
 	Engine.Tick(oMode)
 end
 check(tSelects > 0, "the refresh done: a run starts and goes on")
+
+-----------------------------------------------------------------------
+-- 11. Buy (T12; spec 6.5): the engine's buy runs on a page shown; while it runs the page waits
+-----------------------------------------------------------------------
+boot()
+check(Peek.Shown() == false, "no refresh: the Market isn't shown")
+oView.tListeners.TCM_PeekStart("P1", 77)
+check(Peek.Shown() == false, "the request pending: not shown")
+G.bPending = false
+run(0.5)
+check(select(2, last()) == "ready" and Peek.Shown() == true, "ready: shown")
+G.bEngineRun = true
+oView.tListeners.TCM_PeekPage("P1", 1)
+local _, sPageState, sPageWhy = last()
+check(sPageState == "busy" and sPageWhy == "a run is going" and not has("page 1"), "a buy going: no other page")
+run(20)
+check(select(2, last()) == "busy" and Peek.Shown() == true and not has("display 0"), "a buy going: the page stays shown past the 8 s")
+G.bEngineRun = false
+run(7.5)
+check(Peek.Shown() == true, "the 8 s count from the buy's end")
+run(1)
+check(select(2, last()) == "done" and has("display 0"), "then the end, as before")
+G.nMs = G.nMs + 3000
+oView.tListeners.TCM_PeekStart("P3", 77)
+G.bPending = false
+run(0.5)
+G.bEngineRun = true
+oView.tListeners.TCM_PeekRelease("P3")
+run(1)
+check(Peek.Shown() == true and select(2, last()) == "ready", "a Release while the buy runs: the page stays (Old Man on #29)")
+G.bEngineRun = false
+run(0.1)
+check(select(2, last()) == "done" and not Peek.Shown(), "the Release takes effect once the buy has ended")
+G.nMs = G.nMs + 3000
+oView.tListeners.TCM_PeekStart("P2", 77)
+G.bPending = false
+run(0.5)
+oView.tListeners.TCM_PeekPage("P2", 1)
+check(Peek.Shown() == false and has("page 1"), "paging: not shown until the page is answered")
 
 print(nFailed == 0 and ("all passed (" .. nPassed .. ")") or (nFailed .. " failed, " .. nPassed .. " passed"))
 os.exit(nFailed == 0 and 0 or 1)
