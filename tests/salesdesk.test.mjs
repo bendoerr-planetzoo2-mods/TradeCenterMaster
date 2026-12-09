@@ -35,7 +35,7 @@ function setup(list, opts = {}) {
         data: () => list,
         priceFor: a => ({ price: a.name === 'A1' ? 1500 : 0, confidence: a.name === 'A1' ? 'high' : 'none', count: a.name === 'A1' ? 8 : 0 }),
         names: { animal: s => `n:${s}`, species: s => (s === '[Animal_Cheetah]' ? 'Cheetah' : 'Warthog'), morph: s => s },
-        engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}` }; }, stop: () => runs.push({ mode: "stop" }) },
+        engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}`, items }; }, stop: () => runs.push({ mode: "stop" }) },
         printOf: opts.printOf || (r => `print-${r.values.name}`),
         report: (lvl, t) => reports.push(t),
         addTip: () => {},
@@ -109,7 +109,7 @@ test('Check storage: the shown species\' animals the market might take, by their
     assert.equal(s.runs.length, 1);
     assert.equal(s.runs[0].mode, 'check');
     const ctx = list[0].context.at(-1);
-    assert.deepEqual(s.runs[0].items, [{ key: ctx, print: `print-${list[0].values.name}` }], 'not the pregnant one, not the other species');
+    assert.deepEqual(s.runs[0].items, [{ rowKey: list[0].key, key: ctx, print: `print-${list[0].values.name}` }], 'not the pregnant one, not the other species');
     assert.ok(s.q('.TradeCenterMaster_icon')[0].classList.contains('TradeCenterMaster_disabled'), 'no second run while one goes');
     s.desk.checkStorage();
     assert.equal(s.runs.length, 1);
@@ -356,7 +356,7 @@ test("a job's print is the ticked row's animal, whoever the game has put in its 
     const go = () => s.q('.TradeCenterMaster_go')[0];
     go().fire('click');
     go().fire('click');
-    assert.deepEqual(s.runs[0].items, [{ key: slot, print: printOfValues(ayo.values) }], "Ayo's print: the engine finds Ayo, or stops");
+    assert.deepEqual(s.runs[0].items, [{ key: slot, print: printOfValues(ayo.values), rowKey: ayo.key }], "Ayo's print: the engine finds Ayo, or stops");
     assert.equal(s.runs[0].items[0].print.split('\x1f')[1], 'Ayo');
 });
 
@@ -392,4 +392,18 @@ test('Stop beside a run\'s progress asks the engine to stop (spec 7.2)', () => {
     assert.equal(s.runs.at(-1).mode, 'stop');
     s.desk.onState({ req: 'R1', phase: 'stopped', results: [] });
     assert.equal(s.q('.TradeCenterMaster_chip').find(c => c.textContent === 'Stop'), undefined, 'gone with the run');
+});
+
+test("Check storage: a verdict found at another slot goes to its own row; done counts only what's done (Old Man on #26)", () => {
+    const list = [data({ name: 'Ayo' }), data({ name: 'Bisi' })];
+    const s = setup(list, { setTimeout: () => {} });
+    s.desk.checkStorage();
+    const sent = s.runs[0].items.map(i => i.key);
+    // the engine found Ayo at a third slot; Bisi not done yet
+    s.desk.onState({ req: 'R1', phase: 'running', results: [
+        { key: 'animal_999', status: 'checked', verdict: { trade: false, quickTrade: true } },
+        { key: sent[1], status: 'pending' },
+    ] });
+    assert.equal(s.desk.state().run.done, 1);
+    assert.deepEqual([...s.desk.state().verdicts.keys()], [list[0].key], "Ayo's verdict, by its place in the job");
 });

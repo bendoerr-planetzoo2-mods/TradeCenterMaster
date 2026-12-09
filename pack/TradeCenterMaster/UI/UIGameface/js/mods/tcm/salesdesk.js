@@ -21,7 +21,8 @@ import {
 } from './deskrows.js';
 import { MEDALS } from './animal.js';
 import {
-    buttonText, CONFIRM_MS, confirmText, DURATIONS, eligible, listJob, moneyText, quickJob, quickSheet, quickValue, REFUSED, resultText,
+    buttonText, byPlace, CONFIRM_MS, confirmText, doneCount, DURATIONS, eligible, listJob, moneyText, quickJob, quickSheet,
+    quickValue, REFUSED, resultText,
     RULES, RUN_WORDS, TABS,
 } from './deskactions.js';
 import { hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
@@ -70,7 +71,7 @@ export function createSalesDesk(env) {
     let filters = normalize(null);
     let rows = [];
     let moreOpen = false;
-    let run = null;                 // the run going: { req, mode, byKey: Map(slot -> row key), total, done }
+    let run = null;                 // the run going: { req, mode, rowKeys (in the order sent), total, done }
     let tab = 'list';
     let opts = { rule: { kind: 'recommended', pct: -3 }, hours: 'max', onRefused: 'leave' };
     let armed = null;               // a quick action waiting for its second click: { until, tab, keys }
@@ -363,7 +364,7 @@ export function createSalesDesk(env) {
             if (!job.items.length) return;
             const onRefused = opts.onRefused === 'leave' ? undefined : opts.onRefused;
             const started = env.engine.run('list', job.items, { onRefused });
-            run = { req: started.req, mode: 'list', byKey: job.byKey, total: job.items.length, done: 0 };
+            run = { req: started.req, mode: 'list', rowKeys: started.items.map(it => it.rowKey), total: started.items.length, done: 0 };
             env.report('info', `Sales Desk: List ${job.items.length} (${opts.rule.kind}, ${opts.hours}, if refused ${opts.onRefused}); ${job.left} left out with no price`);
         } else {
             // a quick action: its animals leave storage for good, so its button wants a second click, for the same
@@ -378,7 +379,7 @@ export function createSalesDesk(env) {
             const job = quickJob(chosen, tab, slotOf, env.printOf);
             if (!job.items.length) return;
             const started = env.engine.run(tab, job.items);
-            run = { req: started.req, mode: tab, byKey: job.byKey, total: job.items.length, done: 0 };
+            run = { req: started.req, mode: tab, rowKeys: started.items.map(it => it.rowKey), total: started.items.length, done: 0 };
             env.report('info', `Sales Desk: ${TABS[tab]} ${job.items.length}`);
         }
         lastResult = '';
@@ -445,8 +446,8 @@ export function createSalesDesk(env) {
         if (run || !env.engine) return;
         const items = checkItems(rows, filters.species, env.printOf);
         if (!items.length) return;
-        const started = env.engine.run('check', items.map(({ key, print }) => ({ key, print })));
-        run = { req: started.req, mode: 'check', byKey: new Map(items.map(it => [it.key, it.rowKey])), total: items.length, done: 0 };
+        const started = env.engine.run('check', items);
+        run = { req: started.req, mode: 'check', rowKeys: started.items.map(it => it.rowKey), total: started.items.length, done: 0 };
         lastResult = '';
         env.report('info', `Sales Desk: Check storage, ${items.length} animals`);
         render();
@@ -468,13 +469,12 @@ export function createSalesDesk(env) {
             }
             return;
         }
-        let done = 0;
-        for (const res of Array.isArray(s.results) ? s.results : []) {
-            done += 1;
-            const rowKey = run.byKey.get(res.key);
-            if (rowKey && res.verdict && typeof res.verdict === 'object') verdicts.set(rowKey, res.verdict);
+        // results by their place in the job, not by key: one the engine found at another slot comes back under that slot
+        // (Old Man on #26)
+        for (const [rowKey, res] of byPlace(run.rowKeys, s.results)) {
+            if (rowKey && res && res.verdict && typeof res.verdict === 'object') verdicts.set(rowKey, res.verdict);
         }
-        run.done = done;
+        run.done = doneCount(s.results);
         if (s.phase !== 'running') {
             const results = Array.isArray(s.results) ? s.results : [];
             if (run.mode === 'check') {
@@ -483,7 +483,7 @@ export function createSalesDesk(env) {
                 lastResult = resultText(results);
                 env.report('info', `Sales Desk: ${run.mode} ended (${s.phase}): ${lastResult}`);
                 // what this run took is done: its ticks go
-                for (const rowKey of run.byKey.values()) ticked.delete(rowKey);
+                for (const rowKey of run.rowKeys) ticked.delete(rowKey);
             }
             run = null;
             redrawSoon(0);

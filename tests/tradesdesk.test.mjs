@@ -31,7 +31,7 @@ const BOOK = [1000, 1100, 1200, 1300, 1400, 1500].map((price, i) => {
         isExhibit: false, medal: 'silver', score: 58 + i, price, key: `k${m}` };
 });
 
-function setup(list, settings = {}) {
+function setup(list, settings = {}, over = {}) {
     const body = node();
     const page = { body, shown: true, isShown() { return this.shown; } };
     const runs = [];
@@ -43,16 +43,16 @@ function setup(list, settings = {}) {
         data: () => list,
         book: () => ({ forSpecies: sp => (sp === 'Warthog_Common' ? BOOK : []), refreshedAt: () => undefined }),
         names: { animal: s => `n:${s}`, species: s => (s === 'Warthog_Common' ? 'Warthog' : 'Cheetah'), morph: s => s },
-        engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}` }; }, stop: () => stops.push(1) },
+        engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}`, items }; }, stop: () => stops.push(1) },
         market: { refresh: async sp => { refreshed.push(sp); return { complete: true }; }, busy: () => false },
         printOf: printOfRow,
         setting: key => settings[key],
         report: () => {},
         addTip: () => {},
         typing: () => false,
-        setTimeout: fn => fn(),
+        setTimeout: over.setTimeout || (fn => fn()),
         clearTimeout: () => {},
-        now: () => 0,
+        now: over.now || (() => 0),
     });
     desk.show();
     const q = sel => body.all(sel);
@@ -88,14 +88,14 @@ test('Reprice: off, a wait, then on again at the new price, found by its row key
     assert.ok(s.q('.TradeCenterMaster_sideTotal').some(t => t.textContent === '1 unchanged'));
     s.go().fire('click');
     assert.equal(s.runs[0].mode, 'unlist');
-    assert.deepEqual(s.runs[0].items, [{ key: a.context.at(-1), print: printOfRow(a) }]);
+    assert.deepEqual(s.runs[0].items, [{ key: a.context.at(-1), print: printOfRow(a), rowKey: a.key }]);
     // back in storage at another slot
     const slot = a.context.at(-1);
     a.context = ['hubAnimalsData', 'animalStorageData', 'list', 'animal_500'];
     a.values = { ...a.values, auctionTimerSeconds: -1 };
     s.desk.onState({ req: 'R1', phase: 'done', results: [{ key: slot, status: 'unlisted' }] });
     assert.equal(s.runs[1].mode, 'list');
-    assert.deepEqual(s.runs[1].items, [{ key: 'animal_500', print: printOfRow(a), price: 2000, hours: 'max' }]);
+    assert.deepEqual(s.runs[1].items, [{ key: 'animal_500', print: printOfRow(a), price: 2000, hours: 'max', rowKey: a.key }]);
     a.values = { ...a.values, auctionTimerSeconds: 43200, auctionPrice: 2000 };
     s.desk.onState({ req: 'R2', phase: 'done', results: [{ key: 'animal_500', status: 'listed' }] });
     assert.equal(s.q('.TradeCenterMaster_progress')[0].textContent, '1 listed');
@@ -133,7 +133,7 @@ test('Unlist: the ticked listings, whatever their price', () => {
     s.chips('Tick all shown')[0].fire('click');
     assert.equal(s.go().textContent, 'Unlist 1');
     s.go().fire('click');
-    assert.deepEqual(s.runs[0], { mode: 'unlist', items: [{ key: c.context.at(-1), print: printOfRow(c) }] });
+    assert.deepEqual(s.runs[0], { mode: 'unlist', items: [{ key: c.context.at(-1), print: printOfRow(c), rowKey: c.key }] });
     s.desk.onState({ req: 'R1', phase: 'done', results: [{ key: c.context.at(-1), status: 'unlisted' }] });
     assert.equal(s.runs.length, 1, 'nothing listed again');
     assert.equal(s.q('.TradeCenterMaster_progress')[0].textContent, '1 unlisted');
@@ -163,4 +163,45 @@ test("the Trades Desk's button goes after the Sales Desk's, also when the Sales 
     keepButton(doc, root, () => {}, () => {});
     assert.ok(host.children[1].classList.contains(BUTTON_CLASS), 'put back before the Trades Desk\'s');
     assert.ok(host.children[2].classList.contains(TRADES_BUTTON_CLASS));
+});
+
+test('Reprice: a listing the engine found at another slot comes back under that slot, and is still listed again (Old Man on #26)', () => {
+    const a = data({ auctionPrice: 1500 });
+    const s = setup([a], { priceRule: 'fixed', fixedPrice: 2000 });
+    s.rows()[0].fire('click');
+    s.go().fire('click');
+    a.context = ['hubAnimalsData', 'animalStorageData', 'list', 'animal_777'];
+    a.values = { ...a.values, auctionTimerSeconds: -1 };
+    // the result names the slot it was found at, not the one sent
+    s.desk.onState({ req: 'R1', phase: 'done', results: [{ key: 'animal_777', status: 'unlisted' }] });
+    assert.equal(s.runs.length, 2, 'listed again');
+    assert.deepEqual(s.runs[1].items.map(i => [i.key, i.price]), [['animal_777', 2000]]);
+});
+
+test('Reprice waits for each listing to read back in storage, 30 s at most; progress counts only what is done (Old Man on #26)', () => {
+    const a = data({ auctionPrice: 1500 });
+    const b = data({ auctionPrice: 1500 });
+    const timers = [];
+    const clock = { t: 0 };
+    const s = setup([a, b], { priceRule: 'fixed', fixedPrice: 2000 }, { setTimeout: (fn, ms) => { timers.push({ fn, ms }); }, now: () => clock.t });
+    s.chips('Tick all shown')[0].fire('click');
+    s.go().fire('click');
+    s.desk.onState({ req: 'R1', phase: 'running', results: [{ key: a.context.at(-1), status: 'unlisted' }, { key: b.context.at(-1), status: 'pending' }] });
+    assert.equal(s.desk.state().run.done, 1, 'one done, one pending');
+    s.desk.onState({ req: 'R1', phase: 'done', results: [{ key: a.context.at(-1), status: 'unlisted' }, { key: b.context.at(-1), status: 'unlisted' }] });
+    const next = () => { const t = timers.filter(x => x.ms >= 500).shift(); timers.splice(timers.indexOf(t), 1); return t; };
+    // the data layer hasn't read the list again: both still read as listed
+    clock.t = 5000;
+    next().fn();
+    assert.equal(s.runs.length, 1, 'nothing listed yet');
+    a.values = { ...a.values, auctionTimerSeconds: -1 };
+    clock.t = 5500;
+    next().fn();
+    assert.equal(s.runs.length, 1, 'still waiting for the second');
+    clock.t = 31000;
+    next().fn();
+    assert.equal(s.runs.length, 2, 'the cap: the one back is listed again');
+    assert.deepEqual(s.runs[1].items.map(i => i.rowKey), [a.key]);
+    s.desk.onState({ req: 'R2', phase: 'done', results: [{ key: a.context.at(-1), status: 'listed' }] });
+    assert.equal(s.desk.state().lastResult, '1 listed, 1 off the market');
 });

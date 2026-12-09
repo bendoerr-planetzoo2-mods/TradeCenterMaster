@@ -22,7 +22,9 @@ export const PREMIUM_FROM = -0.05;
 export const PREMIUM_SPAN = 0.35;
 export const UNDER_BY = 0.15;
 export const TIE = 0.005;              // prices within this share of each other stand level in line
-export const SETTLE_MS = 5000;         // between taking listings off and listing them again
+export const SETTLE_MS = 5000;         // between taking listings off and listing them again, at the least
+export const BACK_CHECK_MS = 500;      // then how often the desk looks for them back in storage
+export const BACK_WAIT_MS = 30000;     // and for how long, before it lists those back and counts the rest
 
 export const VERDICTS = Object.freeze({ stale: 'Stale', watch: 'Watch', under: 'Underpriced', ok: 'Healthy', nodata: 'No data' });
 export const SHOW = Object.freeze({ all: 'All', ...VERDICTS });
@@ -153,35 +155,34 @@ export function sortRows(rows) {
 
 // The unlist job: each listing by its slot and the print of the animal its row shows. slotOf(row), printOf(row)
 export function unlistJob(rows, slotOf, printOf) {
-    const items = [];
-    const byKey = new Map();
-    for (const x of rows) {
-        const key = slotOf(x.row);
-        items.push({ key, print: printOf(x.row) });
-        byKey.set(key, x.row.key);
-    }
-    return { items, byKey };
+    return { items: rows.map(x => ({ key: slotOf(x.row), print: printOf(x.row), rowKey: x.row.key })) };
 }
 
-// The relist job, after the unlist: each listing taken off, found again by its row key among the rows read since
-// (the game hands out slots again when it rebuilds the list), at its new price. prices: Map(row key -> price); rows:
-// the desk rows now. Those not found, or found on the market again, are left out and counted
-export function relistJob(prices, rows, hours, slotOf, printOf) {
-    const byRow = new Map(rows.map(r => [r.key, r]));
+// A listing taken off, as it reads in storage now: the row with its row key, else the one row in storage with its print
+// (a key built from a value the listing changed would miss it). null while it still reads as listed, or isn't there:
+// BEAST's data layer reads the list on its own pace (Old Man on #26). want: { rowKey, print }
+export function foundAgain(want, rows, printOf) {
+    const r = rows.find(x => x.key === want.rowKey);
+    if (r) return r.timer > 0 ? null : r;
+    const same = rows.filter(x => !(x.timer > 0) && printOf(x) === want.print);
+    return same.length === 1 ? same[0] : null;
+}
+
+// The relist job, after the unlist: each listing taken off, found again (the game hands out slots again when it
+// rebuilds the list), at its new price, by its slot now and the print of its row. off: [{ rowKey, print, price }];
+// rows: the desk rows now. Those not found are left out and counted
+export function relistJob(off, rows, hours, slotOf, printOf) {
     const items = [];
-    const byKey = new Map();
     let missing = 0;
-    for (const [rowKey, price] of prices) {
-        const r = byRow.get(rowKey);
-        if (!r || r.timer > 0 || !(price > 0)) {
+    for (const w of off) {
+        const r = w.price > 0 ? foundAgain(w, rows, printOf) : null;
+        if (!r) {
             missing += 1;
             continue;
         }
-        const key = slotOf(r);
-        items.push({ key, print: printOf(r), price, hours });
-        byKey.set(key, rowKey);
+        items.push({ key: slotOf(r), print: printOf(r), price: w.price, hours, rowKey: w.rowKey });
     }
-    return { items, byKey, missing };
+    return { items, missing };
 }
 
 // "+12%", "−8%", "±0%", "–" with no Recommended (spec 4.4)

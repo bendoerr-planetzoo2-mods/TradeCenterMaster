@@ -7,20 +7,22 @@
 // shown and the shown count, then the table (spec 4.4); on the right the tabs Reprice and Unlist, the ticked count,
 // for Reprice the price rules (all six), Duration and the totals before and after, the go button, and at the bottom
 // Refresh prices, its tooltip how long ago each species was refreshed.
-// - Reprice takes each listing off (the engine's unlist job), waits SETTLE_MS, finds each again by its row key and
-//   lists it at its new price (the list job). A new price of 0 never takes a listing off (spec 3.8); one equal to its
-//   asking price isn't taken off either. A Stop, or an unlist that didn't finish, lists nothing again.
+// - Reprice takes each listing off (the engine's unlist job), waits SETTLE_MS at the least and then until each reads
+//   back in storage (BACK_WAIT_MS at most), finds each again by its row key, else by its print, and lists it at its new
+//   price (the list job). A new price of 0 never takes a listing off (spec 3.8); one equal to its asking price isn't
+//   taken off either. A Stop, or an unlist that didn't finish, lists nothing again. A run's results are matched to its
+//   animals by their place in the job, never by key (Old Man on #26).
 // - Ticks are kept by BEAST's row key, as the Sales Desk's; a job takes each animal's slot from the desk's last read
 //   and its print from the row (Kitten on #25).
 // - No explanations (spec 1.3): labels, numbers and tooltips; the staleness formula is the Staleness column's tooltip.
 // No game imports at the top, so Node tests it.
 import { cells, deskRow } from './deskrows.js';
-import { DURATIONS, moneyText, resultText } from './deskactions.js';
+import { byPlace, doneCount, DURATIONS, moneyText, resultText } from './deskactions.js';
 import { ago, hoursOf, ruleOf } from './quicklist.js';
 import { createTips, keepButton, printOfRow, TOOL_ROOT, TRADES_BUTTON_CLASS, typingIn } from './salesdesk.js';
 import {
-    assess, filterRows, FORMULA, isListing, newPrice, planReprice, relistJob, RULES, SETTLE_MS, SHOW, sortRows, spanText,
-    speciesCounts, TABS, unlistJob, VERDICTS, vsText,
+    assess, BACK_CHECK_MS, BACK_WAIT_MS, filterRows, foundAgain, FORMULA, isListing, newPrice, planReprice, relistJob, RULES,
+    SETTLE_MS, SHOW, sortRows, spanText, speciesCounts, TABS, unlistJob, VERDICTS, vsText,
 } from './reprice.js';
 
 export const PAGE = 'TradesDesk';
@@ -51,7 +53,7 @@ export function createTradesDesk(env) {
     let rows = [];                  // [{ row (desk row), a (assessed) }], listings only
     let tab = 'reprice';
     let opts = { rule: { kind: 'recommended', pct: -3 }, hours: 'max' };
-    let run = null;                 // { mode, phase, req, byKey, total, done, prices, hours, offOther, timer }
+    let run = null;                 // { mode, phase, req, rowKeys (in the order sent), total, done, want, off, hours, timer }
     let refreshing = null;          // { species: [...], at }
     let lastResult = '';
     let scroll = 0;
@@ -358,18 +360,21 @@ export function createTradesDesk(env) {
             const job = unlistJob(chosen, slotOf, env.printOf);
             if (!job.items.length) return;
             const started = env.engine.run('unlist', job.items);
-            run = { mode: 'unlist', phase: 'unlist', req: started.req, byKey: job.byKey, total: job.items.length, done: 0 };
-            env.report('info', `Trades Desk: Unlist ${job.items.length}`);
+            run = { mode: 'unlist', phase: 'unlist', req: started.req, rowKeys: started.items.map(it => it.rowKey), total: started.items.length, done: 0 };
+            env.report('info', `Trades Desk: Unlist ${started.items.length}`);
         } else {
             const plan = planReprice(chosen.map(x => ({ row: x.row, a: x.a, next: priceOf(x) })));
             if (!plan.ready.length) return;
             const job = unlistJob(plan.ready, slotOf, env.printOf);
             const started = env.engine.run('unlist', job.items);
+            const next = new Map(plan.ready.map(x => [x.row.key, x.next]));
             run = {
-                mode: 'reprice', phase: 'off', req: started.req, byKey: job.byKey, total: job.items.length, done: 0,
-                prices: new Map(plan.ready.map(x => [x.row.key, x.next])), hours: opts.hours, offOther: [],
+                mode: 'reprice', phase: 'off', req: started.req, rowKeys: started.items.map(it => it.rowKey),
+                total: started.items.length, done: 0, hours: opts.hours,
+                // what each listing is listed again at, and its print to find it by
+                want: started.items.map(it => ({ rowKey: it.rowKey, print: it.print, price: next.get(it.rowKey) })),
             };
-            env.report('info', `Trades Desk: Reprice ${job.items.length} (${opts.rule.kind}, ${opts.hours}); ${plan.noPrice} with no price, ${plan.same} unchanged`);
+            env.report('info', `Trades Desk: Reprice ${started.items.length} (${opts.rule.kind}, ${opts.hours}); ${plan.noPrice} with no price, ${plan.same} unchanged`);
         }
         lastResult = '';
         render();
@@ -377,30 +382,36 @@ export function createTradesDesk(env) {
 
     function finish(text) {
         lastResult = text;
-        if (run) {
-            for (const rowKey of run.byKey.values()) ticked.delete(rowKey);
-            if (run.prices) for (const rowKey of run.prices.keys()) ticked.delete(rowKey);
-        }
+        if (run) for (const rowKey of run.ticks || run.rowKeys) ticked.delete(rowKey);
+        if (run && run.timer != null && typeof env.clearTimeout === 'function') env.clearTimeout(run.timer);
         run = null;
         redrawSoon(0);
     }
 
-    // the unlist is over and every listing it took off is back in storage: list them again at their new prices
-    function relist() {
+    // after the unlist: SETTLE_MS at the least, then until every listing taken off reads back in storage, BACK_WAIT_MS
+    // at most (Old Man on #26); then the list job for those back, the rest counted
+    function waitBack() {
         if (!run || run.phase !== 'settle') return;
+        const now = env.now();
+        const rowsNow = allRows();
+        const back = run.off.filter(w => foundAgain(w, rowsNow, env.printOf));
+        if (back.length < run.off.length && now - run.offAt < BACK_WAIT_MS) {
+            run.timer = env.setTimeout(waitBack, BACK_CHECK_MS);
+            return;
+        }
         refresh();
-        const job = relistJob(run.prices, allRows(), run.hours, slotOf, env.printOf);
+        const job = relistJob(run.off, rowsNow, run.hours, slotOf, env.printOf);
         if (!job.items.length) {
-            finish([resultText(run.offOther), job.missing ? `${job.missing} not found` : ''].filter(Boolean).join(', '));
+            finish([`${run.off.length} off the market`, resultText(run.offOther)].filter(Boolean).join(', '));
             return;
         }
         const started = env.engine.run('list', job.items);
-        run = { ...run, phase: 'relist', req: started.req, byKey: job.byKey, total: job.items.length, done: 0, missing: job.missing };
-        env.report('info', `Trades Desk: listing ${job.items.length} again${job.missing ? `, ${job.missing} not found` : ''}`);
+        run = { ...run, phase: 'relist', req: started.req, rowKeys: started.items.map(it => it.rowKey), total: started.items.length, done: 0, missing: job.missing, timer: null };
+        env.report('info', `Trades Desk: listing ${started.items.length} again${job.missing ? `, ${job.missing} not back in storage` : ''}`);
         render();
     }
 
-    // every storage row as the desk reads it, for finding a listing taken off again by its row key
+    // every storage row as the desk reads it, for finding a listing taken off again
     function allRows() {
         const out = [];
         for (const d of env.data()) {
@@ -413,9 +424,8 @@ export function createTradesDesk(env) {
     function stop() {
         if (!run) return;
         if (run.phase === 'settle') {
-            if (run.timer != null && typeof env.clearTimeout === 'function') env.clearTimeout(run.timer);
             env.report('info', 'Trades Desk: stopped before listing again');
-            finish(`${run.prices.size} off the market`);
+            finish(`${run.off.length} off the market`);
             return;
         }
         env.engine.stop();
@@ -428,7 +438,7 @@ export function createTradesDesk(env) {
             return;
         }
         const results = Array.isArray(s.results) ? s.results : [];
-        run.done = results.length;
+        run.done = doneCount(results);
         if (s.phase === 'running') {
             redrawSoon(REDRAW_MS);
             return;
@@ -439,21 +449,23 @@ export function createTradesDesk(env) {
             return;
         }
         if (run.phase === 'off') {
-            const off = new Set(results.filter(r => r && r.status === 'unlisted').map(r => run.byKey.get(r.key)).filter(Boolean));
+            // results by place, not by key: one the engine found at another slot comes back under that slot
+            const placed = byPlace(run.rowKeys, results);
+            const offKeys = new Set(placed.filter(([, r]) => r && r.status === 'unlisted').map(([k]) => k));
+            const off = run.want.filter(w => offKeys.has(w.rowKey));
             const offOther = results.filter(r => !r || r.status !== 'unlisted');
-            const prices = new Map([...run.prices].filter(([k]) => off.has(k)));
             // a Stop, or an unlist that didn't finish, lists nothing again: those off stay in storage
-            if (s.phase !== 'done' || !prices.size) {
-                finish([prices.size ? `${prices.size} off the market` : '', resultText(offOther)].filter(Boolean).join(', '));
+            if (s.phase !== 'done' || !off.length) {
+                finish([off.length ? `${off.length} off the market` : '', resultText(offOther)].filter(Boolean).join(', '));
                 return;
             }
-            run = { ...run, phase: 'settle', prices, offOther, done: 0, total: prices.size };
-            run.timer = env.setTimeout(relist, SETTLE_MS);
+            run = { ...run, phase: 'settle', off, offOther, offAt: env.now(), ticks: run.rowKeys, done: 0, total: off.length };
+            run.timer = env.setTimeout(waitBack, SETTLE_MS);
             render();
             return;
         }
         // the relist's end
-        finish([resultText(results), resultText(run.offOther), run.missing ? `${run.missing} not found` : ''].filter(Boolean).join(', '));
+        finish([resultText(results), resultText(run.offOther), run.missing ? `${run.missing} off the market` : ''].filter(Boolean).join(', '));
     }
 
     // Refresh prices: the species picked, else every species with a listing, one after another

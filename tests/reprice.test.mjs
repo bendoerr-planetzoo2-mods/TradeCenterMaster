@@ -4,9 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    assess, clockOf, filterRows, MAX_HOURS, newPrice, planReprice, relistJob, sortRows, spanText, speciesCounts,
+    assess, clockOf, filterRows, foundAgain, MAX_HOURS, newPrice, planReprice, relistJob, sortRows, spanText, speciesCounts,
     unlistJob, vsText,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/reprice.js';
+import { byPlace, doneCount } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskactions.js';
 import { nicePrice, recommend, suggested } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 
@@ -134,19 +135,38 @@ test('the species counts, the filters and the order', () => {
     assert.deepEqual(sortRows(rows).map(x => x.row.key), ['a', 'c', 'b']);
 });
 
-test('the jobs: unlist by slot and the row\'s print; relist found again by row key at its new slot', () => {
+test("the jobs: unlist by slot and the row's print; relist found again by row key, else by print, once back in storage", () => {
     const slotOf = r => r.context.at(-1);
-    const printOf = r => `p-${r.key}`;
+    const printOf = r => `p-${r.values.name}`;
     const a = listing(1000);
     const b = listing(1000);
     const off = unlistJob([{ row: a }, { row: b }], slotOf, printOf);
-    assert.deepEqual(off.items, [{ key: slotOf(a), print: `p-${a.key}` }, { key: slotOf(b), print: `p-${b.key}` }]);
-    assert.equal(off.byKey.get(slotOf(a)), a.key);
-    // back in storage: a now at another slot, b still on the market, c gone
+    assert.deepEqual(off.items, [
+        { key: slotOf(a), print: printOf(a), rowKey: a.key }, { key: slotOf(b), print: printOf(b), rowKey: b.key },
+    ]);
+    // back in storage: a at another slot; b's row key changed but its print is the same; c still listed; d gone
     const aNow = { ...a, timer: 0, context: ['hubAnimalsData', 'animalStorageData', 'list', 'animal_900'] };
-    const prices = new Map([[a.key, 900], [b.key, 800], ['gone', 700]]);
-    const job = relistJob(prices, [aNow, b], 'default', slotOf, printOf);
-    assert.deepEqual(job.items, [{ key: 'animal_900', print: `p-${a.key}`, price: 900, hours: 'default' }]);
-    assert.equal(job.byKey.get('animal_900'), a.key);
+    const bNow = { ...b, key: 'b-new', timer: 0, context: ['hubAnimalsData', 'animalStorageData', 'list', 'animal_901'] };
+    const c = listing(1000);
+    const want = [
+        { rowKey: a.key, print: printOf(a), price: 900 }, { rowKey: b.key, print: printOf(b), price: 800 },
+        { rowKey: c.key, print: printOf(c), price: 700 }, { rowKey: 'gone', print: 'p-gone', price: 600 },
+    ];
+    assert.equal(foundAgain(want[0], [aNow, bNow, c], printOf), aNow);
+    assert.equal(foundAgain(want[1], [aNow, bNow, c], printOf), bNow, 'by its print');
+    assert.equal(foundAgain(want[2], [aNow, bNow, c], printOf), null, 'still reads as listed');
+    assert.equal(foundAgain(want[1], [aNow, bNow, { ...bNow, key: 'twin' }], printOf), null, 'two rows with its print: neither');
+    const job = relistJob(want, [aNow, bNow, c], 'default', slotOf, printOf);
+    assert.deepEqual(job.items, [
+        { key: 'animal_900', print: printOf(a), price: 900, hours: 'default', rowKey: a.key },
+        { key: 'animal_901', print: printOf(b), price: 800, hours: 'default', rowKey: b.key },
+    ]);
     assert.equal(job.missing, 2);
+});
+
+test("a run's results by their place; done counts neither pending nor working", () => {
+    const results = [{ key: 'animal_9', status: 'unlisted' }, { key: 'animal_2', status: 'pending' }, { key: 'animal_3', status: 'working' }];
+    assert.deepEqual(byPlace(['ra', 'rb', 'rc'], results).map(([k, r]) => [k, r.status]), [['ra', 'unlisted'], ['rb', 'pending'], ['rc', 'working']]);
+    assert.equal(doneCount(results), 1);
+    assert.equal(doneCount(undefined), 0);
 });

@@ -64,22 +64,26 @@ export function printOfValues(values) {
 // The job: "tcm1 <mode>[ onrefused=quicktrade|release]", then "<key> <fingerprint%> <price|-> <hours>" per
 // animal. mode: list, check, quicktrade, release, rehome, unlist. items: [{ key, print, price, hours }]; price
 // 0 or none is "-" (spec 3.8: the engine never lists without a price). opts.onRefused (a list only, spec 5.2
-// If refused): 'quicktrade' or 'release'. A key the engine can't take is left out and named in skipped.
+// If refused): 'quicktrade' or 'release'. A key the engine can't take is left out and named in skipped; items are the
+// ones sent, in the job's order: the run's results come back in that order (tcm.engine.lua stateJson), each under the
+// slot the engine found the animal at, which may not be the slot sent (locate; Old Man on #26).
 export const ON_REFUSED = Object.freeze(['quicktrade', 'release']);
 export function encodeJob(mode, items, opts = {}) {
     const onRefused = mode === 'list' && ON_REFUSED.includes(opts.onRefused) ? ` onrefused=${opts.onRefused}` : '';
     const lines = [`tcm1 ${mode}${onRefused}`];
     const skipped = [];
+    const sent = [];
     for (const it of items) {
         if (!it || typeof it.key !== 'string' || !/^[A-Za-z0-9_]+$/.test(it.key) || typeof it.print !== 'string') {
             skipped.push(it && it.key);
             continue;
         }
+        sent.push(it);
         const price = it.price > 0 ? String(Math.round(it.price)) : '-';
         const hours = it.hours === 'default' || typeof it.hours === 'number' ? String(it.hours) : 'max';
         lines.push(`${it.key} ${encodeURIComponent(it.print)} ${price} ${hours}`);
     }
-    return { text: lines.join('\n'), skipped };
+    return { text: lines.join('\n'), skipped, items: sent };
 }
 
 // The report on a watched row (tcm.engine.lua parseSeen: 17 fields).
@@ -213,12 +217,12 @@ export function createEngine(env) {
         },
         // a run: mode list, check, quicktrade, release, rehome or unlist; items [{ key, print, price, hours }];
         // opts.onRefused for a list. The req (it names this page: quick and unlist runs take only its reports),
-        // and the keys left out
+        // the keys left out, and the items sent, in the order the results come back
         run(mode, items, opts) {
             const job = encodeJob(mode, items, opts);
             const req = nextReq('R');
             env.engine.trigger(EVENTS.start, req, job.text);
-            return { req, skipped: job.skipped };
+            return { req, skipped: job.skipped, items: job.items };
         },
         stop() {
             env.engine.trigger(EVENTS.stop);
