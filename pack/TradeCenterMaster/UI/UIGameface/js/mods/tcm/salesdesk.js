@@ -5,7 +5,10 @@
 // Body: on the left the species in storage with their sellable and Quick trade only counts; in the middle the
 // filters (Sex, Age, Fertility, Rating, Genes with presets, Show; Tick all shown, Untick shown, Reset, More filters,
 // the shown count) and the table (spec 3.5); on the right the ticked count and, at the bottom, Check storage and Read
-// storage again as icon buttons with tooltips. The actions (List N, the quick tabs) are T9's.
+// storage again as icon buttons with tooltips, and the actions (T9, deskactions.js): the tabs List on market, Quick
+// trade, Quick release and Quick rehome; for a listing the price rule, Duration and If refused, opening on the global
+// defaults (spec 5.2); List N, which leaves out a price of 0; the quick tabs' prices before the run, and a second
+// click to confirm a quick action, as its animals leave storage for good.
 // - Rows come from BEAST's data layer (the Storage list's rows, deskrows.js). Prices are the Recommended price from the
 //   price book, which only Refresh prices fills (spec 6.8).
 // - Check storage runs the engine's check job on the shown species' animals the market might take: the engine
@@ -17,6 +20,12 @@ import {
     activeCount, AGES, cells, deskRow, filterRows, GENE_PRESETS, normalize, reset, SHOW, sortRows, speciesCounts, tickable,
 } from './deskrows.js';
 import { MEDALS } from './animal.js';
+import {
+    buttonText, CONFIRM_MS, confirmText, DURATIONS, eligible, listJob, moneyText, quickJob, quickSheet, quickValue, REFUSED, resultText,
+    RULES, RUN_WORDS, TABS,
+} from './deskactions.js';
+import { hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
+import { printOfValues } from './engine.js';
 
 export const PAGE = 'SalesDesk';
 export const TOOL_ROOT = 'AnimalMarketStorage_root';
@@ -41,21 +50,31 @@ const CONFIDENCE_BARS = { high: 3, medium: 2, low: 1, none: 0 };
 const CONFIDENCE_WORDS = { high: 'High', medium: 'Medium', low: 'Low', none: 'None' };
 
 // the check job's animals: the shown species' rows the market might take (not checked yet or checked)
+// the print of the animal a desk row shows, from the row's own values, never from its slot (Kitten on #25): the desk's
+// printOf in the game
+export const printOfRow = r => printOfValues(r.values);
+
 export function checkItems(rows, species, printOf) {
     return rows
         .filter(r => (!species || r.species === species) && !OWN_BLOCKS.has(r.block))
-        .map(r => ({ rowKey: r.key, key: r.context[r.context.length - 1], print: printOf(r.context[r.context.length - 1]) }))
+        .map(r => ({ rowKey: r.key, key: r.context[r.context.length - 1], print: printOf(r) }))
         .filter(it => typeof it.print === 'string' && it.print !== '');
 }
 
 // env: { document, page (BEAST page), data() -> BEAST's storage rows, priceFor(animal) -> { price, confidence, count },
-//        names: { animal, species, morph }, engine (tcmEngine), printOf(key), report(level, text), addTip(el, text) }
+//        listPrice(rule, animal) -> the rule's price, setting(key) -> TCM's setting, names: { animal, species, morph },
+//        engine (tcmEngine), printOf(row) -> the print of the row's animal, report(level, text), addTip(el, text),
+//        setTimeout, now() }
 export function createSalesDesk(env) {
     const doc = env.document;
     let filters = normalize(null);
     let rows = [];
     let moreOpen = false;
-    let run = null;                 // the check going: { req, byKey: Map(context key -> row key), total, done }
+    let run = null;                 // the run going: { req, mode, byKey: Map(slot -> row key), total, done }
+    let tab = 'list';
+    let opts = { rule: { kind: 'recommended', pct: -3 }, hours: 'max', onRefused: 'leave' };
+    let armed = null;               // a quick action waiting for its second click: { until, tab, keys }
+    let lastResult = '';            // the last run's results, counted
     let scroll = 0;
     let pending = false;            // rows changed while a box was being typed in
     let redrawTimer = null;
@@ -168,7 +187,7 @@ export function createSalesDesk(env) {
         bar.appendChild(group('Show', ...Object.entries(SHOW).map(([k, label]) => chip(label, filters.show === k, () => setFilters({ show: k })))));
         const tools = el('div', 'TradeCenterMaster_group');
         tools.appendChild(chip('Tick all shown', false, () => {
-            for (const r of shown) if (tickable(r, filters)) ticked.add(r.key);
+            for (const r of shown) if (tab === 'list' ? tickable(r, filters) : eligible(r, tab)) ticked.add(r.key);
             render();
         }));
         tools.appendChild(chip('Untick shown', false, () => {
@@ -232,13 +251,16 @@ export function createSalesDesk(env) {
                     const cell = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k}`);
                     cell.appendChild(meter(r.confidence, r.count));
                     line.appendChild(cell);
+                } else if (k === 'price' && tab !== 'list') {
+                    // a quick tab: what the game pays (spec 3.11), known once Check storage or a run selected it
+                    line.appendChild(el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k}`, moneyText(quickValue(r, tab))));
                 } else {
                     line.appendChild(el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k}`, c[k]));
                 }
             }
             line.addEventListener('click', () => {
                 if (ticked.has(r.key)) ticked.delete(r.key);
-                else if (!r.block) ticked.add(r.key);
+                else if (eligible(r, tab)) ticked.add(r.key);
                 render();
             });
             content.appendChild(line);
@@ -267,11 +289,128 @@ export function createSalesDesk(env) {
         return b;
     }
 
+    const tickedRows = () => rows.filter(r => ticked.has(r.key));
+    const slotOf = r => r.context[r.context.length - 1];
+
+    function sideGroup(label, ...items) {
+        const g = el('div', 'TradeCenterMaster_sideGroup');
+        if (label) g.appendChild(el('div', 'TradeCenterMaster_groupLabel', label));
+        const line = el('div', 'TradeCenterMaster_sideLine');
+        for (const i of items) line.appendChild(i);
+        g.appendChild(line);
+        return g;
+    }
+
+    function listOptions(p, chosen) {
+        const rules = RULES.map(r => chip(r.label, opts.rule.kind === r.kind, () => {
+            opts.rule = { kind: r.kind, pct: r.kind === 'recommended' ? Number(env.setting('recommendedPct')) || 0 : r.kind === 'undercut' ? Number(env.setting('undercutPct')) || 0 : undefined, price: r.kind === 'fixed' ? Number(env.setting('fixedPrice')) || 0 : undefined };
+            render();
+        }));
+        const g = el('div', 'TradeCenterMaster_sideGroup');
+        g.appendChild(el('div', 'TradeCenterMaster_groupLabel', 'Price'));
+        const line = el('div', 'TradeCenterMaster_sideWrap');
+        for (const c of rules) line.appendChild(c);
+        g.appendChild(line);
+        const def = RULES.find(r => r.kind === opts.rule.kind) || {};
+        if (def.pct) {
+            g.appendChild(box(opts.rule.pct ?? 0, v => {
+                const n = Number(String(v).replace(/[^\d.-]/g, ''));
+                opts.rule = { ...opts.rule, pct: Number.isFinite(n) ? n : 0 };
+                render();
+            }, 'TradeCenterMaster_small'));
+        }
+        if (def.price) {
+            g.appendChild(box(opts.rule.price || '', v => {
+                const n = Number(String(v).replace(/[^\d.]/g, ''));
+                opts.rule = { ...opts.rule, price: Number.isFinite(n) ? n : 0 };
+                render();
+            }, 'TradeCenterMaster_mid'));
+        }
+        p.appendChild(g);
+        p.appendChild(sideGroup('Duration', ...Object.entries(DURATIONS).map(([k, label]) => chip(label, opts.hours === k, () => {
+            opts.hours = k;
+            render();
+        }))));
+        p.appendChild(sideGroup('If refused', ...Object.entries(REFUSED).map(([k, label]) => chip(label, opts.onRefused === k, () => {
+            opts.onRefused = k;
+            render();
+        }))));
+        const job = listJob(chosen, r => env.listPrice(opts.rule, r.animal), opts.hours, slotOf, () => 'x');
+        p.appendChild(el('div', 'TradeCenterMaster_sideTotal', `${job.items.length} at ${moneyText({ amount: job.total, cash: false })}`
+            + (job.left ? `, ${job.left} with no price` : '')));
+        return job.items.length;
+    }
+
+    function quickLines(p, chosen) {
+        const sheet = quickSheet(chosen, tab, r => r.displayName ?? String(r.animal.name ?? ''));
+        const list = el('div', 'TradeCenterMaster_sheet');
+        for (const l of sheet.lines) {
+            const line = el('div', 'TradeCenterMaster_sheetLine');
+            line.appendChild(el('div', 'TradeCenterMaster_sheetName', l.name));
+            line.appendChild(el('div', 'TradeCenterMaster_sheetValue', moneyText(l.value)));
+            list.appendChild(line);
+        }
+        p.appendChild(list);
+        p.appendChild(el('div', 'TradeCenterMaster_sideTotal', `Total ${moneyText(sheet.total)}${sheet.unknown ? `, ${sheet.unknown} not checked` : ''}`));
+        return sheet.lines.length;
+    }
+
+    function go() {
+        if (run || !env.engine) return;
+        const chosen = tickedRows();
+        if (tab === 'list') {
+            const job = listJob(chosen, r => env.listPrice(opts.rule, r.animal), opts.hours, slotOf, env.printOf);
+            if (!job.items.length) return;
+            const onRefused = opts.onRefused === 'leave' ? undefined : opts.onRefused;
+            const started = env.engine.run('list', job.items, { onRefused });
+            run = { req: started.req, mode: 'list', byKey: job.byKey, total: job.items.length, done: 0 };
+            env.report('info', `Sales Desk: List ${job.items.length} (${opts.rule.kind}, ${opts.hours}, if refused ${opts.onRefused}); ${job.left} left out with no price`);
+        } else {
+            // a quick action: its animals leave storage for good, so its button wants a second click, for the same
+            // animals (Lilith on #25)
+            if (!isArmed()) {
+                armed = { until: env.now() + CONFIRM_MS, tab, keys: quickSet() };
+                env.setTimeout(() => render(), CONFIRM_MS + 50);
+                render();
+                return;
+            }
+            armed = null;
+            const job = quickJob(chosen, tab, slotOf, env.printOf);
+            if (!job.items.length) return;
+            const started = env.engine.run(tab, job.items);
+            run = { req: started.req, mode: tab, byKey: job.byKey, total: job.items.length, done: 0 };
+            env.report('info', `Sales Desk: ${TABS[tab]} ${job.items.length}`);
+        }
+        lastResult = '';
+        render();
+    }
+
+    // the rows a quick action would take now, by row key
+    const quickSet = () => tickedRows().filter(r => eligible(r, tab)).map(r => r.key).sort().join('\n');
+    // armed for this tab and the very animals of the first click, until CONFIRM_MS has passed: a tick, an untick or a
+    // filter that changes the set asks again (Lilith on #25)
+    const isArmed = () => !!armed && armed.tab === tab && armed.keys === quickSet() && armed.until > env.now();
+
     function rightPanel() {
         const p = el('div', 'TradeCenterMaster_side');
-        p.appendChild(el('div', 'TradeCenterMaster_tickedCount', `${ticked.size} ticked`));
+        p.appendChild(sideGroup('', ...Object.entries(TABS).map(([k, label]) => chip(label, tab === k, () => {
+            tab = k;
+            armed = null;
+            render();
+        }))));
+        const chosen = tickedRows().filter(r => eligible(r, tab));
+        p.appendChild(el('div', 'TradeCenterMaster_tickedCount', `${chosen.length} ticked`));
+        const n = tab === 'list' ? listOptions(p, chosen) : quickLines(p, chosen);
+        const armedNow = tab !== 'list' && isArmed();
+        const button = el('div', `TradeCenterMaster_go${!n || run ? ' TradeCenterMaster_disabled' : ''}${armedNow ? ' TradeCenterMaster_armed' : ''}`,
+            armedNow ? confirmText(tab, n) : buttonText(tab, n));
+        button.addEventListener('click', () => {
+            if (n && !run) go();
+        });
+        p.appendChild(button);
         p.appendChild(el('div', 'TradeCenterMaster_grow'));
-        if (run) p.appendChild(el('div', 'TradeCenterMaster_progress', `Checking ${run.done} of ${run.total}`));
+        if (run) p.appendChild(el('div', 'TradeCenterMaster_progress', `${RUN_WORDS[run.mode] || 'Working'} ${run.done} of ${run.total}`));
+        else if (lastResult) p.appendChild(el('div', 'TradeCenterMaster_progress', lastResult));
         const tools = el('div', 'TradeCenterMaster_tools');
         tools.appendChild(iconButton(ICON_CHECK, 'Check storage', checkStorage, !!run));
         tools.appendChild(iconButton(ICON_REREAD, 'Read storage again', readAgain, !!run));
@@ -300,7 +439,8 @@ export function createSalesDesk(env) {
         const items = checkItems(rows, filters.species, env.printOf);
         if (!items.length) return;
         const started = env.engine.run('check', items.map(({ key, print }) => ({ key, print })));
-        run = { req: started.req, byKey: new Map(items.map(it => [it.key, it.rowKey])), total: items.length, done: 0 };
+        run = { req: started.req, mode: 'check', byKey: new Map(items.map(it => [it.key, it.rowKey])), total: items.length, done: 0 };
+        lastResult = '';
         env.report('info', `Sales Desk: Check storage, ${items.length} animals`);
         render();
     }
@@ -329,7 +469,15 @@ export function createSalesDesk(env) {
         }
         run.done = done;
         if (s.phase !== 'running') {
-            env.report('info', `Sales Desk: Check storage ended (${s.phase}), ${verdicts.size} verdicts kept`);
+            const results = Array.isArray(s.results) ? s.results : [];
+            if (run.mode === 'check') {
+                env.report('info', `Sales Desk: Check storage ended (${s.phase}), ${verdicts.size} verdicts kept`);
+            } else {
+                lastResult = resultText(results);
+                env.report('info', `Sales Desk: ${run.mode} ended (${s.phase}): ${lastResult}`);
+                // what this run took is done: its ticks go
+                for (const rowKey of run.byKey.values()) ticked.delete(rowKey);
+            }
             run = null;
             redrawSoon(0);
             return;
@@ -351,8 +499,13 @@ export function createSalesDesk(env) {
         }, ms);
     }
 
+    // the desk opens on the global defaults (spec 3.6, 5.2)
     function show() {
         if (typeof env.hideTip === 'function') env.hideTip();
+        if (typeof env.setting === 'function') {
+            opts = { rule: ruleOf(env.setting), hours: hoursOf(env.setting), onRefused: onRefusedOf(env.setting) || 'leave' };
+        }
+        armed = null;
         refresh();
         render();
     }
@@ -374,7 +527,15 @@ export function createSalesDesk(env) {
             refresh();
             render();
         },
-        state: () => ({ filters, ticked: [...ticked], verdicts: new Map(verdicts), run, rows }),
+        state: () => ({ filters, ticked: [...ticked], verdicts: new Map(verdicts), run, rows, tab, opts, lastResult }),
+        setTab(t) {
+            if (TABS[t]) {
+                tab = t;
+                armed = null;
+                render();
+            }
+        },
+        go,
         setFilters,
         checkStorage,
         readAgain,
@@ -452,21 +613,14 @@ export async function start(mod) {
     if (!mod.pages) throw new Error('no pages on the handle (BEAST 0.1 with mod pages needed)');
     const page = mod.pages.get(PAGE);
     if (!page) throw new Error(`page ${PAGE} not declared`);
-    const [{ addComponentHook }, data, { report }, DS, Loc, species, engineMod, marketMod, pricing] = await Promise.all([
+    const [{ addComponentHook }, data, { report }, Loc, species, engineMod, marketMod, pricing] = await Promise.all([
         import('/js/beast/hooks.js'), import('/js/beast/data.js'), import('/js/beast/beast.js'),
-        import('/js/common/core/DataStore.js'), import('/js/common/core/Localisation.js'),
+        import('/js/common/core/Localisation.js'),
         import('/js/mods/tcm/species.js'), import('/js/mods/tcm/engine.js'), import('/js/mods/tcm/market.js'), import('/js/mods/tcm/pricing.js'),
     ]);
     const { DESK_FIELDS } = await import('/js/mods/tcm/deskrows.js');
     const doc = globalThis.document;
     const addTip = createTips(doc);
-    const read = (path, field) => {
-        try {
-            return DS.getValue(path, field);
-        } catch (e) {
-            return undefined;
-        }
-    };
     const speciesName = species.createSpeciesNames({ has: id => Loc.doesTextSymbolExist(id), translate: s => Loc.translate(s) },
         e => report('TradeCenterMaster', 'warn', `species names: ${(e && e.message) || e}`));
     const desk = createSalesDesk({
@@ -478,9 +632,16 @@ export async function start(mod) {
             const r = pricing.recommend(animal, book ? book.forSpecies(animal.species) : [], {});
             return { price: r.price, confidence: r.confidence, count: r.steps.count };
         },
+        // the rule's price, with no limits: the engine holds it to the game's for the animal it selects
+        listPrice: (rule, animal) => {
+            const book = marketMod.priceBook();
+            return pricing.priceBy(rule, animal, book ? book.forSpecies(animal.species) : [], {});
+        },
+        setting: key => (mod.settings ? mod.settings.get(key) : undefined),
+        now: () => Date.now(),
         names: { animal: s => gameText(Loc.translate, s), species: speciesName, morph: s => gameText(Loc.translate, s) },
         engine: engineMod.tcmEngine(),
-        printOf: key => engineMod.fingerprint(read, key),
+        printOf: printOfRow,
         report: (level, text) => report('TradeCenterMaster', level, text),
         addTip,
         hideTip: addTip.hide,

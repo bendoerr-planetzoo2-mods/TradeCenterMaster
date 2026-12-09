@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    EVENTS, WATCH_MS, WATCH_LIMIT_MS, ANSWER_MS, PRINT_SEP, fingerprint, encodeJob, reportText, createEngine,
+    EVENTS, WATCH_MS, WATCH_LIMIT_MS, ANSWER_MS, PRINT_SEP, fingerprint, printOfValues, encodeJob, reportText, createEngine,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js';
 
 // the game's DataStore as a flat map: path parts and field joined by "/"
@@ -256,4 +256,13 @@ test('run and stop: the job goes to Lua with a request id; state listeners hear 
     assert.equal(e.state().phase, 'done');
     e.stop();
     assert.equal(p.sent.at(-1).name, EVENTS.stop);
+});
+
+test("printOfValues: a row's values as BEAST's data layer reads them give the DataStore's fingerprint (Kitten on #25)", () => {
+    const flat = animal();
+    const values = {};
+    for (const [k, v] of Object.entries(flat)) values[k.slice(ROW.length + 1)] = v;
+    assert.equal(printOfValues(values), fingerprint(store(flat), 'animal_7'));
+    assert.equal(printOfValues({ ...values, name: 'Other' }).split(PRINT_SEP)[1], 'Other');
+    assert.equal(printOfValues(null), fingerprint(store({}), 'x'), 'no values: every field empty');
 });

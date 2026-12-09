@@ -51,6 +51,16 @@ export function fingerprint(read, key) {
     return parts.join(PRINT_SEP);
 }
 
+// The same print from a row's values as BEAST's data layer read them (a field by its name, a gene as
+// "genetics/<id>/value"): the animal the desk showed and the player ticked, not whoever the game has put in its slot
+// since. A desk job takes its print from the row, so a slot handed to another animal fails the engine's check, or the
+// engine finds the animal again by its print (Kitten on #25)
+export function printOfValues(values) {
+    const v = values || {};
+    const base = rowPath('').length;
+    return fingerprint((path, field) => v[[...path.slice(base), field].join('/')], '');
+}
+
 // The job: "tcm1 <mode>[ onrefused=quicktrade|release]", then "<key> <fingerprint%> <price|-> <hours>" per
 // animal. mode: list, check, quicktrade, release, rehome, unlist. items: [{ key, print, price, hours }]; price
 // 0 or none is "-" (spec 3.8: the engine never lists without a price). opts.onRefused (a list only, spec 5.2

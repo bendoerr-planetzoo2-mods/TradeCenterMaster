@@ -117,6 +117,7 @@ export function deskRow(data, ctx = {}) {
     return {
         key: data.key,
         context: data.context,
+        values: v,
         animal,
         species: animal.species,
         age: ageYears(v.age),
