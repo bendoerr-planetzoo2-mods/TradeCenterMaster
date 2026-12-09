@@ -133,3 +133,20 @@ test('S28a: colour morphs in the game’s words; the quick prices from the game 
     assert.equal(after('Quick trade pays'), '$739.44', 'no Check storage yet: the game’s own, in hundredths');
     assert.equal(after('Quick release pays'), '48');
 });
+
+test("a listing's countdown redraws nothing; a change to what the page shows of storage does (Kitten on #28)", () => {
+    const listed = data({ auctionTimerSeconds: 3600, auctionPrice: 2400 });
+    const rows = [data(), listed];
+    const s = setup(rows, {});
+    s.ins.open();
+    const chart = s.q('.TradeCenterMaster_chart')[0];
+    listed.values = { ...listed.values, auctionTimerSeconds: 3590 };
+    s.ins.onRows();
+    assert.equal(s.q('.TradeCenterMaster_chart')[0], chart, 'the same elements: not redrawn');
+    listed.values = { ...listed.values, auctionTimerSeconds: -1, auctionPrice: 0 };
+    s.ins.onRows();
+    assert.notEqual(s.q('.TradeCenterMaster_chart')[0], chart, 'off the market: redrawn');
+    const again = s.q('.TradeCenterMaster_chart')[0];
+    s.ins.onBook();
+    assert.notEqual(s.q('.TradeCenterMaster_chart')[0], again, 'a refresh redraws');
+});

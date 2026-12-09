@@ -62,6 +62,7 @@ export function createInsights(env) {
     let tab = 'storage';
     let focus = null;               // { kind: 'storage', rowKey } | { kind: 'market', listing }
     let refreshing = false;
+    let rowsSig = '';              // what the page shows of storage, at the last redraw
     const scrolls = { market: 0, animal: 0, list: 0 };
 
     function el(tag, cls, text) {
@@ -326,8 +327,13 @@ export function createInsights(env) {
         return box;
     }
 
+    // what the page shows of storage: each of the species' animals, on the market or not, and its asking price. A listing's
+    // countdown isn't shown, so its 10 s re-read redraws nothing (Kitten on #28)
+    const storageSig = () => ofSpecies(deskRows()).map(r => `${r.key}:${isListing(r) ? 1 : 0}:${r.animal.price || 0}`).sort().join('|');
+
     function render() {
         if (!env.page.isShown()) return;
+        rowsSig = storageSig();
         const body = env.page.body;
         while (body.firstChild) body.removeChild(body.firstChild);
         const wrap = div('TradeCenterMaster_desk TradeCenterMaster_insights');
@@ -380,7 +386,12 @@ export function createInsights(env) {
     return {
         open,
         render,
+        // storage's rows changed: a redraw only when what the page shows of them did
         onRows() {
+            if (env.page.isShown() && storageSig() !== rowsSig) render();
+        },
+        // the price book changed (a refresh)
+        onBook() {
             if (env.page.isShown()) render();
         },
         refreshPrices,
@@ -477,7 +488,7 @@ export async function start(mod) {
         if (complete) insights.onRows();
     }, 'TradeCenterMaster');
     const book = marketMod.priceBook();
-    if (book && typeof book.onChange === 'function') book.onChange(() => insights.onRows());
+    if (book && typeof book.onChange === 'function') book.onChange(() => insights.onBook());
     // the page opens through its own open(), so the Animal pane starts on the selected animal
     addComponentHook({ mod: 'TradeCenterMaster', id: 'insights', root: TOOL_ROOT, order: 0,
         after: el => keepButton(doc, el, () => openInsights({}), addTip, KIND) });
