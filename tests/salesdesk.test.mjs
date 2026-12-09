@@ -66,7 +66,7 @@ function setup(list) {
     });
     desk.show();
     const q = sel => body.all(sel);
-    const rows = () => q('.TradeCenterMaster_viewport')[0].children;
+    const rows = () => q('.TradeCenterMaster_content')[0].children;
     const chips = label => q('.TradeCenterMaster_chip').filter(c => c.textContent === label);
     return { desk, body, page, runs, reports, q, rows, chips };
 }

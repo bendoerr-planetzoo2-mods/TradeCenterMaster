@@ -200,7 +200,11 @@ export function createSalesDesk(env) {
         head.appendChild(el('div', 'TradeCenterMaster_cell TradeCenterMaster_tick'));
         for (const [k, label] of COLUMNS) head.appendChild(el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k}`, label));
         t.appendChild(head);
+        // the viewport clips, the content scrolls in it: Gameface scrolls an overflow: hidden box by scrollTop
+        // (PZ2QoL's scroll areas, d9e56bf; S27c: without min-height 0 the box grew and nothing scrolled)
         const vp = el('div', 'TradeCenterMaster_viewport');
+        const content = el('div', 'TradeCenterMaster_content');
+        vp.appendChild(content);
         for (const r of shown) {
             const c = cells(r, env.names);
             const line = el('div', `TradeCenterMaster_row${r.block ? ' TradeCenterMaster_blocked' : ''}${ticked.has(r.key) ? ' TradeCenterMaster_ticked' : ''}`);
@@ -220,13 +224,15 @@ export function createSalesDesk(env) {
                 else if (!r.block) ticked.add(r.key);
                 render();
             });
-            vp.appendChild(line);
+            content.appendChild(line);
         }
         vp.addEventListener('wheel', e => {
             e.preventDefault();
             e.stopPropagation();
             const step = (e.deltaY > 0 ? 1 : -1) * WHEEL_ROWS * ROW_PX;
-            vp.scrollTop = Math.max(0, (vp.scrollTop || 0) + step);
+            const box = vp.getBoundingClientRect ? vp.getBoundingClientRect() : { height: 0 };
+            const max = Math.max(0, (vp.scrollHeight || 0) - box.height);
+            vp.scrollTop = Math.max(0, Math.min(max, (vp.scrollTop || 0) + step));
             scroll = vp.scrollTop;
         });
         t.appendChild(vp);
@@ -314,6 +320,7 @@ export function createSalesDesk(env) {
     }
 
     function show() {
+        if (typeof env.hideTip === 'function') env.hideTip();
         refresh();
         render();
     }
@@ -344,14 +351,21 @@ export function keepButton(doc, el, open, addTip) {
     b.className = `${BUTTON_CLASS} TradeCenterMaster_toolButton`;
     b.style.backgroundImage = `url(/${ICON_DESK})`;
     addTip(b, 'Sales Desk');
-    b.addEventListener('click', open);
+    // the page covers the button, so its mouseleave never comes: the tip goes with the click (S27c)
+    b.addEventListener('click', () => {
+        if (typeof addTip.hide === 'function') addTip.hide();
+        open();
+    });
     host.appendChild(b);
 }
 
 // a tooltip under an element, on the page's own layer
 export function createTips(doc) {
     let tip = null;
-    return function addTip(target, text) {
+    const hide = () => {
+        if (tip) tip.classList.remove('TradeCenterMaster_tipOn');
+    };
+    const addTip = function addTip(target, text) {
         target.addEventListener('mouseenter', () => {
             if (!tip) {
                 tip = doc.createElement('div');
@@ -366,10 +380,11 @@ export function createTips(doc) {
             }
             tip.classList.add('TradeCenterMaster_tipOn');
         });
-        target.addEventListener('mouseleave', () => {
-            if (tip) tip.classList.remove('TradeCenterMaster_tipOn');
-        });
+        target.addEventListener('mouseleave', hide);
+        target.addEventListener('mousedown', hide);
     };
+    addTip.hide = hide;
+    return addTip;
 }
 
 // the game's text for a name or a colour morph token; the raw text when the game has none
@@ -420,6 +435,7 @@ export async function start(mod) {
         printOf: key => engineMod.fingerprint(read, key),
         report: (level, text) => report('TradeCenterMaster', level, text),
         addTip,
+        hideTip: addTip.hide,
         setTimeout: (fn, n) => globalThis.setTimeout(fn, n),
     });
     data.subscribe('storage', DESK_FIELDS, ({ complete }) => {

@@ -58,13 +58,16 @@
 .TradeCenterMaster_grow, .TradeCenterMaster_progress, .TradeCenterMaster_tools, .TradeCenterMaster_icon {
     display: flex;
 }
-.TradeCenterMaster_desk { flex-direction: row; flex-grow: 1; height: 100%; font-size: 0.85rem; }
+.TradeCenterMaster_desk { flex-direction: row; flex: 1; min-width: 0; min-height: 0; font-size: 0.85rem; }
 .TradeCenterMaster_species { flex-direction: column; width: 14rem; flex-shrink: 0; overflow: hidden; border-right: 0.08rem solid #cbbda5; padding: 0.4rem 0; }
 .TradeCenterMaster_speciesRow { flex-direction: row; align-items: center; padding: 0.3rem 0.8rem; cursor: pointer; }
 .TradeCenterMaster_speciesRow.TradeCenterMaster_on { background-color: #e6d9c2; font-weight: bold; }
 .TradeCenterMaster_speciesName { flex-grow: 1; white-space: nowrap; overflow: hidden; }
 .TradeCenterMaster_speciesCount { margin-left: 0.4rem; color: #6b5844; white-space: nowrap; }
-.TradeCenterMaster_middle { flex-direction: column; flex-grow: 1; overflow: hidden; }
+/* flex: 1 (a basis of 0): Gameface doesn't shrink a flex box below its content, min-width 0 or not, so a box that
+   grows from its content pushed the right panel off the card and the table past the page (S27c, measured; PZ2QoL's
+   viewport, d9e56bf, is flex: 1) */
+.TradeCenterMaster_middle { flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .TradeCenterMaster_filters { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 0.3rem 0.6rem; border-bottom: 0.08rem solid #cbbda5; }
 .TradeCenterMaster_group { flex-direction: row; align-items: center; margin: 0.2rem 0.9rem 0.2rem 0; }
 .TradeCenterMaster_groupLabel { margin-right: 0.35rem; color: #6b5844; }
@@ -75,8 +78,9 @@
 .TradeCenterMaster_mid { width: 6rem; }
 .TradeCenterMaster_dash { margin: 0 0.25rem 0 0; }
 .TradeCenterMaster_shown { margin-left: 0.4rem; color: #6b5844; }
-.TradeCenterMaster_table { flex-direction: column; flex-grow: 1; overflow: hidden; }
-.TradeCenterMaster_viewport { flex-direction: column; flex-grow: 1; overflow: hidden; }
+.TradeCenterMaster_table { flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.TradeCenterMaster_viewport { flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.TradeCenterMaster_content { display: flex; flex-direction: column; flex-shrink: 0; }
 .TradeCenterMaster_row { flex-direction: row; align-items: center; flex-shrink: 0; height: 1.9rem; border-bottom: 0.05rem solid #e2d6c1; cursor: pointer; }
 .TradeCenterMaster_head { font-weight: bold; cursor: default; background-color: #efe6d6; }
 .TradeCenterMaster_blocked { color: #9a8a74; }
