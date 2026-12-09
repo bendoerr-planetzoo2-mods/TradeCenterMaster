@@ -28,10 +28,21 @@ local function check(bOk, sWhat)
 	end
 end
 
+-- The game's module(...) and require, as BEAST's lab measured them (as in test_buy.lua): a module's table is kept in
+-- package.loaded under its name lower-cased, and require finds it so (Lilith on #29)
 function module(sName)
-	local t = package.loaded[sName] or {}
-	package.loaded[sName] = t
+	local sKey = string.lower(sName)
+	local t = package.loaded[sKey] or {}
+	package.loaded[sKey] = t
 	return t
+end
+local fnRequire = require
+function require(sName)
+	local t = package.loaded[string.lower(sName)]
+	if t ~= nil then
+		return t
+	end
+	return fnRequire(sName)
 end
 
 -----------------------------------------------------------------------
@@ -66,7 +77,7 @@ local function reset()
 	G.nPageRows = nil    -- the page's row count, when it isn't the list's
 	G.sPageId = nil      -- the reporting page's id, when it isn't the one that started the run
 	G.fnOnClear = nil    -- function(): what the game does when the selection is cleared
-	package.loaded["TCM.Engine"] = nil
+	package.loaded["tcm.engine"] = nil
 	package.loaded["BEAST.Log"] = { Append = function(sLevel, sSource, sText) G.tLog[#G.tLog + 1] = sLevel .. " " .. sText end }
 	TCMState = nil
 end
@@ -318,7 +329,7 @@ local function boot()
 	reset()
 	oView.tListeners = {}
 	assert(loadfile("pack/TradeCenterMaster/Main/tcm.engine.lua"))("TCM.Engine")
-	Engine = package.loaded["TCM.Engine"]
+	Engine = package.loaded["tcm.engine"]
 	Engine.Setup({
 		beastSettings = { Get = function(k) return k == "actionPause" and G.nPause or nil end },
 		AddServerErrorListener = function(self, fn) G.fnErr = fn; return function() end end,
@@ -1456,14 +1467,14 @@ else
 	local fn = loadfile(sBeast .. "/packs/BEAST/Main/beast.core.lua")
 	check(fn ~= nil, "BEAST=" .. sBeast .. " is a BEAST checkout")
 	if fn then
-		package.loaded["BEAST.Core"] = nil
+		package.loaded["beast.core"] = nil
 		BEASTState = nil
 		fn("BEAST.Core")
-		local Core = package.loaded["BEAST.Core"]
+		local Core = package.loaded["beast.core"]
 		local tEntries = {}
-		package.loaded["Database.TradeCenterMasterLuaDatabase"] = nil
+		package.loaded["database.tradecentermasterluadatabase"] = nil
 		loadfile("pack/TradeCenterMaster/Main/database.tradecentermasterluadatabase.lua")("Database.TradeCenterMasterLuaDatabase")
-		package.loaded["Database.TradeCenterMasterLuaDatabase"].AddContentToCall(tEntries)
+		package.loaded["database.tradecentermasterluadatabase"].AddContentToCall(tEntries)
 		local tMod
 		tEntries[1].AddBEASTMod(function(t) tMod = t end)
 		check(Core.VersionProblem(tMod.needsBEAST) == nil, "parity: BEAST's VersionProblem accepts needsBEAST " .. tMod.needsBEAST)

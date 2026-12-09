@@ -65,7 +65,7 @@ local BEASTEntry = {
 				{ name = "MarketInsights", title = "Trade Center Master - Market Insights" },
 			},
 			-- the global defaults every screen lists with (spec 5.2): the default price's rule and its value, Duration
-			-- and If refused. BEAST's settings page (release 1 plan B5) changes them
+			-- and If refused; and Bargains' threshold (spec 6.5, 8.1). BEAST's settings page (release 1 plan B5) changes them
 			settings = {
 				{ key = "priceRule", type = "choice", options = { "recommended", "suggested", "cheapest", "undercut", "fixed" },
 					default = "recommended", help = "Default price" },
@@ -74,6 +74,8 @@ local BEASTEntry = {
 				{ key = "fixedPrice", type = "number", default = 0, min = 0, max = 1000000, help = "Fixed price" },
 				{ key = "duration", type = "choice", options = { "longest", "default" }, default = "longest", help = "Duration" },
 				{ key = "ifRefused", type = "choice", options = { "leave", "quicktrade", "release" }, default = "leave", help = "If refused" },
+				-- Bargains (spec 6.5): at least this many percent under the listing's own Recommended
+				{ key = "bargainPct", type = "number", default = 30, min = 1, max = 90, help = "Bargain: % under Recommended" },
 			},
 			onPage = function(oView, sWhere)
 				if sWhere == "hub" then

@@ -244,11 +244,78 @@ export function createMarket(env) {
         }
     }
 
+    // Buy (spec 6.5; plan deviation 30): the Market shown as a refresh shows it (the species, CC listings, Genetic
+    // Ratings highest first, so the pages hold what the book read), paged until a row reads as the listing (its book
+    // key), then act(ctx) with that row on show; Lua holds the page while the engine's buy runs (tcm.marketpeek.lua
+    // Shown). The book isn't touched: only Refresh prices fills it (6.8). { found, page, result, reason }
+    async function find(species, key, act) {
+        if (going) return { found: false, reason: 'busy' };
+        nReq += 1;
+        const req = `P${env.pageId}_${nReq}`;
+        going = { req, species };
+        let luaDone = false;
+        let started = false;
+        try {
+            const uid = await uidOf(species);
+            if (uid === undefined) return { found: false, reason: 'nouid' };
+            const sortId = env.read(CATEGORIES.concat([SORT_CATEGORY]), 'id');
+            const sort = typeof sortId === 'string' && /^\w+$/.test(sortId) ? sortId : '';
+            const before = playerSort();
+            const beforeId = before && typeof before.id === 'string' && /^\w+$/.test(before.id) ? before.id : '';
+            let reply = answer(req, ['loading', 'ready', 'busy', 'failed'], ANSWER_MS);
+            env.engine.trigger(EVENTS.start, req, uid, sort, beforeId, !!(before && before.isUp === true));
+            started = true;
+            let r = await reply;
+            if (r.state === 'loading') r = await answer(req, ['ready', 'failed', 'busy'], LOAD_MS);
+            if (r.state !== 'ready') {
+                luaDone = r.state !== 'timeout';
+                return { found: false, reason: r.state === 'timeout' ? 'noanswer' : r.state };
+            }
+            let lastSig = null;
+            for (let page = 0; ; page++) {
+                const prev = lastSig;
+                const { rows, settled } = await readShown(species, () => {
+                    if (page === 0) return env.children(MARKET_LIST).every(ctx => speciesId(env.read(ctx, 'species')) === speciesId(species));
+                    const index = env.read(MARKET_DATA, 'pageIndex');
+                    return (typeof index !== 'number' || index === page) && signature() !== prev;
+                });
+                if (!settled) return { found: false, reason: 'pagestale', page };
+                lastSig = signature();
+                const at = rows.find(ctx => {
+                    const e = readListing(rowOf(ctx), { read: env.read });
+                    return e && e.key === key;
+                });
+                if (at) return { found: true, page, result: await act(at) };
+                const known = env.read(MARKET_DATA, 'pages');
+                if (!(typeof known === 'number' && page + 1 < Math.min(MAX_PAGES, known))) return { found: false, reason: 'gone', page };
+                await sleep(PAGE_GAP_MS);
+                reply = answer(req, ['loading', 'ready', 'failed', 'busy'], ANSWER_MS);
+                env.engine.trigger(EVENTS.page, req, page + 1);
+                r = await reply;
+                if (r.state === 'loading') r = await answer(req, ['ready', 'failed', 'busy'], LOAD_MS);
+                if (r.state !== 'ready') {
+                    luaDone = r.state === 'failed';
+                    return { found: false, reason: r.state === 'timeout' ? 'noanswer' : r.state, page };
+                }
+            }
+        }
+        finally {
+            if (started && !luaDone) {
+                const done = answer(req, ['done', 'failed'], RELEASE_MS);
+                env.engine.trigger(EVENTS.release, req);
+                await done;
+            }
+            going = null;
+        }
+    }
+
     return {
         start() {
             env.engine.on(EVENTS.state, onState);
         },
         refresh,
+        find,
+        // a refresh or a find going: the Market is TCM's
         busy: () => going !== null,
         book: () => book,
     };
