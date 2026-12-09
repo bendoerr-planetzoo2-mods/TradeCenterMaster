@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    ROOT, ACTIONS, ROW_CLASS, ICON_LIST, ICON_CC, ICON_REFRESH, HELLO_MS, TIP_MS, LABEL, WORKING, NOT_LISTED,
+    ROOT, ACTIONS, ROW_CLASS, ICON_LIST, ICON_CC, ICON_REFRESH, HELLO_MS, TIP_MS, RECHECK_MS, LABEL, WORKING, NOT_LISTED,
     ruleOf, hoursOf, onRefusedOf, selectedKey, limitsOf, priceText, ago, clickLine, redrawLine, quickModel, createQuickList,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/quicklist.js';
 import { fingerprint } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js';
@@ -134,7 +134,7 @@ let n = 0;
 function entries(count, price = 1000) {
     return Array.from({ length: count }, (_, i) => {
         n += 1;
-        return { key: `m${n}`, listingId: `animal_${n}`, species: 'Warthog_Common', name: `W${n}`, sex: Sex.female,
+        return { key: `m${n}`, species: 'Warthog_Common', name: `W${n}`, sex: Sex.female,
             maturity: Maturity.adult, isShoal: false, isExhibit: false, medal: 'silver', colourMorph: undefined,
             score: 55 + i * 2, price: price + i * 40 };
     });
@@ -168,6 +168,7 @@ function setup({ values = {}, settings = {}, listings = entries(8), trade = true
     doc.body = new El('body');
     let clock = 1_000_000;
     const timers = [];
+    const looks = [];           // Quick List's look again (RECHECK_MS): run by look(), never by flush, which would never end
     const data = { ...row('animal_7'), ...row('animal_8', { [`${STORE}/list/animal_8/name`]: 'Tinashe' }),
         [`${STORE}/selectedAnimalIDs`]: ['animal_7'], ...values };
     const read = store(data);
@@ -181,7 +182,8 @@ function setup({ values = {}, settings = {}, listings = entries(8), trade = true
     const q = createQuickList({
         doc, read, engine, market, book,
         settings: { get: k => vals[k], onChange: fn => settingFns.add(fn) },
-        now: () => clock, setTimeout: fn => timers.push(fn), report: (mod, st, text) => reports.push([mod, st, text]),
+        now: () => clock, setTimeout: (fn, ms) => (ms === RECHECK_MS ? looks : timers).push(fn),
+        report: (mod, st, text) => reports.push([mod, st, text]),
     });
     const p = panel({ trade });
     return {
@@ -191,6 +193,9 @@ function setup({ values = {}, settings = {}, listings = entries(8), trade = true
         flush() { while (timers.length) timers.shift()(); },
         timers,
         runFirstTimer() { timers.shift()(); },
+        looks,
+        // RECHECK_MS later: the looks due run, then what they scheduled
+        look() { for (const fn of looks.splice(0)) fn(); this.flush(); },
         async settle() {
             for (let i = 0; i < 5; i++) await Promise.resolve();
             this.flush();
@@ -510,6 +515,109 @@ test('the listed view as a panel without trade actions: the same', () => {
     s.p.host.insertBefore(quick, s.p.host.firstChild);
     s.keep();
     assert.equal(label(), LABEL);
+});
+
+test('the buttons back after the rename Connecting, with no hook call: the row shows again on the next look (S26e)', () => {
+    const s = setup();
+    s.keep();
+    const r = rowOf(s.p.host);
+    const quick = s.p.host.children[0];
+    // the game draws Connecting in place of its buttons: a hook call sees it
+    s.p.host.removeChild(quick);
+    s.keep();
+    assert.equal(r.style.display, 'none');
+    // its buttons back, and no hook call
+    s.p.host.insertBefore(quick, s.p.host.firstChild);
+    assert.equal(r.style.display, 'none', 'until the next look');
+    s.look();
+    assert.equal(r.style.display, '');
+    assert.equal(s.p.host.lastChild, r);
+});
+
+test('the Quick trade confirm in place of the buttons, with no hook call: the row hides on the next look, and shows after (S26e)', () => {
+    const s = setup();
+    s.keep();
+    const r = rowOf(s.p.host);
+    const buttons = s.p.host.children.filter(c => c !== r);
+    for (const b of buttons) s.p.host.removeChild(b);
+    // AnimalMarketTradeOptions: the price, Confirm and the round X; no button with a value
+    const confirm = el('InnerPanel_root AnimalMarketTradeOptions_root', '', [
+        el('StatItem_root AnimalMarketTradeOptions_price', '$397.52'), el('Button_root flex white', 'Confirm'), el('Button_root round negative'),
+    ]);
+    s.p.host.insertBefore(confirm, s.p.host.firstChild);
+    assert.equal(r.style.display, '', 'until the next look');
+    s.look();
+    assert.equal(r.style.display, 'none');
+    // X: the buttons back
+    s.p.host.removeChild(confirm);
+    for (const b of buttons.reverse()) s.p.host.insertBefore(b, s.p.host.firstChild);
+    s.look();
+    assert.equal(r.style.display, '');
+    assert.equal(s.p.host.lastChild, r);
+});
+
+test('the first hook call lands while the buttons are away; they come back with no hook call: the row on the next look (Lilith on #22)', () => {
+    const s = setup();
+    const quick = s.p.host.children[0];
+    s.p.host.removeChild(quick);
+    s.keep();
+    assert.equal(rowOf(s.p.host), undefined, 'no row while the game shows no trade actions');
+    s.p.host.insertBefore(quick, s.p.host.firstChild);
+    s.look();
+    assert.ok(rowOf(s.p.host), `the row after the next look (looks due: ${s.looks.length})`);
+    assert.equal(rowOf(s.p.host).style.display, '');
+});
+
+test('the looks stop once the panel goes (S26e)', () => {
+    const s = setup();
+    s.keep();
+    s.keep();
+    assert.equal(s.looks.length, 1, 'one look due while the panel is open, however often the hook runs');
+    s.look();
+    assert.equal(s.looks.length, 1, 'and the next');
+    // the unmount as the game's preact does it: the actions container is a component (FDiv), whose base leaves the
+    // panel (preact.js:711, AnimalStorageInfoPanel.js:127), the row and the buttons with it
+    s.p.root.removeChild(s.p.host);
+    s.look();
+    assert.equal(s.looks.length, 0, 'none once the panel went');
+});
+
+test('a hook call that throws ends the looks too, so none outlive E8 switching the hook off (Lilith on #22)', () => {
+    const s = setup();
+    s.keep();
+    // a passing fault: it throws on the hook path once, and the looks after it would run clean
+    let fault = true;
+    const all = s.p.host.querySelectorAll.bind(s.p.host);
+    s.p.host.querySelectorAll = sel => {
+        if (fault && sel === '.Button_root') throw new Error('passing');
+        return all(sel);
+    };
+    assert.throws(() => s.q.keep(s.p.root), /passing/, 'the throw still goes to E8, which counts it');
+    fault = false;
+    s.look();
+    s.look();
+    assert.equal(s.looks.length, 0, 'no looks after it');
+});
+
+test('a look that throws is reported once and ends the looks (Old Man on #22)', () => {
+    const s = setup();
+    s.keep();
+    // a throw after the next look is already scheduled: Send to Trading's search (gameTradeOff) comes after it
+    const all = s.p.host.querySelectorAll.bind(s.p.host);
+    s.p.host.querySelectorAll = sel => {
+        if (sel === '.Button_root') throw new Error('boom');
+        return all(sel);
+    };
+    s.look();
+    const warns = () => s.reports.filter(r => r[1] === 'warn' && /stopped looking/.test(r[2]));
+    assert.equal(warns().length, 1);
+    assert.match(warns()[0][2], /boom/);
+    s.look();
+    s.look();
+    assert.equal(s.looks.length, 0, 'no look after it');
+    assert.throws(() => s.q.keep(s.p.root), /boom/, 'the hook call still throws to E8, which counts it');
+    assert.equal(s.looks.length, 0, 'and schedules no look');
+    assert.equal(warns().length, 1, 'reported once');
 });
 
 test('Refused stays after the panel redraws; Listed stays while the storage view never left', () => {

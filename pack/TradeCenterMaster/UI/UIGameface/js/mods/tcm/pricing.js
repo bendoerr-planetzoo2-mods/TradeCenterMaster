@@ -211,7 +211,8 @@ function medalRatio(from, to, groups, listings) {
 
 // ------------------------------------------------------------------ comparables
 // The listings this animal's price stands on. Always the same species, shoal or not, never the
-// animal itself nor the player's own live listings; one colour-morph class (3.9). Within that,
+// animal itself (a listing its key matches: a Market row has no ID, its `id` is its place on its
+// page, S26e) nor the player's own live listings; one colour-morph class (3.9). Within that,
 // the narrowest group holding 6:
 //   - medals known: 6 of the animal's medal in the same sex and age group, then the same age
 //     group, then the whole species ('same'); else the narrowest group with 6 rated listings, the
@@ -225,8 +226,7 @@ export function comparables(animal, listings) {
     const species = speciesId(animal.species);
     const ownKey = listingKey(animal);
     const base = listings.filter(l => speciesId(l.species) === species && l.price > 0 && !l.isOwn
-        && !(animal.id != null && l.listingId === animal.id) && l.key !== ownKey
-        && !!l.isShoal === !!animal.isShoal);
+        && l.key !== ownKey && !!l.isShoal === !!animal.isShoal);
     const usual = usualMorph(listings.filter(l => speciesId(l.species) === species));
     const morph = morphOf(animal, usual);
     const normal = base.filter(l => morphOf(l, usual) === '');
