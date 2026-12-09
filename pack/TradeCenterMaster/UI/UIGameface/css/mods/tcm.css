@@ -48,6 +48,7 @@
     color: #f7f1e6;
     font-size: 0.85rem;
     pointer-events: none;
+    max-width: 32rem;
 }
 .TradeCenterMaster_deskTip.TradeCenterMaster_tipOn { display: flex; }
 .TradeCenterMaster_desk, .TradeCenterMaster_species, .TradeCenterMaster_speciesRow, .TradeCenterMaster_speciesName,
@@ -96,6 +97,12 @@
 .TradeCenterMaster_c_price { width: 5.5rem; justify-content: flex-end; }
 .TradeCenterMaster_c_confidence { width: 5.5rem; justify-content: center; }
 .TradeCenterMaster_c_state { flex-grow: 1; }
+/* the Trades Desk's columns (spec 4.4) */
+.TradeCenterMaster_c_asking, .TradeCenterMaster_c_new { width: 5.5rem; justify-content: flex-end; }
+.TradeCenterMaster_c_vs { width: 7.5rem; justify-content: flex-end; }
+.TradeCenterMaster_c_line { width: 4.5rem; justify-content: flex-end; }
+.TradeCenterMaster_c_market { width: 8rem; }
+.TradeCenterMaster_c_stale { width: 8rem; }
 .TradeCenterMaster_meter { flex-direction: row; align-items: flex-end; height: 0.9rem; }
 .TradeCenterMaster_bar { width: 0.35rem; margin-right: 0.12rem; background-color: #d6cab4; }
 .TradeCenterMaster_bar:nth-child(1) { height: 0.4rem; }

@@ -266,3 +266,10 @@ test("printOfValues: a row's values as BEAST's data layer reads them give the Da
     assert.equal(printOfValues({ ...values, name: 'Other' }).split(PRINT_SEP)[1], 'Other');
     assert.equal(printOfValues(null), fingerprint(store({}), 'x'), 'no values: every field empty');
 });
+
+test("encodeJob: a slot the job already holds is left out and named, so the items sent are the job's lines (Old Man on #26)", () => {
+    const job = encodeJob('unlist', [{ key: 'animal_1', print: 'a' }, { key: 'animal_1', print: 'b' }, { key: 'animal_2', print: 'c' }]);
+    assert.deepEqual(job.items.map(i => i.print), ['a', 'c']);
+    assert.deepEqual(job.skipped, ['animal_1']);
+    assert.equal(job.text.split('\n').length - 1, job.items.length);
+});

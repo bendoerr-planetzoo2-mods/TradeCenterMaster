@@ -73,10 +73,10 @@ export function quickSheet(rows, tab, nameOf) {
 
 // List N's job: each ticked sellable row at its rule's price; a price of 0 is no price, so the row is left out
 // (spec 3.8). priceOf(row) -> the rule's price; slotOf(row) -> the row's slot; printOf(row) -> the print of the animal
-// the row shows (Kitten on #25)
+// the row shows (Kitten on #25). Each item carries its row key: the engine sends nothing for it, and the run's results
+// come back in the items' order (Old Man on #26)
 export function listJob(rows, priceOf, hours, slotOf, printOf) {
     const items = [];
-    const byKey = new Map();
     let left = 0;
     let total = 0;
     for (const r of rows.filter(x => eligible(x, 'list'))) {
@@ -85,25 +85,25 @@ export function listJob(rows, priceOf, hours, slotOf, printOf) {
             left += 1;
             continue;
         }
-        const key = slotOf(r);
-        items.push({ key, print: printOf(r), price, hours });
-        byKey.set(key, r.key);
+        items.push({ key: slotOf(r), print: printOf(r), price, hours, rowKey: r.key });
         total += price;
     }
-    return { items, byKey, left, total };
+    return { items, left, total };
 }
 
 // a quick tab's job: each ticked row it takes, by its slot and the print of the animal it shows
 export function quickJob(rows, tab, slotOf, printOf) {
-    const items = [];
-    const byKey = new Map();
-    for (const r of rows.filter(x => eligible(x, tab))) {
-        const key = slotOf(r);
-        items.push({ key, print: printOf(r) });
-        byKey.set(key, r.key);
-    }
-    return { items, byKey };
+    return { items: rows.filter(x => eligible(x, tab)).map(r => ({ key: slotOf(r), print: printOf(r), rowKey: r.key })) };
 }
+
+// A run's results, one per item sent and in its order (tcm.engine.lua stateJson), each under the slot the engine found
+// the animal at, which may not be the slot sent: so a result is the item's at its place, never matched by key (Old Man
+// on #26). Each [row key, result] for a run's row keys in the order sent
+export const byPlace = (rowKeys, results) => (Array.isArray(results) ? results : []).map((res, i) => [rowKeys[i], res]);
+
+// how many of a run's animals are done: the engine reports every one, those to come as pending or working
+export const doneCount = results => (Array.isArray(results) ? results : [])
+    .filter(r => r && r.status !== 'pending' && r.status !== 'working').length;
 
 // the button's text: "List 3", "Quick trade 2"
 export const buttonText = (tab, n) => `${BUTTON_WORDS[tab]} ${n}`;
