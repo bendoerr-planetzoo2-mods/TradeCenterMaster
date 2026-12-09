@@ -51,7 +51,6 @@ local ipairs       = global.ipairs
 local setmetatable = global.setmetatable
 local math         = global.math
 local string       = global.string
-local package      = global.package
 
 local Peek = module(...)
 
@@ -143,7 +142,11 @@ end
 
 -- the engine's run, through its module (loaded beside this one)
 local function engineRunning()
-	local Engine = package.loaded["TCM.Engine"]
+	-- through require, as the registration reaches it: the game's module(...) doesn't fill package.loaded (S28)
+	local bReq, Engine = pcall(global.require, "TCM.Engine")
+	if not bReq then
+		return false
+	end
 	if type(Engine) ~= "table" or type(Engine.State) ~= "function" then
 		return false
 	end
