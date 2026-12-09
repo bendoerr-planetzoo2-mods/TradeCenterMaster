@@ -14,9 +14,9 @@
 --  the engine watches a row (TCM_EngineWatch -> TCM_EngineSeen;
 --  js/mods/tcm/engine.js).
 --
---  Jobs: list, check (T4); quicktrade, release, rehome, unlist (T5). A
---  list job may carry "onrefused=quicktrade|release" (If refused, spec
---  5.2). Per animal:
+--  Jobs: list, check (T4); quicktrade, release, rehome, unlist (T5); buy
+--  (T12, below). A list job may carry "onrefused=quicktrade|release" (If
+--  refused, spec 5.2). Per animal:
 --    wait     the server idle (no database operation, no request after
 --             2 s, not connecting, not loading) and no quiet window; after
 --             a timeout, idle 3 s in a row; busy for 10 s: "busy"
@@ -67,6 +67,24 @@
 --  read, "unconfirmed". A quick run stops on anything unexpected: these
 --  actions can't be undone; only "notallowed", "rehome" and "nopage" (not
 --  twice in a row) skip and go on.
+--  Buy (spec 6.5; plan deviation 30): one market listing, while Refresh
+--  prices' Market session (TCM.MarketPeek) shows the page the page found
+--  it on: the job's key is the listing's row there, its print and price
+--  the listing's. wait, then
+--    bfind    the row still shows the listing (print and asking price) and
+--             isn't adopted; select it as the game's Market does,
+--             MarketUISelectItem(the row's id)
+--    bselect  a fresh page report since the select (TCM_EngineWatch on
+--             "market:<key>") of it selected, with the game's market
+--             actions filled (adoptAllowed told), then 0.6 s and a report
+--             again. None in 10 s: "noanswer", nothing sent. Then the
+--             game's own gate (AnimalMarketInfoPanel.js): adopted,
+--             unresearched, expired, adoptAllowed false, can't afford the
+--             live price: skipped, with the game's reason
+--    bbuy     idle, the row and the report again, then MarketUIBuyAnimal
+--             with the game's selected id, as its Adopt sends it; sent once
+--    bconfirm every 0.25 s: the row shows adopted: "bought". A server
+--             error shortens the wait to 5 s: "refused"; 30 s: "timeout"
 --  Never a price the job didn't give: no fall-back to the game's default
 --  (spec 3.8). Started only by the page's Start; ended by Stop (after a
 --  quick call already made), by Animal Storage opening or closing
@@ -112,12 +130,13 @@ local T = {
 	BATCH_MAX = 40, BATCH_SETTLE = 1.5, BATCH_QUIET = 5, BATCH_TIMEOUT = 30, -- the quick calls (:104-115)
 	UNLIST_TIMEOUT = 30, UNLIST_ERR_WAIT = 5, -- Cancel (:130-132)
 	QUICK_MISS_STOP = 2,     -- animals in a row without a fresh page report that stop a quick run (:103)
+	BUY_ANSWER = 10,         -- for the game's market actions to fill after a select (spec 6.5 step 2)
 }
 Engine.T = T
 Engine.LISTING_REQUEST = 42
 Engine.STORAGE_MODE = "StartScreen.Globe.AnimalStorageHubMode"
 
-local MODES = { list = true, check = true, quicktrade = true, release = true, rehome = true, unlist = true }
+local MODES = { list = true, check = true, quicktrade = true, release = true, rehome = true, unlist = true, buy = true }
 -- the quick actions: the game's call (as its own handlers pass it a key list), the report's flag,
 -- reason and price, the status when it's done (pz2qol.lister.lua:94-97; the game's OnRehomeAnimals)
 local QUICK = {
@@ -127,6 +146,8 @@ local QUICK = {
 }
 Engine.QUICK = QUICK
 local CANCEL = "StorageUICancelAnimalAuction"
+-- the game's Market calls (startscreen.globe.animalmarkethubmode.lua:274-281): select a row, adopt the selected one
+local BUY = { "MarketUISelectItem", "MarketUIBuyAnimal" }
 local LIST = { "hubAnimalsData", "animalStorageData", "list" }
 local GENES = { "size", "longevity", "fertility", "immunity" }
 -- the fingerprint's separator: byte 31, the unit separator. Player names carry "|"
@@ -291,14 +312,25 @@ local function rowPath(sKey, ...)
 	return t
 end
 
+-- a row of the Market's list on show (Buy)
+local function marketPath(sKey, ...)
+	local t = { "hubAnimalsData", "animalMarketData", "list", sKey }
+	for _, s in ipairs({ ... }) do
+		t[#t + 1] = s
+	end
+	return t
+end
+
 -- the row's fingerprint, as the page builds it (engine.js fingerprint): species, name, sex,
--- maturity, medal, colour morph, the four genes x 10,000; nil when the row isn't there
-local function rowPrint(sKey)
-	if context(rowPath(sKey)) == nil then
+-- maturity, medal, colour morph, the four genes x 10,000; nil when the row isn't there. fnPath:
+-- the list's row path, storage's when left out
+local function rowPrint(sKey, fnPath)
+	fnPath = fnPath or rowPath
+	if context(fnPath(sKey)) == nil then
 		return nil
 	end
 	local function field(s)
-		local v = value(rowPath(sKey), s)
+		local v = value(fnPath(sKey), s)
 		if type(v) == "number" then
 			return numText(v)
 		end
@@ -306,7 +338,7 @@ local function rowPrint(sKey)
 	end
 	local tParts = { field("species"), field("name"), field("gender"), field("maturity"), field("ratings"), field("colormorphLabel") }
 	for _, g in ipairs(GENES) do
-		local v = value(rowPath(sKey, "genetics", g), "value")
+		local v = value(fnPath(sKey, "genetics", g), "value")
 		tParts[#tParts + 1] = type(v) == "number" and numText(math.floor(v * 10000 + 0.5)) or ""
 	end
 	return table.concat(tParts, PRINT_SEP)
@@ -384,6 +416,11 @@ local function missing(tJob)
 	end
 	if tJob and tJob.sMode == "unlist" then
 		tNeed[#tNeed + 1] = CANCEL
+	end
+	if tJob and tJob.sMode == "buy" then
+		for _, s in ipairs(BUY) do
+			tNeed[#tNeed + 1] = s
+		end
 	end
 	for _, s in ipairs(tNeed) do
 		if planetHub(s) == nil then
@@ -468,6 +505,29 @@ local function parseSeen(sText)
 	}
 end
 Engine.ParseSeen = parseSeen
+
+-- a page report on a watched Market row (engine.js marketReportText), nil when it isn't one. Fields,
+-- split on |: 1 tcm1m, 2 key, 3 the game's selected id (percent-encoded), 4 adoptAllowed, 5 researched,
+-- 6 adopted, 7 time left (s), 8 asking price, 9 a CC listing, 10 affordable at that price, 11 the
+-- accreditation rank it needs, 12 network (connecting,loading), 13 page id. Flags 1, 0 or -.
+local function parseMarketSeen(sText)
+	if type(sText) ~= "string" then
+		return nil
+	end
+	local t = split(sText, "|")
+	if t[1] ~= "tcm1m" or #t < 13 then
+		return nil
+	end
+	local tNet = split(t[12], ",")
+	return {
+		bMarket = true, sKey = t[2], sSelected = decode(t[3]), bAdoptAllowed = flag(t[4]), bResearched = flag(t[5]),
+		bAdopted = flag(t[6]), nTimer = numberOr(t[7]), nPrice = numberOr(t[8]), bCC = flag(t[9]), bAfford = flag(t[10]),
+		nRank = numberOr(t[11]), bConnecting = flag(tNet[1]), bLoading = flag(tNet[2]), sPage = t[13],
+		-- what the gate decided on, the countdown left out: a change before the buy means the game's answer moved
+		sGate = table.concat({ t[3], t[4], t[5], t[6], t[8], t[9], t[10] }, "|"),
+	}
+end
+Engine.ParseMarketSeen = parseMarketSeen
 
 local function watch(sKey)
 	local tRun = E.tRun
@@ -612,7 +672,8 @@ end
 -- The job (engine.js encodeJob)
 -----------------------------------------------------------------------
 --   tcm1 <mode>[ onrefused=quicktrade|release]   (the option for list only)
---   <key> <fingerprint%> <price|-> <hours: max|default|number>   (quick and unlist: "- max")
+--   <key> <fingerprint%> <price|-> <hours: max|default|number>   (quick and unlist: "- max"; buy: one
+--   line, the Market row's key, the listing's print and asking price, "max")
 local function parseJob(sJob)
 	if type(sJob) ~= "string" then
 		return nil, "no job"
@@ -666,6 +727,15 @@ local function parseJob(sJob)
 	end
 	if #tItems == 0 then
 		return nil, "no animals"
+	end
+	-- a buy is one listing at its asking price: never two in one run
+	if sMode == "buy" then
+		if #tLines ~= 2 or tItems[1].nPrice == nil or tItems[1].nPrice <= 0 then
+			return nil, "a buy takes one listing and its price"
+		end
+		-- the asking price the row must show; the result's price is the live one, told once the game selected it
+		tItems[1].nAsk = math.floor(tItems[1].nPrice + 0.5)
+		tItems[1].nPrice = nil
 	end
 	return { sMode = sMode, tItems = tItems, sOnRefused = sOnRefused }
 end
@@ -774,6 +844,9 @@ local function finish(tRun, sPhase, sMessage)
 			else
 				tItem.sStatus = Engine.IsListed(tItem, false) and "listed" or "stopped"
 			end
+		elseif tItem.bSent and tRun.sMode == "buy" then
+			-- an Adopt sent may still go through: the trade centre says
+			tItem.sStatus, tItem.sKind, tItem.sDetail = "unconfirmed", "unconfirmed", "check the trade centre"
 		elseif tItem.bSent then
 			tItem.sStatus = "stopped"
 		elseif tItem.bAfterRefusal then
@@ -1076,7 +1149,7 @@ tSteps.wait = function(tRun)
 		end
 		E.bNeedQuiet = false
 	end
-	step(tRun, "find")
+	step(tRun, tRun.sMode == "buy" and "bfind" or "find")
 	return true
 end
 
@@ -1640,6 +1713,158 @@ tSteps.pause = function(tRun)
 	end
 end
 
+-- Buy: the Market row at the job's key still shows the listing, its print and its asking price; else why
+local function listingHere(tItem)
+	if context(marketPath(tItem.sKey)) == nil then
+		return false, "gone"
+	end
+	local nPrice = value(marketPath(tItem.sKey), "auctionPrice")
+	if not samePrint(rowPrint(tItem.sKey, marketPath), tItem.sPrint) or type(nPrice) ~= "number"
+		or math.floor(nPrice + 0.5) ~= tItem.nAsk then
+		return false, "changed"
+	end
+	return true
+end
+
+-- a fresh page report since the select, of this listing selected, the game's market actions filled; else nil
+local function buyReport(tRun, tItem)
+	local tSeen = tRun.tSeen
+	if not fresh(tSeen, tRun.nSelectAt) or tRun.sSeenWatch ~= tRun.sWatch or not tSeen.bMarket then
+		return nil
+	end
+	if tSeen.sKey ~= tItem.sKey or tSeen.sSelected ~= tItem.sKey or type(tSeen.bAdoptAllowed) ~= "boolean" then
+		return nil
+	end
+	return tSeen
+end
+
+tSteps.bfind = function(tRun)
+	local tItem = tRun.tItems[tRun.nIndex]
+	local bHere, sWhy = listingHere(tItem)
+	if not bHere then
+		skip(tRun, sWhy)
+		return
+	end
+	if value(marketPath(tItem.sKey), "isAdopted") == true then
+		skip(tRun, "adopted")
+		return
+	end
+	-- the row's id, as the game's list item sends it (MarketAnimalListItem.js:572)
+	local sId = value(marketPath(tItem.sKey), "id")
+	if sId == nil or sId == "" then
+		sId = tItem.sKey
+	end
+	local bOk, sErr = pcall(planetHub("MarketUISelectItem"), sId)
+	if not bOk then
+		skip(tRun, "unselectable", "select failed: " .. tostring(sErr))
+		return
+	end
+	tItem.bSelected = true
+	watch("market:" .. tItem.sKey)
+	tRun.nSelectAt = now()
+	tRun.nGateAt = nil
+	step(tRun, "bselect")
+end
+
+-- the game's answer to the select, settled 0.6 s, then its own gate (AnimalMarketInfoPanel.js:197-202, :256):
+-- the Adopt button shows only for a researched listing not adopted, and is disabled when the listing has expired,
+-- adoptAllowed is false or the player can't afford it. Nothing in 10 s: nothing sent (spec 6.5 step 2)
+tSteps.bselect = function(tRun)
+	local tItem = tRun.tItems[tRun.nIndex]
+	local tSeen = buyReport(tRun, tItem)
+	if tSeen == nil then
+		tRun.nGateAt = nil
+		if now() - tRun.nSelectAt > T.BUY_ANSWER then
+			skip(tRun, "noanswer", "the game didn't answer in " .. T.BUY_ANSWER .. " s; nothing sent")
+		end
+		return
+	end
+	tRun.nGateAt = tRun.nGateAt or now()
+	if now() - tRun.nGateAt < T.SETTLE then
+		return
+	end
+	-- the live price, for the button (spec 6.5)
+	tItem.nPrice = tSeen.nPrice or tItem.nPrice
+	tRun.bDirty = true
+	if tSeen.bAdopted == true then
+		skip(tRun, "adopted")
+	elseif tSeen.bResearched ~= true then
+		skip(tRun, "unresearched", "[Research_RequiresAccreditation:Rank={" .. numText(tSeen.nRank or 0) .. "}]")
+	elseif tSeen.nTimer ~= nil and tSeen.nTimer <= 0 then
+		skip(tRun, "expired", "[AnimalExchange_ExpiredListing]")
+	elseif tSeen.bAdoptAllowed == false then
+		skip(tRun, "notallowed")
+	elseif tSeen.bAfford ~= true then
+		skip(tRun, "cannotafford", "[AnimalExchange_CannotAfford]")
+	else
+		tItem.sGate = tSeen.sGate
+		step(tRun, "bbuy")
+		return true
+	end
+end
+
+-- the buy, in one frame: idle; the row still the listing; the game's answer as the gate took it; then the game's
+-- Adopt with the id the game holds selected, as its own button sends it (AnimalMarketInfoPanel.js:273). Sent once:
+-- nothing after this sends it again
+tSteps.bbuy = function(tRun)
+	local tItem = tRun.tItems[tRun.nIndex]
+	if busyFor(tRun, tRun.nStepAt) ~= nil then
+		if now() - tRun.nStepAt > T.BUSY_LIMIT then
+			skip(tRun, "busy")
+		end
+		return
+	end
+	local bHere, sWhy = listingHere(tItem)
+	if not bHere then
+		skip(tRun, sWhy)
+		return
+	end
+	local tSeen = buyReport(tRun, tItem)
+	if tSeen == nil or tSeen.sGate ~= tItem.sGate then
+		-- the game's answer moved: through the gate again, at most 3 times
+		tItem.nResettles = tItem.nResettles + 1
+		if tItem.nResettles > T.RESETTLES then
+			skip(tRun, "unselectable", "its data kept changing")
+			return
+		end
+		tRun.nSelectAt, tRun.nGateAt = now(), nil
+		step(tRun, "bselect")
+		return
+	end
+	tItem.bSent = true
+	tItem.tError = nil
+	tRun.nSentAt = now()
+	tRun.nPolled = tRun.nSentAt
+	tRun.nDeadline = tRun.nSentAt + T.CONFIRM_TIMEOUT
+	step(tRun, "bconfirm")
+	local bOk, sErr = pcall(planetHub("MarketUIBuyAnimal"), tSeen.sSelected)
+	if not bOk then
+		-- sent all the same: the row decides
+		log("warn", "run " .. tRun.nId .. ": the buy call raised: " .. tostring(sErr))
+	end
+end
+
+-- bought when the row (still the listing) shows adopted; a server error gives it 5 s more, then "refused"
+tSteps.bconfirm = function(tRun)
+	local tItem = tRun.tItems[tRun.nIndex]
+	local nNow = now()
+	if nNow - tRun.nPolled >= T.CONFIRM_POLL then
+		tRun.nPolled = nNow
+		if value(marketPath(tItem.sKey), "isAdopted") == true and samePrint(rowPrint(tItem.sKey, marketPath), tItem.sPrint) then
+			result(tRun, "bought")
+			return
+		end
+	end
+	if nNow >= tRun.nDeadline then
+		local tErr = tItem.tError
+		if tErr ~= nil then
+			result(tRun, "refused", "refused", tErr.sName or ("code " .. tostring(tErr.nError)))
+		else
+			result(tRun, "timeout", "timeout")
+		end
+	end
+end
+
 -- one frame of the run (the storage mode's Advance); a step that throws skips the animal, or stops a
 -- quick run (these actions never go on after the unexpected)
 Engine.Tick = function(oMode)
@@ -1706,6 +1931,7 @@ Engine.Hello = function(sReq)
 		tCan[sQuick] = planetHub(q.sNative) ~= nil
 	end
 	tCan.unlist = planetHub(CANCEL) ~= nil
+	tCan.buy = planetHub(BUY[1]) ~= nil and planetHub(BUY[2]) ~= nil
 	return send("TCM_EngineCaps", sReq, json({
 		ok = #tMissing == 0, missing = tMissing, storage = E.oStorage ~= nil, online = bOnline,
 		running = E.tRun ~= nil, version = 1, can = tCan,
@@ -1724,18 +1950,27 @@ Engine.Start = function(sReq, sJob)
 		send("TCM_EngineState", stateJson(E.tRun))
 		return refuseStart(sReq, "a run is going")
 	end
-	-- one server request at a time: no run while Refresh prices goes, as it starts none during a run
-	-- (TCM.MarketPeek; reference :1142-1147). A refresh can outlast the 10 s busy limit (Kitten on #14)
-	local Peek = global.package.loaded["TCM.MarketPeek"]
-	if type(Peek) == "table" and type(Peek.Busy) == "function" then
-		local bOk, bBusy = pcall(Peek.Busy)
-		if bOk and bBusy == true then
-			return refuseStart(sReq, "Refresh prices is going")
-		end
-	end
 	local tJob, sWhy = parseJob(sJob)
 	if tJob == nil then
 		return refuseStart(sReq, sWhy)
+	end
+	-- one server request at a time: no run while Refresh prices goes, as it starts none during a run
+	-- (TCM.MarketPeek; reference :1142-1147). A refresh can outlast the 10 s busy limit (Kitten on #14).
+	-- A buy is the exception: it runs inside the Market session, once its page is shown and answered
+	local Peek = global.package.loaded["TCM.MarketPeek"]
+	local function peek(sFn)
+		if type(Peek) ~= "table" or type(Peek[sFn]) ~= "function" then
+			return nil
+		end
+		local bOk, b = pcall(Peek[sFn])
+		return bOk and b == true
+	end
+	if tJob.sMode == "buy" then
+		if not peek("Shown") then
+			return refuseStart(sReq, "the Market isn't shown")
+		end
+	elseif peek("Busy") then
+		return refuseStart(sReq, "Refresh prices is going")
 	end
 	local tMissing = missing(tJob)
 	if #tMissing > 0 then
@@ -1750,7 +1985,7 @@ Engine.Start = function(sReq, sJob)
 	-- a run that acts on the page's reports alone is tied to the page that sent it: another page's
 	-- reports never count, so a reload stops it (reference :3465-3473)
 	local sPage = string.match(tostring(sReq or ""), "^R(%w+)_%d+$")
-	local bTied = QUICK[tJob.sMode] ~= nil or tJob.sMode == "unlist" or tJob.sOnRefused ~= nil
+	local bTied = QUICK[tJob.sMode] ~= nil or tJob.sMode == "unlist" or tJob.sMode == "buy" or tJob.sOnRefused ~= nil
 	if bTied and sPage == nil then
 		return refuseStart(sReq, "the request doesn't say which page sent it")
 	end
@@ -1794,7 +2029,7 @@ Engine.OnSeen = function(sWatch, sText)
 	if tRun == nil or sWatch ~= tRun.sWatch then
 		return
 	end
-	local t = parseSeen(sText)
+	local t = parseSeen(sText) or parseMarketSeen(sText)
 	if t ~= nil and (tRun.sPage == nil or t.sPage == tRun.sPage) then
 		t.nAt = now()
 		tRun.tSeen = t
@@ -1861,6 +2096,16 @@ end
 Engine.OnServerError = function(nError, sName, nRequestType)
 	local tRun = E.tRun
 	local tItem = tRun and tRun.tItems[tRun.nIndex]
+	-- a buy's Adopt, whose request type is unknown: its first error, which only shortens the wait
+	if tItem ~= nil and tItem.bSent and tRun.sStep == "bconfirm" then
+		if tItem.tError == nil and sName ~= "Ok" then
+			tItem.tError = { nError = nError, sName = sName, nAt = now() }
+			tRun.nDeadline = math.min(tRun.nDeadline, now() + T.UNLIST_ERR_WAIT)
+			tRun.sMessage = "the server answered " .. (sName or ("code " .. tostring(nError)))
+			tRun.bDirty = true
+		end
+		return
+	end
 	if tItem ~= nil and tItem.bSent and tRun.sStep == "unconfirm" then
 		tItem.tError = tItem.tError or { nError = nError, sName = sName, nAt = now() }
 		tRun.nDeadline = math.min(tRun.nDeadline, now() + T.UNLIST_ERR_WAIT)

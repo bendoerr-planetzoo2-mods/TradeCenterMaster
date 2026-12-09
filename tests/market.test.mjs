@@ -498,3 +498,45 @@ test('a page is taken only after two reads, 150 ms apart: the settle\'s time', a
     assert.equal(r.complete, true);
     assert.ok(w.now() >= 150, `a page settles no sooner than one read gap after its first read (${w.now()} ms)`);
 });
+
+// Buy (T12; plan deviation 30): the Market shown as a refresh shows it, paged until a row reads as the listing
+test('Buy finds a listing by its book key on a later page, acts with its row on show, then puts the Market back; the book untouched', async () => {
+    const w = world([pageOf(12), pageOf(12, 12), pageOf(4, 24)]);
+    await w.refresh(SPECIES);
+    const at = w.book.refreshedAt(SPECIES);
+    const target = w.book.forSpecies(SPECIES).find(e => e.name === 'Hog 15');
+    const sentBefore = w.sent.length;
+    let seen = null;
+    let releasesAtAct = null;
+    const r = await w.run(w.market.find(SPECIES, target.key, async ctx => {
+        seen = ctx;
+        releasesAtAct = w.count(EVENTS.release);
+        return 'acted';
+    }));
+    assert.deepEqual(r, { found: true, page: 1, result: 'acted' });
+    assert.deepEqual(seen, [...MARKET_LIST, 'slot_3'], 'the row on show');
+    assert.equal(releasesAtAct, 1, 'the act runs before the Market is put back');
+    assert.equal(w.count(EVENTS.release), 2, 'then put back');
+    const mine = w.sent.slice(sentBefore);
+    assert.equal(mine[0].name, EVENTS.start);
+    assert.equal(mine[0].args[2], 'RatingsSortID', 'sorted as a refresh sorts, so the pages hold what the book read');
+    assert.deepEqual(mine.filter(s => s.name === EVENTS.page).map(s => s.args[1]), [1], 'no page past the one it is on');
+    assert.equal(w.book.refreshedAt(SPECIES), at, 'the book untouched (spec 6.8)');
+    assert.equal(w.market.busy(), false);
+});
+
+test('Buy: a listing no page shows is gone, nothing acted on; busy while a refresh goes', async () => {
+    const w = world([pageOf(12), pageOf(3, 12)]);
+    await w.refresh(SPECIES);
+    const target = w.book.forSpecies(SPECIES)[0];
+    const w2 = world([pageOf(12, 200), pageOf(3, 212)]);
+    let acted = false;
+    const r = await w2.run(w2.market.find(SPECIES, target.key, async () => { acted = true; }));
+    assert.equal(r.found, false);
+    assert.equal(r.reason, 'gone');
+    assert.equal(acted, false);
+    assert.equal(w2.count(EVENTS.release), 1, 'the Market put back');
+    const p = w2.market.refresh(SPECIES);
+    assert.deepEqual(await w2.market.find(SPECIES, target.key, async () => {}), { found: false, reason: 'busy' });
+    await w2.run(p);
+});

@@ -5,10 +5,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    axisValue, confidenceDrivers, everyPrice, footprint, ladder, medalLines, placeOf, premiums, priceSteps, quantile, ruleText,
+    axisValue, BARGAIN_PCT, bargainOf, confidenceDrivers, everyPrice, footprint, ladder, medalLines, placeOf, premiums, priceSteps, quantile, ruleText,
     segments, speciesRows, statsOf, vsCurve,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
-import { comparables, recommend } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
+import { comparables, priceBy, recommend } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 import { createPriceBook, listingKey } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
 
@@ -126,4 +126,48 @@ test("place in line counts the comparables' own asking prices, not their scaled 
     assert.deepEqual(placeOf(1600, { list: [{ price: 3000, rawPrice: 1000 }, { price: 1700 }] }), { place: 2, of: 3 });
     const p = Object.fromEntries(premiums([GOLD[0], ...SILVER]).map(x => [x.label, x.ratio]));
     assert.equal(p['Gold / Silver'], null, 'one Gold listing: no ratio');
+});
+
+test('Bargains (spec 6.5): 30% or more under its own Recommended, itself left out, at Medium or High confidence; the margin under the default price', () => {
+    const rule = { kind: 'recommended', pct: -3 };
+    const cheap = entry('silver', Sex.female, 1000, 63);
+    const fair = entry('silver', Sex.female, 1700, 63);
+    const all = [...SILVER, cheap, fair];
+    const b = bargainOf(cheap, all, rule);
+    assert.equal(BARGAIN_PCT, 30);
+    assert.equal(b.recommended, recommend({ ...cheap, isCC: true }, all).price, 'its own Recommended');
+    assert.ok(!comparables({ ...cheap, isCC: true }, all).list.some(l => l.key === cheap.key), 'itself not among its comparables');
+    assert.equal(b.confidence, 'high');
+    assert.equal(b.vs, 1000 / b.recommended - 1);
+    assert.ok(b.vs <= -0.3 && b.bargain === true, `${Math.round(b.vs * 100)}%: a bargain`);
+    assert.equal(b.price, priceBy(rule, { ...cheap, isCC: true }, all), 'what it would list at under the default price');
+    assert.equal(b.margin, b.price - 1000);
+    assert.equal(b.marginPct, b.margin / 1000);
+    const f = bargainOf(fair, all, rule);
+    assert.ok(f.vs > -0.3 && f.bargain === false, 'less than 30% under: not one');
+    assert.equal(bargainOf(fair, all, rule, Math.floor(-f.vs * 100)).bargain, true, 'the setting moves the line');
+    assert.equal(bargainOf({ ...cheap, isOwn: true }, all, rule).bargain, false, "never the player's own");
+    assert.equal(bargainOf(cheap, all, null).margin, null, 'no default price: no margin');
+});
+
+test('Bargains: none on a thin market (no Recommended); exactly the setting under counts (floating point)', () => {
+    const thin = [...BRONZE, entry('bronze', Sex.male, 300, 42)];
+    const t = bargainOf(thin[4], thin, { kind: 'recommended', pct: 0 });
+    assert.equal(t.confidence, 'none');
+    assert.equal(t.vs, null);
+    assert.equal(t.bargain, false);
+    const probe = entry('silver', Sex.female, 1, 62);
+    const r = recommend({ ...probe, isCC: true }, SILVER).price;
+    for (const pct of [10, 25, 30, 35]) {
+        const edge = { ...probe, price: r * (1 - pct / 100) };
+        assert.equal(bargainOf(edge, [...SILVER, edge], null, pct).bargain, true, `exactly ${pct}% under`);
+    }
+});
+
+test('Bargains: never on a Low price (a guessed medal step), however cheap', () => {
+    const gold = entry('gold', Sex.female, 300, 85);
+    const b = bargainOf(gold, [...SILVER, gold], null);
+    assert.equal(b.confidence, 'low', 'no gold to compare with: scaled from silver by a guess');
+    assert.ok(b.vs <= -0.3);
+    assert.equal(b.bargain, false);
 });

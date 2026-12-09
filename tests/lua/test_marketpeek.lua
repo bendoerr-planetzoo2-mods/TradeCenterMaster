@@ -431,5 +431,33 @@ for _ = 1, 40 do
 end
 check(tSelects > 0, "the refresh done: a run starts and goes on")
 
+-----------------------------------------------------------------------
+-- 11. Buy (T12; spec 6.5): the engine's buy runs on a page shown; while it runs the page waits
+-----------------------------------------------------------------------
+boot()
+check(Peek.Shown() == false, "no refresh: the Market isn't shown")
+oView.tListeners.TCM_PeekStart("P1", 77)
+check(Peek.Shown() == false, "the request pending: not shown")
+G.bPending = false
+run(0.5)
+check(select(2, last()) == "ready" and Peek.Shown() == true, "ready: shown")
+G.bEngineRun = true
+oView.tListeners.TCM_PeekPage("P1", 1)
+local _, sPageState, sPageWhy = last()
+check(sPageState == "busy" and sPageWhy == "a run is going" and not has("page 1"), "a buy going: no other page")
+run(20)
+check(select(2, last()) == "busy" and Peek.Shown() == true and not has("display 0"), "a buy going: the page stays shown past the 8 s")
+G.bEngineRun = false
+run(7.5)
+check(Peek.Shown() == true, "the 8 s count from the buy's end")
+run(1)
+check(select(2, last()) == "done" and has("display 0"), "then the end, as before")
+G.nMs = G.nMs + 3000
+oView.tListeners.TCM_PeekStart("P2", 77)
+G.bPending = false
+run(0.5)
+oView.tListeners.TCM_PeekPage("P2", 1)
+check(Peek.Shown() == false and has("page 1"), "paging: not shown until the page is answered")
+
 print(nFailed == 0 and ("all passed (" .. nPassed .. ")") or (nFailed .. " failed, " .. nPassed .. " passed"))
 os.exit(nFailed == 0 and 0 or 1)

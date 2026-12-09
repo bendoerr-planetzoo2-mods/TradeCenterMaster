@@ -53,8 +53,8 @@ export function layout(listings, axis, ring = null) {
 // "Gold +45 CC/pt"
 export const slopeText = (medal, slope) => `${medal[0].toUpperCase()}${medal.slice(1)} ${slope == null ? '–' : `+${Math.round(slope)} CC/pt`}`;
 
-// The chart element. opts: { listings, axis, ring, highlight: Set of listing keys, onPick(listing), addTip(el, text),
-// priceText(n) }
+// The chart element. opts: { listings, axis, ring, highlight: Set of listing keys, only: Set of listing keys (the Bargains
+// filter: only their dots; the bands and lines stay the whole market's), onPick(listing), addTip(el, text), priceText(n) }
 export function buildChart(doc, opts) {
     const g = layout(opts.listings, opts.axis, opts.ring);
     const el = (cls, text) => {
@@ -81,6 +81,7 @@ export function buildChart(doc, opts) {
     }
     const marked = opts.highlight || new Set();
     for (const d of g.dots) {
+        if (opts.only && !opts.only.has(d.listing.key)) continue;
         const dot = el(`TradeCenterMaster_point TradeCenterMaster_m_${d.medal}${marked.has(d.listing.key) ? ' TradeCenterMaster_comp' : ''}`);
         dot.style.left = pct(d.left);
         dot.style.top = pct(d.top);

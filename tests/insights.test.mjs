@@ -38,6 +38,7 @@ function setup(rows, over = {}) {
     const book = createPriceBook({ now: () => 1000 });
     book.replace('[Animal_Warthog_Common]', over.book || BOOK);
     const refreshed = [];
+    const reports = [];
     const hidden = { n: 0 };
     const ins = createInsights({
         document: { createElement: t => node(t), body: node() },
@@ -46,19 +47,21 @@ function setup(rows, over = {}) {
         book: () => book,
         names: { animal: s => `n:${s}`, species: s => (String(s).includes('Warthog') ? 'Warthog' : 'Cheetah'), morph: s => `m:${s}` },
         market: { refresh: async sp => { refreshed.push(sp); return { complete: true, listings: 6 }; }, busy: () => false },
-        setting: key => ({ priceRule: 'recommended', recommendedPct: -3, undercutPct: 5 })[key],
+        setting: key => ({ priceRule: 'recommended', recommendedPct: -3, undercutPct: 5, ...(over.settings || {}) })[key],
+        buy: over.buy,
+        running: over.running,
         verdictOf: key => (over.verdicts || {})[key],
         selectedSlot: () => over.selected || null,
         limits: () => ({ min: 100, max: 10000, def: 1234, ...(over.limits || {}) }),
         addTip: () => {},
         hideTip: () => { hidden.n += 1; },
-        report: () => {},
+        report: (level, text) => reports.push(text),
         now: () => 61000,
         setTimeout: fn => fn(),
     });
     const q = sel => body.all(sel);
     const texts = sel => q(sel).map(x => x.textContent);
-    return { ins, body, q, texts, refreshed, hidden, book };
+    return { ins, body, q, texts, refreshed, hidden, book, reports };
 }
 
 test('opens on the storage panel\'s selected animal: its species, the chart, the stats, the Animal pane', () => {
@@ -168,4 +171,122 @@ test('the selected animal’s Recommended under its game limits in the list too;
     s.book.replace('[Animal_Warthog_Common]', BOOK.slice(1));
     s.ins.onBook();
     assert.equal(s.ins.state().focus, null, 'gone from the book: gone from the pane');
+});
+
+// T12: Bargains, the margin, Buy (spec 6.5)
+const CHEAP = entry('silver', 1000, 63);
+const OWN = { ...entry('silver', 900, 64), isOwn: true };
+const T12_BOOK = [...BOOK, CHEAP, OWN];
+const marketRowsOf = s => s.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children;
+const cellOf = (row, k) => row.all(`.TradeCenterMaster_c_${k}`)[0].textContent;
+
+test('the Market tab: the margin, best first; the player\'s own left out (spec 6.5)', () => {
+    const s = setup([data()], { book: T12_BOOK });
+    s.ins.open();
+    s.ins.setTab('market');
+    const rows = marketRowsOf(s);
+    assert.equal(rows.length, 7, 'the six and the cheap one; not the own');
+    assert.ok(s.texts('.TradeCenterMaster_c_margin').includes('Margin'), 'its column');
+    const margins = rows.map(r => cellOf(r, 'margin'));
+    assert.match(margins[0], /^\+[\d,]+ · \+\d+%$/, 'the cheap one first, a gain');
+    assert.equal(cellOf(rows[0], 'asking'), '1,000');
+    const signed = m => (m === '–' ? -Infinity : Number(m.split(' · ')[0].replace('−', '-').replace(/[+,±]/g, '')));
+    const values = margins.map(signed);
+    assert.deepEqual(values, [...values].sort((a, b) => b - a), 'sorted by margin, highest first');
+});
+
+test('Bargains: one chip on the chart and in the Market tab shows only them; the setting moves the line', () => {
+    const s = setup([data()], { book: T12_BOOK });
+    s.ins.open();
+    s.ins.setTab('market');
+    const chips = () => s.q('.TradeCenterMaster_chip').filter(c => c.textContent === 'Bargains');
+    assert.equal(chips().length, 2, 'beside the chart\'s axes and the Market tab');
+    const dots = s.q('.TradeCenterMaster_point').length;
+    chips()[1].fire('click');
+    assert.equal(s.ins.state().bargainsOnly, true);
+    assert.equal(marketRowsOf(s).length, 1, 'the Market tab: the bargain only');
+    assert.equal(cellOf(marketRowsOf(s)[0], 'asking'), '1,000');
+    assert.equal(s.q('.TradeCenterMaster_point').length, 1, 'the chart: its dot only');
+    assert.ok(dots > 1);
+    assert.ok(s.q('.TradeCenterMaster_trail').length > 0, 'the lines stay the whole market\'s');
+    chips()[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_point').length, dots, 'off again from the chart\'s chip');
+    const strict = setup([data()], { book: T12_BOOK, settings: { bargainPct: 60 } });
+    strict.ins.open();
+    strict.ins.setTab('market');
+    strict.q('.TradeCenterMaster_chip').filter(c => c.textContent === 'Bargains')[1].fire('click');
+    assert.equal(marketRowsOf(strict).length, 0, 'bargainPct 60: none');
+});
+
+test('a market listing in the Animal pane: its Recommended, the default, the margin, whether a bargain, and Buy', () => {
+    const stored = data();
+    const s = setup([stored], { book: T12_BOOK, buy: async () => ({ status: 'bought', price: 1000 }) });
+    s.ins.open();
+    s.ins.pick({ kind: 'market', listing: CHEAP });
+    const cellsText = s.texts('.TradeCenterMaster_statCell');
+    const after = label => cellsText[cellsText.indexOf(label) + 1];
+    assert.equal(after('Asking'), '1,000');
+    assert.match(after('Recommended'), /^[\d,]+$/);
+    assert.ok(cellsText.includes('Default (Recommended −3%)'));
+    assert.match(after('Margin'), /^\+/);
+    assert.equal(after('Bargain'), 'Yes');
+    const buy = s.q('.TradeCenterMaster_buy');
+    assert.equal(buy.length, 1);
+    assert.equal(buy[0].textContent, 'Buy', 'no price before the game selects it');
+    assert.ok(!buy[0].classList.contains('TradeCenterMaster_disabled'));
+    s.ins.pick({ kind: 'storage', rowKey: s.ins.state().buying === null ? stored.key : null });
+    assert.ok(s.texts('.TradeCenterMaster_statCell').includes('Price steps'), 'a storage animal in the pane');
+    assert.equal(s.q('.TradeCenterMaster_buy').length, 0, 'and no Buy for it');
+});
+
+test('Buy: one click for one buy; the live price once told; the end on the button; disabled during runs and refreshes', async () => {
+    let calls = 0;
+    let finish;
+    let update;
+    const s = setup([data()], {
+        book: T12_BOOK,
+        buy: (listing, onUpdate) => {
+            calls += 1;
+            update = onUpdate;
+            assert.equal(listing.key, CHEAP.key);
+            return new Promise(resolve => { finish = resolve; });
+        },
+    });
+    s.ins.open();
+    s.ins.pick({ kind: 'market', listing: CHEAP });
+    s.q('.TradeCenterMaster_buy')[0].fire('click');
+    const button = () => s.q('.TradeCenterMaster_buy')[0];
+    assert.equal(button().textContent, 'Buy …');
+    assert.ok(button().classList.contains('TradeCenterMaster_disabled'));
+    button().fire('click');
+    assert.equal(calls, 1, 'a second click while it goes is not a second buy');
+    update({ phase: 'running', results: [{ status: 'working', price: 1000 }] });
+    assert.equal(button().textContent, 'Buy 1,000', 'the live price, as the game told it');
+    finish({ status: 'bought', price: 1000 });
+    await new Promise(r => setImmediate(r));
+    assert.equal(button().textContent, 'Bought 1,000');
+    assert.ok(button().classList.contains('TradeCenterMaster_disabled'), 'bought: never again');
+    button().fire('click');
+    assert.equal(calls, 1);
+    assert.ok(s.reports.some(t => t.startsWith('Market Insights: Buy') && t.includes('bought')), 'one line in BEAST\'s log');
+    const running = setup([data()], { book: T12_BOOK, buy: async () => ({ status: 'bought' }), running: () => true });
+    running.ins.open();
+    running.ins.pick({ kind: 'market', listing: CHEAP });
+    running.q('.TradeCenterMaster_buy')[0].fire('click');
+    assert.ok(running.q('.TradeCenterMaster_buy')[0].classList.contains('TradeCenterMaster_disabled'), 'an engine run going: disabled');
+    assert.equal(running.ins.state().buying, null);
+});
+
+test("Buy: the game's reason in its own words; a listing not found can be tried again", async () => {
+    const outs = [{ status: 'skipped', kind: 'cannotafford', detail: '[AnimalExchange_CannotAfford]' }, { status: 'notfound', detail: 'gone' }];
+    const s = setup([data()], { book: T12_BOOK, buy: async () => outs.shift() });
+    s.ins.open();
+    s.ins.pick({ kind: 'market', listing: CHEAP });
+    s.q('.TradeCenterMaster_buy')[0].fire('click');
+    await new Promise(r => setImmediate(r));
+    assert.equal(s.q('.TradeCenterMaster_buy')[0].textContent, 'n:[AnimalExchange_CannotAfford]', 'through the game\'s text');
+    s.q('.TradeCenterMaster_buy')[0].fire('click');
+    await new Promise(r => setImmediate(r));
+    assert.equal(s.q('.TradeCenterMaster_buy')[0].textContent, 'Not found');
+    assert.ok(!s.q('.TradeCenterMaster_buy')[0].classList.contains('TradeCenterMaster_disabled'));
 });

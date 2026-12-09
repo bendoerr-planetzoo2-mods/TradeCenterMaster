@@ -83,6 +83,7 @@ check(tSet.undercutPct and tSet.undercutPct.default == 0 and tSet.fixedPrice and
 check(tSet.duration and tSet.duration.default == "longest" and table.concat(tSet.duration.options, ",") == "longest,default", "Duration: Longest to start")
 check(tSet.ifRefused and tSet.ifRefused.default == "leave" and table.concat(tSet.ifRefused.options, ",") == "leave,quicktrade,release",
 	"If refused: Leave it to start")
+check(tSet.bargainPct and tSet.bargainPct.default == 30 and tSet.bargainPct.type == "number", "Bargains: 30% under Recommended to start (spec 6.5)")
 local sBeast = os.getenv("BEAST")
 if sBeast == nil then
 	print("skip parity: SKIPPED (BEAST not set), 0 of 1 compared")

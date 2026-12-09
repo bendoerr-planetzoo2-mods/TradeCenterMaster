@@ -197,3 +197,6 @@
 .TradeCenterMaster_ladderCount { width: 5rem; flex-shrink: 0; justify-content: flex-end; white-space: nowrap; }
 .TradeCenterMaster_insights .TradeCenterMaster_c_price { width: 7rem; justify-content: flex-end; }
 .TradeCenterMaster_c_quick { width: 7rem; justify-content: flex-end; }
+/* T12 (spec 6.5): the Market tab's margin; Buy in the Animal pane, the desks' button */
+.TradeCenterMaster_c_margin { width: 8rem; justify-content: flex-end; }
+.TradeCenterMaster_buy { margin-top: 0.4rem; flex-shrink: 0; padding: 0 1rem; }

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     EVENTS, WATCH_MS, WATCH_LIMIT_MS, ANSWER_MS, PRINT_SEP, fingerprint, printOfValues, encodeJob, reportText, createEngine,
+    MARKET_WATCH, marketPrint, marketReportText,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js';
 
 // the game's DataStore as a flat map: path parts and field joined by "/"
@@ -299,4 +300,53 @@ test('listedHours: the length of each listing a list run of this page made, by i
     const last = e.run('list', [{ key: 'animal_4', print: 'pD', price: 700, hours: 'max' }]);
     p.lua(EVENTS.state, JSON.stringify({ req: last.req, phase: 'done', results: [{ key: 'animal_4', status: 'listed', hours: 12 }] }));
     assert.deepEqual(seenByListener, [12], 'recorded before the listeners hear the state');
+});
+
+// Buy (T12): a Market row's print and report, as tcm.engine.lua's buy job reads them
+const MROW = 'hubAnimalsData/animalMarketData/list/animal_3';
+function offer(over = {}) {
+    return {
+        [`${MROW}/species`]: 'GreyWolf', [`${MROW}/name`]: '[STRING_LITERAL:Value=|Ash|]', [`${MROW}/gender`]: 0,
+        [`${MROW}/maturity`]: 2, [`${MROW}/ratings`]: 'gold', [`${MROW}/colormorphLabel`]: '',
+        [`${MROW}/genetics/size/value`]: 0.81, [`${MROW}/genetics/longevity/value`]: 0.7,
+        [`${MROW}/genetics/fertility/value`]: 0.6, [`${MROW}/genetics/immunity/value`]: 0.5,
+        [`${MROW}/auctionPrice`]: 1200, [`${MROW}/auctionTimerSeconds`]: 20000, [`${MROW}/auctionIsConservationCredits`]: true,
+        [`${MROW}/isResearched`]: true, [`${MROW}/isAdopted`]: false, [`${MROW}/accreditationRankRequired`]: 2,
+        'hubAnimalsData/animalMarketData/selectedAnimalID': 'animal_3', 'hubAnimalsData/animalMarketData/actions/adoptAllowed': true,
+        'currency/conservationCredits': 1200, 'currency/cash': 50, 'hubAnimalsData/network/connectingAction': false,
+        'hubAnimalsData/network/loadingItems': false,
+        ...over,
+    };
+}
+
+test("Buy: a Market row's print is the storage print's, from the Market's list", () => {
+    assert.equal(marketPrint(store(offer()), 'animal_3'),
+        ['GreyWolf', '[STRING_LITERAL:Value=|Ash|]', '0', '2', 'gold', '', '8100', '7000', '6000', '5000'].join(PRINT_SEP));
+});
+
+test('Buy: the Market report, 13 fields; affordable as the game works it out (AnimalMarketInfoPanel.js)', () => {
+    const f = marketReportText(store(offer()), 'animal_3', 'pg1').split('|');
+    assert.deepEqual(f, ['tcm1m', 'animal_3', 'animal_3', '1', '1', '0', '20000', '1200', '1', '1', '2', '0,0', 'pg1']);
+    assert.equal(marketReportText(store(offer({ 'currency/conservationCredits': 1199 })), 'animal_3', 'p').split('|')[9], '0', 'one CC short');
+    const cash = { [`${MROW}/auctionIsConservationCredits`]: false };
+    assert.equal(marketReportText(store(offer(cash)), 'animal_3', 'p').split('|')[9], '0', 'cash: 50 for 1,200');
+    assert.equal(marketReportText(store(offer({ ...cash, 'currency/hasUnlimitedCash': true })), 'animal_3', 'p').split('|')[9], '1', 'unlimited cash');
+    const none = marketReportText(store({}), 'animal_3', 'p').split('|');
+    assert.deepEqual(none.slice(2, 12), ['', '-', '-', '-', '-', '-', '-', '-', '-', '-,-'], 'nothing known: unknowns, not guesses');
+});
+
+test('Buy: a watch on "market:<key>" reports the Market row; any other key, the storage row', () => {
+    const p = page(offer());
+    createEngine(p.env).start();
+    p.lua(EVENTS.watch, 'w9_1', `${MARKET_WATCH}animal_3`);
+    p.advance(0);
+    assert.ok(p.seen().at(-1).args[1].startsWith('tcm1m|animal_3|animal_3|1|'));
+    p.lua(EVENTS.watch, 'w9_2', 'animal_7');
+    p.advance(WATCH_MS);
+    assert.ok(p.seen().at(-1).args[1].startsWith('tcm1|animal_7|'));
+});
+
+test('Buy: the job is one line, the row key, the print and the price', () => {
+    const job = encodeJob('buy', [{ key: 'animal_3', print: 'p', price: 1200, hours: 'max' }]);
+    assert.equal(job.text, ['tcm1 buy', 'animal_3 p 1200 max'].join(String.fromCharCode(10)));
 });

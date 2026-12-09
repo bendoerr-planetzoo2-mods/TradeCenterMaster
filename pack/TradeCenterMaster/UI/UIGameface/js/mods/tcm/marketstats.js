@@ -229,6 +229,27 @@ export function vsCurve(listing, listings) {
     return r > 0 && listing.price > 0 ? listing.price / r - 1 : null;
 }
 
+// Bargains (6.5): a listing at least this many percent under its own Recommended, a TCM setting (bargainPct)
+export const BARGAIN_PCT = 30;
+
+// A market listing as a buy (6.5): its own Recommended and confidence, with itself left out of its comparables (as
+// vsCurve); its price against it; a bargain when that is at least pct% under, with Medium or High confidence, and never
+// the player's own; its margin: what it would list at under the default price (rule; 5.2), less its asking price, in CC
+// and as a fraction of the asking price. { recommended, confidence, vs, bargain, price, margin, marginPct }
+export function bargainOf(listing, listings, rule, pct = BARGAIN_PCT) {
+    const animal = { ...listing, isCC: true };
+    const rec = recommend(animal, listings);
+    const vs = rec.price > 0 && listing.price > 0 ? listing.price / rec.price - 1 : null;
+    const price = rule ? priceBy(rule, animal, listings) : 0;
+    const margin = price > 0 && listing.price > 0 ? price - listing.price : null;
+    return {
+        recommended: rec.price, confidence: rec.confidence, vs,
+        // a hair's tolerance: 700 against 1,000 is 30% under, though 0.7 - 1 is a shade past -0.3 in floating point
+        bargain: listing.isOwn !== true && vs != null && vs <= -pct / 100 + 1e-9 && (rec.confidence === 'high' || rec.confidence === 'medium'),
+        price, margin, marginPct: margin == null ? null : margin / listing.price,
+    };
+}
+
 // The left column (6.1): each species in the book with its listings known, median price and when it was checked.
 // book: the price book. [{ species, count, median, at }], most listings first
 export function speciesRows(book) {
