@@ -623,6 +623,8 @@ export async function start(mod) {
     if (book && typeof book.onChange === 'function') book.onChange(() => insights.onBook());
     // the page opens through its own open(), so the Animal pane starts on the selected animal
     const toolbar = toolbarOf(doc, (fn, n) => globalThis.setTimeout(fn, n));
+    page.onShow(() => toolbar.shown());
+    page.onHide(why => toolbar.back(why));
     for (const [root, id] of [[STORAGE_ROOT, 'insights'], [MARKET_ROOT, 'insights_market']]) {
         addComponentHook({ mod: 'TradeCenterMaster', id, root, order: 3,
             after: el => toolbar.keep(el, KINDS.insights, () => openInsights({})) });

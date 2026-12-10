@@ -32,6 +32,7 @@ Status: draft 10. Collects the owner's requirements (2026-12-07 and 2026-12-08, 
 
 - **Storage:** first in the header's right side, before the game's location toggle. **Trading:** that header has no right side; the buttons sit at its right end.
 - Each is the game's own white round header button (a copy of its Reset filters button: its colours, size, hover look and tooltip), with its own game icon.
+- The pages read the Storage list, which the game fills only on its Storage tab. So a button on the Trading tab selects the Storage tab first and opens its page once the list shows; when that page closes, the Trading tab is selected again. TCM puts the player back where they were, as Refresh prices does.
 
 The Market Lister toggle of the first markup is gone: the Market Lister becomes Quick List (5).
 
