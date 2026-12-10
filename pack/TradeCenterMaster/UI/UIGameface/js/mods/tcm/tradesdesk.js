@@ -620,6 +620,7 @@ export async function start(mod) {
     const book = marketMod.priceBook();
     if (book && typeof book.onChange === 'function') book.onChange(() => desk.onRows());
     const toolbar = toolbarOf(doc, (fn, n) => globalThis.setTimeout(fn, n));
+    page.onHide(why => toolbar.back(why));
     for (const [root, id] of [[STORAGE_ROOT, 'tradesdesk'], [MARKET_ROOT, 'tradesdesk_market']]) {
         addComponentHook({ mod: 'TradeCenterMaster', id, root, order: 2,
             after: el => toolbar.keep(el, KINDS.trades, () => page.show()) });

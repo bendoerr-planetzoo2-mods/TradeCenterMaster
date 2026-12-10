@@ -267,3 +267,38 @@ test('on the Storage tab, or with no tab list found, a button opens its page at 
     m.header.lastChild.children[1].fire('click');
     assert.deepEqual(s.opened, ['sales', 'trades'], 'no mouse and no tab list: straight to the page');
 });
+
+test('a page opened from the Trading tab puts the player back on Trading when it closes (owner: back where you were)', () => {
+    const timers = [];
+    const sent = [];
+    const tradingLabel = new El('Tab_label');
+    const storageLabel = new El('Tab_label');
+    const tabs = new El(TAB_LIST, [new El('Tab_root', [tradingLabel]), new El('Tab_root', [storageLabel])]);
+    const storageRoot = new El(`${STORAGE_ROOT}`);
+    const trade = new El(TRADE_ROOT, [new El('HUBSubMenu_tabs', [tabs]), storageRoot]);
+    const body = new El('body', [trade]);
+    const doc = { createElement: () => new El(), body, querySelector: sel => body.querySelector(sel) };
+    const tb = createToolbar({ doc, setTimeout: fn => timers.push(fn), mouse: (el, type) => sent.push([el, type]) });
+    const m = market();
+    tb.keep(m.root, KINDS.sales, () => {});
+    const toTab = () => sent.filter(([, type]) => type === 'click').map(([el]) => (el === tradingLabel ? 'trading' : 'storage'));
+    m.header.lastChild.children[0].fire('click');
+    timers.shift()();
+    assert.deepEqual(toTab(), ['storage']);
+    tb.back('another');
+    assert.deepEqual(toTab(), ['storage'], 'another page took its place: still on Storage, back later');
+    tb.back('x');
+    assert.deepEqual(toTab(), ['storage', 'trading'], 'closed: back to Trading, pressed and clicked');
+    tb.back('x');
+    assert.deepEqual(toTab(), ['storage', 'trading'], 'once only');
+    m.header.lastChild.children[0].fire('click');
+    timers.shift()();
+    tb.back('closed');
+    tb.back('esc');
+    assert.deepEqual(toTab(), ['storage', 'trading', 'storage'], 'the trade centre closed: nothing, and nothing later');
+    const st = storage();
+    tb.keep(st.root, KINDS.sales, () => {});
+    st.right.firstChild.children[0].fire('click');
+    tb.back('esc');
+    assert.deepEqual(toTab(), ['storage', 'trading', 'storage'], 'opened from Storage: it stays on Storage');
+});
