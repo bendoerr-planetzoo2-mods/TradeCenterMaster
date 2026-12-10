@@ -675,3 +675,77 @@
     width: auto;
     margin-right: 0.2777777778rem;
 }
+/* Market Insights in the Ledger (UI pass step 4): the panes on paper shades, the chart on cream with the game's medal
+   colours (Shared.css --gold, --silver, --bronze; none in pebble grey), the list in the shared look */
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_insRight {
+    margin-left: 0;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_pane {
+    margin: 0 0 0.5555555556rem 0;
+    padding: 0.5555555556rem;
+    border-radius: 0.2777777778rem;
+    background-color: var(--whiteBrown10);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_animalPane {
+    margin-left: 0.5555555556rem;
+    border-left-width: 0;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_insBottom {
+    border-top-width: 0;
+    padding-top: 0;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_paneTools {
+    flex-shrink: 0;
+    align-items: center;
+    margin-bottom: 0.2777777778rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_paneTools > div + div {
+    margin-left: 0.5555555556rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_chart {
+    border-top-width: 0;
+    border-right-width: 0;
+    border-bottom-width: 0;
+    border-left-width: 0;
+    border-radius: 0.2777777778rem;
+    background-color: var(--white);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_m_gold { background-color: var(--gold); }
+.TradeCenterMaster_ledger .TradeCenterMaster_m_silver { background-color: var(--silver); }
+.TradeCenterMaster_ledger .TradeCenterMaster_m_bronze { background-color: var(--bronze); }
+.TradeCenterMaster_ledger .TradeCenterMaster_m_none { background-color: var(--grey); }
+.TradeCenterMaster_ledger .TradeCenterMaster_point.TradeCenterMaster_comp {
+    border-top-color: var(--brown);
+    border-right-color: var(--brown);
+    border-bottom-color: var(--brown);
+    border-left-color: var(--brown);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_ring {
+    border-top-color: var(--pink);
+    border-right-color: var(--pink);
+    border-bottom-color: var(--pink);
+    border-left-color: var(--pink);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_legendItem { color: var(--brown); }
+.TradeCenterMaster_ledger .TradeCenterMaster_axisX, .TradeCenterMaster_ledger .TradeCenterMaster_axisY {
+    color: rgba(var(--brown-triplet), 0.72);
+    font-size: 0.8888888889em;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_statRow {
+    height: 1.6666666667rem;
+    border-bottom-width: 0;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_ladderTrack { background-color: rgba(var(--brown-triplet), 0.14); }
+.TradeCenterMaster_ledger .TradeCenterMaster_ladderBar { background-color: var(--brown); }
+.TradeCenterMaster_ledger .TradeCenterMaster_ladderLabel { width: 11rem; }
+/* the list's widths: the shared columns as the desks', the tab's own after them */
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_animal { width: 8rem; flex-grow: 1; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_morph { width: 8rem; flex-grow: 2; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_price,
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_quick,
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_asking { width: 5rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_vs { width: 5rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_margin { width: 8rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger .TradeCenterMaster_buy {
+    margin-top: 0.5555555556rem;
+}
