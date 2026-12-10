@@ -510,15 +510,155 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_filters > div + div {
     margin-left: 0.5555555556rem;
 }
-.TradeCenterMaster_ledger .TradeCenterMaster_filterButton.TradeCenterMaster_set,
-.TradeCenterMaster_ledger .TradeCenterMaster_filterButton.TradeCenterMaster_open {
+/* an icon and words in one of the game's buttons (Refresh List, Reset Filters, Apply), as Button.css lays them out */
+.TradeCenterMaster_ledger .BEAST_button > .BEAST_icon {
+    margin-right: 0.3333333333rem;
+}
+/* on the game's green button the icon is white, as its text */
+.TradeCenterMaster_ledger .TradeCenterMaster_popupApply > .BEAST_icon {
+    filter: var(--white-filter);
+}
+.TradeCenterMaster_buttonLabel {
+    display: flex;
+    white-space: nowrap;
+}
+/* the search field: the game's InputField in search mode (InputField.css, the Trading tab's): a pill of brown at 50%
+   with a white edge, the magnifier, bold white text; pink-light round it on hover and focus; pink while it holds text;
+   its X shows then */
+.TradeCenterMaster_searchField {
+    display: flex;
+    flex-direction: row;
+    position: relative;
+    flex-shrink: 0;
+    align-items: center;
+    width: 14.2222222222rem;
+    height: 2.2222222222rem;
+    border-radius: 1.1111111111rem;
+    padding: 0 0.5555555556rem;
+    box-sizing: border-box;
+}
+.TradeCenterMaster_searchField:hover, .TradeCenterMaster_searchField.TradeCenterMaster_focused {
+    background-color: rgba(var(--pinkLight-triplet), 0.5);
+}
+.TradeCenterMaster_searchFill {
+    display: flex;
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    top: 1px;
+    bottom: 1px;
+    border-radius: 1.1111111111rem;
+    background-color: var(--brown);
+    opacity: 0.5;
+    pointer-events: none;
+}
+.TradeCenterMaster_searchField.TradeCenterMaster_hasText .TradeCenterMaster_searchFill {
     background-color: var(--pink);
+    opacity: 1;
+}
+.TradeCenterMaster_searchFrame {
+    display: flex;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 1.1111111111rem;
+    border-top-width: 2px;
+    border-bottom-width: 2px;
+    border-left-width: 2px;
+    border-right-width: 2px;
+    border-top-style: solid;
+    border-bottom-style: solid;
+    border-left-style: solid;
+    border-right-style: solid;
+    border-top-color: var(--white);
+    border-bottom-color: var(--white);
+    border-left-color: var(--white);
+    border-right-color: var(--white);
+    pointer-events: none;
+}
+.TradeCenterMaster_searchField:hover .TradeCenterMaster_searchFrame,
+.TradeCenterMaster_searchField.TradeCenterMaster_focused .TradeCenterMaster_searchFrame {
+    border-top-color: var(--pinkLight);
+    border-bottom-color: var(--pinkLight);
+    border-left-color: var(--pinkLight);
+    border-right-color: var(--pinkLight);
+}
+.TradeCenterMaster_searchIcon {
+    display: flex;
+    position: relative;
+    flex-shrink: 0;
+    width: 1.6666666667rem;
+    height: 1.6666666667rem;
+    margin-right: 0.3333333333rem;
+    background-repeat: no-repeat;
+    background-size: contain;
+    background-position: center;
+    background-image: url(/img/icons/IconSearch.svg);
+    filter: var(--white-filter);
+    pointer-events: none;
+}
+/* the prompt over the empty box, as the game's prompt mode (0.8 of the text's ink) */
+.TradeCenterMaster_searchPrompt {
+    display: flex;
+    position: absolute;
+    left: 2.5555555556rem;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    font-size: 1.1111111111em;
+    font-weight: bold;
     color: var(--white);
+    opacity: 0.8;
+    pointer-events: none;
+}
+.TradeCenterMaster_searchField.TradeCenterMaster_hasText .TradeCenterMaster_searchPrompt {
+    display: none;
 }
 .TradeCenterMaster_ledger .TradeCenterMaster_search {
-    width: 9rem;
+    display: flex;
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 1.6666666667rem;
+    padding: 0;
+    margin: 0;
+    font-family: StandardFont, StandardFont_fallback1, StandardFont_fallback2, StandardFont_fallback3, StandardFont_fallback4, StandardFont_fallback5, StandardFont_fallback6, StandardFont_fallback7;
+    font-size: 1.1111111111em;
+    font-weight: bold;
+    color: var(--white);
+    background-color: transparent;
+    border-top-width: 0;
+    border-bottom-width: 0;
+    border-left-width: 0;
+    border-right-width: 0;
 }
-/* the pop-up under Filters: the game's filter pop-up, a cream panel with the window shadow over the table */
+.TradeCenterMaster_searchClear {
+    display: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 0.8888888889rem;
+    height: 0.8888888889rem;
+    margin-left: 0.3333333333rem;
+    margin-right: 0.1111111111rem;
+    background-repeat: no-repeat;
+    background-size: contain;
+    background-position: center;
+    background-image: url(/img/icons/Icon_Close.svg);
+    filter: var(--white-filter);
+    opacity: 0.5;
+    cursor: pointer;
+}
+.TradeCenterMaster_searchField.TradeCenterMaster_hasText .TradeCenterMaster_searchClear {
+    display: flex;
+}
+.TradeCenterMaster_searchClear:hover {
+    opacity: 1;
+    transform: scale(1.3);
+}
+/* the pop-up under Filters: the game's filter pop-up frame (FiltersPopup.css, Container.css): a cream card with the
+   window shadow over the table; its header the game's green card header; the filters in a well; a footer strip */
 .TradeCenterMaster_filterPopup {
     display: flex;
     flex-direction: column;
@@ -526,10 +666,74 @@
     z-index: 5;
     left: 0;
     top: 2.7777777778rem;
-    padding: 0.5555555556rem 0.8333333333rem;
     border-radius: 0.5555555556rem;
     background-color: var(--white);
     box-shadow: 0rem 0.4444444444rem 0.8888888889rem rgba(0, 0, 0, 0.2);
+}
+/* Container.css .Container_header and .Container_headerIcon */
+.TradeCenterMaster_popupHead {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    min-height: 2.2222222222rem;
+    padding: 0 0.5555555556rem;
+    border-top-left-radius: 0.5555555556rem;
+    border-top-right-radius: 0.5555555556rem;
+    background-color: var(--land);
+    color: var(--white);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_popupHead > .TradeCenterMaster_popupIcon {
+    width: 1.7777777778rem;
+    height: 1.7777777778rem;
+    margin-right: 0.5555555556rem;
+    filter: var(--white-filter);
+}
+.TradeCenterMaster_popupTitle {
+    display: flex;
+    flex: 1;
+    font-size: 1.3333333333em;
+    font-weight: bold;
+}
+/* the well: InnerPanel.css .InnerPanel_bg, the game's soft-edged shape in brown at 20% */
+.TradeCenterMaster_popupWell {
+    display: flex;
+    position: relative;
+    margin: 0.5555555556rem;
+    padding: 0.5555555556rem 0.8333333333rem;
+}
+.TradeCenterMaster_popupWellBg {
+    display: flex;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    border-image: url(/img/shapes/shapes_rigidFill.png);
+    border-image-slice: 24 30 28 26 fill;
+    border-image-width: 0.6666666667rem 0.8333333333rem 0.7777777778rem 0.7222222222rem;
+    filter: var(--brown-filter);
+    opacity: 0.2;
+    pointer-events: none;
+}
+.TradeCenterMaster_popupInside {
+    display: flex;
+    position: relative;
+    flex-direction: column;
+}
+/* FiltersPopup.css .FiltersPopup_footer: a strip of brown at 10% along the card's foot, the buttons side by side */
+.TradeCenterMaster_popupFoot {
+    display: flex;
+    flex-direction: row;
+    padding: 0.5555555556rem;
+    border-bottom-left-radius: 0.5555555556rem;
+    border-bottom-right-radius: 0.5555555556rem;
+    background-color: var(--brown10);
+}
+.TradeCenterMaster_popupFoot > .BEAST_button {
+    flex: 1;
+}
+.TradeCenterMaster_popupFoot > .BEAST_button + .BEAST_button {
+    margin-left: 0.5555555556rem;
 }
 /* one filter a row, its label in a column at the left and its options in one line, as the game's pop-up lists its
    filters (SpeciesHabitatFilterModal); Gameface doesn't grow a box round a wrapped line, so nothing wraps here */

@@ -3,7 +3,7 @@
 // button. Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkItems, createSalesDesk, printOfRow, typingIn, REDRAW_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
+import { checkItems, createSalesDesk, printOfRow, typingIn, REDRAW_MS, SEARCH_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { genesOf } from './rows.mjs';
 import { node } from './dom.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
@@ -48,6 +48,8 @@ function setup(list, opts = {}) {
         listPrice: (rule, a) => (rule.kind === 'fixed' ? rule.price : a.name === 'A1' ? 1500 : 0),
         setting: key => settings[key],
         now: () => clock.now,
+        market: opts.market,
+        book: opts.book,
     });
     desk.show();
     const q = sel => body.all(sel);
@@ -76,9 +78,12 @@ test('the species column, the table and the shown count', () => {
 test('filters in the pop-up; Tick all shown takes only what can be sold; a row click ticks; Reset keeps the species', () => {
     const s = setup([data({ gender: Sex.male }), data({ gender: Sex.female }), data({ gender: Sex.female, auctionTimerSeconds: 99 })]);
     assert.equal(s.chips('Female').length, 0, 'the filters wait in the pop-up');
-    s.chips('Filters')[0].fire('click');
+    assert.ok(s.q('.TradeCenterMaster_reset')[0].classList.contains('TradeCenterMaster_disabled'), 'Reset faded: nothing set');
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
     s.chips('Female')[0].fire('click');
-    assert.equal(s.chips('Filters (1)').length, 1, 'the pop-up stays open, its count on the button');
+    assert.equal(s.q('.TradeCenterMaster_filterPopup').length, 1, 'the pop-up stays open: a pick changes the table at once');
+    assert.ok(s.q('.TradeCenterMaster_filterButton')[0].classList.contains('BEAST_on'), 'Filters pink while one is set');
+    assert.ok(s.q('.TradeCenterMaster_reset')[0].classList.contains('BEAST_on'), 'Reset pink while one is set');
     assert.equal(s.rows().length, 2);
     s.chips('Tick all shown')[0].fire('click');
     assert.deepEqual(s.desk.state().ticked, ['r6'], 'the listed one is not ticked');
@@ -90,27 +95,84 @@ test('filters in the pop-up; Tick all shown takes only what can be sold; a row c
     s.rows()[1].fire('click');
     assert.deepEqual(s.desk.state().ticked, ['r6'], 'a blocked row can\'t be ticked');
     s.desk.setFilters({ species: '[Animal_Cheetah]' });
-    s.chips('Reset')[0].fire('click');
+    s.q('.TradeCenterMaster_reset')[0].fire('click');
     assert.equal(s.desk.state().filters.sex, 'any');
     assert.equal(s.desk.state().filters.species, '[Animal_Cheetah]');
 });
 
-test('Filters opens and closes its pop-up and counts what it holds; the name box on the band commits on Enter', () => {
+test('Filters opens the game-style pop-up: its header and X, the well with Genes first, its footer; Apply only closes (UI list items 27, 28)', () => {
     const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi' })]);
-    assert.equal(s.q('.TradeCenterMaster_filterPopup').length, 0);
-    s.chips('Filters')[0].fire('click');
-    assert.equal(s.q('.TradeCenterMaster_filterPopup').length, 1);
-    assert.deepEqual(s.q('.TradeCenterMaster_rangeLabel').map(l => l.textContent), ['Genes', 'Vitality', 'Longevity', 'Fertility', 'Immunity'],
-        'Genes on the band; V L F I in the pop-up by their full names (UI list items 17, 18)');
-    const name = s.q('.TradeCenterMaster_search')[0];
-    name.value = 'bis';
-    name.fire('keydown', { key: 'Enter' });
-    assert.equal(s.rows().length, 1);
-    assert.equal(s.chips('Filters').length, 1, 'the name is on the band: not counted on Filters');
+    assert.equal(s.q('.TradeCenterMaster_range').length, 0, 'no range on the band now: Genes is in the pop-up');
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    const pop = s.q('.TradeCenterMaster_filterPopup')[0];
+    assert.equal(pop.all('.TradeCenterMaster_popupTitle')[0].textContent, 'Filters');
+    assert.equal(pop.all('.TradeCenterMaster_popupWell').length, 1, 'the filters in a well');
+    assert.deepEqual(s.q('.TradeCenterMaster_rangeLabel').map(l => l.textContent), ['Genes', 'Vitality', 'Longevity', 'Fertility', 'Immunity']);
     s.chips('Male')[0].fire('click');
-    assert.equal(s.chips('Filters (1)').length, 1);
-    s.chips('Filters (1)')[0].fire('click');
-    assert.equal(s.q('.TradeCenterMaster_filterPopup').length, 0, 'a second click closes it');
+    assert.equal(s.desk.state().filters.sex, 'male', 'a pick takes at once');
+    s.q('.TradeCenterMaster_popupApply')[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_filterPopup').length, 0, 'Apply closes');
+    assert.equal(s.desk.state().filters.sex, 'male', 'and changes nothing: the pick was already taken');
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    s.q('.TradeCenterMaster_popupClose')[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_filterPopup').length, 0, 'the X closes');
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_filterPopup').length, 0, 'a second press of Filters closes it');
+});
+
+test('the pop-up\'s Reset Filters clears its filters and keeps the name; the band\'s Reset clears both; the species stays', () => {
+    const s = setup([data({ name: 'Ayo', gender: Sex.male }), data({ name: 'Bisi' })]);
+    s.desk.setFilters({ species: '[Animal_Cheetah]', sex: 'male', text: 'ay' });
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    s.q('.TradeCenterMaster_popupReset')[0].fire('click');
+    assert.deepEqual([s.desk.state().filters.sex, s.desk.state().filters.text, s.desk.state().filters.species], ['any', 'ay', '[Animal_Cheetah]']);
+    s.q('.TradeCenterMaster_reset')[0].fire('click');
+    assert.deepEqual([s.desk.state().filters.text, s.desk.state().filters.species], ['', '[Animal_Cheetah]']);
+});
+
+test('the search field: the table follows the text SEARCH_MS after the last key; only the table redraws, the box kept; its X clears (UI list items 21, 23)', () => {
+    const timers = [];
+    const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi' })], { setTimeout: (fn, ms) => timers.push({ fn, ms }) });
+    const field = s.q('.TradeCenterMaster_searchField')[0];
+    const name = s.q('.TradeCenterMaster_search')[0];
+    const band = s.q('.TradeCenterMaster_filters')[0];
+    name.value = 'b';
+    name.fire('input');
+    name.value = 'bi';
+    name.fire('input');
+    assert.ok(field.classList.contains('TradeCenterMaster_hasText'), 'pink as soon as it holds text');
+    assert.equal(s.rows().length, 2, 'not yet');
+    const due = timers.filter(t => t.ms === SEARCH_MS);
+    assert.equal(due.length, 2);
+    due[0].fn();
+    assert.equal(s.rows().length, 2, 'a key came after it: the earlier one does nothing');
+    due[1].fn();
+    assert.equal(s.rows().length, 1, 'the last key\'s: the table follows');
+    assert.equal(s.q('.TradeCenterMaster_shown')[0].textContent, '1 shown');
+    assert.equal(s.q('.TradeCenterMaster_filters')[0], band, 'the band kept');
+    assert.equal(s.q('.TradeCenterMaster_search')[0], name, 'the box kept, with its caret');
+    s.q('.TradeCenterMaster_searchClear')[0].fire('click');
+    assert.equal(s.rows().length, 2, 'the X clears at once');
+    assert.ok(!field.classList.contains('TradeCenterMaster_hasText'));
+    name.value = 'ayo';
+    name.fire('keydown', { key: 'Enter' });
+    assert.equal(s.rows().length, 1, 'Enter takes it at once');
+});
+
+test('Refresh prices refreshes every shown species, one after another (UI list items 20, 26)', async () => {
+    const asked = [];
+    const s = setup([data(), data({ species: '[Animal_Warthog]' }), data()], {
+        market: { refresh: async sp => { asked.push(sp); return { complete: true }; }, busy: () => false },
+    });
+    const button = s.q('.TradeCenterMaster_refreshPrices')[0];
+    assert.ok(!button.classList.contains('TradeCenterMaster_disabled'));
+    button.fire('click');
+    for (let i = 0; i < 10; i += 1) await new Promise(res => setImmediate(res));
+    assert.deepEqual(asked, ['[Animal_Cheetah]', '[Animal_Warthog]'], 'each species shown once, in the table\'s order');
+    assert.ok(s.reports.some(t => t.includes('Refresh prices, 2 species')));
+    const none = setup([data()]);
+    assert.ok(none.q('.TradeCenterMaster_refreshPrices')[0].classList.contains('TradeCenterMaster_disabled'), 'no market: faded');
 });
 
 test('Check storage: the shown species\' animals the market might take, by their row key and print; verdicts kept', () => {
@@ -123,7 +185,7 @@ test('Check storage: the shown species\' animals the market might take, by their
     assert.equal(s.runs[0].mode, 'check');
     const ctx = list[0].context.at(-1);
     assert.deepEqual(s.runs[0].items, [{ rowKey: list[0].key, key: ctx, print: `print-${list[0].values.name}` }], 'not the pregnant one, not the other species');
-    assert.ok(s.q('.TradeCenterMaster_icon')[0].classList.contains('TradeCenterMaster_disabled'), 'no second run while one goes');
+    assert.ok(s.q('.TradeCenterMaster_checkButton')[0].classList.contains('TradeCenterMaster_disabled'), 'no second run while one goes');
     s.desk.checkStorage();
     assert.equal(s.runs.length, 1);
     s.desk.onState({ req: 'R1', phase: 'running', results: [{ key: ctx, status: 'checked', verdict: { trade: false, quickTrade: true } }] });
@@ -195,6 +257,7 @@ test('a data read while the Genes range is dragged waits for the release; the dr
     const list = [data({ name: 'Ayo', ...genesOf(0.9, 0.9, 0.9, 0.9) }), data({ name: 'Bisi', ...genesOf(0.3, 0.3, 0.3, 0.3) })];
     const listeners = {};
     const s = setup(list, { docListeners: listeners });
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
     const range = s.q('.TradeCenterMaster_range')[0];
     const track = range.all('.TradeCenterMaster_rangeTrack')[0];
     track.getBoundingClientRect = () => ({ left: 0, width: 100 });
@@ -211,9 +274,9 @@ test('a data read while the Genes range is dragged waits for the release; the dr
 
 test('leaving the name box unchanged redraws nothing, so a press that took its focus keeps its button (the Old Man on #33)', () => {
     const s = setup([data({ name: 'Ayo' })]);
-    const reset = s.chips('Reset')[0];
+    const reset = s.q('.TradeCenterMaster_reset')[0];
     s.q('.TradeCenterMaster_search')[0].fire('blur');
-    assert.equal(s.chips('Reset')[0], reset, 'the same button: its click still lands');
+    assert.equal(s.q('.TradeCenterMaster_reset')[0], reset, 'the same button: its click still lands');
 });
 
 test("a run's burst of states redraws once in REDRAW_MS, and not while a box is typed in (Lilith on #24)", () => {
