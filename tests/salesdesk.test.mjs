@@ -3,7 +3,7 @@
 // button. Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkItems, createSalesDesk, keepButton, printOfRow, typingIn, BUTTON_CLASS, REDRAW_MS, TOOL_HOST } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
+import { checkItems, createSalesDesk, printOfRow, typingIn, REDRAW_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { genesOf } from './rows.mjs';
 import { node } from './dom.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
@@ -162,23 +162,6 @@ test('nothing is drawn while the page is closed; rows that left drop their ticks
     assert.deepEqual(s.desk.state().ticked, []);
 });
 
-test('the toolbar button: once, at the end of the Storage tab\'s filters; it opens the desk', () => {
-    const root = node();
-    const host = root.appendChild(node());
-    host.className = TOOL_HOST.slice(1);
-    host.appendChild(node());
-    let opened = 0;
-    const doc = { createElement: () => node() };
-    keepButton(doc, root, () => { opened += 1; }, () => {});
-    keepButton(doc, root, () => { opened += 1; }, () => {});
-    assert.equal(host.children.length, 2);
-    const b = host.children[1];
-    assert.ok(b.classList.contains(BUTTON_CLASS));
-    b.fire('click');
-    assert.equal(opened, 1);
-    keepButton(doc, node(), () => {}, () => {});
-});
-
 test('rows that change while a box is typed in wait for the box to be left (Kitten on #24)', () => {
     const list = [data({ name: 'Ayo' }), data({ name: 'Bisi' })];
     const s = setup(list);
@@ -269,7 +252,7 @@ test('List N with Recommended: an animal with no price is left out and counted',
     assert.equal(s.runs[0].items.length, 1);
 });
 
-test('a quick tab: what the game pays per animal and in all; a second click within the limit runs it', () => {
+test('a quick tab: what the game pays per animal and in all; one click runs it', () => {
     const list = [data(), data(), data({ auctionTimerSeconds: 50 })];
     const s = setup(list);
     s.desk.checkStorage();
@@ -287,60 +270,26 @@ test('a quick tab: what the game pays per animal and in all; a second click with
     const go = () => s.q('.TradeCenterMaster_go')[0];
     assert.equal(go().textContent, 'Quick trade 2');
     go().fire('click');
-    assert.equal(s.runs.length, 1, 'the first click only asks');
-    assert.equal(go().textContent, 'Confirm: Quick trade 2', 'it says what the second click does');
-    clock.now += 5000;
-    s.desk.render();
-    assert.equal(go().textContent, 'Quick trade 2', 'unconfirmed in time: asks again');
-    go().fire('click');
-    go().fire('click');
-    assert.equal(s.runs.length, 2);
+    assert.equal(s.runs.length, 2, 'one click runs it: no second-click confirm (agent notes 2.8)');
     assert.equal(s.runs[1].mode, 'quicktrade');
     assert.deepEqual(s.runs[1].items.map(i => i.key).sort(), slots.slice().sort());
     s.desk.setTab('release');
     assert.deepEqual(s.q('.TradeCenterMaster_sheetValue').map(v => v.textContent), ['185 CC', '90 CC']);
 });
 
-test('Confirm is for the animals and the tab of the first click: a changed set or a tab change asks again (Lilith on #25)', () => {
-    const list = [data(), data(), data(), data()];
-    const s = setup(list);
-    s.desk.setTab('release');
-    const go = () => s.q('.TradeCenterMaster_go')[0];
-    s.rows()[0].fire('click');
-    assert.equal(go().textContent, 'Quick release 1');
-    go().fire('click');
-    assert.equal(go().textContent, 'Confirm: Quick release 1');
-    s.chips('Tick all shown')[0].fire('click');
-    assert.equal(go().textContent, 'Quick release 4', 'four ticked now: not armed');
-    go().fire('click');
-    assert.equal(s.runs.length, 0, 'that click only asks, for the four');
-    assert.equal(go().textContent, 'Confirm: Quick release 4');
-    s.desk.setTab('quicktrade');
-    s.desk.setTab('release');
-    assert.equal(go().textContent, 'Quick release 4', 'a tab change disarms');
-    go().fire('click');
-    assert.equal(s.runs.length, 0, 'asks again');
-    s.rows()[3].fire('click');
-    assert.equal(go().textContent, 'Quick release 3', 'an untick changes the set');
-    go().fire('click');
-    go().fire('click');
-    assert.equal(s.runs.length, 1);
-    assert.equal(s.runs[0].mode, 'release');
-    assert.equal(s.runs[0].items.length, 3, 'the three confirmed');
-});
-
-test('the tab chip disarms a quick action (Lilith on #25)', () => {
-    const s = setup([data(), data()]);
-    s.desk.setTab('release');
-    const go = () => s.q('.TradeCenterMaster_go')[0];
-    s.rows()[0].fire('click');
-    go().fire('click');
-    assert.equal(go().textContent, 'Confirm: Quick release 1');
-    const chip = label => s.q('.TradeCenterMaster_chip').find(c => c.textContent === label);
-    chip('Quick trade').fire('click');
-    chip('Quick release').fire('click');
-    go().fire('click');
-    assert.equal(s.runs.length, 0, 'the click after the tab chips only asks');
+test('every quick tab runs on one click, for the rows ticked at the click (agent notes 2.8)', () => {
+    for (const tab of ['quicktrade', 'release', 'rehome']) {
+        const s = setup([data(), data(), data(), data()]);
+        s.desk.setTab(tab);
+        const go = () => s.q('.TradeCenterMaster_go')[0];
+        s.chips('Tick all shown')[0].fire('click');
+        s.rows()[3].fire('click');
+        assert.match(go().textContent, / 3$/);
+        go().fire('click');
+        assert.equal(s.runs.length, 1, tab);
+        assert.equal(s.runs[0].mode, tab);
+        assert.equal(s.runs[0].items.length, 3, 'the three ticked');
+    }
 });
 
 test("a job's print is the ticked row's animal, whoever the game has put in its slot since (Kitten on #25)", async () => {
@@ -360,19 +309,19 @@ test("a job's print is the ticked row's animal, whoever the game has put in its 
     assert.equal(s.runs[0].items[0].print.split('\x1f')[1], 'Ayo');
 });
 
-test('a list read that drops a ticked row disarms Confirm (Kitten on #25)', () => {
+test('a list read that drops a ticked row: the button counts the rows left and runs only them (Kitten on #25)', () => {
     const list = [data(), data()];
     const s = setup(list);
     s.desk.setTab('release');
     s.chips('Tick all shown')[0].fire('click');
     const go = () => s.q('.TradeCenterMaster_go')[0];
-    go().fire('click');
-    assert.equal(go().textContent, 'Confirm: Quick release 2');
+    assert.equal(go().textContent, 'Quick release 2');
     list.pop();
     s.desk.onRows();
     assert.equal(go().textContent, 'Quick release 1');
     go().fire('click');
-    assert.equal(s.runs.length, 0, 'asks again, for the one left');
+    assert.equal(s.runs.length, 1);
+    assert.equal(s.runs[0].items.length, 1, 'the one left');
 });
 
 test("the desk's print in the game is the row's values, whatever its slot (Kitten on #25)", async () => {

@@ -1,6 +1,6 @@
 # Agent guide: Trade Center Master
 
-Read this first. Updated: 2026-12-08.
+Read this first. Updated: 2026-12-10.
 
 ## 1. Bottom line
 
@@ -25,6 +25,10 @@ Read this first. Updated: 2026-12-08.
 2.6. Do not change Windows security settings; the owner sets them.
 
 2.7. Never copy PZ2QoL's code, comments or tests: it has no licence. Read it for facts (game calls, event names, data paths, timings, guards) and write TCM's own (plan 3.9).
+
+2.8. **Every action is one click.** Buy, List, Quick trade, Quick release, Rehome, Reprice and Unlist run on their button's click, as the spec says (3.6, 6.5). No second-click confirm, no armed state, no confirm dialog. This is the owner's rule: second-click confirms were added on review (TradeCenterMaster#25, #29) and taken out again in the UI pass (UI list item 19). A reviewer who thinks an action needs a confirm raises it as a question to the owner, not a change.
+
+2.9. **The look follows the game.** TCM's pages follow BEAST's `DESIGN.md`: the game's own colours, sizes, icons, words and controls, with BEAST's shared classes (`fieldkit.css`). A departure from the game needs the owner's explicit approval; review advice is not approval.
 
 ## 3. Environment
 
