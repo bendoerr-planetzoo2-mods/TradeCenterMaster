@@ -3,7 +3,7 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRange, dragging, nearer, valueAt } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/slider.js';
+import { createRange, dragging, letGo, nearer, valueAt } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/slider.js';
 import { node } from './dom.mjs';
 
 test('the value at a point: whole steps, kept to the track', () => {
@@ -49,4 +49,28 @@ test('a drag moves the handle at once and commits on release; the handles never 
     assert.equal(docListeners.mousemove, undefined, 'the drag ends with the release');
     const full = createRange({ doc, commit: () => {} });
     assert.ok(!full.classList.contains('BEAST_on'), 'the whole range: not set');
+});
+
+test('a drag let go outside the window ends when its page hides: nothing committed, redraws go ahead', () => {
+    const docListeners = {};
+    const doc = {
+        createElement: () => node(),
+        addEventListener: (ev, fn) => { docListeners[ev] = fn; },
+        removeEventListener: ev => { delete docListeners[ev]; },
+    };
+    const commits = [];
+    const r = createRange({ doc, lo: 20, hi: 80, commit: (lo, hi) => commits.push([lo, hi]) });
+    const track = r.children[1];
+    track.getBoundingClientRect = () => ({ left: 0, width: 100 });
+    track.fire('mousedown', { clientX: 70 });
+    assert.equal(dragging(), true);
+    letGo();
+    assert.equal(dragging(), false, 'every TCM page redraws again');
+    assert.deepEqual(commits, [], 'the hidden page\'s range isn\'t committed');
+    assert.deepEqual(Object.keys(docListeners), [], 'its listeners are gone');
+    letGo();
+    track.fire('mousedown', { clientX: 30 });
+    docListeners.mouseup();
+    assert.deepEqual(commits, [[30, 70]], 'a later drag works as before');
+    assert.equal(dragging(), false);
 });
