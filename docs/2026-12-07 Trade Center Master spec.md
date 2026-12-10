@@ -22,17 +22,18 @@ Status: draft 10. Collects the owner's requirements (2026-12-07 and 2026-12-08, 
 
 ## 2. Storage tab (native)
 
-2.1. **Toolbar:** three buttons at the right of the game's Storage toolbar, before the game's location toggle:
+2.1. **Toolbar:** three buttons, in this order, at the right of the header on both the Storage and the Trading tabs, so every page opens from either:
 
 | Button | Does |
 |---|---|
-| Market Insights | Opens Market Insights |
 | Sales Desk | Opens the Sales Desk |
 | Trades Desk | Opens the Trades Desk |
+| Market Insights | Opens Market Insights |
+
+- **Storage:** first in the header's right side, before the game's location toggle. **Trading:** that header has no right side; the buttons sit at its right end.
+- Each is the game's own white round header button (a copy of its Reset filters button: its colours, size, hover look and tooltip), with its own game icon.
 
 The Market Lister toggle of the first markup is gone: the Market Lister becomes Quick List (5).
-
-Each button gets its own game icon (the markup shows one icon three times).
 
 2.2. **Removed:** PZ2QoL's whole filter bar under the toolbar:
 - the filters (Pregnant, Alpha, Adults, Has pair, Not listed, Kin, Sellable, Surplus, Gene, Sort, Clear);

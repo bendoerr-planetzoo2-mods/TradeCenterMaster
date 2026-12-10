@@ -24,7 +24,6 @@ export const RUN_WORDS = Object.freeze({
     check: 'Checking', list: 'Listing', quicktrade: 'Quick trading', release: 'Releasing', rehome: 'Rehoming',
 });
 const BUTTON_WORDS = Object.freeze({ list: 'List', quicktrade: 'Quick trade', release: 'Quick release', rehome: 'Rehome' });
-export const CONFIRM_MS = 4000;    // a quick action's button asks for a second click within this
 
 // a row a tab takes: List on market the sellable ones; a quick tab any not on the market or moving whose verdict
 // allows its action, or that has none yet (the run checks it)
@@ -107,8 +106,6 @@ export const doneCount = results => (Array.isArray(results) ? results : [])
 
 // the button's text: "List 3", "Quick trade 2"
 export const buttonText = (tab, n) => `${BUTTON_WORDS[tab]} ${n}`;
-// the armed button's text: what the second click does, "Confirm: Quick release 1" (Lilith on #25)
-export const confirmText = (tab, n) => `Confirm: ${buttonText(tab, n)}`;
 
 // a finished run's results counted by status, for the panel: "2 listed, 1 refused"
 export function resultText(results) {

@@ -1,5 +1,5 @@
-// Trade Center Master: the Sales Desk page (spec 3.1-3.7, 2.1; release 1 plan T8). A BEAST page (E1) opened from a
-// button at the end of the Storage tab's filters, just before the game's location toggle. BEAST draws the frame: the
+// Trade Center Master: the Sales Desk page (spec 3.1-3.7, 2.1; release 1 plan T8). A BEAST page (E1) opened from the
+// first of TCM's buttons in the Storage and Trading tabs' headers (toolbar.js). BEAST draws the frame: the
 // title "Trade Center Master - Sales Desk", the gear (its settings page) and the X; Esc closes the desk only.
 //
 // Body: on the left the species in storage with their sellable and Quick trade only counts; in the middle the
@@ -7,8 +7,8 @@
 // the shown count) and the table (spec 3.5); on the right the ticked count and, at the bottom, Check storage and Read
 // storage again as icon buttons with tooltips, and the actions (T9, deskactions.js): the tabs List on market, Quick
 // trade, Quick release and Quick rehome; for a listing the price rule, Duration and If refused, opening on the global
-// defaults (spec 5.2); List N, which leaves out a price of 0; the quick tabs' prices before the run, and a second
-// click to confirm a quick action, as its animals leave storage for good.
+// defaults (spec 5.2); List N, which leaves out a price of 0; the quick tabs' prices before the run. Every action is
+// one click, as the spec says (spec 3.6; agent notes: no second-click confirms).
 // - Rows come from BEAST's data layer (the Storage list's rows, deskrows.js). Prices are the Recommended price from the
 //   price book, which only Refresh prices fills (spec 6.8).
 // - Check storage runs the engine's check job on the shown species' animals the market might take: the engine
@@ -21,18 +21,15 @@ import {
 } from './deskrows.js';
 import { MEDALS } from './animal.js';
 import {
-    buttonText, byPlace, CONFIRM_MS, confirmText, doneCount, DURATIONS, eligible, listJob, moneyText, quickJob, quickSheet,
+    buttonText, byPlace, doneCount, DURATIONS, eligible, listJob, moneyText, quickJob, quickSheet,
     quickValue, REFUSED, resultText,
     RULES, RUN_WORDS, TABS,
 } from './deskactions.js';
 import { hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
 import { printOfValues } from './engine.js';
+import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 
 export const PAGE = 'SalesDesk';
-export const TOOL_ROOT = 'AnimalMarketStorage_root';
-export const TOOL_HOST = '.AnimalMarketStorage_headerFilters';
-export const BUTTON_CLASS = 'TradeCenterMaster_deskButton';
-export const ICON_DESK = 'img/icons/IconTrade.svg';
 export const ICON_CHECK = 'img/icons/IconInspect.svg';
 export const ICON_REREAD = 'img/icons/Icon_Cycle.svg';
 export const WHEEL_ROWS = 3;       // rows a wheel step scrolls
@@ -74,7 +71,6 @@ export function createSalesDesk(env) {
     let run = null;                 // the run going: { req, mode, rowKeys (in the order sent), total, done }
     let tab = 'list';
     let opts = { rule: { kind: 'recommended', pct: -3 }, hours: 'max', onRefused: 'leave' };
-    let armed = null;               // a quick action waiting for its second click: { until, tab, keys }
     let lastResult = '';            // the last run's results, counted
     let scroll = 0;
     let pending = false;            // rows changed while a box was being typed in
@@ -367,15 +363,6 @@ export function createSalesDesk(env) {
             run = { req: started.req, mode: 'list', rowKeys: started.items.map(it => it.rowKey), total: started.items.length, done: 0 };
             env.report('info', `Sales Desk: List ${job.items.length} (${opts.rule.kind}, ${opts.hours}, if refused ${opts.onRefused}); ${job.left} left out with no price`);
         } else {
-            // a quick action: its animals leave storage for good, so its button wants a second click, for the same
-            // animals (Lilith on #25)
-            if (!isArmed()) {
-                armed = { until: env.now() + CONFIRM_MS, tab, keys: quickSet() };
-                env.setTimeout(() => render(), CONFIRM_MS + 50);
-                render();
-                return;
-            }
-            armed = null;
             const job = quickJob(chosen, tab, slotOf, env.printOf);
             if (!job.items.length) return;
             const started = env.engine.run(tab, job.items);
@@ -386,25 +373,16 @@ export function createSalesDesk(env) {
         render();
     }
 
-    // the rows a quick action would take now, by row key
-    const quickSet = () => tickedRows().filter(r => eligible(r, tab)).map(r => r.key).sort().join('\n');
-    // armed for this tab and the very animals of the first click, until CONFIRM_MS has passed: a tick, an untick or a
-    // filter that changes the set asks again (Lilith on #25)
-    const isArmed = () => !!armed && armed.tab === tab && armed.keys === quickSet() && armed.until > env.now();
-
     function rightPanel() {
         const p = el('div', 'TradeCenterMaster_side');
         p.appendChild(sideGroup('', ...Object.entries(TABS).map(([k, label]) => chip(label, tab === k, () => {
             tab = k;
-            armed = null;
             render();
         }))));
         const chosen = tickedRows().filter(r => eligible(r, tab));
         p.appendChild(el('div', 'TradeCenterMaster_tickedCount', `${chosen.length} ticked`));
         const n = tab === 'list' ? listOptions(p, chosen) : quickLines(p, chosen);
-        const armedNow = tab !== 'list' && isArmed();
-        const button = el('div', `TradeCenterMaster_go${!n || run ? ' TradeCenterMaster_disabled' : ''}${armedNow ? ' TradeCenterMaster_armed' : ''}`,
-            armedNow ? confirmText(tab, n) : buttonText(tab, n));
+        const button = el('div', `TradeCenterMaster_go${!n || run ? ' TradeCenterMaster_disabled' : ''}`, buttonText(tab, n));
         button.addEventListener('click', () => {
             if (n && !run) go();
         });
@@ -512,7 +490,6 @@ export function createSalesDesk(env) {
         if (typeof env.setting === 'function') {
             opts = { rule: ruleOf(env.setting), hours: hoursOf(env.setting), onRefused: onRefusedOf(env.setting) || 'leave' };
         }
-        armed = null;
         refresh();
         render();
     }
@@ -540,7 +517,6 @@ export function createSalesDesk(env) {
         setTab(t) {
             if (TABS[t]) {
                 tab = t;
-                armed = null;
                 render();
             }
         },
@@ -549,28 +525,6 @@ export function createSalesDesk(env) {
         checkStorage,
         readAgain,
     };
-}
-
-// the Sales Desk button at the end of the Storage tab's filters, rebuilt when the game's redraw drops it
-// The Trades Desk's (tradesdesk.js) is the same, after it: kind { cls, icon, tip, before }, before the class of a
-// button this one goes in front of, when that one is there (both sit after the game's own children, E8's end rule)
-export const TRADES_BUTTON_CLASS = 'TradeCenterMaster_tradesButton';
-const SALES_KIND = Object.freeze({ cls: BUTTON_CLASS, icon: ICON_DESK, tip: 'Sales Desk', before: TRADES_BUTTON_CLASS });
-export function keepButton(doc, el, open, addTip, kind = SALES_KIND) {
-    const host = el.querySelector(TOOL_HOST);
-    if (!host || host.querySelector(`.${kind.cls}`)) return;
-    const b = doc.createElement('div');
-    b.className = `${kind.cls} TradeCenterMaster_toolButton`;
-    b.style.backgroundImage = `url(/${kind.icon})`;
-    addTip(b, kind.tip);
-    // the page covers the button, so its mouseleave never comes: the tip goes with the click (S27c)
-    b.addEventListener('click', () => {
-        if (typeof addTip.hide === 'function') addTip.hide();
-        open();
-    });
-    const next = kind.before ? host.querySelector(`.${kind.before}`) : null;
-    if (next) host.insertBefore(b, next);
-    else host.appendChild(b);
 }
 
 // a tooltip under an element, on the page's own layer
@@ -676,7 +630,10 @@ export async function start(mod) {
     page.onShow(() => desk.show());
     const book = marketMod.priceBook();
     if (book && typeof book.onChange === 'function') book.onChange(() => desk.onRows());
-    addComponentHook({ mod: 'TradeCenterMaster', id: 'salesdesk', root: TOOL_ROOT, order: 1,
-        after: el => keepButton(doc, el, () => page.show(), addTip) });
+    const toolbar = toolbarOf(doc, (fn, n) => globalThis.setTimeout(fn, n));
+    for (const [root, id] of [[STORAGE_ROOT, 'salesdesk'], [MARKET_ROOT, 'salesdesk_market']]) {
+        addComponentHook({ mod: 'TradeCenterMaster', id, root, order: 1,
+            after: el => toolbar.keep(el, KINDS.sales, () => page.show()) });
+    }
     return desk;
 }
