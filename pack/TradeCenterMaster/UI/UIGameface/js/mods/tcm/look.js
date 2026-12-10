@@ -18,8 +18,10 @@ export const COLUMN_LOOK = Object.freeze({
     l: Object.freeze({ headIcon: 'img/icons/IconLongevity.svg', tip: 'Longevity' }),
     f: Object.freeze({ headIcon: 'img/icons/IconFertility.svg', tip: 'Fertility' }),
     i: Object.freeze({ headIcon: 'img/icons/IconImmunity.svg', tip: 'Immunity' }),
-    // a colour variant in the soft ink, the species' common colouring fainter still (UI list item 16)
-    morph: Object.freeze({ head: 'Colour morph', weight: 'BEAST_soft' }),
+    // the colour morph as the game's icon for it (the Trading filter's Colour morph, AppealFilterModal.js:34; the info
+    // panel's, HabitatAndExhibitInfo.js:41), its name in a tooltip; the species' common colouring faint (UI list
+    // items 16, 22)
+    morph: Object.freeze({ headIcon: 'img/icons/Icon_ColourVariant.svg', tip: 'Colour morph' }),
     price: Object.freeze({ head: 'Price', weight: 'BEAST_strong' }),
     confidence: Object.freeze({ head: 'Confidence' }),
     state: Object.freeze({ head: 'State', weight: 'BEAST_soft' }),
@@ -27,6 +29,7 @@ export const COLUMN_LOOK = Object.freeze({
 const LEVEL_CLASS = Object.freeze({ good: 'BEAST_good', warn: 'BEAST_warn', bad: 'BEAST_bad' });
 export const CONFIDENCE_BARS = Object.freeze({ high: 3, medium: 2, low: 1, none: 0 });
 export const CONFIDENCE_WORDS = Object.freeze({ high: 'High', medium: 'Medium', low: 'Low', none: 'None' });
+export const MORPH_ICON = 'img/icons/Icon_ColourVariant.svg';
 
 export function createLook(doc) {
     function el(tag, cls, text) {
@@ -52,8 +55,8 @@ export function createLook(doc) {
     }
 
     // the game's checkbox: its frame at 20% brown, filled pink when ticked (Tick.css, smallTick)
-    function tickBox(on) {
-        const box = el('div', 'TradeCenterMaster_cell TradeCenterMaster_tick');
+    function tickBox(on, cls = '') {
+        const box = el('div', `TradeCenterMaster_cell TradeCenterMaster_tick${cls ? ` ${cls}` : ''}`);
         const t = el('div', 'TradeCenterMaster_tickBox');
         t.appendChild(el('div', 'TradeCenterMaster_tickFrame'));
         if (on) t.appendChild(el('div', 'TradeCenterMaster_tickFill'));
@@ -92,7 +95,11 @@ export function createLook(doc) {
         }
         // a gene's value bold in its traffic-light colour, as the game's (MiniGeneticStatItem.css: 1.1111em bold)
         if (k === 'v' || k === 'l' || k === 'f' || k === 'i') return text(`BEAST_strong ${L[k] ? LEVEL_CLASS[L[k]] : 'BEAST_faint'}`, c[k]);
-        if (k === 'morph') return text(L.commonMorph ? 'BEAST_faint' : look.weight, c[k]);
+        // the icon, its name for the table's tooltip (the desk adds it: this file has no tooltips); none without a name
+        if (k === 'morph') {
+            if (c.morph && c.morph !== '–') cell.appendChild(icon(MORPH_ICON, `TradeCenterMaster_morphIcon${L.commonMorph ? ' TradeCenterMaster_faintIcon' : ''}`));
+            return cell;
+        }
         if (k === 'confidence') {
             const level = c.confidence;
             const m = el('div', `TradeCenterMaster_meter${L.confidence ? ` TradeCenterMaster_${L.confidence}` : ''}`);

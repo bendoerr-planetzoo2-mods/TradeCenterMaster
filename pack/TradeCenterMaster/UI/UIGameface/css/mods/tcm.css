@@ -285,13 +285,13 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_c_species { width: 8.5rem; flex-grow: 1; }
 .TradeCenterMaster_ledger .TradeCenterMaster_c_sex,
 .TradeCenterMaster_ledger .TradeCenterMaster_c_rating { width: 2.2rem; justify-content: center; }
-.TradeCenterMaster_ledger .TradeCenterMaster_c_age { width: 4.6rem; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_age { width: 4.6rem; justify-content: flex-start; }
 .TradeCenterMaster_ledger .TradeCenterMaster_c_genes { width: 3.4rem; justify-content: flex-end; }
 .TradeCenterMaster_ledger .TradeCenterMaster_c_v,
 .TradeCenterMaster_ledger .TradeCenterMaster_c_l,
 .TradeCenterMaster_ledger .TradeCenterMaster_c_f,
 .TradeCenterMaster_ledger .TradeCenterMaster_c_i { width: 2.6rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger .TradeCenterMaster_c_morph { width: 10rem; flex-grow: 2; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_morph { width: 2.2rem; justify-content: center; }
 .TradeCenterMaster_ledger .TradeCenterMaster_c_price { width: 5rem; justify-content: flex-end; }
 .TradeCenterMaster_ledger .TradeCenterMaster_c_confidence { width: 4.4rem; justify-content: center; }
 .TradeCenterMaster_ledger .TradeCenterMaster_c_state { width: 6rem; flex-grow: 1; }
@@ -866,7 +866,7 @@
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_l,
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_f,
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_i { width: 2.2rem; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_morph { width: 5.5rem; flex-grow: 2; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_morph { width: 2.2rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_asking,
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_new { width: 4rem; justify-content: flex-end; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_vs { width: 4.6rem; justify-content: flex-end; }
@@ -954,7 +954,7 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_ladderLabel { width: 11rem; }
 /* the list's widths: the shared columns as the desks', the tab's own after them */
 .TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_animal { width: 8rem; flex-grow: 1; }
-.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_morph { width: 8rem; flex-grow: 2; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_morph { width: 2.2rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_price,
 .TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_quick,
 .TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_asking { width: 5rem; justify-content: flex-end; }
@@ -963,3 +963,39 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_buy {
     margin-top: 0.5555555556rem;
 }
+/* UI list item 22: the columns in the owner's order, a small gap before the medal and after the colour morph; the
+   colour morph as the game's icon (look.js MORPH_ICON), faint for the species' common colouring, its name in a
+   tooltip; Maturity's dial at the column's left so the dials line up down the table */
+.TradeCenterMaster_ledger .TradeCenterMaster_c_rating {
+    margin-left: 0.8333333333rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_c_morph {
+    margin-right: 0.8333333333rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_c_age > .TradeCenterMaster_dial {
+    margin-right: 0.2777777778rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_morphIcon {
+    width: 1.3333333333rem;
+    height: 1.3333333333rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_faintIcon {
+    opacity: 0.45;
+}
+/* UI list item 24: a line holds the tick box outside the row's pill, as the game's Storage list; the heading's box
+   (select all) sits the same way before the headings */
+.TradeCenterMaster_line {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+.TradeCenterMaster_line > .TradeCenterMaster_row, .TradeCenterMaster_line > .TradeCenterMaster_head {
+    flex: 1;
+    min-width: 0;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_line > .TradeCenterMaster_tick {
+    margin-right: 0.2777777778rem;
+    cursor: pointer;
+}
+
