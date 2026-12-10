@@ -34,7 +34,7 @@ export const REDRAW_MS = 250;
 const WHEEL_ROWS = 3;
 // the table's columns (spec 4.4): the animal's in the shared look (look.js), the listing's own after them, with their
 // heading word and weight (UI pass step 4)
-const COLUMNS = [
+export const COLUMNS = [
     ['animal', 'Animal'], ['species', 'Species'], ['sex', 'Sex'], ['age', 'Maturity'], ['rating', 'Rating'], ['genes', 'Genes'],
     ['v', 'V'], ['l', 'L'], ['f', 'F'], ['i', 'I'], ['morph', 'Colour morph'], ['asking', 'Asking'],
     ['vs', 'vs Rec.'], ['confidence', 'Confidence'], ['line', 'In line'], ['market', 'On market'],
