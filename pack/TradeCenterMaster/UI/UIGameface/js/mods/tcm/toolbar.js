@@ -18,6 +18,13 @@ export const TOOLS_CLASS = 'TradeCenterMaster_toolbar';
 export const BUTTON_CLASS = 'TradeCenterMaster_deskButton';
 export const TRADES_BUTTON_CLASS = 'TradeCenterMaster_tradesButton';
 export const INSIGHTS_BUTTON_CLASS = 'TradeCenterMaster_insightsButton';
+// the pages read the Storage list's rows (BEAST's data layer), which the game fills only once its Storage tab shows: a
+// button on the Trading tab first selects that tab, as a player's click does, then opens its page once the list shows
+export const TRADE_ROOT = 'AnimalMarketModule_root';
+export const TAB_LIST = 'TabBar_content';       // the trade centre's tabs, in its screens' order (AnimalMarketModule.js)
+export const STORAGE_TAB = 1;                   // Trading, then Storage
+export const STORAGE_WAIT_MS = 50;              // how often it looks for the Storage list after the tab click
+export const STORAGE_TRIES = 40;                // and how many times: 2 s
 
 // where the group goes in each tab's header: the header's filters (the template's home), the host, and first or last
 export const PLACES = Object.freeze({
@@ -63,7 +70,8 @@ export function copyButton(t, kind) {
     return b;
 }
 
-// env: { doc, setTimeout } ; one per page: the tooltip is shared by the buttons on both tabs
+// env: { doc, setTimeout, mouse(el, type) } ; one per page: the tooltip is shared by the buttons on both tabs. mouse
+// sends the element a left-button mouse event that bubbles, as the game's own clicks do
 export function createToolbar(env) {
     let tip = null;
     let tipSeq = 0;
@@ -94,6 +102,43 @@ export function createToolbar(env) {
         }, TIP_MS);
     }
 
+    // the game's Storage tab: the trade centre's second tab, pressed and clicked as the mouse does it
+    // (ButtonBehaviour.js: the press arms the button, the click selects); false when it can't be found
+    function clickStorageTab() {
+        const trade = env.doc.querySelector(`.${TRADE_ROOT}`);
+        const tabs = trade && trade.querySelector(`.${TAB_LIST}`);
+        let target = tabs && tabs.children ? tabs.children[STORAGE_TAB] : null;
+        if (!target || typeof env.mouse !== 'function') return false;
+        while (target.firstElementChild) target = target.firstElementChild;
+        env.mouse(target, 'mousedown');
+        env.mouse(target, 'click');
+        return true;
+    }
+
+    // open a page from the Trading tab: the Storage tab first, then the page once the Storage list is no longer hidden.
+    // A list that doesn't show in time opens nothing: the player is on the Storage tab, whose buttons open the page with
+    // its rows; an empty page would be the bug this path fixes (Lilith, the Old Man on #33). Clicks while it waits wait
+    // with it
+    let waiting = false;
+    function openFromTrading(open) {
+        if (waiting) return;
+        if (!clickStorageTab()) {
+            open();
+            return;
+        }
+        waiting = true;
+        let tries = 0;
+        const look = () => {
+            const st = env.doc.querySelector(`.${STORAGE_ROOT}`);
+            if (st && !st.classList.contains('hidden')) {
+                waiting = false;
+                open();
+            } else if (++tries >= STORAGE_TRIES) waiting = false;
+            else env.setTimeout(look, STORAGE_WAIT_MS);
+        };
+        env.setTimeout(look, STORAGE_WAIT_MS);
+    }
+
     // after each update of a tab's component: the group in its place, and this kind's button in it, in order
     function keep(root, kind, open) {
         const place = PLACES[[STORAGE_ROOT, MARKET_ROOT].find(c => root.classList && root.classList.contains(c))];
@@ -118,9 +163,11 @@ export function createToolbar(env) {
         b.addEventListener('mouseenter', () => hover(b, true));
         b.addEventListener('mouseleave', () => hover(b, false));
         // the page covers the button, so its mouseleave never comes: the look and the tip go with the click (S27c)
+        const onTrading = place === PLACES[MARKET_ROOT];
         b.addEventListener('click', () => {
             hover(b, false);
-            open();
+            if (onTrading) openFromTrading(open);
+            else open();
         });
         const later = ORDER.slice(ORDER.indexOf(kind) + 1).map(k => child(group, k.cls)).find(Boolean) || null;
         group.insertBefore(b, later);
@@ -133,6 +180,9 @@ export function createToolbar(env) {
 // one toolbar a document: the three pages' scripts share it
 const toolbars = new WeakMap();
 export function toolbarOf(doc, setTimeoutFn) {
-    if (!toolbars.has(doc)) toolbars.set(doc, createToolbar({ doc, setTimeout: setTimeoutFn }));
+    if (!toolbars.has(doc)) {
+        const mouse = (el, type) => el.dispatchEvent(new globalThis.MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }));
+        toolbars.set(doc, createToolbar({ doc, setTimeout: setTimeoutFn, mouse }));
+    }
     return toolbars.get(doc);
 }
