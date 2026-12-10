@@ -65,9 +65,11 @@ check(type(tMod.hub) == "table" and tMod.hub.scripts[1] == "js/mods/tcm/engine.j
 	and tMod.hub.scripts[5] == "js/mods/tcm/tradesdesk.js" and tMod.hub.scripts[6] == "js/mods/tcm/insights.js" and #tMod.hub.scripts == 6,
 	"the engine's, Refresh prices', Quick List's, the two desks' and Market Insights' page scripts on the hub page, in that order")
 check(type(tMod.pages) == "table" and #tMod.pages == 3 and tMod.pages[1].name == "SalesDesk"
-	and tMod.pages[1].title == "Trade Center Master - Sales Desk" and tMod.pages[2].name == "TradesDesk"
-	and tMod.pages[2].title == "Trade Center Master - Trades Desk" and tMod.pages[3].name == "MarketInsights"
-	and tMod.pages[3].title == "Trade Center Master - Market Insights", "the two desks' and Market Insights' pages (BEAST E1)")
+	and tMod.pages[1].title == "TCM Sales Desk" and tMod.pages[2].name == "TradesDesk"
+	and tMod.pages[2].title == "TCM Trades Desk" and tMod.pages[3].name == "MarketInsights"
+	and tMod.pages[3].title == "TCM Market Insights", "the two desks' and Market Insights' pages (BEAST E1), short titles (UI list item 25)")
+check(tMod.pages[1].icon == "img/icons/IconTrade.svg" and tMod.pages[2].icon == "img/icons/TimeRemaining.svg"
+	and tMod.pages[3].icon == "img/icons/Icon_AnimalMarket.svg", "each page's icon is its toolbar button's (toolbar.js KINDS)")
 check(tMod.hub.css ~= nil and tMod.hub.css[1] == "css/mods/tcm.css", "its stylesheet")
 check(type(tMod.onPage) == "function", "onPage is a function")
 

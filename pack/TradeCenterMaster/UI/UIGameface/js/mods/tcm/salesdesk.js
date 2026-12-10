@@ -1,6 +1,6 @@
 // Trade Center Master: the Sales Desk page (spec 3.1-3.7, 2.1; release 1 plan T8). A BEAST page (E1) opened from the
 // first of TCM's buttons in the Storage and Trading tabs' headers (toolbar.js). BEAST draws the frame: the
-// title "Trade Center Master - Sales Desk", the gear (its settings page) and the X; Esc closes the desk only.
+// icon and title "TCM Sales Desk", the gear (its settings page) and the X; Esc closes the desk only.
 //
 // Body: on the left the species in storage with their sellable and Quick trade only counts; in the middle the
 // filters (Sex, Age, Fertility, Rating, Genes with presets, Show; Tick all shown, Untick shown, Reset, More filters,
