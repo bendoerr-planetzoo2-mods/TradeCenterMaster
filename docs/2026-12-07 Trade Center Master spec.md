@@ -52,7 +52,7 @@ The game's right panel otherwise stays as the game draws it.
 ## 3. Sales Desk (mod page)
 
 3.1. **Header:**
-- Title "Trade Center Master - Sales Desk". No line of counts under it.
+- Title "TCM Sales Desk", with the Sales Desk's toolbar icon before it (UI list item 25). No line of counts under it.
 - An **X** button closes the desk. Esc closes the desk only, not the whole trade centre (today Esc leaves Animal Trading & Storage, and the desk has no way out).
 - No "Sell from storage | My listings" tabs: My listings becomes the Trades Desk.
 
@@ -175,7 +175,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 
 ## 4. Trades Desk (mod page)
 
-4.1. **Consistent with the Sales Desk, for its own job** (owner): the player's live listings, Reprice and Unlist. Header as 3.1: title "Trade Center Master - Trades Desk", the X, Esc closes the desk only.
+4.1. **Consistent with the Sales Desk, for its own job** (owner): the player's live listings, Reprice and Unlist. Header as 3.1: title "TCM Trades Desk" with its toolbar icon, the X, Esc closes the desk only.
 
 4.2. **Left column:** the species list with each species' listed, stale, watch and expiring counts. Kept.
 
@@ -234,7 +234,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 
 ## 6. Market Insights (mod page)
 
-6.1. **Layout, as the desks:** title "Trade Center Master - Market Insights", the X, Esc closes the page only.
+6.1. **Layout, as the desks:** title "TCM Market Insights" with its toolbar icon, the X, Esc closes the page only.
 
 | Area | Holds |
 |---|---|

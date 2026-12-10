@@ -1,7 +1,7 @@
 // Trade Center Master: the Market Insights page (spec 6.1-6.4, 6.6; release 1 plan T11). A BEAST page (E1) opened from a
 // the third of TCM's buttons in the Storage and Trading tabs' headers (toolbar.js), or from Quick List's magnifier for
 // the selected animal.
-// BEAST draws the frame: the title "Trade Center Master - Market Insights", the gear and the X; Esc closes the page.
+// BEAST draws the frame: the icon and title "TCM Market Insights", the gear and the X; Esc closes the page.
 //
 // One species at a time. On the left the species in the price book with their listings known, median price and how long
 // ago they were checked, then the species in storage the book hasn't seen. On top the Market pane (freshness and Refresh

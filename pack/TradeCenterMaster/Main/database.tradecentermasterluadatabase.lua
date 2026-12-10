@@ -60,9 +60,9 @@ local BEASTEntry = {
 				"js/mods/tcm/salesdesk.js", "js/mods/tcm/tradesdesk.js", "js/mods/tcm/insights.js" } },
 			-- the desks (release 1 plan T8-T10): BEAST pages (E1, BEAST plan section 9 row 8)
 			pages = {
-				{ name = "SalesDesk", title = "Trade Center Master - Sales Desk" },
-				{ name = "TradesDesk", title = "Trade Center Master - Trades Desk" },
-				{ name = "MarketInsights", title = "Trade Center Master - Market Insights" },
+				{ name = "SalesDesk", title = "TCM Sales Desk", icon = "img/icons/IconTrade.svg" },
+				{ name = "TradesDesk", title = "TCM Trades Desk", icon = "img/icons/TimeRemaining.svg" },
+				{ name = "MarketInsights", title = "TCM Market Insights", icon = "img/icons/Icon_AnimalMarket.svg" },
 			},
 			-- the global defaults every screen lists with (spec 5.2): the default price's rule and its value, Duration
 			-- and If refused; and Bargains' threshold (spec 6.5, 8.1). BEAST's settings page (release 1 plan B5) changes them
