@@ -267,3 +267,56 @@ test('on the Storage tab, or with no tab list found, a button opens its page at 
     m.header.lastChild.children[1].fire('click');
     assert.deepEqual(s.opened, ['sales', 'trades'], 'no mouse and no tab list: straight to the page');
 });
+
+test('a page opened from the Trading tab puts the player back on Trading when it closes (owner: back where you were)', () => {
+    const timers = [];
+    const sent = [];
+    const tradingLabel = new El('Tab_label');
+    const storageLabel = new El('Tab_label');
+    const tabs = new El(TAB_LIST, [new El('Tab_root', [tradingLabel]), new El('Tab_root', [storageLabel])]);
+    const storageRoot = new El(`${STORAGE_ROOT}`);
+    const trade = new El(TRADE_ROOT, [new El('HUBSubMenu_tabs', [tabs]), storageRoot]);
+    const body = new El('body', [trade]);
+    const doc = { createElement: () => new El(), body, querySelector: sel => body.querySelector(sel) };
+    const tb = createToolbar({ doc, setTimeout: fn => timers.push(fn), mouse: (el, type) => sent.push([el, type]) });
+    const m = market();
+    tb.keep(m.root, KINDS.sales, () => tb.shown());     // the page's onShow, which BEAST runs on every show
+    const toTab = () => sent.filter(([, type]) => type === 'click').map(([el]) => (el === tradingLabel ? 'trading' : 'storage'));
+    m.header.lastChild.children[0].fire('click');
+    timers.shift()();
+    assert.deepEqual(toTab(), ['storage']);
+    tb.back('another');
+    assert.deepEqual(toTab(), ['storage'], 'another page took its place: still on Storage, back later');
+    tb.back('x');
+    assert.deepEqual(toTab(), ['storage', 'trading'], 'closed: back to Trading, pressed and clicked');
+    tb.back('x');
+    assert.deepEqual(toTab(), ['storage', 'trading'], 'once only');
+    m.header.lastChild.children[0].fire('click');
+    timers.shift()();
+    tb.back('closed');
+    tb.back('esc');
+    assert.deepEqual(toTab(), ['storage', 'trading', 'storage'], 'the trade centre closed: nothing, and nothing later');
+    const st = storage();
+    tb.keep(st.root, KINDS.sales, () => tb.shown());
+    st.right.firstChild.children[0].fire('click');
+    tb.back('esc');
+    assert.deepEqual(toTab(), ['storage', 'trading', 'storage'], 'opened from Storage: it stays on Storage');
+    // another mod's page takes the place of a page opened from Trading, then closes: TCM never hears of it, so the
+    // trip is still set. The next TCM page opened another way drops it (the Old Man on #35)
+    m.header.lastChild.children[0].fire('click');
+    timers.shift()();
+    tb.back('another');
+    st.right.firstChild.children[0].fire('click');
+    tb.back('x');
+    assert.deepEqual(toTab(), ['storage', 'trading', 'storage', 'storage'], 'opened from Storage after a stale trip: stays');
+    m.header.lastChild.children[0].fire('click');
+    timers.shift()();
+    tb.back('another');
+    tb.shown();                                         // Quick List's magnifier: a show with no toolbar click
+    tb.back('x');
+    assert.deepEqual(toTab(), ['storage', 'trading', 'storage', 'storage', 'storage'], 'the magnifier: stays');
+    m.header.lastChild.children[0].fire('click');
+    timers.shift()();
+    tb.back('esc');
+    assert.deepEqual(toTab().slice(-2), ['storage', 'trading'], 'the Trading path still goes back');
+});

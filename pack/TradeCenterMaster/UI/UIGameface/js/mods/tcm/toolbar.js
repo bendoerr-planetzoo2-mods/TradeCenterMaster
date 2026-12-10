@@ -22,7 +22,13 @@ export const INSIGHTS_BUTTON_CLASS = 'TradeCenterMaster_insightsButton';
 // button on the Trading tab first selects that tab, as a player's click does, then opens its page once the list shows
 export const TRADE_ROOT = 'AnimalMarketModule_root';
 export const TAB_LIST = 'TabBar_content';       // the trade centre's tabs, in its screens' order (AnimalMarketModule.js)
-export const STORAGE_TAB = 1;                   // Trading, then Storage
+export const TRADING_TAB = 0;                   // Trading, then Storage
+export const STORAGE_TAB = 1;
+// a page opened from the Trading tab puts the player back there when it closes, as Refresh prices puts back the tab it
+// started on (owner: TCM puts you back where you were). Not when another page took its place (it closes later) or the
+// trade centre itself closed. 'mod' (the page hiding itself) goes back too: no TCM code hides its own page today, and
+// a path that hides one to show the player something on the Storage tab must drop the trip first (Lilith on #35)
+export const BACK_ON = Object.freeze(['x', 'esc', 'mod', 'lua']);
 export const STORAGE_WAIT_MS = 50;              // how often it looks for the Storage list after the tab click
 export const STORAGE_TRIES = 40;                // and how many times: 2 s
 
@@ -102,12 +108,12 @@ export function createToolbar(env) {
         }, TIP_MS);
     }
 
-    // the game's Storage tab: the trade centre's second tab, pressed and clicked as the mouse does it
-    // (ButtonBehaviour.js: the press arms the button, the click selects); false when it can't be found
-    function clickStorageTab() {
+    // one of the trade centre's tabs, pressed and clicked as the mouse does it (ButtonBehaviour.js: the press arms the
+    // button, the click selects); false when it can't be found
+    function clickTab(index) {
         const trade = env.doc.querySelector(`.${TRADE_ROOT}`);
         const tabs = trade && trade.querySelector(`.${TAB_LIST}`);
-        let target = tabs && tabs.children ? tabs.children[STORAGE_TAB] : null;
+        let target = tabs && tabs.children ? tabs.children[index] : null;
         if (!target || typeof env.mouse !== 'function') return false;
         while (target.firstElementChild) target = target.firstElementChild;
         env.mouse(target, 'mousedown');
@@ -120,9 +126,11 @@ export function createToolbar(env) {
     // its rows; an empty page would be the bug this path fixes (Lilith, the Old Man on #33). Clicks while it waits wait
     // with it
     let waiting = false;
+    let trip = false;               // a page is being opened from the Trading tab, for shown()
+    let fromTrading = false;        // the page showing was opened from the Trading tab
     function openFromTrading(open) {
         if (waiting) return;
-        if (!clickStorageTab()) {
+        if (!clickTab(STORAGE_TAB)) {
             open();
             return;
         }
@@ -132,7 +140,12 @@ export function createToolbar(env) {
             const st = env.doc.querySelector(`.${STORAGE_ROOT}`);
             if (st && !st.classList.contains('hidden')) {
                 waiting = false;
-                open();
+                trip = true;
+                try {
+                    open();
+                } finally {
+                    trip = false;
+                }
             } else if (++tries >= STORAGE_TRIES) waiting = false;
             else env.setTimeout(look, STORAGE_WAIT_MS);
         };
@@ -174,7 +187,21 @@ export function createToolbar(env) {
         return true;
     }
 
-    return { keep };
+    // a TCM page showed (BEAST's onShow, which every way of opening it runs): it was opened from the Trading tab only
+    // when the Trading path opened it. Any other open (the Storage tab's buttons, Quick List's magnifier, Lua) drops
+    // the trip, so the flag always describes the page showing now (the Old Man and Kitten on #35)
+    function shown() {
+        fromTrading = trip;
+    }
+
+    // a page closed (BEAST's onHide reason): back to the Trading tab when the page was opened from there
+    function back(why) {
+        if (!fromTrading || why === 'another') return;
+        fromTrading = false;
+        if (BACK_ON.includes(why)) clickTab(TRADING_TAB);
+    }
+
+    return { keep, shown, back };
 }
 
 // one toolbar a document: the three pages' scripts share it
