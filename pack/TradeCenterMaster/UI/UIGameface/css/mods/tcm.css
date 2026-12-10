@@ -142,7 +142,6 @@
 .TradeCenterMaster_sheetName { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
 .TradeCenterMaster_sheetValue { margin-left: 0.4rem; white-space: nowrap; }
 .TradeCenterMaster_go { align-items: center; justify-content: center; height: 2.2rem; border-radius: 1.1rem; background-color: #3c2d1e; color: #f7f1e6; font-weight: bold; cursor: pointer; }
-.TradeCenterMaster_go.TradeCenterMaster_armed { background-color: #b8433a; }
 .TradeCenterMaster_go.TradeCenterMaster_disabled { opacity: 0.4; cursor: default; }
 
 /* Market Insights (insights.js, chart.js; release 1 plan T11): the species, the Market and Animal panes, the list. Boxes

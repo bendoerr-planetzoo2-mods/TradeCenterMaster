@@ -11,14 +11,14 @@
 // - Bargains (6.5): a listing at least bargainPct% under its own Recommended, at Medium or High confidence; a chip on the
 //   chart and in the Market tab shows only them. The Market tab has each listing's margin (what it would list at under the
 //   default price, less its asking price) and sorts by it, and leaves out the player's own (T12).
-// - Buy (6.5): the Animal pane's button for a market listing (buy.js; plan deviation 30), confirmed by a second click
-//   within 4 s for that listing; disabled while a run or a
-//   refresh goes and from the click until the game answers; the live price once the game has selected the listing.
+// - Buy (6.5): the Animal pane's button for a market listing (buy.js; plan deviation 30), one click for the player
+//   (spec 6.5; agent notes: no second-click confirms); disabled while a run or a refresh goes and from the click until
+//   the game answers; the live price once the game has selected the listing.
 // - Your past sales from the game's trade history wait for a check of its rows in the game (plan deviation 29).
 // - No explanations (spec 1.3): labels, numbers and tooltips.
 // No game imports at the top, so Node tests it.
 import { cells, deskRow } from './deskrows.js';
-import { CONFIRM_MS, moneyText } from './deskactions.js';
+import { moneyText } from './deskactions.js';
 import { ago, ruleOf } from './quicklist.js';
 import { createTips, keepButton, TOOL_ROOT, BUTTON_CLASS, deskVerdict } from './salesdesk.js';
 import { isListing } from './reprice.js';
@@ -82,7 +82,6 @@ export function createInsights(env) {
     let refreshing = false;
     let bargainsOnly = false;       // the Bargains filter, on the chart and in the Market tab
     let buying = null;              // the buy going: { key, price } (price: the live one, once the game selected it)
-    let armed = null;               // Buy waiting for its second click: { key, until } (Lilith, Kitten, Old Man on #29)
     const outcomes = new Map();     // listing key -> its last buy's end (buy.js)
     let rowsSig = '';              // what the page shows of storage, at the last redraw
     const scrolls = { market: 0, animal: 0, list: 0 };
@@ -343,26 +342,16 @@ export function createInsights(env) {
         const mine = buying && buying.key === listing.key;
         const busy = !!buying || (typeof env.running === 'function' && env.running()) || refreshing || !!(env.market && env.market.busy());
         const done = !!out && SPENT.includes(out.status);
-        const isArmed = !!armed && armed.key === listing.key && armed.until > env.now() && !busy && !done;
         let label = 'Buy';
         if (mine) label = buying.price > 0 ? `Buy ${cc(buying.price)}` : 'Buy …';
-        else if (isArmed) label = `Confirm: Buy ${cc(listing.price)}`;
         else if (out) {
             const why = out.status === 'skipped' ? (SKIP_WORDS[out.kind] || (out.detail ? env.names.animal(out.detail) : 'Skipped')) : BUY_WORDS[out.status];
             label = `${why || out.status}${out.status === 'bought' && out.price > 0 ? ` ${cc(out.price)}` : ''}`;
         }
-        const b = div(`TradeCenterMaster_go TradeCenterMaster_buy${busy || done || !env.buy ? ' TradeCenterMaster_disabled' : ''}${isArmed ? ' TradeCenterMaster_armed' : ''}`, label);
-        if (out && out.detail && !isArmed) env.addTip(b, String(out.detail));
-        // a spend can't be undone: a second click within CONFIRM_MS, for this listing, as the Sales Desk's quick actions
+        const b = div(`TradeCenterMaster_go TradeCenterMaster_buy${busy || done || !env.buy ? ' TradeCenterMaster_disabled' : ''}`, label);
+        if (out && out.detail) env.addTip(b, String(out.detail));
         b.addEventListener('click', () => {
             if (busy || done || !env.buy) return;
-            if (!(armed && armed.key === listing.key && armed.until > env.now())) {
-                armed = { key: listing.key, until: env.now() + CONFIRM_MS };
-                env.setTimeout(() => render(), CONFIRM_MS + 50);
-                render();
-                return;
-            }
-            armed = null;
             buy(listing);
         });
         return b;
