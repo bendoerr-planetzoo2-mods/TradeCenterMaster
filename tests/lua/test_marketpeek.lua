@@ -154,13 +154,13 @@ run(0.04)
 sReq, sState = last()
 check(sReq == "P1" and sState == "ready", "ready after 10 frames with nothing pending")
 
--- 1b. The sort (owner: Genetic Ratings, highest first): the column the page names, set after the filters and
+-- 1b. The sort (Time Remaining, most left first: the order a fresh visit shows): the column the page names, set after the filters and
 -- before the request with two calls of `not isUp`, as the game's header passes it: on a column newly sorted the
 -- game ignores the direction and sorts lowest first, the second call sets it (S26c). The player's sort back at
 -- the end the same way; none before: nothing to put back
 boot()
-oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID")
-check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; sort RatingsSortID false; sort RatingsSortID false; apply; request",
+oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID")
+check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; sort TimeSortID false; sort TimeSortID false; apply; request",
 	"Start with a column: sorted by it with two calls, highest first, before the filters are applied and the data asked for")
 check(Peek.SORT_IS_UP == true, "highest first is isUp true, as measured in game (S26c)")
 check(select(2, last()) == "loading" and select(3, last()) == "sorted", "loading says the sort was made (Old Man on #16)")
@@ -170,7 +170,7 @@ oView.tListeners.TCM_PeekRelease("P1")
 check(lastCalls(2) == "set settings price; display 0", "the end, no sort before: the settings back, no sort call")
 for _, t in ipairs({ { true, "false" }, { false, "true" } }) do
 	boot()
-	oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID", "PriceSortID", t[1])
+	oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "PriceSortID", t[1])
 	G.bPending = false
 	run(0.3)
 	oView.tListeners.TCM_PeekRelease("P1")
@@ -184,7 +184,7 @@ run(0.3)
 oView.tListeners.TCM_PeekRelease("P1")
 check(not string.find(table.concat(G.tCalls, ";"), "sort ", 1, true), "no sort set: the player's left alone, nothing put back")
 boot()
-oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID", "x y", true)
+oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "x y", true)
 G.bPending = false
 run(0.3)
 oView.tListeners.TCM_PeekRelease("P1")
@@ -197,7 +197,7 @@ for _, v in ipairs({ "a b", "x;y", "", 5 }) do
 end
 boot()
 api.planetHub.MarketUISetSortCategory = nil
-oView.tListeners.TCM_PeekStart("P1", 77, "RatingsSortID")
+oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID")
 check(not string.find(table.concat(G.tCalls, ";"), "sort ", 1, true) and select(2, last()) == "loading" and select(3, last()) == "0",
 	"a game without the sort call: the Market's sort as it is, the refresh goes on")
 -- back to section 1's state for section 2: P1 ready

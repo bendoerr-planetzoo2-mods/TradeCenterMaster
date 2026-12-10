@@ -21,10 +21,13 @@ export const SPECIES_LIST = Object.freeze(['hubAnimalsData', 'species']);
 // owner). The paginator's 20 is a display limit, not the data's (AnimalMarketMarket.js:279)
 export const MAX_PAGES = 10;
 export const PAGE_ROWS = 12;
-// The sort a refresh asks for, highest first: Genetic Ratings, the Market's medal column (owner, spec 11.1 cc). The
-// columns, each with its id, isSelected and isUp (AnimalMarketAndStorageSchema.js:496-560; ContextUtil.js:153-164)
+// The sort a refresh asks for: Time Remaining, most time left first, the order the Market shows on a fresh visit
+// (UI list item 1; spec 11.1 cc). The game has no call that clears a sort: its Reset filters leaves the sort, and only
+// a restart shows the Market unsorted, newest listing first, which is Time Remaining's order (S30). So a capped species
+// keeps its newest 120 listings, a spread of genetics, where Genetic Ratings gave only its top. The columns, each with
+// its id, isSelected and isUp (AnimalMarketAndStorageSchema.js:496-560; ContextUtil.js:153-164)
 export const CATEGORIES = Object.freeze(['hubAnimalsData', 'animalMarketData', 'categories']);
-export const SORT_CATEGORY = 'ratingsCategory';
+export const SORT_CATEGORY = 'timeCategory';
 export const CATEGORY_NAMES = Object.freeze(['speciesCategory', 'genderCategory', 'maturityCategory', 'ratingsCategory',
     'appealCategory', 'sizeCategory', 'longevityCategory', 'fertilityCategory', 'immunityCategory', 'timeCategory', 'priceCategory']);
 export const PAGE_GAP_MS = 400;     // between two pages, as a player pages
@@ -102,8 +105,8 @@ export function createMarket(env) {
         return { column: name, id: env.read(at, 'id'), isSelected: env.read(at, 'isSelected') === true, isUp: env.read(at, 'isUp') };
     };
 
-    // the player's sort before a refresh, or null when no column is selected. The game leaves the medal column marked
-    // selected after a refresh puts the player's sort back (S26c: two columns read selected, the rows in the player's
+    // the player's sort before a refresh, or null when no column is selected. The game leaves the refresh's column
+    // marked selected after a refresh puts the player's sort back (S26c: two columns read selected, the rows in the player's
     // order), so another selected column is taken first
     function playerSort() {
         const selected = CATEGORY_NAMES.map(column).filter(c => c.isSelected);
@@ -162,7 +165,7 @@ export function createMarket(env) {
             let pagesRead = 0;
             let rowsRead = 0;
             const pageRows = [];                 // each page's row count
-            let shown = null;                    // the medal column on page 0: selected, and its isUp
+            let shown = null;                    // the sort's column on page 0: selected, and its isUp
             let lastSig = null;
             let known;
             for (let page = 0; ; page++) {
@@ -208,13 +211,12 @@ export function createMarket(env) {
             }
             const truncated = known > MAX_PAGES || (pagesRead >= MAX_PAGES && rowsRead >= MAX_PAGES * PAGE_ROWS);
             const sortInfo = { asked: sort || null, sorted, shown, before };
-            // a capped species is kept only from the owner's 120, Genetic Ratings highest first: only when Lua made the
-            // sort calls, which S26c measured to give that order (all 120 Cheetahs gold). No id to ask with, or a game
-            // without the call, and the book stays as it was (Old Man on #16). The header (shown) is a record only: the
-            // game leaves the medal column marked sorted from an earlier refresh, so it can't confirm this one. So the
-            // gate trusts the game to sort as S26c measured on build 1.0.14.1067620; a first-row check (page 0's first
-            // row holds the highest medal read) would catch a later build that doesn't, and is left as an option (Lilith
-            // on #16). A species of 120 or fewer is read whole, whatever the order
+            // a capped species is kept only from a known 120, the newest listings: only when Lua made the sort calls,
+            // which S26c measured to sort as asked (two calls). No id to ask with, or a game without the call, and the
+            // book stays as it was (Old Man on #16). The header (shown) is a record only: the game leaves the column
+            // marked sorted from an earlier refresh, so it can't confirm this one. So the gate trusts the game to sort
+            // as measured on build 1.0.14.1067620; a first-row check would catch a later build that doesn't, and is left
+            // as an option (Lilith on #16). A species of 120 or fewer is read whole, whatever the order
             if (truncated && !sorted) {
                 return { complete: false, reason: 'sortmismatch', pages: pagesRead, sort: sortInfo };
             }
@@ -244,8 +246,8 @@ export function createMarket(env) {
         }
     }
 
-    // Buy (spec 6.5; plan deviation 30): the Market shown as a refresh shows it (the species, CC listings, Genetic
-    // Ratings highest first, so the pages hold what the book read), paged until a row reads as the listing (its book
+    // Buy (spec 6.5; plan deviation 30): the Market shown as a refresh shows it (the species, CC listings, the
+    // refresh's sort, so the pages hold what the book read), paged until a row reads as the listing (its book
     // key), then act(ctx) with that row on show; Lua holds the page while the engine's buy runs (tcm.marketpeek.lua
     // Shown). The book isn't touched: only Refresh prices fills it (6.8). { found, page, result, reason }
     async function find(species, key, act) {
