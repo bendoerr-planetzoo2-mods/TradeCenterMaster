@@ -57,7 +57,7 @@ function setup(list, settings = {}, over = {}) {
     desk.show();
     const q = sel => body.all(sel);
     const rows = () => q('.TradeCenterMaster_content')[0].children;
-    const chips = label => q('.TradeCenterMaster_chip').filter(c => c.textContent === label);
+    const chips = label => q('.TradeCenterMaster_pick').filter(c => c.textContent === label);
     const go = () => q('.TradeCenterMaster_go')[0];
     const cell = (row, k) => row.all(`.TradeCenterMaster_c_${k}`)[0].textContent;
     return { desk, body, runs, stops, refreshed, q, rows, chips, go, cell };
@@ -119,7 +119,7 @@ test('a Stop while taking off lists nothing again', () => {
     const s = setup([a], { priceRule: 'fixed', fixedPrice: 2000 });
     s.rows()[0].fire('click');
     s.go().fire('click');
-    s.q('.TradeCenterMaster_chip').find(x => x.textContent === 'Stop').fire('click');
+    s.q('.TradeCenterMaster_pick').find(x => x.textContent === 'Stop').fire('click');
     assert.equal(s.stops.length, 1);
     s.desk.onState({ req: 'R1', phase: 'stopped', results: [{ key: a.context.at(-1), status: 'unlisted' }] });
     assert.equal(s.runs.length, 1, 'no list job');
