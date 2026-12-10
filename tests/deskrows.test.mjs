@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    activeCount, ageYears, beyondBest, cells, deskRow, filterRows, FILTERS, GENE_PRESETS, normalize, reset, sortRows,
+    geneLevel, isCommonMorph,
+    activeCount, ageYears, beyondBest, cells, deskRow, filterRows, FILTERS, normalize, reset, sortRows,
     speciesCounts, STATE_WORDS, tickable, verdictBlock,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskrows.js';
 import { genesOf } from './rows.mjs';
@@ -83,8 +84,7 @@ test('the main filters: species, sex, age, fertile, rating, genes, show', () => 
     assert.deepEqual(names({ fertile: 'yes' }), [a, c]);
     assert.deepEqual(names({ fertile: 'no' }), [b, d]);
     assert.deepEqual(names({ medals: ['gold', 'bronze'] }), [a, b]);
-    const p = GENE_PRESETS.find(x => x.label === '≥ 70');
-    assert.deepEqual(names({ geneMin: p.min, geneMax: p.max }), [a]);
+    assert.deepEqual(names({ geneMin: 70, geneMax: 100 }), [a]);
     assert.deepEqual(names({ geneMax: 40 }), [b]);
     assert.deepEqual(names({ show: 'sellable' }), [a, b]);
     assert.deepEqual(names({ show: 'listed' }), [c]);
@@ -139,16 +139,34 @@ test('order and ticks: sellable first, best genes, name; Keep-tagged rows not ti
 });
 
 test('cells: names through the game\'s text, the age rounded down, V L F I as the game shows them', () => {
-    const r = row({ name: 'N', species: '[Animal_Cheetah]', age: 3.99, ratings: 'Gold', colormorphLabel: '[Morph_King]', ...genesOf(0.812, 0.5, 0.3, 0.99) },
-        { price: () => ({ price: 12500, confidence: 'medium', count: 7 }) });
-    const c = cells(r, { animal: s => `name:${s}`, species: s => `sp:${s}`, morph: s => `m:${s}` });
+    const r = row({ name: 'N', species: '[Animal_Cheetah]', age: 3.99, ratings: 'Gold', colormorphLabel: '[Morph_King]', gender: Sex.female, maturity: 2,
+        ...genesOf(0.812, 0.5, 0.3, 0.99) }, { price: () => ({ price: 12500, confidence: 'medium', count: 7 }) });
+    const { look, ...c } = cells(r, { animal: s => `name:${s}`, species: s => `sp:${s}`, morph: s => `m:${s}` });
     assert.deepEqual(c, {
         animal: 'name:N', species: 'sp:[Animal_Cheetah]', age: '3.9', rating: 'Gold', genes: '65',
         v: '81', l: '50', f: '30', i: '99', morph: 'm:[Morph_King]', price: '12,500', confidence: 'medium', state: '',
     });
+    assert.deepEqual(look, {
+        sex: { icon: 'img/icons/IconFemale.svg', cls: 'female' }, age: 'img/icons/Icon_AgeDial_Adult.svg',
+        medal: 'img/icons/Icon_Genetics_Gold.svg', v: 'good', l: 'warn', f: 'bad', i: 'good', confidence: 'warn', commonMorph: false,
+    }, 'the game\'s icons, and its traffic light on each gene');
     const exhibit = cells(row({ isExhibit: true, ...genesOf(0.9, 0.4, 0.6, 0.9) }));
     assert.deepEqual([exhibit.v, exhibit.l, exhibit.f, exhibit.i, exhibit.genes], ['–', '40', '60', '–', '50']);
+    assert.deepEqual([exhibit.look.v, exhibit.look.i], [null, null], 'no colour where the gene doesn\'t count');
     assert.equal(cells(row({})).price, '–');
+});
+
+test('a common colouring is the species\' default; a colour variant is a morph (UI list item 16)', () => {
+    assert.equal(isCommonMorph('[leopard_african_variation_default]'), true);
+    assert.equal(isCommonMorph('leopard_african_variation_default'), true);
+    assert.equal(isCommonMorph('[leopard_african_variation_colourmorph3]'), false);
+    assert.equal(isCommonMorph('[wolf_grey_variation_colourmorph0_value333]'), false);
+    assert.equal(isCommonMorph(undefined), false);
+});
+
+test("a gene's traffic light at the game's thresholds: under 0.33 bad, from 0.66 good (animaldatabasetab.lua)", () => {
+    assert.deepEqual([0, 0.3299, 0.33, 0.5, 0.6599, 0.66, 1].map(geneLevel), ['bad', 'bad', 'warn', 'warn', 'warn', 'good', 'good']);
+    assert.deepEqual([undefined, null, NaN, '0.7'].map(geneLevel), [null, null, null, null]);
 });
 
 test('Past the best: a blocked animal takes no kept place, so the best sellable one is kept out (Lilith on #24)', () => {

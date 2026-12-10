@@ -1,0 +1,123 @@
+// Trade Center Master: the look its tables share (UI pass step 3; BEAST DESIGN.md, the Keeper's Ledger). Column
+// headings and cells as the game's trade centre draws the same facts: its checkbox (Tick.css), the sex badge
+// (IconBadge.css genderColors), the age dial, the medal icon, each gene's icon in the heading and its value in the
+// game's traffic light, BEAST's Ledger text weights. deskrows.js cells() gives the values and the look; this file
+// turns them into elements. No game imports, so Node tests it.
+
+// a column: its heading (the game's icon, else its word), its width class, the weight of its text
+// (strong: the facts a desk is read by; soft: supporting facts)
+export const COLUMN_LOOK = Object.freeze({
+    animal: Object.freeze({ head: 'Name', weight: 'BEAST_strong' }),
+    species: Object.freeze({ head: 'Species', weight: 'BEAST_soft' }),
+    // the Storage tab's own headings (AnimalMarketStorage.js getStorageColumns): sex and medal by icon, Maturity by word
+    sex: Object.freeze({ headIcon: 'img/icons/IconGender.svg', tip: 'Sex' }),
+    age: Object.freeze({ head: 'Maturity' }),
+    rating: Object.freeze({ headIcon: 'img/icons/IconMedalStandard.svg', tip: 'Genetic Ratings' }),
+    genes: Object.freeze({ head: 'Genes', weight: 'BEAST_strong' }),
+    v: Object.freeze({ headIcon: 'img/icons/IconSize.svg', tip: 'Vitality' }),
+    l: Object.freeze({ headIcon: 'img/icons/IconLongevity.svg', tip: 'Longevity' }),
+    f: Object.freeze({ headIcon: 'img/icons/IconFertility.svg', tip: 'Fertility' }),
+    i: Object.freeze({ headIcon: 'img/icons/IconImmunity.svg', tip: 'Immunity' }),
+    // a colour variant in the soft ink, the species' common colouring fainter still (UI list item 16)
+    morph: Object.freeze({ head: 'Colour morph', weight: 'BEAST_soft' }),
+    price: Object.freeze({ head: 'Price', weight: 'BEAST_strong' }),
+    confidence: Object.freeze({ head: 'Confidence' }),
+    state: Object.freeze({ head: 'State', weight: 'BEAST_soft' }),
+});
+const LEVEL_CLASS = Object.freeze({ good: 'BEAST_good', warn: 'BEAST_warn', bad: 'BEAST_bad' });
+export const CONFIDENCE_BARS = Object.freeze({ high: 3, medium: 2, low: 1, none: 0 });
+export const CONFIDENCE_WORDS = Object.freeze({ high: 'High', medium: 'Medium', low: 'Low', none: 'None' });
+
+export function createLook(doc) {
+    function el(tag, cls, text) {
+        const e = doc.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        return e;
+    }
+
+    function icon(src, cls = '') {
+        const i = el('div', `BEAST_icon${cls ? ` ${cls}` : ''}`);
+        i.style.backgroundImage = `url(/${src})`;
+        return i;
+    }
+
+    // a heading cell: the game's icon, else the word, in Label style
+    function headCell(k, extra = '') {
+        const look = COLUMN_LOOK[k] || { head: k };
+        const cell = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_label${extra ? ` ${extra}` : ''}`);
+        if (look.headIcon) cell.appendChild(icon(look.headIcon, 'TradeCenterMaster_headIcon'));
+        else cell.textContent = look.head;
+        return { cell, tip: look.tip || null };
+    }
+
+    // the game's checkbox: its frame at 20% brown, filled pink when ticked (Tick.css, smallTick)
+    function tickBox(on) {
+        const box = el('div', 'TradeCenterMaster_cell TradeCenterMaster_tick');
+        const t = el('div', 'TradeCenterMaster_tickBox');
+        t.appendChild(el('div', 'TradeCenterMaster_tickFrame'));
+        if (on) t.appendChild(el('div', 'TradeCenterMaster_tickFill'));
+        box.appendChild(t);
+        return box;
+    }
+
+    // a body cell for a shared column, from deskrows.js cells(): c[k] is its text, c.look its icons and levels. A
+    // text cell carries its text and weight itself; an icon cell holds the icon (and the age its years)
+    function bodyCell(k, c) {
+        const cell = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k}`);
+        const text = (cls, value) => {
+            cell.className = `${cell.className} BEAST_text${cls ? ` ${cls}` : ''}`;
+            cell.textContent = value == null ? '' : String(value);
+            return cell;
+        };
+        const look = COLUMN_LOOK[k] || {};
+        const L = c.look || {};
+        if (k === 'sex') {
+            if (L.sex) {
+                const badge = el('div', `TradeCenterMaster_sex TradeCenterMaster_${L.sex.cls}`);
+                badge.appendChild(icon(L.sex.icon));
+                cell.appendChild(badge);
+            }
+            return cell;
+        }
+        if (k === 'age') {
+            if (L.age) cell.appendChild(icon(L.age, 'TradeCenterMaster_dial'));
+            cell.appendChild(el('div', 'BEAST_text BEAST_strong', c.age));
+            return cell;
+        }
+        if (k === 'rating') {
+            // a medal in its own colours, none as the game's dash in ink (GameTypes.js getAppealIconAndMod: textFilter)
+            if (L.medal) cell.appendChild(icon(L.medal, `TradeCenterMaster_medal${c.rating === 'None' ? '' : ' TradeCenterMaster_noFilter'}`));
+            return cell;
+        }
+        // a gene's value bold in its traffic-light colour, as the game's (MiniGeneticStatItem.css: 1.1111em bold)
+        if (k === 'v' || k === 'l' || k === 'f' || k === 'i') return text(`BEAST_strong ${L[k] ? LEVEL_CLASS[L[k]] : 'BEAST_faint'}`, c[k]);
+        if (k === 'morph') return text(L.commonMorph ? 'BEAST_faint' : look.weight, c[k]);
+        if (k === 'confidence') {
+            const level = c.confidence;
+            const m = el('div', `TradeCenterMaster_meter${L.confidence ? ` TradeCenterMaster_${L.confidence}` : ''}`);
+            for (let n = 1; n <= 3; n += 1) m.appendChild(el('div', `TradeCenterMaster_bar${n <= (CONFIDENCE_BARS[level] || 0) ? ' TradeCenterMaster_on' : ''}`));
+            cell.appendChild(m);
+            return cell;
+        }
+        return text(look.weight, c[k]);
+    }
+
+    return { el, icon, headCell, tickBox, bodyCell };
+}
+
+// a viewport's wheel: whole rows at a time, measured from a row (rem-sized, so its pixels follow the player's screen
+// and UI scale), as the game's ScrollPane scrolls by script. onScroll(top) keeps the place for the next redraw
+export function wheelRows(vp, rows, onScroll, fallbackPx = 30) {
+    vp.addEventListener('wheel', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const first = vp.firstChild && vp.firstChild.firstChild;
+        const h = first && first.getBoundingClientRect ? first.getBoundingClientRect().height : 0;
+        const step = (e.deltaY > 0 ? 1 : -1) * rows * (h > 0 ? h : fallbackPx);
+        const box = vp.getBoundingClientRect ? vp.getBoundingClientRect() : { height: 0 };
+        const max = Math.max(0, (vp.scrollHeight || 0) - box.height);
+        vp.scrollTop = Math.max(0, Math.min(max, (vp.scrollTop || 0) + step));
+        onScroll(vp.scrollTop);
+    });
+}

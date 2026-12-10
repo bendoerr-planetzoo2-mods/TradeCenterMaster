@@ -205,3 +205,437 @@
 /* T12 (spec 6.5): the Market tab's margin; Buy in the Animal pane, the desks' button */
 .TradeCenterMaster_c_margin { width: 8rem; justify-content: flex-end; }
 .TradeCenterMaster_buy { margin-top: 0.4rem; flex-shrink: 0; padding: 0 1rem; }
+
+/* ---------- The Keeper's Ledger (UI pass step 3; BEAST DESIGN.md) ----------
+   The pages restyled to the game's look, with BEAST's Ledger classes (fieldkit.css): the page wrapper carries
+   TradeCenterMaster_ledger. Text sizes are em on the elements that hold text (BEAST_text, BEAST_label, BEAST_title);
+   the wrapper stays at the body's size. Colours are the game's variables; a variable's colour on a border goes in a
+   per-side longhand (Gameface) */
+.TradeCenterMaster_ledger.TradeCenterMaster_desk {
+    font-size: 1em;
+    padding: 0.5555555556rem;
+    background-color: var(--white);
+}
+/* the species list: a pane on the left, its rows the game's list rows; the chosen one Rose Pink */
+.TradeCenterMaster_ledger .TradeCenterMaster_species {
+    width: 13rem;
+    flex-shrink: 0;
+    padding: 0.2777777778rem;
+    margin-right: 0.5555555556rem;
+    border-radius: 0.2777777778rem;
+    border-right-width: 0;
+    background-color: var(--whiteBrown10);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_speciesRow {
+    flex-shrink: 0;
+    height: 1.9rem;
+    padding: 0 0.5555555556rem;
+    margin-bottom: 0.1111111111rem;
+    border-radius: 5.5rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_speciesRow:hover {
+    background-color: var(--pinkLight);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_speciesRow.TradeCenterMaster_on {
+    background-color: var(--pink);
+    color: var(--white);
+    font-weight: bold;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_speciesCount {
+    color: rgba(var(--brown-triplet), 0.72);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_speciesRow.TradeCenterMaster_on .TradeCenterMaster_speciesCount {
+    color: var(--white);
+}
+/* the table: a header row of the game's icons and words, rows as the game's list rows on a pane */
+.TradeCenterMaster_ledger .TradeCenterMaster_table {
+    padding: 0.2777777778rem;
+    border-radius: 0.2777777778rem;
+    background-color: var(--whiteBrown10);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_head {
+    height: 1.6666666667rem;
+    border-bottom-width: 0;
+    background-color: transparent;
+    font-weight: bold;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_headIcon {
+    width: 1.1111111111rem;
+    height: 1.1111111111rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_row {
+    height: 1.9rem;
+    border-bottom-width: 0.2222222222rem;
+    cursor: pointer;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_row.TradeCenterMaster_ticked {
+    background-color: var(--pink);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_row.TradeCenterMaster_blocked {
+    background-color: var(--whiteDisabled);
+    color: rgba(var(--brown-triplet), 0.72);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_cell {
+    align-items: center;
+    padding: 0 0.2777777778rem;
+}
+/* widths that fit 1920x1080 at the game's scale; on a wider screen the text columns take the extra width (DESIGN.md:
+   width goes to data) */
+.TradeCenterMaster_ledger .TradeCenterMaster_c_animal { width: 9.5rem; flex-grow: 1; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_species { width: 8.5rem; flex-grow: 1; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_sex,
+.TradeCenterMaster_ledger .TradeCenterMaster_c_rating { width: 2.2rem; justify-content: center; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_age { width: 4.6rem; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_genes { width: 3.4rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_v,
+.TradeCenterMaster_ledger .TradeCenterMaster_c_l,
+.TradeCenterMaster_ledger .TradeCenterMaster_c_f,
+.TradeCenterMaster_ledger .TradeCenterMaster_c_i { width: 2.6rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_morph { width: 10rem; flex-grow: 2; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_price { width: 5rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_confidence { width: 4.4rem; justify-content: center; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_state { width: 6rem; flex-grow: 1; }
+/* the game's checkbox (Tick.css smallTick): a frame at 20% brown, a fill Rose Pink when ticked; on a ticked row's pink
+   the frame turns cream, as the game's on a highlighted row */
+.TradeCenterMaster_ledger .TradeCenterMaster_tick { width: 1.6666666667rem; justify-content: center; }
+.TradeCenterMaster_tickBox {
+    display: flex;
+    position: relative;
+    width: 1.1111111111rem;
+    height: 1.1111111111rem;
+}
+.TradeCenterMaster_tickFrame, .TradeCenterMaster_tickFill {
+    display: flex;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-repeat: no-repeat;
+    background-size: contain;
+    background-position: center;
+}
+.TradeCenterMaster_tickFrame {
+    background-image: url(/img/shapes/shapes_checkboxframe.svg);
+    filter: var(--brown-filter);
+    opacity: 0.2;
+}
+.TradeCenterMaster_tickFill {
+    background-image: url(/img/shapes/shapes_checkboxfill.svg);
+    filter: var(--white-filter);
+}
+.TradeCenterMaster_ticked .TradeCenterMaster_tickFrame {
+    filter: var(--white-filter);
+    opacity: 1;
+}
+/* sex: the game's icon on a round badge, blue for male and pink for female, inside the game's cream ring
+   (IconBadge.css genderColors, IconBadge_borders), so it stays clear on a ticked row's pink */
+.TradeCenterMaster_sex {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.3333333333rem;
+    height: 1.3333333333rem;
+    border-radius: 5.5rem;
+    border-top-width: 0.1111111111rem;
+    border-right-width: 0.1111111111rem;
+    border-bottom-width: 0.1111111111rem;
+    border-left-width: 0.1111111111rem;
+    border-top-style: solid;
+    border-right-style: solid;
+    border-bottom-style: solid;
+    border-left-style: solid;
+    border-top-color: var(--white);
+    border-right-color: var(--white);
+    border-bottom-color: var(--white);
+    border-left-color: var(--white);
+    background-color: var(--brown);
+}
+.TradeCenterMaster_sex.TradeCenterMaster_male { background-color: var(--blue); }
+.TradeCenterMaster_sex.TradeCenterMaster_female { background-color: var(--pink); }
+.TradeCenterMaster_sex > .BEAST_icon {
+    width: 0.8888888889rem;
+    height: 0.8888888889rem;
+    filter: var(--white-filter);
+}
+/* the age dial and the medal in their own colours (AgeIndicator: noFilterIcon; AppealIndicator) */
+.TradeCenterMaster_dial {
+    width: 1.1111111111rem;
+    height: 1.1111111111rem;
+    margin-right: 0.2777777778rem;
+    filter: none;
+}
+.TradeCenterMaster_medal {
+    width: 1.2222222222rem;
+    height: 1.2222222222rem;
+}
+.TradeCenterMaster_medal {
+    opacity: 0.5;
+}
+.TradeCenterMaster_medal.TradeCenterMaster_noFilter {
+    filter: none;
+    opacity: 1;
+}
+/* confidence: three bars, filled in the traffic light's colour for its level */
+.TradeCenterMaster_ledger .TradeCenterMaster_bar {
+    background-color: rgba(var(--brown-triplet), 0.14);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_good .TradeCenterMaster_bar.TradeCenterMaster_on { background-color: var(--positive); }
+.TradeCenterMaster_ledger .TradeCenterMaster_warn .TradeCenterMaster_bar.TradeCenterMaster_on { background-color: var(--warning); }
+.TradeCenterMaster_ledger .TradeCenterMaster_bad .TradeCenterMaster_bar.TradeCenterMaster_on { background-color: var(--negative); }
+/* on a ticked (pink) row the traffic light keeps its own colours; the rest of the text is cream */
+.TradeCenterMaster_ledger .TradeCenterMaster_ticked .BEAST_soft,
+.TradeCenterMaster_ledger .TradeCenterMaster_ticked .BEAST_faint {
+    color: rgba(var(--white-triplet), 0.8);
+}
+/* the actions pane, laid out as the game's right panel: a paper-shade pane, groups split by the game's dotted
+   divider, the action button full width at the bottom beside the round tool buttons */
+.TradeCenterMaster_ledger .TradeCenterMaster_side {
+    width: 18rem;
+    flex-shrink: 0;
+    padding: 0.5555555556rem;
+    margin-left: 0.5555555556rem;
+    border-left-width: 0;
+    border-radius: 0.2777777778rem;
+    background-color: var(--whiteBrown10);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_tickedCount {
+    margin-bottom: 0.2777777778rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_toggle {
+    flex-wrap: wrap;
+    align-self: flex-start;
+    border-radius: 0.8333333333rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_toggle > .BEAST_option {
+    margin: 0.1111111111rem;
+}
+.TradeCenterMaster_ledger .BEAST_toggle > .BEAST_option + .BEAST_option {
+    margin-left: 0.1111111111rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_sideGroup {
+    margin-bottom: 0;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_groupLabel {
+    margin-bottom: 0.2777777778rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_sideTotal {
+    margin: 0;
+}
+.TradeCenterMaster_sideBottom {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin-top: 0.5555555556rem;
+}
+.TradeCenterMaster_sideBottom > .TradeCenterMaster_go {
+    flex: 1;
+}
+.TradeCenterMaster_sideBottom > .BEAST_round {
+    margin-left: 0.2777777778rem;
+}
+/* the old dark look of the desk's buttons, undone inside the Ledger */
+.TradeCenterMaster_ledger .TradeCenterMaster_go {
+    height: 2.2222222222rem;
+    border-radius: 5.5rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_icon {
+    width: 1.7777777778rem;
+    height: 1.7777777778rem;
+    margin-right: 0;
+    background-color: var(--white);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_icon:hover {
+    background-color: var(--pinkLight);
+}
+/* a small command: the game's white button at the Ledger's text size */
+.TradeCenterMaster_ledger .TradeCenterMaster_minor {
+    height: 1.8888888889rem;
+    padding: 0 0.5555555556rem;
+    font-size: 0.8888888889em;
+}
+/* a text box as the game's field on paper: cream, a 20% brown edge, Rose Pink while typing (InputField.css) */
+.TradeCenterMaster_ledger .TradeCenterMaster_box {
+    height: 1.8888888889rem;
+    padding: 0 0.5555555556rem;
+    border-radius: 5.5rem;
+    border-top-width: 0.1111111111rem;
+    border-right-width: 0.1111111111rem;
+    border-bottom-width: 0.1111111111rem;
+    border-left-width: 0.1111111111rem;
+    border-top-style: solid;
+    border-right-style: solid;
+    border-bottom-style: solid;
+    border-left-style: solid;
+    border-top-color: rgba(var(--brown-triplet), 0.2);
+    border-right-color: rgba(var(--brown-triplet), 0.2);
+    border-bottom-color: rgba(var(--brown-triplet), 0.2);
+    border-left-color: rgba(var(--brown-triplet), 0.2);
+    background-color: var(--white);
+    color: var(--brown);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_box:focus {
+    border-top-color: var(--pink);
+    border-right-color: var(--pink);
+    border-bottom-color: var(--pink);
+    border-left-color: var(--pink);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_sheetLine {
+    padding: 0.1111111111rem 0;
+}
+/* the action button's look inside the Ledger, over the old dark one: the game's action button (fern green, cream
+   text, its raised edge), Blush on hover; the whole button at 50% when it can't be used (Button.css) */
+.TradeCenterMaster_ledger .TradeCenterMaster_go {
+    background-color: var(--green);
+    color: var(--white);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_go:hover {
+    background-color: var(--pinkLight);
+    color: var(--brown);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_disabled {
+    opacity: 0.5;
+}
+/* the band above the table: Filters, the name box, the Genes range, then the shown count and the commands */
+.TradeCenterMaster_ledger .TradeCenterMaster_middle {
+    position: relative;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_filters {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    padding: 0 0 0.5555555556rem 0;
+    border-bottom-width: 0;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_filters > div + div {
+    margin-left: 0.5555555556rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_filterButton.TradeCenterMaster_set,
+.TradeCenterMaster_ledger .TradeCenterMaster_filterButton.TradeCenterMaster_open {
+    background-color: var(--pink);
+    color: var(--white);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_search {
+    width: 9rem;
+}
+/* the pop-up under Filters: the game's filter pop-up, a cream panel with the window shadow over the table */
+.TradeCenterMaster_filterPopup {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    z-index: 5;
+    left: 0;
+    top: 2.7777777778rem;
+    padding: 0.5555555556rem 0.8333333333rem;
+    border-radius: 0.5555555556rem;
+    background-color: var(--white);
+    box-shadow: 0rem 0.4444444444rem 0.8888888889rem rgba(0, 0, 0, 0.2);
+}
+/* one filter a row, its label in a column at the left and its options in one line, as the game's pop-up lists its
+   filters (SpeciesHabitatFilterModal); Gameface doesn't grow a box round a wrapped line, so nothing wraps here */
+.TradeCenterMaster_popupGroups, .TradeCenterMaster_popupRanges {
+    display: flex;
+    flex-direction: column;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_group {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin: 0.1388888889rem 0;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_group > .TradeCenterMaster_groupLabel {
+    width: 8rem;
+    flex-shrink: 0;
+    margin-bottom: 0;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_group > .TradeCenterMaster_toggle {
+    flex-wrap: nowrap;
+}
+.TradeCenterMaster_popupRanges > .TradeCenterMaster_range {
+    width: 28rem;
+    margin: 0.1388888889rem 0;
+}
+/* the min-max range: a label, the low value, the track with the chosen span filled Rose Pink and two cream handles
+   with the game's raised edge, the high value */
+.TradeCenterMaster_range, .TradeCenterMaster_rangeLabel, .TradeCenterMaster_rangeValue {
+    display: flex;
+    align-items: center;
+}
+.TradeCenterMaster_range {
+    flex-direction: row;
+    flex-shrink: 0;
+}
+.TradeCenterMaster_rangeLabel {
+    margin-right: 0.5555555556rem;
+}
+.TradeCenterMaster_popupRanges .TradeCenterMaster_rangeLabel {
+    width: 8rem;
+    margin-right: 0;
+}
+.TradeCenterMaster_rangeValue {
+    width: 2.2222222222rem;
+    justify-content: center;
+}
+.TradeCenterMaster_rangeTrack {
+    display: flex;
+    position: relative;
+    flex: 1;
+    min-width: 8rem;
+    height: 0.5555555556rem;
+    margin: 0 0.5555555556rem;
+    border-radius: 0.3333333333rem;
+    background-color: rgba(var(--brown-triplet), 0.5);
+    cursor: pointer;
+}
+/* the span between the handles in solid brown (Slider.css _trackFill) */
+.TradeCenterMaster_rangeFill {
+    display: flex;
+    position: absolute;
+    top: 0;
+    height: 100%;
+    border-radius: 0.3333333333rem;
+    background-color: var(--brown);
+}
+/* a handle (Slider.css _thumb): 1.1111rem, a cream wonky-circle ring round a brown wonky circle; pink ring and blush
+   centre on hover */
+.TradeCenterMaster_rangeHandle {
+    display: flex;
+    position: absolute;
+    top: -0.2777777778rem;
+    width: 1.1111111111rem;
+    height: 1.1111111111rem;
+    margin-left: -0.5555555556rem;
+}
+.TradeCenterMaster_rangeRing, .TradeCenterMaster_rangeDot {
+    display: flex;
+    position: absolute;
+    background-repeat: no-repeat;
+    background-size: contain;
+    background-position: center;
+    background-image: url(/img/shapes/shapes_wonkyCircle.svg);
+}
+.TradeCenterMaster_rangeRing {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    filter: var(--white-filter);
+}
+.TradeCenterMaster_rangeDot {
+    left: 0.1666666667rem;
+    top: 0.1666666667rem;
+    right: 0.1666666667rem;
+    bottom: 0.1666666667rem;
+    filter: var(--brown-filter);
+}
+.TradeCenterMaster_rangeHandle:hover > .TradeCenterMaster_rangeRing {
+    filter: var(--pink-filter);
+}
+.TradeCenterMaster_rangeHandle:hover > .TradeCenterMaster_rangeDot {
+    filter: var(--pinkLight-filter);
+}
+/* a ticked row keeps the game's colour icons in their colours (the age dial, the medals): only ink icons turn cream */
+.TradeCenterMaster_ledger .BEAST_row.BEAST_on .TradeCenterMaster_dial,
+.TradeCenterMaster_ledger .BEAST_row.BEAST_on .TradeCenterMaster_noFilter {
+    filter: none;
+}
