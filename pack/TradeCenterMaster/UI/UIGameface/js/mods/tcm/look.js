@@ -9,15 +9,17 @@
 export const COLUMN_LOOK = Object.freeze({
     animal: Object.freeze({ head: 'Name', weight: 'BEAST_strong' }),
     species: Object.freeze({ head: 'Species', weight: 'BEAST_soft' }),
-    sex: Object.freeze({ headIcon: 'img/icons/IconUnisex.svg', tip: 'Sex' }),
-    age: Object.freeze({ headIcon: 'img/icons/Icon_AgeDial_Adult.svg', tip: 'Age' }),
-    rating: Object.freeze({ headIcon: 'img/icons/Icon_Genetics_Gold.svg', tip: 'Genetic rating' }),
+    // the Storage tab's own headings (AnimalMarketStorage.js getStorageColumns): sex and medal by icon, Maturity by word
+    sex: Object.freeze({ headIcon: 'img/icons/IconGender.svg', tip: 'Sex' }),
+    age: Object.freeze({ head: 'Maturity' }),
+    rating: Object.freeze({ headIcon: 'img/icons/IconMedalStandard.svg', tip: 'Genetic Ratings' }),
     genes: Object.freeze({ head: 'Genes', weight: 'BEAST_strong' }),
     v: Object.freeze({ headIcon: 'img/icons/IconSize.svg', tip: 'Vitality' }),
     l: Object.freeze({ headIcon: 'img/icons/IconLongevity.svg', tip: 'Longevity' }),
     f: Object.freeze({ headIcon: 'img/icons/IconFertility.svg', tip: 'Fertility' }),
     i: Object.freeze({ headIcon: 'img/icons/IconImmunity.svg', tip: 'Immunity' }),
-    morph: Object.freeze({ head: 'Colour morph', weight: 'BEAST_faint' }),
+    // a colour variant in the soft ink, the species' common colouring fainter still (UI list item 16)
+    morph: Object.freeze({ head: 'Colour morph', weight: 'BEAST_soft' }),
     price: Object.freeze({ head: 'Price', weight: 'BEAST_strong' }),
     confidence: Object.freeze({ head: 'Confidence' }),
     state: Object.freeze({ head: 'State', weight: 'BEAST_soft' }),
@@ -89,6 +91,7 @@ export function createLook(doc) {
             return cell;
         }
         if (k === 'v' || k === 'l' || k === 'f' || k === 'i') return text(L[k] ? LEVEL_CLASS[L[k]] : 'BEAST_faint', c[k]);
+        if (k === 'morph') return text(L.commonMorph ? 'BEAST_faint' : look.weight, c[k]);
         if (k === 'confidence') {
             const level = c.confidence;
             const m = el('div', `TradeCenterMaster_meter${L.confidence ? ` TradeCenterMaster_${L.confidence}` : ''}`);

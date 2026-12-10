@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    geneLevel,
+    geneLevel, isCommonMorph,
     activeCount, ageYears, beyondBest, cells, deskRow, filterRows, FILTERS, normalize, reset, sortRows,
     speciesCounts, STATE_WORDS, tickable, verdictBlock,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskrows.js';
@@ -148,12 +148,20 @@ test('cells: names through the game\'s text, the age rounded down, V L F I as th
     });
     assert.deepEqual(look, {
         sex: { icon: 'img/icons/IconFemale.svg', cls: 'female' }, age: 'img/icons/Icon_AgeDial_Adult.svg',
-        medal: 'img/icons/Icon_Genetics_Gold.svg', v: 'good', l: 'warn', f: 'bad', i: 'good', confidence: 'warn',
+        medal: 'img/icons/Icon_Genetics_Gold.svg', v: 'good', l: 'warn', f: 'bad', i: 'good', confidence: 'warn', commonMorph: false,
     }, 'the game\'s icons, and its traffic light on each gene');
     const exhibit = cells(row({ isExhibit: true, ...genesOf(0.9, 0.4, 0.6, 0.9) }));
     assert.deepEqual([exhibit.v, exhibit.l, exhibit.f, exhibit.i, exhibit.genes], ['–', '40', '60', '–', '50']);
     assert.deepEqual([exhibit.look.v, exhibit.look.i], [null, null], 'no colour where the gene doesn\'t count');
     assert.equal(cells(row({})).price, '–');
+});
+
+test('a common colouring is the species\' default; a colour variant is a morph (UI list item 16)', () => {
+    assert.equal(isCommonMorph('[leopard_african_variation_default]'), true);
+    assert.equal(isCommonMorph('leopard_african_variation_default'), true);
+    assert.equal(isCommonMorph('[leopard_african_variation_colourmorph3]'), false);
+    assert.equal(isCommonMorph('[wolf_grey_variation_colourmorph0_value333]'), false);
+    assert.equal(isCommonMorph(undefined), false);
 });
 
 test("a gene's traffic light at the game's thresholds: under 0.33 bad, from 0.66 good (animaldatabasetab.lua)", () => {

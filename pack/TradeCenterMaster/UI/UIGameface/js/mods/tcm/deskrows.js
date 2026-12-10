@@ -310,6 +310,9 @@ export function geneLevel(value) {
     if (typeof value !== 'number' || !Number.isFinite(value)) return null;
     return value < GENE_BAD ? 'bad' : value >= GENE_GOOD ? 'good' : 'warn';
 }
+// the species' common colouring: the game names it <species>_variation_default; a colour variant is ..._colourmorphN
+// (the game's English names; animals.fdb Visual_ColourmorphData gives each variant its probability)
+export const isCommonMorph = raw => /_variation_default\]?$/i.test(String(raw == null ? '' : raw).trim());
 // confidence on the same three colours (UI list item 10)
 export const CONFIDENCE_LEVELS = Object.freeze({ high: 'good', medium: 'warn', low: 'bad', none: null });
 
@@ -327,6 +330,7 @@ export function cells(r, names = {}) {
             medal: r.medal === undefined ? null : MEDAL_ICONS[r.medal],
             v: level('size'), l: level('longevity'), f: level('fertility'), i: level('immunity'),
             confidence: CONFIDENCE_LEVELS[r.confidence] ?? null,
+            commonMorph: isCommonMorph(a.colourMorph),
         },
         animal: t(names.animal, a.name),
         species: t(names.species, a.species),

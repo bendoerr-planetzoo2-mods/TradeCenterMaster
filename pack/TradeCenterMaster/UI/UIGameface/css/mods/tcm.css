@@ -282,7 +282,7 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_c_species { width: 8rem; }
 .TradeCenterMaster_ledger .TradeCenterMaster_c_sex,
 .TradeCenterMaster_ledger .TradeCenterMaster_c_rating { width: 2rem; justify-content: center; }
-.TradeCenterMaster_ledger .TradeCenterMaster_c_age { width: 3.8rem; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_age { width: 4.4rem; }
 .TradeCenterMaster_ledger .TradeCenterMaster_c_genes { width: 3.2rem; justify-content: flex-end; }
 .TradeCenterMaster_ledger .TradeCenterMaster_c_v,
 .TradeCenterMaster_ledger .TradeCenterMaster_c_l,
@@ -353,8 +353,12 @@
     width: 1.2222222222rem;
     height: 1.2222222222rem;
 }
+.TradeCenterMaster_medal {
+    opacity: 0.5;
+}
 .TradeCenterMaster_medal.TradeCenterMaster_noFilter {
     filter: none;
+    opacity: 1;
 }
 /* confidence: three bars, filled in the traffic light's colour for its level */
 .TradeCenterMaster_ledger .TradeCenterMaster_bar {
@@ -550,45 +554,56 @@
     position: relative;
     flex: 1;
     min-width: 8rem;
-    height: 0.4444444444rem;
+    height: 0.5555555556rem;
     margin: 0 0.5555555556rem;
-    border-radius: 5.5rem;
-    background-color: rgba(var(--brown-triplet), 0.2);
+    border-radius: 0.3333333333rem;
+    background-color: rgba(var(--brown-triplet), 0.5);
     cursor: pointer;
 }
+/* the span between the handles in solid brown (Slider.css _trackFill) */
 .TradeCenterMaster_rangeFill {
     display: flex;
     position: absolute;
     top: 0;
     height: 100%;
-    border-radius: 5.5rem;
-    background-color: rgba(var(--brown-triplet), 0.45);
+    border-radius: 0.3333333333rem;
+    background-color: var(--brown);
 }
-.TradeCenterMaster_range.BEAST_on .TradeCenterMaster_rangeFill {
-    background-color: var(--pink);
-}
+/* a handle (Slider.css _thumb): 1.1111rem, a cream wonky-circle ring round a brown wonky circle; pink ring and blush
+   centre on hover */
 .TradeCenterMaster_rangeHandle {
     display: flex;
     position: absolute;
-    top: -0.4444444444rem;
-    width: 1.3333333333rem;
-    height: 1.3333333333rem;
-    margin-left: -0.6666666667rem;
-    border-radius: 5.5rem;
-    border-top-width: 0.1111111111rem;
-    border-right-width: 0.1111111111rem;
-    border-bottom-width: 0.2222222222rem;
-    border-left-width: 0.1111111111rem;
-    border-top-style: solid;
-    border-right-style: solid;
-    border-bottom-style: solid;
-    border-left-style: solid;
-    border-top-color: rgba(var(--outlineLight-triplet), 0.9);
-    border-right-color: rgba(var(--outlineLight-triplet), 0.9);
-    border-bottom-color: rgba(var(--outlineLight-triplet), 0.9);
-    border-left-color: rgba(var(--outlineLight-triplet), 0.9);
-    background-color: var(--white);
+    top: -0.2777777778rem;
+    width: 1.1111111111rem;
+    height: 1.1111111111rem;
+    margin-left: -0.5555555556rem;
 }
-.TradeCenterMaster_rangeHandle:hover {
-    background-color: var(--pinkLight);
+.TradeCenterMaster_rangeRing, .TradeCenterMaster_rangeDot {
+    display: flex;
+    position: absolute;
+    background-repeat: no-repeat;
+    background-size: contain;
+    background-position: center;
+    background-image: url(/img/shapes/shapes_wonkyCircle.svg);
+}
+.TradeCenterMaster_rangeRing {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    filter: var(--white-filter);
+}
+.TradeCenterMaster_rangeDot {
+    left: 0.1666666667rem;
+    top: 0.1666666667rem;
+    right: 0.1666666667rem;
+    bottom: 0.1666666667rem;
+    filter: var(--brown-filter);
+}
+.TradeCenterMaster_rangeHandle:hover > .TradeCenterMaster_rangeRing {
+    filter: var(--pink-filter);
+}
+.TradeCenterMaster_rangeHandle:hover > .TradeCenterMaster_rangeDot {
+    filter: var(--pinkLight-filter);
 }

@@ -33,8 +33,15 @@ export function createRange(opts) {
     const loText = el('TradeCenterMaster_rangeValue BEAST_text BEAST_strong');
     const track = el('TradeCenterMaster_rangeTrack');
     const fill = el('TradeCenterMaster_rangeFill');
-    const loHandle = el('TradeCenterMaster_rangeHandle TradeCenterMaster_rangeLo');
-    const hiHandle = el('TradeCenterMaster_rangeHandle TradeCenterMaster_rangeHi');
+    // a handle as the game's (Slider.css): a cream wonky-circle ring round a brown one
+    const handle = cls => {
+        const h = el(`TradeCenterMaster_rangeHandle ${cls}`);
+        h.appendChild(el('TradeCenterMaster_rangeRing'));
+        h.appendChild(el('TradeCenterMaster_rangeDot'));
+        return h;
+    };
+    const loHandle = handle('TradeCenterMaster_rangeLo');
+    const hiHandle = handle('TradeCenterMaster_rangeHi');
     const hiText = el('TradeCenterMaster_rangeValue BEAST_text BEAST_strong');
     track.appendChild(fill);
     track.appendChild(loHandle);
