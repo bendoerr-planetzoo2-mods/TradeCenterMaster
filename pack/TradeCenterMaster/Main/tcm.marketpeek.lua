@@ -70,7 +70,8 @@ Peek.T = T
 -- header passes it (startscreen.globe.animalmarkethubmode.lua:314-319); on a column newly sorted it
 -- ignores b and sorts lowest first. So a sort is set with two calls of `not isUp`: the first selects the
 -- column, the second sets the direction (sortBy). The page keeps a capped species only when the Market
--- shows this isUp (market.js SORT_IS_UP)
+-- shows this isUp (market.js SORT_IS_UP). On the time column isUp true is most time left first, the order a
+-- fresh visit shows (BEAST S30b: the Trading tab after a refresh read timeCategory isUp true, rows 11:59:51 down)
 Peek.SORT_IS_UP = true
 
 -- sort the Market by column sId with the header showing bIsUp: two calls (see SORT_IS_UP)
