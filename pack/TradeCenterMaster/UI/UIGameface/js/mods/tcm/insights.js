@@ -23,6 +23,8 @@ import { moneyText } from './deskactions.js';
 import { ago, ruleOf } from './quicklist.js';
 import { createTips, deskVerdict } from './salesdesk.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
+import { COLUMN_LOOK, createLook } from './look.js';
+import { CONFIDENCE_LEVELS } from './deskrows.js';
 import { isListing } from './reprice.js';
 import { speciesId } from './species.js';
 import { buildChart } from './chart.js';
@@ -38,13 +40,15 @@ export const ICON_REFRESH = 'img/icons/Icon_Cycle.svg';
 export const TABS = Object.freeze({ storage: 'Storage', mine: 'My listings', market: 'Market' });
 const WHEEL_PX = 90;
 const CONFIDENCE_WORDS = { high: 'High', medium: 'Medium', low: 'Low', none: 'None' };
+const OWN_WEIGHT = Object.freeze({ price: 'BEAST_strong', quick: 'BEAST_strong', asking: 'BEAST_strong', vs: 'BEAST_soft', margin: 'BEAST_strong' });
 const pctText = f => (f == null ? '–' : `${f > 0 ? '+' : f < 0 ? '−' : '±'}${Math.abs(Math.round(f * 100))}%`);
+// the list's columns per tab: the animal's in the shared look (look.js), the tab's own as words (UI pass step 4)
 const COLUMNS = {
-    storage: [['animal', 'Animal'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'], ['v', 'V'], ['l', 'L'], ['f', 'F'],
+    storage: [['animal', 'Animal'], ['sex', 'Sex'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'], ['v', 'V'], ['l', 'L'], ['f', 'F'],
         ['i', 'I'], ['morph', 'Colour morph'], ['price', 'Recommended'], ['confidence', 'Confidence'], ['quick', 'Quick trade']],
-    mine: [['animal', 'Animal'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'], ['v', 'V'], ['l', 'L'], ['f', 'F'],
+    mine: [['animal', 'Animal'], ['sex', 'Sex'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'], ['v', 'V'], ['l', 'L'], ['f', 'F'],
         ['i', 'I'], ['morph', 'Colour morph'], ['asking', 'Asking'], ['vs', 'vs Recommended']],
-    market: [['animal', 'Animal'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'], ['v', 'V'], ['l', 'L'], ['f', 'F'],
+    market: [['animal', 'Animal'], ['sex', 'Sex'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'], ['v', 'V'], ['l', 'L'], ['f', 'F'],
         ['i', 'I'], ['morph', 'Colour morph'], ['asking', 'Asking'], ['vs', 'vs curve'], ['margin', 'Margin']],
 };
 // "+450 · +35%", "−120 · −8%", "–"
@@ -92,11 +96,18 @@ export function createInsights(env) {
         return e;
     }
     const div = (cls, text) => el('div', cls, text);
+    const look = createLook(doc);
 
+    // a choice: an option of the game's segmented toggle, Rose Pink when chosen (as the desks')
     function chip(label, on, fn) {
-        const c = div(`TradeCenterMaster_chip${on ? ' TradeCenterMaster_on' : ''}`, label);
+        const c = div(`BEAST_option TradeCenterMaster_pick${on ? ' BEAST_on TradeCenterMaster_on' : ''}`, label);
         c.addEventListener('click', fn);
         return c;
+    }
+    function toggle(items, cls = '') {
+        const t = div(`BEAST_toggle TradeCenterMaster_toggle${cls ? ` ${cls}` : ''}`);
+        for (const i of items) t.appendChild(i);
+        return t;
     }
 
     // a box whose content scrolls by the wheel (Gameface scrolls an overflow: hidden box by scrollTop)
@@ -183,8 +194,8 @@ export function createInsights(env) {
             .concat([...raws].filter(([id]) => !seen.has(id)).map(([id, raw]) => ({ species: id, raw, count: 0, median: null, at: undefined })));
         for (const s of lines) {
             const line = div(`TradeCenterMaster_speciesRow${species === s.species ? ' TradeCenterMaster_on' : ''}`);
-            line.appendChild(div('TradeCenterMaster_speciesName', env.names.species(s.raw)));
-            const count = div('TradeCenterMaster_speciesCount', s.count ? `${s.count} · ${cc(s.median)}` : '–');
+            line.appendChild(div('TradeCenterMaster_speciesName BEAST_text', env.names.species(s.raw)));
+            const count = div('TradeCenterMaster_speciesCount BEAST_text', s.count ? `${s.count} · ${cc(s.median)}` : '–');
             env.addTip(count, s.at != null ? `${s.count} listings, median ${cc(s.median)} CC, ${ago(env.now() - s.at)}` : 'Not refreshed');
             line.appendChild(count);
             line.addEventListener('click', () => {
@@ -208,10 +219,10 @@ export function createInsights(env) {
 
     function table(headers, rows) {
         const t = div('TradeCenterMaster_statTable');
-        const cell = (v, i) => div(`TradeCenterMaster_statCell${i === 0 ? ' TradeCenterMaster_statLabel' : ''}`, v == null ? '–' : String(v));
+        const cell = (v, i) => div(`TradeCenterMaster_statCell BEAST_text${i === 0 ? ' TradeCenterMaster_statLabel BEAST_soft' : ''}`, v == null ? '–' : String(v));
         if (headers.some(h => h)) {
             const head = div('TradeCenterMaster_statRow TradeCenterMaster_head');
-            headers.forEach((h, i) => head.appendChild(cell(h, i)));
+            headers.forEach(h => head.appendChild(div('TradeCenterMaster_statCell BEAST_label BEAST_soft', h == null ? '' : String(h))));
             t.appendChild(head);
         }
         for (const r of rows) {
@@ -228,12 +239,13 @@ export function createInsights(env) {
         const b = book();
         const at = b && species ? b.refreshedAt(species) : undefined;
         const head = div('TradeCenterMaster_paneHead');
-        head.appendChild(div('TradeCenterMaster_paneTitle', species ? env.names.species(rawSpecies()) : ''));
-        head.appendChild(div('TradeCenterMaster_paneNote', at != null ? `${list.length} listings · ${ago(env.now() - at)}` : 'Not refreshed'));
+        head.appendChild(div('TradeCenterMaster_paneTitle BEAST_title', species ? env.names.species(rawSpecies()) : ''));
+        head.appendChild(div('TradeCenterMaster_paneNote BEAST_text BEAST_soft', at != null ? `${list.length} listings · ${ago(env.now() - at)}` : 'Not refreshed'));
         head.appendChild(div('TradeCenterMaster_grow'));
         const busy = refreshing || !!(env.market && env.market.busy());
-        const refresh = div(`TradeCenterMaster_icon TradeCenterMaster_small${busy || !species ? ' TradeCenterMaster_disabled' : ''}`);
-        refresh.style.backgroundImage = `url(/${ICON_REFRESH})`;
+        // Refresh prices: the game's round button with its icon, the whole button at 50% when it can't be used
+        const refresh = div(`BEAST_round TradeCenterMaster_icon${busy || !species ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`);
+        refresh.appendChild(look.icon(ICON_REFRESH));
         env.addTip(refresh, at != null ? `Refresh prices: ${ago(env.now() - at)}` : 'Refresh prices');
         refresh.addEventListener('click', () => {
             if (!busy && species) refreshPrices();
@@ -242,9 +254,9 @@ export function createInsights(env) {
         pane.appendChild(head);
         const { vp, content } = scroller('TradeCenterMaster_paneBody', 'market');
         if (list.length) {
-            const axes = div('TradeCenterMaster_sideLine');
-            for (const [k, label] of Object.entries(AXES)) axes.appendChild(chip(label, axis === k, () => { axis = k; render(); }));
-            axes.appendChild(bargainsChip());
+            const axes = div('TradeCenterMaster_sideLine TradeCenterMaster_paneTools');
+            axes.appendChild(toggle(Object.entries(AXES).map(([k, label]) => chip(label, axis === k, () => { axis = k; render(); }))));
+            axes.appendChild(toggle([bargainsChip()]));
             content.appendChild(axes);
             const animal = focusAnimal();
             const comps = animal ? comparables(animal, list).list : [];
@@ -264,7 +276,7 @@ export function createInsights(env) {
             const prem = div('TradeCenterMaster_premiums');
             for (const p of premiums(list)) {
                 const label = p.morph ? `${env.names.morph(p.morph)} / normal` : p.label;
-                prem.appendChild(div('TradeCenterMaster_premium', `${label} ${p.ratio == null ? '–' : `×${p.ratio.toFixed(2)}`}`));
+                prem.appendChild(div('TradeCenterMaster_premium BEAST_text', `${label} ${p.ratio == null ? '–' : `×${p.ratio.toFixed(2)}`}`));
             }
             content.appendChild(prem);
             const lad = div('TradeCenterMaster_ladder');
@@ -272,20 +284,20 @@ export function createInsights(env) {
             const most = Math.max(1, ...steps.map(s => s.count));
             for (const s of steps) {
                 const row = div('TradeCenterMaster_ladderRow');
-                row.appendChild(div('TradeCenterMaster_ladderLabel', `${cc(s.from)} – ${cc(s.to)}`));
+                row.appendChild(div('TradeCenterMaster_ladderLabel BEAST_text', `${cc(s.from)} – ${cc(s.to)}`));
                 const bar = div('TradeCenterMaster_ladderBar');
                 bar.style.width = `${Math.round((s.count / most) * 100)}%`;
                 const track = div('TradeCenterMaster_ladderTrack');
                 track.appendChild(bar);
                 row.appendChild(track);
-                row.appendChild(div('TradeCenterMaster_ladderCount', `${s.count} · ${s.upTo}`));
+                row.appendChild(div('TradeCenterMaster_ladderCount BEAST_text BEAST_soft', `${s.count} · ${s.upTo}`));
                 lad.appendChild(row);
             }
             content.appendChild(lad);
         }
         const mine = ofSpecies(deskRows()).filter(isListing).map(r => r.animal.price);
         const fp = footprint(mine, list);
-        content.appendChild(div('TradeCenterMaster_paneNote', `Yours: ${fp.mine} listed · ${Math.round(fp.share * 100)}% of the market · median ${cc(fp.median)}`));
+        content.appendChild(div('TradeCenterMaster_paneNote BEAST_text BEAST_soft', `Yours: ${fp.mine} listed · ${Math.round(fp.share * 100)}% of the market · median ${cc(fp.median)}`));
         pane.appendChild(vp);
         return pane;
     }
@@ -299,7 +311,7 @@ export function createInsights(env) {
             const list = listings();
             const r = focus.kind === 'storage' ? ofSpecies(deskRows()).find(x => x.key === focus.rowKey) : listingRow(focus.listing);
             const c = cells(r, env.names);
-            content.appendChild(div('TradeCenterMaster_paneTitle', c.animal));
+            content.appendChild(div('TradeCenterMaster_paneTitle BEAST_title', c.animal));
             const card = [['Age', c.age], ['Rating', c.rating], ['Genes', c.genes], ['V L F I', `${c.v} ${c.l} ${c.f} ${c.i}`], ['Colour morph', c.morph || '–']];
             if (focus.kind === 'market') {
                 const b = bargainOf(focus.listing, list, rule(), bargainPct());
@@ -347,7 +359,7 @@ export function createInsights(env) {
             const why = out.status === 'skipped' ? (SKIP_WORDS[out.kind] || (out.detail ? env.names.animal(out.detail) : 'Skipped')) : BUY_WORDS[out.status];
             label = `${why || out.status}${out.status === 'bought' && out.price > 0 ? ` ${cc(out.price)}` : ''}`;
         }
-        const b = div(`TradeCenterMaster_go TradeCenterMaster_buy${busy || done || !env.buy ? ' TradeCenterMaster_disabled' : ''}`, label);
+        const b = div(`BEAST_button TradeCenterMaster_go TradeCenterMaster_buy${busy || done || !env.buy ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`, label);
         if (out && out.detail) env.addTip(b, String(out.detail));
         b.addEventListener('click', () => {
             if (busy || done || !env.buy) return;
@@ -391,29 +403,41 @@ export function createInsights(env) {
             const v = env.verdictOf(r.key);
             const extra = tab === 'mine'
                 ? { asking: cc(r.animal.price), vs: rec.price > 0 && r.animal.price > 0 ? pctText(r.animal.price / rec.price - 1) : '–' }
-                : { price: cc(rec.price), confidence: CONFIDENCE_WORDS[rec.confidence] || 'None',
+                : { price: cc(rec.price), confidence: rec.confidence, confidenceLevel: CONFIDENCE_LEVELS[rec.confidence] ?? null,
                     quick: moneyText(v && typeof v.quickTradePrice === 'number' ? { amount: v.quickTradePrice / 100, cash: true } : null) };
             return { r, focus: { kind: 'storage', rowKey: r.key }, extra };
         });
     }
 
+    // the list under the panes: the tabs as the game's toggle, the table in the shared look; the chosen row Rose Pink
     function animalList() {
         const box = div('TradeCenterMaster_insBottom');
-        const tabs = div('TradeCenterMaster_sideLine');
-        for (const [k, label] of Object.entries(TABS)) tabs.appendChild(chip(label, tab === k, () => { tab = k; scrolls.list = 0; render(); }));
-        if (tab === 'market') tabs.appendChild(bargainsChip());
+        const tabs = div('TradeCenterMaster_sideLine TradeCenterMaster_paneTools');
+        tabs.appendChild(toggle(Object.entries(TABS).map(([k, label]) => chip(label, tab === k, () => { tab = k; scrolls.list = 0; render(); }))));
+        if (tab === 'market') tabs.appendChild(toggle([bargainsChip()]));
         box.appendChild(tabs);
         const t = div('TradeCenterMaster_table');
-        const head = div('TradeCenterMaster_row TradeCenterMaster_head');
-        for (const [k, label] of COLUMNS[tab]) head.appendChild(div(`TradeCenterMaster_cell TradeCenterMaster_c_${k}`, label));
+        const head = div('BEAST_tableHead TradeCenterMaster_head');
+        for (const [k, label] of COLUMNS[tab]) {
+            if (COLUMN_LOOK[k]) {
+                const made = look.headCell(k);
+                if (made.tip) env.addTip(made.cell, made.tip);
+                head.appendChild(made.cell);
+            } else head.appendChild(div(`TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_label`, label));
+        }
         t.appendChild(head);
         const { vp, content } = scroller('', 'list');
         for (const x of listRows()) {
-            const c = { ...cells(x.r, env.names), ...x.extra };
+            const base = cells(x.r, env.names);
+            const c = { ...base, ...x.extra };
+            if (x.extra.confidence) c.look = { ...base.look, confidence: x.extra.confidenceLevel ?? null };
             const on = focus && ((focus.kind === 'storage' && x.focus.kind === 'storage' && focus.rowKey === x.focus.rowKey)
                 || (focus.kind === 'market' && x.focus.kind === 'market' && focus.listing.key === x.focus.listing.key));
-            const line = div(`TradeCenterMaster_row${on ? ' TradeCenterMaster_ticked' : ''}`);
-            for (const [k] of COLUMNS[tab]) line.appendChild(div(`TradeCenterMaster_cell TradeCenterMaster_c_${k}`, c[k] == null ? '' : String(c[k])));
+            const line = div(`BEAST_row TradeCenterMaster_row${on ? ' BEAST_on TradeCenterMaster_ticked' : ''}`);
+            for (const [k] of COLUMNS[tab]) {
+                if (COLUMN_LOOK[k]) line.appendChild(look.bodyCell(k, c));
+                else line.appendChild(div(`TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_text ${OWN_WEIGHT[k] || ''}`, c[k] == null ? '' : String(c[k])));
+            }
             line.addEventListener('click', () => { focus = x.focus; render(); });
             content.appendChild(line);
         }
@@ -433,7 +457,7 @@ export function createInsights(env) {
         rowsSig = storageSig();
         const body = env.page.body;
         while (body.firstChild) body.removeChild(body.firstChild);
-        const wrap = div('TradeCenterMaster_desk TradeCenterMaster_insights');
+        const wrap = div('TradeCenterMaster_desk TradeCenterMaster_insights TradeCenterMaster_ledger');
         wrap.appendChild(speciesColumn());
         const right = div('TradeCenterMaster_insRight');
         const top = div('TradeCenterMaster_insTop');

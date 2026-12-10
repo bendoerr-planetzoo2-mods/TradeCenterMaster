@@ -199,7 +199,7 @@ test('Bargains: one chip on the chart and in the Market tab shows only them; the
     const s = setup([data()], { book: T12_BOOK });
     s.ins.open();
     s.ins.setTab('market');
-    const chips = () => s.q('.TradeCenterMaster_chip').filter(c => c.textContent === 'Bargains');
+    const chips = () => s.q('.TradeCenterMaster_pick').filter(c => c.textContent === 'Bargains');
     assert.equal(chips().length, 2, 'beside the chart\'s axes and the Market tab');
     const dots = s.q('.TradeCenterMaster_point').length;
     chips()[1].fire('click');
@@ -214,7 +214,7 @@ test('Bargains: one chip on the chart and in the Market tab shows only them; the
     const strict = setup([data()], { book: T12_BOOK, settings: { bargainPct: 60 } });
     strict.ins.open();
     strict.ins.setTab('market');
-    strict.q('.TradeCenterMaster_chip').filter(c => c.textContent === 'Bargains')[1].fire('click');
+    strict.q('.TradeCenterMaster_pick').filter(c => c.textContent === 'Bargains')[1].fire('click');
     assert.equal(marketRowsOf(strict).length, 0, 'bargainPct 60: none');
 });
 
@@ -324,7 +324,7 @@ test('the Market tab works its bargains out again when the Bargains setting or t
     const s = setup([data()], { book: T12_BOOK, settings });
     s.ins.open();
     s.ins.setTab('market');
-    s.q('.TradeCenterMaster_chip').filter(c => c.textContent === 'Bargains')[1].fire('click');
+    s.q('.TradeCenterMaster_pick').filter(c => c.textContent === 'Bargains')[1].fire('click');
     assert.equal(marketRowsOf(s).length, 1);
     settings.bargainPct = 60;
     s.ins.render();

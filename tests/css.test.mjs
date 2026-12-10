@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
 
 const css = readFileSync(new URL('../pack/TradeCenterMaster/UI/UIGameface/css/mods/tcm.css', import.meta.url), 'utf8');
 const declarations = css.replace(/\/\*[\s\S]*?\*\//g, '').split(/[;{}]/).map(d => d.trim()).filter(d => d.includes(':'));
@@ -16,4 +17,35 @@ test('no var() fallback', () => {
 test('no variable inside a shorthand', () => {
     const shorthand = /^(border|border-color|border-(top|right|bottom|left)|background|font|margin|padding|outline)\s*:/;
     assert.deepEqual(declarations.filter(d => shorthand.test(d) && d.includes('var(')), []);
+});
+
+// the rules as [selectors, body], comments dropped
+const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map(r => r.split('{')).filter(p => p.length === 2)
+    .map(([sel, body]) => [sel.split(',').map(s => s.trim().replace(/\s+/g, ' ')), body]);
+// a property's value in rem on the last rule that names this selector, or null
+function rem(selector, name) {
+    let v = null;
+    for (const [sels, body] of rules) {
+        if (!sels.includes(selector)) continue;
+        const m = body.match(new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([\\d.]+)rem`));
+        if (m) v = Number(m[1]);
+    }
+    return v;
+}
+
+// Gameface never shrinks a flex item below its content, so a table wider than its pane runs past it. The page is
+// 92vw wide; at 16:9 a rem is 1/1920 of the width times 18 (UIScaleConfig.js), so the page is 98rem at any 16:9 size
+test('the Trades Desk\'s columns fit the table at 16:9', () => {
+    const L = '.TradeCenterMaster_ledger';
+    const T = `${L}.TradeCenterMaster_trades`;
+    const unset = COLUMNS.map(([k]) => k).filter(k => rem(`${T} .TradeCenterMaster_c_${k}`, 'width') == null);
+    assert.deepEqual(unset, [], 'every column has its width on this desk');
+    const columns = COLUMNS.reduce((sum, [k]) => sum + rem(`${T} .TradeCenterMaster_c_${k}`, 'width'), 0)
+        + rem(`${L} .TradeCenterMaster_tick`, 'width');
+    const page = 0.92 * 1920 / 18;
+    const room = page - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding')
+        - rem(`${T} .TradeCenterMaster_species`, 'width') - rem(`${L} .TradeCenterMaster_species`, 'margin-right')
+        - rem(`${T} .TradeCenterMaster_side`, 'width') - rem(`${L} .TradeCenterMaster_side`, 'margin-left')
+        - 2 * rem(`${L} .TradeCenterMaster_table`, 'padding');
+    assert.ok(columns <= room, `columns ${columns.toFixed(2)}rem, room ${room.toFixed(2)}rem`);
 });
