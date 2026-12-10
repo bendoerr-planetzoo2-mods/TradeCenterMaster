@@ -5,8 +5,10 @@
 // Each button is a copy of the header's own white round button (its Reset filters button, `round40 white`), as Quick
 // List copies the storage panel's buttons: the game's look, sizes and colours (BEAST DESIGN.md: follow the game). Its
 // hover look is the game's `hover` class; its tooltip the game's (quicklist.js buildTip).
-// The game's differ keeps a mod's element at the end of a container and may drop one in the middle (BEAST hookcore.js),
-// so each hook call puts the group back in its place and builds a missing button again.
+// The game's differ keeps a mod's element at the end of a container and may drop one in the middle (BEAST hookcore.js).
+// On Storage it removes the group, first in its container, on every update of the tab (preact.js:333-334, a plain
+// removeChild that leaves the group whole). So the group is kept per header and the same element is put back, with its
+// buttons, their listeners and their hover state; a missing button is built again.
 // No game imports at the top, so Node tests it.
 import { buildTip, TIP_MS } from './quicklist.js';
 
@@ -65,6 +67,7 @@ export function copyButton(t, kind) {
 export function createToolbar(env) {
     let tip = null;
     let tipSeq = 0;
+    const groups = new WeakMap();   // a header's container -> its group, kept while the game removes it
 
     function hover(b, on) {
         each(b, e => {
@@ -97,11 +100,12 @@ export function createToolbar(env) {
         if (!place) return false;
         const host = root.querySelector(`.${place.host}`);
         if (!host) return false;
-        let group = child(host, TOOLS_CLASS);
+        let group = child(host, TOOLS_CLASS) || groups.get(host);
         if (!group) {
             group = env.doc.createElement('div');
             group.className = TOOLS_CLASS;
         }
+        groups.set(host, group);
         if (place.first ? host.firstChild !== group : host.lastChild !== group) {
             if (place.first) host.insertBefore(group, host.firstChild);
             else host.appendChild(group);

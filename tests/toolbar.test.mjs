@@ -170,6 +170,22 @@ test('the game\'s redraw: a group moved off its place goes back; a dropped butto
     assert.equal(m.header.lastChild, mg, 'Trading: back at the end, after a tag the game added');
 });
 
+test('Storage: the game\'s differ removing the group on an update puts back the same group, its buttons and their hover (Lilith on #32)', () => {
+    const s = setup();
+    const st = storage();
+    s.all(st.root);
+    const group = st.right.firstChild;
+    const buttons = [...group.children];
+    buttons[0].fire('mouseenter');
+    st.right.removeChild(group);    // preact.js:333-334: a foreign first child removed whole
+    s.all(st.root);
+    assert.equal(st.right.firstChild, group, 'the same group, first again');
+    assert.deepEqual(group.children, buttons, 'the same three buttons, not copies');
+    assert.ok(buttons[0].classList.contains('hover'), 'the button under the pointer keeps its hover');
+    buttons[1].fire('click');
+    assert.deepEqual(s.opened, ['trades'], 'its listeners kept');
+});
+
 test('no header or no template yet: nothing built, nothing thrown', () => {
     const s = setup();
     assert.equal(s.tb.keep(new El('Other_root'), KINDS.sales, () => {}), false);
