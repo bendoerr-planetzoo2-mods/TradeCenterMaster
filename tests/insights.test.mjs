@@ -353,4 +353,9 @@ test('opened before Storage\'s rows came (from the Trading tab right after a sta
     const before = s.q('.TradeCenterMaster_speciesRow')[0];
     s.ins.onRows();
     assert.equal(s.q('.TradeCenterMaster_speciesRow')[0], before, 'nothing new: not redrawn');
+    // one update takes the last cheetah away as the first flamingo comes: the same count, another species
+    rows.splice(1, 1, data({ species: '[Animal_Flamingo]' }));
+    s.ins.onRows();
+    assert.notEqual(s.q('.TradeCenterMaster_speciesRow')[0], before, 'a species swapped for another: redrawn');
+    assert.equal(s.q('.TradeCenterMaster_speciesRow').length, 2);
 });

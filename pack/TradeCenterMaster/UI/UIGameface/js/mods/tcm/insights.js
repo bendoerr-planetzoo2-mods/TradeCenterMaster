@@ -448,11 +448,12 @@ export function createInsights(env) {
 
     // what the page shows of storage: the species in the left column, and each of the chosen species' animals, on the
     // market or not, and its asking price. A listing's countdown isn't shown, so its 10 s re-read redraws nothing (Kitten
-    // on #28). The species count too: a page opened before Storage's rows came (from the Trading tab right after a
-    // start, with an empty book) has none, and their arrival must draw them (S30b)
+    // on #28). The species too, by id: a page opened before Storage's rows came (from the Trading tab right after a
+    // start, with an empty book) has none, and their arrival must draw them (S30b); ids, not a count, so one species
+    // leaving as another comes redraws too (Lilith, Kitten on #37)
     const storageSig = () => {
         const all = deskRows();
-        return `${new Set(all.map(r => speciesId(r.species))).size}#`
+        return `${[...new Set(all.map(r => speciesId(r.species)))].sort().join(',')}#`
             + ofSpecies(all).map(r => `${r.key}:${isListing(r) ? 1 : 0}:${r.animal.price || 0}`).sort().join('|');
     };
 
