@@ -82,7 +82,7 @@ export function createLook(doc) {
         }
         if (k === 'age') {
             if (L.age) cell.appendChild(icon(L.age, 'TradeCenterMaster_dial'));
-            cell.appendChild(el('div', 'BEAST_text', c.age));
+            cell.appendChild(el('div', 'BEAST_text BEAST_strong', c.age));
             return cell;
         }
         if (k === 'rating') {
@@ -90,7 +90,8 @@ export function createLook(doc) {
             if (L.medal) cell.appendChild(icon(L.medal, `TradeCenterMaster_medal${c.rating === 'None' ? '' : ' TradeCenterMaster_noFilter'}`));
             return cell;
         }
-        if (k === 'v' || k === 'l' || k === 'f' || k === 'i') return text(L[k] ? LEVEL_CLASS[L[k]] : 'BEAST_faint', c[k]);
+        // a gene's value bold in its traffic-light colour, as the game's (MiniGeneticStatItem.css: 1.1111em bold)
+        if (k === 'v' || k === 'l' || k === 'f' || k === 'i') return text(`BEAST_strong ${L[k] ? LEVEL_CLASS[L[k]] : 'BEAST_faint'}`, c[k]);
         if (k === 'morph') return text(L.commonMorph ? 'BEAST_faint' : look.weight, c[k]);
         if (k === 'confidence') {
             const level = c.confidence;

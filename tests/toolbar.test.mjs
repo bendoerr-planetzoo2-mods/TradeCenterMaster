@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     createToolbar, KINDS, MARKET_ROOT, STORAGE_ROOT, TOOLS_CLASS, BUTTON_CLASS, TRADES_BUTTON_CLASS, INSIGHTS_BUTTON_CLASS,
+    STORAGE_TRIES, TAB_LIST, TRADE_ROOT,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/toolbar.js';
 
 // a DOM stand-in: classes, children, one-class queries, cloneNode, listeners
@@ -27,6 +28,7 @@ class El {
     get className() { return [...this.classList.set].join(' '); }
     set className(v) { this.classList.set = new Set(String(v).split(/\s+/).filter(Boolean)); }
     get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.children[0] || null; }
     get lastChild() { return this.children[this.children.length - 1] || null; }
     appendChild(c) { return this.insertBefore(c, null); }
     removeChild(c) {
@@ -93,7 +95,7 @@ function market() {
 
 function setup() {
     const timers = [];
-    const doc = { createElement: () => new El(), body: new El('body') };
+    const doc = { createElement: () => new El(), body: new El('body'), querySelector: () => null };
     const tb = createToolbar({ doc, setTimeout: (fn, ms) => timers.push({ fn, ms }) });
     const opened = [];
     const all = root => {
@@ -214,4 +216,47 @@ test('hover: the game\'s hover class on the button and its parts, and the game\'
     st.right.firstChild.children[0].fire('click');
     st.right.firstChild.children[2].fire('click');
     assert.deepEqual(s.opened, ['trades', 'sales', 'insights']);
+});
+
+test('a page opened from the Trading tab: the Storage tab clicked first, as a player does; the page once its list shows', () => {
+    const timers = [];
+    const sent = [];
+    const tabLabel = new El('Tab_label');
+    const tabs = new El(TAB_LIST, [new El('Tab_root', [new El('Tab_label')]), new El('Tab_root', [new El('ButtonBehaviour', [tabLabel])])]);
+    const storageRoot = new El(`${STORAGE_ROOT} hidden`);
+    const trade = new El(TRADE_ROOT, [new El('HUBSubMenu_tabs', [tabs]), storageRoot]);
+    const body = new El('body', [trade]);
+    const doc = { createElement: () => new El(), body, querySelector: sel => body.querySelector(sel) };
+    const tb = createToolbar({ doc, setTimeout: fn => timers.push(fn), mouse: (el, type) => sent.push([el, type]) });
+    const m = market();
+    const opened = [];
+    tb.keep(m.root, KINDS.sales, () => opened.push('sales'));
+    m.header.lastChild.children[0].fire('click');
+    assert.deepEqual(sent.map(([el, type]) => [el === tabLabel, type]), [[true, 'mousedown'], [true, 'click']],
+        'the press, then the click, on the Storage tab\'s innermost element, so it bubbles through its button');
+    assert.deepEqual(opened, [], 'not yet: the Storage list is still hidden');
+    timers.shift()();
+    assert.deepEqual(opened, []);
+    storageRoot.classList.remove('hidden');
+    timers.shift()();
+    assert.deepEqual(opened, ['sales'], 'opened once the Storage list shows');
+    assert.equal(timers.length, 0, 'and it stops looking');
+    // the Storage list never shows: the page opens anyway after STORAGE_TRIES looks
+    storageRoot.classList.add('hidden');
+    m.header.lastChild.children[0].fire('click');
+    for (let i = 0; i < STORAGE_TRIES; i += 1) timers.shift()();
+    assert.deepEqual(opened, ['sales', 'sales']);
+    assert.equal(timers.length, 0, 'bounded');
+});
+
+test('on the Storage tab, or with no tab list found, a button opens its page at once', () => {
+    const s = setup();
+    const st = storage();
+    s.all(st.root);
+    st.right.firstChild.children[0].fire('click');
+    assert.deepEqual(s.opened, ['sales']);
+    const m = market();
+    s.all(m.root);
+    m.header.lastChild.children[1].fire('click');
+    assert.deepEqual(s.opened, ['sales', 'trades'], 'no mouse and no tab list: straight to the page');
 });

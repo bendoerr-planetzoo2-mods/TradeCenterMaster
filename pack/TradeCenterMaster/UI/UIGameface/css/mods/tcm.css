@@ -219,6 +219,7 @@
 /* the species list: a pane on the left, its rows the game's list rows; the chosen one Rose Pink */
 .TradeCenterMaster_ledger .TradeCenterMaster_species {
     width: 13rem;
+    flex-shrink: 0;
     padding: 0.2777777778rem;
     margin-right: 0.5555555556rem;
     border-radius: 0.2777777778rem;
@@ -278,20 +279,22 @@
     align-items: center;
     padding: 0 0.2777777778rem;
 }
-.TradeCenterMaster_ledger .TradeCenterMaster_c_animal { width: 8.5rem; }
-.TradeCenterMaster_ledger .TradeCenterMaster_c_species { width: 8rem; }
+/* widths that fit 1920x1080 at the game's scale; on a wider screen the text columns take the extra width (DESIGN.md:
+   width goes to data) */
+.TradeCenterMaster_ledger .TradeCenterMaster_c_animal { width: 9.5rem; flex-grow: 1; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_species { width: 8.5rem; flex-grow: 1; }
 .TradeCenterMaster_ledger .TradeCenterMaster_c_sex,
-.TradeCenterMaster_ledger .TradeCenterMaster_c_rating { width: 2rem; justify-content: center; }
-.TradeCenterMaster_ledger .TradeCenterMaster_c_age { width: 4.4rem; }
-.TradeCenterMaster_ledger .TradeCenterMaster_c_genes { width: 3.2rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_rating { width: 2.2rem; justify-content: center; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_age { width: 4.6rem; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_genes { width: 3.4rem; justify-content: flex-end; }
 .TradeCenterMaster_ledger .TradeCenterMaster_c_v,
 .TradeCenterMaster_ledger .TradeCenterMaster_c_l,
 .TradeCenterMaster_ledger .TradeCenterMaster_c_f,
-.TradeCenterMaster_ledger .TradeCenterMaster_c_i { width: 2.4rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger .TradeCenterMaster_c_morph { width: 9rem; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_i { width: 2.6rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_morph { width: 10rem; flex-grow: 2; }
 .TradeCenterMaster_ledger .TradeCenterMaster_c_price { width: 5rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger .TradeCenterMaster_c_confidence { width: 4.2rem; justify-content: center; }
-.TradeCenterMaster_ledger .TradeCenterMaster_c_state { flex: 1; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_confidence { width: 4.4rem; justify-content: center; }
+.TradeCenterMaster_ledger .TradeCenterMaster_c_state { width: 6rem; flex-grow: 1; }
 /* the game's checkbox (Tick.css smallTick): a frame at 20% brown, a fill Rose Pink when ticked; on a ticked row's pink
    the frame turns cream, as the game's on a highlighted row */
 .TradeCenterMaster_ledger .TradeCenterMaster_tick { width: 1.6666666667rem; justify-content: center; }
@@ -375,7 +378,8 @@
 /* the actions pane, laid out as the game's right panel: a paper-shade pane, groups split by the game's dotted
    divider, the action button full width at the bottom beside the round tool buttons */
 .TradeCenterMaster_ledger .TradeCenterMaster_side {
-    width: 17rem;
+    width: 18rem;
+    flex-shrink: 0;
     padding: 0.5555555556rem;
     margin-left: 0.5555555556rem;
     border-left-width: 0;
@@ -434,13 +438,13 @@
 }
 /* a small command: the game's white button at the Ledger's text size */
 .TradeCenterMaster_ledger .TradeCenterMaster_minor {
-    height: 1.6666666667rem;
+    height: 1.8888888889rem;
     padding: 0 0.5555555556rem;
-    font-size: 0.76em;
+    font-size: 0.8888888889em;
 }
 /* a text box as the game's field on paper: cream, a 20% brown edge, Rose Pink while typing (InputField.css) */
 .TradeCenterMaster_ledger .TradeCenterMaster_box {
-    height: 1.6666666667rem;
+    height: 1.8888888889rem;
     padding: 0 0.5555555556rem;
     border-radius: 5.5rem;
     border-top-width: 0.1111111111rem;
@@ -508,26 +512,35 @@
     position: absolute;
     z-index: 5;
     left: 0;
-    top: 2.5rem;
-    max-width: 44rem;
+    top: 2.7777777778rem;
     padding: 0.5555555556rem 0.8333333333rem;
     border-radius: 0.5555555556rem;
     background-color: var(--white);
     box-shadow: 0rem 0.4444444444rem 0.8888888889rem rgba(0, 0, 0, 0.2);
 }
+/* one filter a row, its label in a column at the left and its options in one line, as the game's pop-up lists its
+   filters (SpeciesHabitatFilterModal); Gameface doesn't grow a box round a wrapped line, so nothing wraps here */
 .TradeCenterMaster_popupGroups, .TradeCenterMaster_popupRanges {
     display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
+    flex-direction: column;
 }
 .TradeCenterMaster_ledger .TradeCenterMaster_group {
-    flex-direction: column;
-    align-items: flex-start;
-    margin: 0.2777777778rem 1.1111111111rem 0.2777777778rem 0;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin: 0.1388888889rem 0;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_group > .TradeCenterMaster_groupLabel {
+    width: 8rem;
+    flex-shrink: 0;
+    margin-bottom: 0;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_group > .TradeCenterMaster_toggle {
+    flex-wrap: nowrap;
 }
 .TradeCenterMaster_popupRanges > .TradeCenterMaster_range {
-    width: 20rem;
-    margin: 0.2777777778rem 1.1111111111rem 0.2777777778rem 0;
+    width: 28rem;
+    margin: 0.1388888889rem 0;
 }
 /* the min-max range: a label, the low value, the track with the chosen span filled Rose Pink and two cream handles
    with the game's raised edge, the high value */
@@ -543,10 +556,11 @@
     margin-right: 0.5555555556rem;
 }
 .TradeCenterMaster_popupRanges .TradeCenterMaster_rangeLabel {
-    width: 5rem;
+    width: 8rem;
+    margin-right: 0;
 }
 .TradeCenterMaster_rangeValue {
-    width: 1.6666666667rem;
+    width: 2.2222222222rem;
     justify-content: center;
 }
 .TradeCenterMaster_rangeTrack {
@@ -606,4 +620,9 @@
 }
 .TradeCenterMaster_rangeHandle:hover > .TradeCenterMaster_rangeDot {
     filter: var(--pinkLight-filter);
+}
+/* a ticked row keeps the game's colour icons in their colours (the age dial, the medals): only ink icons turn cream */
+.TradeCenterMaster_ledger .BEAST_row.BEAST_on .TradeCenterMaster_dial,
+.TradeCenterMaster_ledger .BEAST_row.BEAST_on .TradeCenterMaster_noFilter {
+    filter: none;
 }
