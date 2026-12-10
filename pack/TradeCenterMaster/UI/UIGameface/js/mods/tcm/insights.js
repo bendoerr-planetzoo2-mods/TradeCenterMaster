@@ -446,9 +446,16 @@ export function createInsights(env) {
         return box;
     }
 
-    // what the page shows of storage: each of the species' animals, on the market or not, and its asking price. A listing's
-    // countdown isn't shown, so its 10 s re-read redraws nothing (Kitten on #28)
-    const storageSig = () => ofSpecies(deskRows()).map(r => `${r.key}:${isListing(r) ? 1 : 0}:${r.animal.price || 0}`).sort().join('|');
+    // what the page shows of storage: the species in the left column, and each of the chosen species' animals, on the
+    // market or not, and its asking price. A listing's countdown isn't shown, so its 10 s re-read redraws nothing (Kitten
+    // on #28). The species too, by id: a page opened before Storage's rows came (from the Trading tab right after a
+    // start, with an empty book) has none, and their arrival must draw them (S30b); ids, not a count, so one species
+    // leaving as another comes redraws too (Lilith, Kitten on #37)
+    const storageSig = () => {
+        const all = deskRows();
+        return `${[...new Set(all.map(r => speciesId(r.species)))].sort().join(',')}#`
+            + ofSpecies(all).map(r => `${r.key}:${isListing(r) ? 1 : 0}:${r.animal.price || 0}`).sort().join('|');
+    };
 
     function render() {
         if (!env.page.isShown()) return;
@@ -485,6 +492,14 @@ export function createInsights(env) {
         render();
     }
 
+    // no species chosen: the book's first, else the first of Storage's rows, else none yet
+    function chooseSpecies() {
+        const b = book();
+        const first = b ? speciesRows(b)[0] : null;
+        const anyRow = deskRows()[0];
+        species = first ? first.species : anyRow ? speciesId(anyRow.species) : null;
+    }
+
     // what the page opens on: target { slot } (Quick List's magnifier: the animal at the storage slot), or nothing (the
     // toolbar: the storage panel's selected animal, else the species shown last, else the book's first)
     function open(target = {}) {
@@ -495,12 +510,7 @@ export function createInsights(env) {
             species = speciesId(row.species);
             focus = { kind: 'storage', rowKey: row.key };
             tab = isListing(row) ? 'mine' : 'storage';
-        } else if (!species) {
-            const b = book();
-            const first = b ? speciesRows(b)[0] : null;
-            const anyRow = deskRows()[0];
-            species = first ? first.species : anyRow ? speciesId(anyRow.species) : null;
-        }
+        } else if (!species) chooseSpecies();
         Object.keys(scrolls).forEach(k => { scrolls[k] = 0; });
         render();
     }
@@ -510,7 +520,9 @@ export function createInsights(env) {
         render,
         // storage's rows changed: a redraw only when what the page shows of them did
         onRows() {
-            if (env.page.isShown() && storageSig() !== rowsSig) render();
+            if (!env.page.isShown() || storageSig() === rowsSig) return;
+            if (!species) chooseSpecies();
+            render();
         },
         // the price book changed (a refresh): a listing in the Animal pane the refresh no longer has goes (Old Man on #28)
         onBook() {
