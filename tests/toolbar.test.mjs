@@ -241,12 +241,19 @@ test('a page opened from the Trading tab: the Storage tab clicked first, as a pl
     timers.shift()();
     assert.deepEqual(opened, ['sales'], 'opened once the Storage list shows');
     assert.equal(timers.length, 0, 'and it stops looking');
-    // the Storage list never shows: the page opens anyway after STORAGE_TRIES looks
+    // the Storage list never shows: nothing opens after STORAGE_TRIES looks (an empty page is the bug this fixes); a
+    // click while it waits waits with it
     storageRoot.classList.add('hidden');
     m.header.lastChild.children[0].fire('click');
+    m.header.lastChild.children[0].fire('click');
+    assert.equal(sent.length, 4, 'the second click while waiting sends nothing');
     for (let i = 0; i < STORAGE_TRIES; i += 1) timers.shift()();
-    assert.deepEqual(opened, ['sales', 'sales']);
+    assert.deepEqual(opened, ['sales'], 'no empty page');
     assert.equal(timers.length, 0, 'bounded');
+    storageRoot.classList.remove('hidden');
+    m.header.lastChild.children[0].fire('click');
+    timers.shift()();
+    assert.deepEqual(opened, ['sales', 'sales'], 'the next click works again');
 });
 
 test('on the Storage tab, or with no tab list found, a button opens its page at once', () => {

@@ -115,16 +115,25 @@ export function createToolbar(env) {
         return true;
     }
 
-    // open a page from the Trading tab: the Storage tab first, then the page once the Storage list is no longer hidden
+    // open a page from the Trading tab: the Storage tab first, then the page once the Storage list is no longer hidden.
+    // A list that doesn't show in time opens nothing: the player is on the Storage tab, whose buttons open the page with
+    // its rows; an empty page would be the bug this path fixes (Lilith, the Old Man on #33). Clicks while it waits wait
+    // with it
+    let waiting = false;
     function openFromTrading(open) {
+        if (waiting) return;
         if (!clickStorageTab()) {
             open();
             return;
         }
+        waiting = true;
         let tries = 0;
         const look = () => {
             const st = env.doc.querySelector(`.${STORAGE_ROOT}`);
-            if ((st && !st.classList.contains('hidden')) || ++tries >= STORAGE_TRIES) open();
+            if (st && !st.classList.contains('hidden')) {
+                waiting = false;
+                open();
+            } else if (++tries >= STORAGE_TRIES) waiting = false;
             else env.setTimeout(look, STORAGE_WAIT_MS);
         };
         env.setTimeout(look, STORAGE_WAIT_MS);

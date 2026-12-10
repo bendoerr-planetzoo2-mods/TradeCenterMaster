@@ -3,7 +3,7 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRange, nearer, valueAt } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/slider.js';
+import { createRange, dragging, nearer, valueAt } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/slider.js';
 import { node } from './dom.mjs';
 
 test('the value at a point: whole steps, kept to the track', () => {
@@ -36,13 +36,16 @@ test('a drag moves the handle at once and commits on release; the handles never 
     assert.deepEqual([loText.textContent, hiText.textContent], ['20', '80']);
     assert.ok(r.classList.contains('BEAST_on'), 'a narrowed range shows as set');
     track.getBoundingClientRect = () => ({ left: 0, width: 100 });
+    assert.equal(dragging(), false);
     track.fire('mousedown', { clientX: 70 });
+    assert.equal(dragging(), true, 'a page holds its redraws while a handle is dragged (Kitten on #33)');
     assert.equal(hiText.textContent, '70', 'the nearer handle jumps to the press');
     docListeners.mousemove({ clientX: 10 });
     assert.equal(hiText.textContent, '20', 'dragged past the other handle, it stops there');
     assert.deepEqual(commits, [], 'nothing committed while dragging');
     docListeners.mouseup();
     assert.deepEqual(commits, [[20, 20]]);
+    assert.equal(dragging(), false, 'released before the commit, so the commit\'s redraw goes ahead');
     assert.equal(docListeners.mousemove, undefined, 'the drag ends with the release');
     const full = createRange({ doc, commit: () => {} });
     assert.ok(!full.classList.contains('BEAST_on'), 'the whole range: not set');

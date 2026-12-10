@@ -29,7 +29,7 @@ import { hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
 import { printOfValues } from './engine.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
-import { createRange } from './slider.js';
+import { createRange, dragging as sliderDragging } from './slider.js';
 
 export const PAGE = 'SalesDesk';
 export const ICON_CHECK = 'img/icons/IconInspect.svg';
@@ -72,7 +72,8 @@ export function createSalesDesk(env) {
     let scroll = 0;
     let pending = false;            // rows changed while a box was being typed in
     let redrawTimer = null;
-    const typing = () => typeof env.typing === 'function' && env.typing();
+    // a box typed in, or a range dragged: redraws wait (Kitten on #24, #33)
+    const typing = () => (typeof env.typing === 'function' && env.typing()) || sliderDragging();
     // Ticks and verdicts are kept by BEAST's row key, which the data layer builds from the animal's values (species,
     // name, sex, the four genes, colour morph, source; BEAST datacore.js), not the game's slot (animal_N): a rebuild,
     // which hands slots to other animals (S26e), leaves an animal its key. A rename makes a new key, so its tick and
@@ -117,8 +118,10 @@ export function createSalesDesk(env) {
         b.addEventListener('keydown', e => {
             if (e.key === 'Enter' || e.keyCode === 13) go();
         });
+        // a blur commits only a changed value: a redraw for nothing would rebuild the band under the press that took
+        // the box's focus, and that button's click would be lost (the Old Man on #33)
         b.addEventListener('blur', () => {
-            go();
+            if (b.value !== String(value == null ? '' : value)) go();
             if (pending) {
                 pending = false;
                 refresh();
@@ -131,6 +134,11 @@ export function createSalesDesk(env) {
     function setFilters(patch) {
         filters = normalize({ ...filters, ...patch });
         scroll = 0;
+        // rows that came while a range was dragged or a box typed in are read now
+        if (pending && !typing()) {
+            pending = false;
+            refresh();
+        }
         render();
     }
 

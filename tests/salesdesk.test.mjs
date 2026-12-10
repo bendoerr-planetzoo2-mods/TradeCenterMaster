@@ -30,7 +30,11 @@ function setup(list, opts = {}) {
     const runs = [];
     const reports = [];
     const desk = createSalesDesk({
-        document: { createElement: t => node(t), body: node() },
+        document: {
+            createElement: t => node(t), body: node(),
+            addEventListener: (ev, fn) => { if (opts.docListeners) opts.docListeners[ev] = fn; },
+            removeEventListener: ev => { if (opts.docListeners) delete opts.docListeners[ev]; },
+        },
         page,
         data: () => list,
         priceFor: a => ({ price: a.name === 'A1' ? 1500 : 0, confidence: a.name === 'A1' ? 'high' : 'none', count: a.name === 'A1' ? 8 : 0 }),
@@ -185,6 +189,31 @@ test('rows that change while a box is typed in wait for the box to be left (Kitt
     name.fire('blur');
     assert.equal(s.rows().length, 1, 'left: the filter taken and the new rows read');
     assert.equal(s.desk.state().rows.length, 3);
+});
+
+test('a data read while the Genes range is dragged waits for the release; the dragged range is what commits (Kitten on #33)', () => {
+    const list = [data({ name: 'Ayo', ...genesOf(0.9, 0.9, 0.9, 0.9) }), data({ name: 'Bisi', ...genesOf(0.3, 0.3, 0.3, 0.3) })];
+    const listeners = {};
+    const s = setup(list, { docListeners: listeners });
+    const range = s.q('.TradeCenterMaster_range')[0];
+    const track = range.all('.TradeCenterMaster_rangeTrack')[0];
+    track.getBoundingClientRect = () => ({ left: 0, width: 100 });
+    track.fire('mousedown', { clientX: 1 });
+    list.push(data({ name: 'Chidi', ...genesOf(0.9, 0.9, 0.9, 0.9) }));
+    s.desk.onRows();
+    assert.equal(s.q('.TradeCenterMaster_range')[0], range, 'no redraw mid-drag: the range stays on the page');
+    listeners.mousemove({ clientX: 60 });
+    listeners.mouseup();
+    assert.deepEqual([s.desk.state().filters.geneMin, s.desk.state().filters.geneMax], [60, 100], 'the dragged range');
+    assert.deepEqual(s.rows().map(r => r.all('.TradeCenterMaster_c_animal')[0].textContent).sort(), ['n:Ayo', 'n:Chidi'],
+        'and the rows that came meanwhile, read at the release');
+});
+
+test('leaving the name box unchanged redraws nothing, so a press that took its focus keeps its button (the Old Man on #33)', () => {
+    const s = setup([data({ name: 'Ayo' })]);
+    const reset = s.chips('Reset')[0];
+    s.q('.TradeCenterMaster_search')[0].fire('blur');
+    assert.equal(s.chips('Reset')[0], reset, 'the same button: its click still lands');
 });
 
 test("a run's burst of states redraws once in REDRAW_MS, and not while a box is typed in (Lilith on #24)", () => {

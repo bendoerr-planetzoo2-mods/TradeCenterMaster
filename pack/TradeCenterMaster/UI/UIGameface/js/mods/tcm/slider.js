@@ -2,6 +2,11 @@
 // the values beside it. Dragging a handle moves it at once; letting go commits the range. No game imports, so Node
 // tests it.
 
+// a handle being dragged, on any range: a page holds its redraws meanwhile, as it does while a box is typed in, since a
+// redraw takes the dragged range off the page and its track would measure nothing (Kitten on #33)
+let drags = 0;
+export const dragging = () => drags > 0;
+
 // the value at a point on the track: x in pixels, the track's left and width, rounded to whole steps and kept in range
 export function valueAt(x, left, width, min = 0, max = 100) {
     if (!(width > 0)) return min;
@@ -79,12 +84,14 @@ export function createRange(opts) {
     const onUp = () => {
         if (!dragging) return;
         dragging = null;
+        drags = Math.max(0, drags - 1);
         doc.removeEventListener('mousemove', onMove);
         doc.removeEventListener('mouseup', onUp);
         opts.commit(lo, hi);
     };
     track.addEventListener('mousedown', e => {
         const r = rect();
+        if (!dragging) drags += 1;
         dragging = nearer(valueAt(e.clientX, r.left, r.width, min, max), lo, hi);
         moveTo(e.clientX);
         doc.addEventListener('mousemove', onMove);
