@@ -3,7 +3,7 @@
 // button. Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkItems, createSalesDesk, keepButton, printOfRow, typingIn, BUTTON_CLASS, REDRAW_MS, TOOL_HOST } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
+import { checkItems, createSalesDesk, printOfRow, typingIn, REDRAW_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { genesOf } from './rows.mjs';
 import { node } from './dom.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
@@ -160,23 +160,6 @@ test('nothing is drawn while the page is closed; rows that left drop their ticks
     s.desk.onRows();
     assert.equal(s.rows().length, 1);
     assert.deepEqual(s.desk.state().ticked, []);
-});
-
-test('the toolbar button: once, at the end of the Storage tab\'s filters; it opens the desk', () => {
-    const root = node();
-    const host = root.appendChild(node());
-    host.className = TOOL_HOST.slice(1);
-    host.appendChild(node());
-    let opened = 0;
-    const doc = { createElement: () => node() };
-    keepButton(doc, root, () => { opened += 1; }, () => {});
-    keepButton(doc, root, () => { opened += 1; }, () => {});
-    assert.equal(host.children.length, 2);
-    const b = host.children[1];
-    assert.ok(b.classList.contains(BUTTON_CLASS));
-    b.fire('click');
-    assert.equal(opened, 1);
-    keepButton(doc, node(), () => {}, () => {});
 });
 
 test('rows that change while a box is typed in wait for the box to be left (Kitten on #24)', () => {

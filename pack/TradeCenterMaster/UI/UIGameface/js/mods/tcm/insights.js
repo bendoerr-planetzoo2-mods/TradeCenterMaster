@@ -1,5 +1,6 @@
 // Trade Center Master: the Market Insights page (spec 6.1-6.4, 6.6; release 1 plan T11). A BEAST page (E1) opened from a
-// button first of TCM's at the end of the Storage tab's filters, or from Quick List's magnifier for the selected animal.
+// the third of TCM's buttons in the Storage and Trading tabs' headers (toolbar.js), or from Quick List's magnifier for
+// the selected animal.
 // BEAST draws the frame: the title "Trade Center Master - Market Insights", the gear and the X; Esc closes the page.
 //
 // One species at a time. On the left the species in the price book with their listings known, median price and how long
@@ -20,7 +21,8 @@
 import { cells, deskRow } from './deskrows.js';
 import { moneyText } from './deskactions.js';
 import { ago, ruleOf } from './quicklist.js';
-import { createTips, keepButton, TOOL_ROOT, BUTTON_CLASS, deskVerdict } from './salesdesk.js';
+import { createTips, deskVerdict } from './salesdesk.js';
+import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { isListing } from './reprice.js';
 import { speciesId } from './species.js';
 import { buildChart } from './chart.js';
@@ -32,11 +34,8 @@ import {
 } from './marketstats.js';
 
 export const PAGE = 'MarketInsights';
-export const INSIGHTS_BUTTON_CLASS = 'TradeCenterMaster_insightsButton';
-export const ICON_INSIGHTS = 'img/icons/Icon_AnimalMarket.svg';
 export const ICON_REFRESH = 'img/icons/Icon_Cycle.svg';
 export const TABS = Object.freeze({ storage: 'Storage', mine: 'My listings', market: 'Market' });
-const KIND = Object.freeze({ cls: INSIGHTS_BUTTON_CLASS, icon: ICON_INSIGHTS, tip: 'Market Insights', before: BUTTON_CLASS });
 const WHEEL_PX = 90;
 const CONFIDENCE_WORDS = { high: 'High', medium: 'Medium', low: 'Low', none: 'None' };
 const pctText = f => (f == null ? '–' : `${f > 0 ? '+' : f < 0 ? '−' : '±'}${Math.abs(Math.round(f * 100))}%`);
@@ -599,7 +598,10 @@ export async function start(mod) {
     const book = marketMod.priceBook();
     if (book && typeof book.onChange === 'function') book.onChange(() => insights.onBook());
     // the page opens through its own open(), so the Animal pane starts on the selected animal
-    addComponentHook({ mod: 'TradeCenterMaster', id: 'insights', root: TOOL_ROOT, order: 0,
-        after: el => keepButton(doc, el, () => openInsights({}), addTip, KIND) });
+    const toolbar = toolbarOf(doc, (fn, n) => globalThis.setTimeout(fn, n));
+    for (const [root, id] of [[STORAGE_ROOT, 'insights'], [MARKET_ROOT, 'insights_market']]) {
+        addComponentHook({ mod: 'TradeCenterMaster', id, root, order: 3,
+            after: el => toolbar.keep(el, KINDS.insights, () => openInsights({})) });
+    }
     return insights;
 }

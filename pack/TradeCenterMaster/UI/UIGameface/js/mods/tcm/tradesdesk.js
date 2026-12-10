@@ -1,5 +1,5 @@
-// Trade Center Master: the Trades Desk page (spec 4; release 1 plan T10). A BEAST page (E1) opened from a button
-// after the Sales Desk's at the end of the Storage tab's filters. BEAST draws the frame: the title "Trade Center
+// Trade Center Master: the Trades Desk page (spec 4; release 1 plan T10). A BEAST page (E1) opened from the second
+// of TCM's buttons in the Storage and Trading tabs' headers (toolbar.js). BEAST draws the frame: the title "Trade Center
 // Master - Trades Desk", the gear and the X; Esc closes the desk only.
 //
 // The player's own live listings: the storage rows on the market (reprice.js). On the left the species with their
@@ -19,20 +19,19 @@
 import { cells, deskRow } from './deskrows.js';
 import { byPlace, doneCount, DURATIONS, moneyText, resultText } from './deskactions.js';
 import { ago, hoursOf, ruleOf } from './quicklist.js';
-import { createTips, keepButton, printOfRow, TOOL_ROOT, TRADES_BUTTON_CLASS, typingIn } from './salesdesk.js';
+import { createTips, printOfRow, typingIn } from './salesdesk.js';
+import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import {
     assess, BACK_CHECK_MS, BACK_WAIT_MS, filterRows, foundAgain, FORMULA, isListing, newPrice, planReprice, relistJob, RULES,
     SETTLE_MS, SHOW, sortRows, spanText, speciesCounts, TABS, unlistJob, VERDICTS, vsText,
 } from './reprice.js';
 
 export const PAGE = 'TradesDesk';
-export const ICON_DESK = 'img/icons/TimeRemaining.svg';
 export const ICON_REFRESH = 'img/icons/Icon_Cycle.svg';
 export const REFRESH_GAP_MS = 3500;   // between two species' refreshes: Lua refuses one within 3 s of the last
 export const REDRAW_MS = 250;
 const WHEEL_ROWS = 3;
 const ROW_PX = 30;
-const KIND = Object.freeze({ cls: TRADES_BUTTON_CLASS, icon: ICON_DESK, tip: 'Trades Desk' });
 const COLUMNS = [
     ['animal', 'Animal'], ['species', 'Species'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'],
     ['v', 'V'], ['l', 'L'], ['f', 'F'], ['i', 'I'], ['morph', 'Colour morph'], ['asking', 'Asking'],
@@ -601,7 +600,10 @@ export async function start(mod) {
     page.onShow(() => desk.show());
     const book = marketMod.priceBook();
     if (book && typeof book.onChange === 'function') book.onChange(() => desk.onRows());
-    addComponentHook({ mod: 'TradeCenterMaster', id: 'tradesdesk', root: TOOL_ROOT, order: 2,
-        after: el => keepButton(doc, el, () => page.show(), addTip, KIND) });
+    const toolbar = toolbarOf(doc, (fn, n) => globalThis.setTimeout(fn, n));
+    for (const [root, id] of [[STORAGE_ROOT, 'tradesdesk'], [MARKET_ROOT, 'tradesdesk_market']]) {
+        addComponentHook({ mod: 'TradeCenterMaster', id, root, order: 2,
+            after: el => toolbar.keep(el, KINDS.trades, () => page.show()) });
+    }
     return desk;
 }

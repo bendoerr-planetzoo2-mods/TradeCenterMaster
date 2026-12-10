@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTradesDesk } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
-import { BUTTON_CLASS, keepButton, printOfRow, TOOL_HOST, TRADES_BUTTON_CLASS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
+import { printOfRow } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 import { genesOf } from './rows.mjs';
 import { node } from './dom.mjs';
@@ -146,23 +146,6 @@ test('Refresh prices: each listed species in turn, or the one picked', async () 
     s.desk.setFilters({ species: 'Cheetah' });
     await s.desk.refreshPrices();
     assert.deepEqual(s.refreshed.slice(2), ['Cheetah']);
-});
-
-test("the Trades Desk's button goes after the Sales Desk's, also when the Sales Desk's comes back later", () => {
-    const root = node();
-    const host = root.appendChild(node());
-    host.className = TOOL_HOST.slice(1);
-    host.appendChild(node());
-    const doc = { createElement: () => node() };
-    const trades = { cls: TRADES_BUTTON_CLASS, icon: 'x.svg', tip: 'Trades Desk' };
-    keepButton(doc, root, () => {}, () => {});
-    keepButton(doc, root, () => {}, () => {}, trades);
-    assert.ok(host.children[1].classList.contains(BUTTON_CLASS));
-    assert.ok(host.children[2].classList.contains(TRADES_BUTTON_CLASS));
-    host.removeChild(host.children[1]);
-    keepButton(doc, root, () => {}, () => {});
-    assert.ok(host.children[1].classList.contains(BUTTON_CLASS), 'put back before the Trades Desk\'s');
-    assert.ok(host.children[2].classList.contains(TRADES_BUTTON_CLASS));
 });
 
 test('Reprice: a listing the engine found at another slot comes back under that slot, and is still listed again (Old Man on #26)', () => {

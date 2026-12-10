@@ -24,20 +24,23 @@
     transform: translate(-100%, -100%);
 }
 
-/* the Sales Desk (salesdesk.js; spec 3; release 1 plan T8): a BEAST page, so its own styles (spec 1.3). The button
-   at the end of the Storage tab's filters is a round icon, as the game's location toggle beside it */
-.TradeCenterMaster_toolButton {
+/* TCM's toolbar (toolbar.js; spec 2.1): copies of the game's own round header button, in a group with the header
+   filters' spacing (AnimalMarketStorage.css). On the Storage tab it sits first in the header's right side, before the
+   location toggle; on the Trading tab, which has no right side, it takes the header's free width and sits at its end */
+.TradeCenterMaster_toolbar {
     display: flex;
-    width: 2.4rem;
-    height: 2.4rem;
-    margin-left: 0.6rem;
-    border-radius: 1.2rem;
-    background-color: rgba(60, 45, 30, 0.85);
-    background-size: 1.5rem 1.5rem;
-    background-position: center;
-    background-repeat: no-repeat;
-    cursor: pointer;
+    flex-direction: row;
+    position: relative;
 }
+.TradeCenterMaster_toolbar > div + div {
+    margin-left: 0.5555555556rem;
+}
+.AnimalMarketMarket_header > .TradeCenterMaster_toolbar {
+    flex: 1;
+    justify-content: flex-end;
+}
+
+/* the Sales Desk (salesdesk.js; spec 3; release 1 plan T8): a BEAST page, so its own styles (spec 1.3) */
 .TradeCenterMaster_deskTip {
     display: none;
     position: fixed;
