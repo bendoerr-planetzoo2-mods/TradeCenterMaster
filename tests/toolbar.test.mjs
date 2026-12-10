@@ -320,3 +320,11 @@ test('a page opened from the Trading tab puts the player back on Trading when it
     tb.back('esc');
     assert.deepEqual(toTab().slice(-2), ['storage', 'trading'], 'the Trading path still goes back');
 });
+
+test('each page\'s header icon (its declaration in the Lua database) is its toolbar button\'s icon (UI list item 25)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const lua = readFileSync(new URL('../pack/TradeCenterMaster/Main/database.tradecentermasterluadatabase.lua', import.meta.url), 'utf8');
+    const icons = Object.fromEntries([...lua.matchAll(/name = "(\w+)", title = "[^"]*", icon = "([^"]+)"/g)].map(m => [m[1], m[2]]));
+    assert.deepEqual(icons, { SalesDesk: KINDS.sales.icon, TradesDesk: KINDS.trades.icon, MarketInsights: KINDS.insights.icon });
+});
+
