@@ -328,7 +328,8 @@
     filter: var(--white-filter);
     opacity: 1;
 }
-/* sex: the game's icon on a round badge, blue for male and pink for female (IconBadge.css genderColors) */
+/* sex: the game's icon on a round badge, blue for male and pink for female, inside the game's cream ring
+   (IconBadge.css genderColors, IconBadge_borders), so it stays clear on a ticked row's pink */
 .TradeCenterMaster_sex {
     display: flex;
     align-items: center;
@@ -336,6 +337,18 @@
     width: 1.3333333333rem;
     height: 1.3333333333rem;
     border-radius: 5.5rem;
+    border-top-width: 0.1111111111rem;
+    border-right-width: 0.1111111111rem;
+    border-bottom-width: 0.1111111111rem;
+    border-left-width: 0.1111111111rem;
+    border-top-style: solid;
+    border-right-style: solid;
+    border-bottom-style: solid;
+    border-left-style: solid;
+    border-top-color: var(--white);
+    border-right-color: var(--white);
+    border-bottom-color: var(--white);
+    border-left-color: var(--white);
     background-color: var(--brown);
 }
 .TradeCenterMaster_sex.TradeCenterMaster_male { background-color: var(--blue); }

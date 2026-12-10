@@ -64,22 +64,25 @@ The game's right panel otherwise stays as the game draws it.
 
 3.3. **Left column:** the species list with each species' sellable and quick-trade counts. Kept.
 
-3.4. **Filters:** Sex, Age, Fertility, Rating, Genes (slider and presets), Show; Tick all shown, Untick shown, Reset, More filters, and the shown count. Kept.
+3.4. **Filters** (UI pass, items 17 and 18): one band above the table holds Filters, the name box, Genes as a min-max slider (the game's), the shown count, Tick all shown, Untick shown and Reset. **Filters** opens a pop-up, one filter a row, each as the game's toggle (pink when on): Sex, Age, Fertility, Genetic rating, Show, Pregnant, Storage tag; Vitality, Longevity, Fertility and Immunity as min-max sliders under their full names; Past the best and Price. Its button counts what the pop-up holds. The gene presets are gone.
 
 3.5. **Table columns:**
 
 | Column | Change |
 |---|---|
-| Animal | The name only |
-| Species | New column (today it trails the name) |
-| Age | Kept |
-| Rating | Kept |
-| Genes | Kept: the overall gene score (8.3) |
-| V, L, F, I | New, if possible: Vitality, Longevity, Fertility, Immunity |
-| Colour morph | New |
-| Price | Kept: the Recommended price on List on market. In the quick tabs, what the game pays (3.11) |
-| Confidence | New: the Recommended price's confidence (3.10) |
-| State | Kept |
+| Animal | The name only, bold |
+| Species | New column (today it trails the name), in the quieter ink |
+| Sex | New: the game's sex badge (UI pass, item 15) |
+| Maturity | The game's age dial and the years, bold (item 8) |
+| Rating | The game's medal icon (item 9) |
+| Genes | Kept: the overall gene score (8.3), bold; the desk's sort column, tinted pink as the game's |
+| V, L, F, I | Vitality, Longevity, Fertility, Immunity, headed by the game's gene icons; each bold in the game's traffic light: under 0.33 red, from 0.66 teal, orange between (item 13) |
+| Colour morph | New, in the quieter ink; a species' common colouring (the game's `_variation_default`) fainter still (item 16) |
+| Price | Kept: the Recommended price on List on market, bold. In the quick tabs, what the game pays (3.11) |
+| Confidence | New: the Recommended price's confidence (3.10), its bars in the traffic light's colours (item 10) |
+| State | Kept, in the quieter ink |
+
+The table and the rest of the page follow BEAST's `DESIGN.md` through `look.js` and the field kit's Ledger classes (UI pass, items 6 to 14).
 
 3.6. **Right panel:**
 
