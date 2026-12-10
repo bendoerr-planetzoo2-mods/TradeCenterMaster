@@ -71,13 +71,13 @@ function world(pages, opts = {}) {
         'players/p1/isOwnProfile': false, 'players/me/isOwnProfile': true,
         'player/name': 'Glyph#36311', 'players/p2/name': 'Mira#20417', 'players/me2/name': 'Glyph#36311',
         // the Market's columns: their ids are the game's (runtime data), and the player left Trading sorted by price
-        'hubAnimalsData/animalMarketData/categories/ratingsCategory/id': 'ratingsId' in opts ? opts.ratingsId : 'RatingsSortID',
+        'hubAnimalsData/animalMarketData/categories/timeCategory/id': 'sortId' in opts ? opts.sortId : 'TimeSortID',
         'hubAnimalsData/animalMarketData/categories/priceCategory/id': 'PriceSortID',
         'hubAnimalsData/animalMarketData/categories/priceCategory/isSelected': !opts.noPlayerSort,
         'hubAnimalsData/animalMarketData/categories/priceCategory/isUp': opts.playerIsUp ?? true,
-        // an earlier medal sort's isUp left behind, the column no longer selected
-        'hubAnimalsData/animalMarketData/categories/ratingsCategory/isUp': opts.staleMedalSort ? true : undefined,
-        'hubAnimalsData/animalMarketData/categories/ratingsCategory/isSelected': opts.staleMedalSort ? true : undefined,
+        // an earlier refresh's sort left marked selected on its column (S26c 1.4)
+        'hubAnimalsData/animalMarketData/categories/timeCategory/isUp': opts.staleSort ? true : undefined,
+        'hubAnimalsData/animalMarketData/categories/timeCategory/isSelected': opts.staleSort ? true : undefined,
     };
     const CAT = 'hubAnimalsData/animalMarketData/categories';
     const shownRows = () => (shown === 'other' ? OTHER : pages[shown] || []);
@@ -118,9 +118,9 @@ function world(pages, opts = {}) {
                 // Lua sorts by the column named; the Market's header then shows it, with the isUp the game gives
                 // (opts.shownIsUp: what the game made of Lua's direction), unless the game ignores the sort
                 // (opts.sortIgnored)
-                if (args[2] && args[2] === values[`${CAT}/ratingsCategory/id`] && !opts.sortIgnored) {
-                    values[`${CAT}/ratingsCategory/isSelected`] = true;
-                    values[`${CAT}/ratingsCategory/isUp`] = opts.shownIsUp ?? true;
+                if (args[2] && args[2] === values[`${CAT}/timeCategory/id`] && !opts.sortIgnored) {
+                    values[`${CAT}/timeCategory/isSelected`] = true;
+                    values[`${CAT}/timeCategory/isUp`] = opts.shownIsUp ?? true;
                 }
                 // a late answer of an earlier refresh, arriving first
                 if (opts.stray) lua(opts.stray, 'failed', 'late');
@@ -261,20 +261,20 @@ test('at most 10 pages, the Market\'s data (S26b 4.1); truncated only at 10 full
     assert.equal(r5.oddPages, 0);
 });
 
-test('sorted by Genetic Ratings, highest first (owner): the medal column\'s id, read from the game, sent with the start; the result names the sort shown (Kitten on #16)', async () => {
-    assert.equal(SORT_CATEGORY, 'ratingsCategory');
+test('sorted by Time Remaining, most left first, the order a fresh visit shows (UI list item 1): the column\'s id, read from the game, sent with the start; the result names the sort shown', async () => {
+    assert.equal(SORT_CATEGORY, 'timeCategory');
     const w = world([pageOf(12), pageOf(3, 12)]);
     const r = await w.refresh(SPECIES);
-    assert.equal(w.sent[0].args[2], 'RatingsSortID', 'the game\'s own id, not one written in TCM');
+    assert.equal(w.sent[0].args[2], 'TimeSortID', 'the game\'s own id, not one written in TCM');
     assert.deepEqual(w.sent[0].args.slice(3), ['PriceSortID', true], 'the player\'s sort, for Lua to put back');
     assert.equal(r.complete, true);
     const before = { column: 'priceCategory', id: 'PriceSortID', isUp: true };
-    assert.deepEqual(r.sort, { asked: 'RatingsSortID', sorted: true, shown: { column: 'ratingsCategory', id: 'RatingsSortID', isSelected: true, isUp: true }, before });
-    // the game leaves the medal column marked selected beside the player's (S26c): a second refresh still finds price
+    assert.deepEqual(r.sort, { asked: 'TimeSortID', sorted: true, shown: { column: 'timeCategory', id: 'TimeSortID', isSelected: true, isUp: true }, before });
+    // the game leaves the refresh's column marked selected beside the player's (S26c): a second refresh still finds price
     const r1 = await w.refresh(SPECIES);
-    assert.deepEqual(w.sent.filter(x => x.name === EVENTS.start)[1].args.slice(3), ['PriceSortID', true], 'the player\'s column, not the medal one left selected');
+    assert.deepEqual(w.sent.filter(x => x.name === EVENTS.start)[1].args.slice(3), ['PriceSortID', true], 'the player\'s column, not the refresh\'s left selected');
     assert.deepEqual(r1.sort.before, before);
-    // the game ignores the sort: the medal column isn't selected, and the result says so
+    // the game ignores the sort: the time column isn't selected, and the result says so
     const r2 = await world([pageOf(12)], { sortIgnored: true }).refresh(SPECIES);
     assert.equal(r2.sort.shown.isSelected, false);
     assert.deepEqual(r2.sort.before, before);
@@ -300,9 +300,9 @@ test('a capped species is kept only when Lua made the sort calls; else sortmisma
     assert.equal(r.complete, true);
     assert.equal(r.truncated, true);
     assert.equal(w.book.forSpecies(SPECIES).length, 120);
-    // no sort made: no id to ask with, or a game without the call; also with the header left showing the medal column
-    // sorted highest first from an earlier refresh, which can't confirm this one (Old Man on #16)
-    for (const opts of [{ ratingsId: '' }, { noSortCall: true }, { noSortCall: true, staleMedalSort: true }]) {
+    // no sort made: no id to ask with, or a game without the call; also with the header left showing the time column
+    // sorted from an earlier refresh, which can't confirm this one (Old Man on #16)
+    for (const opts of [{ sortId: '' }, { noSortCall: true }, { noSortCall: true, staleSort: true }]) {
         const wx = world(full, opts);
         wx.book.replace(SPECIES, before);
         const rx = await wx.refresh(SPECIES);
@@ -314,7 +314,7 @@ test('a capped species is kept only when Lua made the sort calls; else sortmisma
         assert.equal(wx.count(EVENTS.release), 1, 'the Market put back');
     }
     // a species of 120 or fewer is read whole, whatever the order: kept
-    for (const opts of [{ ratingsId: '' }, { noSortCall: true }, { sortIgnored: true }]) {
+    for (const opts of [{ sortId: '' }, { noSortCall: true }, { sortIgnored: true }]) {
         const wy = world([...full.slice(0, 9), pageOf(3, 108)], opts);
         const ry = await wy.refresh(SPECIES);
         assert.equal(ry.complete, true, JSON.stringify(opts));
@@ -323,15 +323,15 @@ test('a capped species is kept only when Lua made the sort calls; else sortmisma
     }
 });
 
-test('no usable id for the medal column: no sort asked, the Market\'s as it is, and said', async () => {
-    for (const ratingsId of [undefined, '', 'a b', 5]) {
-        const w = world([pageOf(12)], { ratingsId });
+test('no usable id for the time column: no sort asked, the Market\'s as it is, and said', async () => {
+    for (const sortId of [undefined, '', 'a b', 5]) {
+        const w = world([pageOf(12)], { sortId });
         const r = await w.refresh(SPECIES);
-        assert.equal(w.sent[0].args[2], '', String(ratingsId));
-        assert.equal(r.complete, true, String(ratingsId));
-        assert.equal(r.sort.asked, null, String(ratingsId));
-        assert.equal(r.sort.shown.isSelected, false, String(ratingsId));
-        assert.equal(r.sort.before.column, 'priceCategory', String(ratingsId));
+        assert.equal(w.sent[0].args[2], '', String(sortId));
+        assert.equal(r.complete, true, String(sortId));
+        assert.equal(r.sort.asked, null, String(sortId));
+        assert.equal(r.sort.shown.isSelected, false, String(sortId));
+        assert.equal(r.sort.before.column, 'priceCategory', String(sortId));
     }
 });
 
@@ -519,7 +519,7 @@ test('Buy finds a listing by its book key on a later page, acts with its row on 
     assert.equal(w.count(EVENTS.release), 2, 'then put back');
     const mine = w.sent.slice(sentBefore);
     assert.equal(mine[0].name, EVENTS.start);
-    assert.equal(mine[0].args[2], 'RatingsSortID', 'sorted as a refresh sorts, so the pages hold what the book read');
+    assert.equal(mine[0].args[2], 'TimeSortID', 'sorted as a refresh sorts, so the pages hold what the book read');
     assert.deepEqual(mine.filter(s => s.name === EVENTS.page).map(s => s.args[1]), [1], 'no page past the one it is on');
     assert.equal(w.book.refreshedAt(SPECIES), at, 'the book untouched (spec 6.8)');
     assert.equal(w.market.busy(), false);

@@ -10,8 +10,8 @@
 --    1. keeps the Market's sort and filter settings;
 --    2. sets the display to Market, filtered to the species and to CC
 --       listings (the Market's own Credits filter: currency 0), sorted
---       by the column the page names (Genetic Ratings, highest first;
---       owner), and asks for the data (MarketUIRequestData), as the
+--       by the column the page names (Time Remaining, most left first:
+--       the order a fresh visit shows), and asks for the data (MarketUIRequestData), as the
 --       Market tab does. The Market holds at most 120 listings a species,
 --       which ones following its sort (S26b), and the game keeps the
 --       player's last Trading-tab sort, so a refresh sets its own; step 5
@@ -288,7 +288,7 @@ Peek.Start = function(sReq, vUid, vSort, vPrevSort, vPrevUp)
 	end
 	log("info", sReq .. " asked for species " .. tostring(vUid) .. (tRun.sSort and (", sorted by " .. tRun.sSort .. ", highest first") or ", the Market's sort as it is"))
 	-- the page keeps a capped species only when the sort was made (its detail "sorted"): the header can't say,
-	-- since the game leaves the medal column marked sorted from an earlier refresh (Old Man on #16)
+	-- since the game leaves the column marked sorted from an earlier refresh (Old Man on #16)
 	send(sReq, "loading", tRun.sSort and "sorted" or "0")
 end
 
