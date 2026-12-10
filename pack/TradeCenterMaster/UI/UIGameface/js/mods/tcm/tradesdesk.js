@@ -37,7 +37,7 @@ const WHEEL_ROWS = 3;
 const COLUMNS = [
     ['animal', 'Animal'], ['species', 'Species'], ['sex', 'Sex'], ['age', 'Maturity'], ['rating', 'Rating'], ['genes', 'Genes'],
     ['v', 'V'], ['l', 'L'], ['f', 'F'], ['i', 'I'], ['morph', 'Colour morph'], ['asking', 'Asking'],
-    ['vs', 'vs Recommended'], ['confidence', 'Confidence'], ['line', 'In line'], ['market', 'On market'],
+    ['vs', 'vs Rec.'], ['confidence', 'Confidence'], ['line', 'In line'], ['market', 'On market'],
     ['stale', 'Staleness'], ['new', 'New price'],
 ];
 const OWN_WEIGHT = Object.freeze({ asking: 'BEAST_strong', vs: 'BEAST_soft', line: 'BEAST_soft', market: 'BEAST_soft', stale: 'BEAST_soft', new: 'BEAST_strong' });
@@ -224,6 +224,8 @@ export function createTradesDesk(env) {
                 if (made.tip) env.addTip(h, made.tip);
             } else h = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_label`, label);
             if (k === 'stale') env.addTip(h, FORMULA);
+            // the full name where the heading is cut to fit the column (S29d: it ran over Asking)
+            if (k === 'vs') env.addTip(h, 'vs Recommended');
             head.appendChild(h);
         }
         t.appendChild(head);
