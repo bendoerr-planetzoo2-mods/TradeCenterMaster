@@ -36,7 +36,7 @@ function setup(rows, over = {}) {
     const body = node();
     const page = { body, shown: true, isShown() { return this.shown; } };
     const book = createPriceBook({ now: () => 1000 });
-    book.replace('[Animal_Warthog_Common]', over.book || BOOK);
+    if (!over.emptyBook) book.replace('[Animal_Warthog_Common]', over.book || BOOK);
     const refreshed = [];
     const reports = [];
     const hidden = { n: 0 };
@@ -335,4 +335,22 @@ test('the Market tab works its bargains out again when the Bargains setting or t
     s.book.replace('[Animal_Warthog_Common]', BOOK);
     s.ins.onBook();
     assert.equal(marketRowsOf(s).length, 0, 'a refresh without the cheap one: worked out again');
+});
+
+test('opened before Storage\'s rows came (from the Trading tab right after a start, the book empty): their arrival fills the page (S30b)', () => {
+    const rows = [];
+    const s = setup(rows, { emptyBook: true });
+    s.ins.open();
+    assert.equal(s.q('.TradeCenterMaster_speciesRow').length, 0, 'nothing to show yet');
+    rows.push(data());
+    s.ins.onRows();
+    const lines = s.q('.TradeCenterMaster_speciesRow');
+    assert.equal(lines.length, 1, 'the species list fills');
+    assert.ok(lines[0].classList.contains('TradeCenterMaster_on'), 'its species chosen, as open() would');
+    rows.push(data({ species: '[Animal_Cheetah]' }));
+    s.ins.onRows();
+    assert.equal(s.q('.TradeCenterMaster_speciesRow').length, 2, 'a species of rows that come later joins the list');
+    const before = s.q('.TradeCenterMaster_speciesRow')[0];
+    s.ins.onRows();
+    assert.equal(s.q('.TradeCenterMaster_speciesRow')[0], before, 'nothing new: not redrawn');
 });
