@@ -48,7 +48,7 @@ function setup(list, opts = {}) {
     desk.show();
     const q = sel => body.all(sel);
     const rows = () => q('.TradeCenterMaster_content')[0].children;
-    const chips = label => q('.TradeCenterMaster_chip').filter(c => c.textContent === label);
+    const chips = label => q('.TradeCenterMaster_pick').filter(c => c.textContent === label);
     return { desk, body, page, runs, reports, q, rows, chips };
 }
 
@@ -69,9 +69,12 @@ test('the species column, the table and the shown count', () => {
     assert.equal(s.desk.state().filters.species, '[Animal_Warthog]');
 });
 
-test('filters by chip; Tick all shown takes only what can be sold; a row click ticks; Reset keeps the species', () => {
+test('filters in the pop-up; Tick all shown takes only what can be sold; a row click ticks; Reset keeps the species', () => {
     const s = setup([data({ gender: Sex.male }), data({ gender: Sex.female }), data({ gender: Sex.female, auctionTimerSeconds: 99 })]);
+    assert.equal(s.chips('Female').length, 0, 'the filters wait in the pop-up');
+    s.chips('Filters')[0].fire('click');
     s.chips('Female')[0].fire('click');
+    assert.equal(s.chips('Filters (1)').length, 1, 'the pop-up stays open, its count on the button');
     assert.equal(s.rows().length, 2);
     s.chips('Tick all shown')[0].fire('click');
     assert.deepEqual(s.desk.state().ticked, ['r6'], 'the listed one is not ticked');
@@ -88,16 +91,22 @@ test('filters by chip; Tick all shown takes only what can be sold; a row click t
     assert.equal(s.desk.state().filters.species, '[Animal_Cheetah]');
 });
 
-test('More filters opens its bar and counts what it holds; a box commits on Enter', () => {
+test('Filters opens and closes its pop-up and counts what it holds; the name box on the band commits on Enter', () => {
     const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi' })]);
-    assert.equal(s.q('.TradeCenterMaster_filters').length, 1);
-    s.chips('More filters')[0].fire('click');
-    assert.equal(s.q('.TradeCenterMaster_filters').length, 2);
-    const name = s.q('.TradeCenterMaster_filters')[1].all('.TradeCenterMaster_mid').at(-1);
+    assert.equal(s.q('.TradeCenterMaster_filterPopup').length, 0);
+    s.chips('Filters')[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_filterPopup').length, 1);
+    assert.deepEqual(s.q('.TradeCenterMaster_rangeLabel').map(l => l.textContent), ['Genes', 'Vitality', 'Longevity', 'Fertility', 'Immunity'],
+        'Genes on the band; V L F I in the pop-up by their full names (UI list items 17, 18)');
+    const name = s.q('.TradeCenterMaster_search')[0];
     name.value = 'bis';
     name.fire('keydown', { key: 'Enter' });
     assert.equal(s.rows().length, 1);
-    assert.equal(s.chips('More filters (1)').length, 1);
+    assert.equal(s.chips('Filters').length, 1, 'the name is on the band: not counted on Filters');
+    s.chips('Male')[0].fire('click');
+    assert.equal(s.chips('Filters (1)').length, 1);
+    s.chips('Filters (1)')[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_filterPopup').length, 0, 'a second click closes it');
 });
 
 test('Check storage: the shown species\' animals the market might take, by their row key and print; verdicts kept', () => {
@@ -165,8 +174,7 @@ test('nothing is drawn while the page is closed; rows that left drop their ticks
 test('rows that change while a box is typed in wait for the box to be left (Kitten on #24)', () => {
     const list = [data({ name: 'Ayo' }), data({ name: 'Bisi' })];
     const s = setup(list);
-    s.chips('More filters')[0].fire('click');
-    const name = s.q('.TradeCenterMaster_filters')[1].all('.TradeCenterMaster_mid').at(-1);
+    const name = s.q('.TradeCenterMaster_search')[0];
     typingNow = true;
     name.value = 'Ay';
     list.push(data({ name: 'Chidi' }));
@@ -185,19 +193,18 @@ test("a run's burst of states redraws once in REDRAW_MS, and not while a box is 
     const s = setup(list, { setTimeout: (fn, ms) => { timers.push({ fn, ms }); } });
     const redraws = () => timers.filter(t => t.ms === REDRAW_MS);
     const progress = () => s.q('.TradeCenterMaster_progress')[0].textContent;
-    s.chips('More filters')[0].fire('click');
     s.desk.checkStorage();
     const slots = list.map(d => d.context.at(-1));
     const results = n => slots.slice(0, n).map(key => ({ key, verdict: { trade: true } }));
     for (let n = 1; n <= 3; n += 1) s.desk.onState({ req: 'R1', phase: 'running', results: results(n) });
     assert.equal(redraws().length, 1, 'three states, one redraw queued');
     assert.equal(progress(), 'Checking 0 of 3', 'not drawn before it falls due');
-    const name = s.q('.TradeCenterMaster_filters')[1].all('.TradeCenterMaster_mid').at(-1);
+    const name = s.q('.TradeCenterMaster_search')[0];
     typingNow = true;
     name.value = 'Ch';
     redraws()[0].fn();
     assert.equal(progress(), 'Checking 0 of 3', 'not redrawn while a box is typed in');
-    assert.equal(s.q('.TradeCenterMaster_filters')[1].all('.TradeCenterMaster_mid').at(-1), name, 'the box kept');
+    assert.equal(s.q('.TradeCenterMaster_search')[0], name, 'the box kept');
     s.desk.onState({ req: 'R1', phase: 'running', results: results(3) });
     assert.equal(redraws().length, 2, 'fired: the next state queues another');
     typingNow = false;
@@ -335,12 +342,12 @@ test("the desk's print in the game is the row's values, whatever its slot (Kitte
 test('Stop beside a run\'s progress asks the engine to stop (spec 7.2)', () => {
     const s = setup([data(), data()]);
     s.desk.checkStorage();
-    const stop = s.q('.TradeCenterMaster_chip').find(c => c.textContent === 'Stop');
+    const stop = s.q('.TradeCenterMaster_pick').find(c => c.textContent === 'Stop');
     assert.ok(stop, 'shown while the run goes');
     stop.fire('click');
     assert.equal(s.runs.at(-1).mode, 'stop');
     s.desk.onState({ req: 'R1', phase: 'stopped', results: [] });
-    assert.equal(s.q('.TradeCenterMaster_chip').find(c => c.textContent === 'Stop'), undefined, 'gone with the run');
+    assert.equal(s.q('.TradeCenterMaster_pick').find(c => c.textContent === 'Stop'), undefined, 'gone with the run');
 });
 
 test("Check storage: a verdict found at another slot goes to its own row; done counts only what's done (Old Man on #26)", () => {

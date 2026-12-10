@@ -6,7 +6,6 @@
 //  - Check storage's verdict says what the game allows for an animal: Trade (the market), Quick trade, Quick
 //    release, Rehome. No Trade with a quick action is Quick trade only; no Trade with Rehome, Rehome only; neither,
 //    the game won't trade it;
-//  - the gene presets: 40 and under, 50 and under, 70 and over, all.
 // No game imports, so Node tests it.
 import { ANIMAL_FIELDS, Maturity, MEDALS, Sex, medalOf, readAnimal } from './animal.js';
 import { GENE_IDS, countedGenes } from './genes.js';
@@ -36,12 +35,6 @@ export const STATE_WORDS = Object.freeze({
 });
 
 export const SHOW = Object.freeze({ all: 'All', sellable: 'Sellable', quick: 'Quick trade', listed: 'On the market', blocked: 'Blocked' });
-export const GENE_PRESETS = Object.freeze([
-    Object.freeze({ label: '≤ 40', min: 0, max: 40 }),
-    Object.freeze({ label: '≤ 50', min: 0, max: 50 }),
-    Object.freeze({ label: '≥ 70', min: 70, max: 100 }),
-    Object.freeze({ label: 'All', min: 0, max: 100 }),
-]);
 
 export const FILTERS = Object.freeze({
     species: null,      // the left column's species id, or null for all
@@ -281,12 +274,60 @@ export function tickable(r, filters) {
 
 const pctText = v => (v == null ? '–' : String(v));
 
+// The game's look for a row's facts (BEAST DESIGN.md: the game's icons, the game's traffic light), as the trade
+// centre's list draws them (MarketAnimalListItem.js, AnimalStatusIcons.js; build 27123509)
+const icon = name => `img/icons/${name}.svg`;
+// sex: the game's icon on a badge, blue for male and pink for female (IconBadge.css genderColors; GameTypes.js)
+export const SEX_LOOK = Object.freeze({
+    [Sex.male]: Object.freeze({ icon: icon('IconMale'), cls: 'male' }),
+    [Sex.female]: Object.freeze({ icon: icon('IconFemale'), cls: 'female' }),
+    [Sex.unisex]: Object.freeze({ icon: icon('IconUnisex'), cls: 'unisex' }),
+});
+// maturity: the game's age dial, by its maturity value (ManagementDataTypes.js getMaturityIconFromEnum)
+export const MATURITY_ICONS = Object.freeze({
+    [Maturity.infant]: icon('Icon_AgeDial_Child'),
+    [Maturity.youngAdult]: icon('Icon_AgeDial_YoungAdult'),
+    [Maturity.adult]: icon('Icon_AgeDial_Adult'),
+    [Maturity.elderly]: icon('Icon_AgeDial_Elderly'),
+    [Maturity.youngAdultInfertile]: icon('Icon_AgeDial_YoungAdultInfertile'),
+    [Maturity.adultInfertile]: icon('Icon_AgeDial_AdultInfertile'),
+    [Maturity.elderlyInfertile]: icon('Icon_AgeDial_ElderlyInfertile'),
+});
+// the genetics medal: the game's medal icon; none is its neutral dash (GameTypes.js getAppealIconAndMod)
+export const MEDAL_ICONS = Object.freeze({
+    gold: icon('Icon_Genetics_Gold'), silver: icon('Icon_Genetics_Silver'), bronze: icon('Icon_Genetics_Bronze'),
+    none: icon('Icon_Trend_Neutral'),
+});
+// each gene's icon (editors.park.animaldatabasetab.lua: IconSize, IconLongevity, IconFertility, IconImmunity)
+export const GENE_ICONS = Object.freeze({
+    size: icon('IconSize'), longevity: icon('IconLongevity'), fertility: icon('IconFertility'), immunity: icon('IconImmunity'),
+});
+// the game's traffic light for a gene: under 0.33 negative, from 0.66 positive, warning between
+// (editors.park.animaldatabasetab.lua:1036-1049; NeedsBar.js getNeedsBarColourMod)
+export const GENE_BAD = 0.33;
+export const GENE_GOOD = 0.66;
+export function geneLevel(value) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+    return value < GENE_BAD ? 'bad' : value >= GENE_GOOD ? 'good' : 'warn';
+}
+// confidence on the same three colours (UI list item 10)
+export const CONFIDENCE_LEVELS = Object.freeze({ high: 'good', medium: 'warn', low: 'bad', none: null });
+
 // the table's cells (spec 3.5): Animal, Species, Age, Rating, Genes, V, L, F, I, Colour morph, Price, Confidence,
-// State. names: { animal(raw), species(raw), morph(raw) }, the game's text
+// State. names: { animal(raw), species(raw), morph(raw) }, the game's text. look: the icons and traffic-light levels
+// the game would show for them
 export function cells(r, names = {}) {
     const a = r.animal;
     const t = (fn, raw) => (typeof fn === 'function' ? fn(raw) : String(raw == null ? '' : raw));
+    const level = id => (geneOf(a, id) == null ? null : geneLevel((a.genes || {})[id]));
     return {
+        look: {
+            sex: SEX_LOOK[a.sex] || null,
+            age: MATURITY_ICONS[a.maturity] || null,
+            medal: r.medal === undefined ? null : MEDAL_ICONS[r.medal],
+            v: level('size'), l: level('longevity'), f: level('fertility'), i: level('immunity'),
+            confidence: CONFIDENCE_LEVELS[r.confidence] ?? null,
+        },
         animal: t(names.animal, a.name),
         species: t(names.species, a.species),
         age: r.age == null ? '–' : (Math.floor(r.age * 10) / 10).toFixed(1),
