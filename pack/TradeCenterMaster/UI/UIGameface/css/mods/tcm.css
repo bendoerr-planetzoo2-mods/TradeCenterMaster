@@ -639,3 +639,39 @@
 .TradeCenterMaster_ledger .BEAST_row.BEAST_on .TradeCenterMaster_noFilter {
     filter: none;
 }
+/* the Trades Desk in the Ledger (UI pass step 4): its 17 columns fit the table at any 16:9 screen (the page is about
+   98rem wide there), narrower panes; the text columns take a wider screen's extra width and cut their text short */
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_species { width: 11rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_side { width: 16rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_animal { width: 5.5rem; flex-grow: 1; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_species { width: 4.5rem; flex-grow: 1; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_sex,
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_rating { width: 2rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_age { width: 4rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_genes { width: 3rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_v,
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_l,
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_f,
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_i { width: 2.2rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_morph { width: 5.5rem; flex-grow: 2; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_asking,
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_new { width: 4rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_vs { width: 4.6rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_confidence { width: 4rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_line { width: 3.8rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_market { width: 5.2rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_stale { width: 5rem; }
+.TradeCenterMaster_ledger .TradeCenterMaster_cell {
+    text-overflow: ellipsis;
+}
+/* a width includes its padding and edge, so the columns add up as set (the game sets border-box where it counts) */
+.TradeCenterMaster_ledger .TradeCenterMaster_cell, .TradeCenterMaster_ledger .TradeCenterMaster_row,
+.TradeCenterMaster_ledger .TradeCenterMaster_head, .TradeCenterMaster_ledger .TradeCenterMaster_species,
+.TradeCenterMaster_ledger .TradeCenterMaster_side {
+    box-sizing: border-box;
+}
+/* a group on the band above a table: its label, then its toggle, in one line */
+.TradeCenterMaster_ledger .TradeCenterMaster_bandGroup > .TradeCenterMaster_groupLabel {
+    width: auto;
+    margin-right: 0.2777777778rem;
+}
