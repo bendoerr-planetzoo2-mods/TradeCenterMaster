@@ -61,7 +61,7 @@ export const ICON_RESET = 'img/icons/reset.svg';
 export const ICON_TICK = 'img/icons/Icon_Tick.svg';
 export const SEARCH_MS = 250;
 // what Check storage leaves out: an animal listed or being moved, as the engine's check does (tcm.engine.lua). A pregnant,
-// juvenile or elderly one is checked: the quick actions read its verdict (S32; Kitten, Lilith on #45)
+// juvenile or infertile elderly one is checked: the quick actions read its verdict (S32; Kitten, Lilith on #45)
 const CHECK_SKIPS = new Set(['listed', 'moving']);
 const AGE_LABELS = { juvenile: 'Juvenile', young: 'Young', adult: 'Adult', elderly: 'Elderly' };
 const MEDAL_LABELS = { none: 'None', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };

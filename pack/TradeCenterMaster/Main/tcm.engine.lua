@@ -22,7 +22,8 @@
 --             a timeout, idle 3 s in a row; busy for 10 s: "busy"
 --    find     the row at its key still shows the animal the page saw (its
 --             fingerprint); listed (unlist: not listed), moving; list and
---             check also skip pregnant, elderly past breeding, juvenile
+--             a list also skips pregnant, elderly past breeding (infertile),
+--             juvenile; a check asks the game about them (S32)
 --    clear    clear the selection; wait until the page shows none, 1 s at most
 --    select   select the row by its id; wait for a fresh page report of it
 --             (0.6 s at most old): selected, and what the job needs known
