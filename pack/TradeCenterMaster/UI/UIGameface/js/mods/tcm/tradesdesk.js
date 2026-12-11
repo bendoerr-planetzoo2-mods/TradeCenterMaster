@@ -180,7 +180,7 @@ export function createTradesDesk(env) {
         bar.appendChild(group('Expiring', chip('< 1h', filters.expiring, () => setFilters({ expiring: !filters.expiring }))));
         bar.appendChild(el('div', 'TradeCenterMaster_grow'));
         bar.appendChild(el('div', 'TradeCenterMaster_shown BEAST_text BEAST_soft', `${shown.length} shown`));
-        bar.appendChild(action('Tick stale', () => {
+        bar.appendChild(action('Select stale', () => {
             for (const x of shown) if (x.a.verdict === 'stale' && tickable(x)) ticked.add(x.row.key);
             render();
         }));
@@ -214,7 +214,7 @@ export function createTradesDesk(env) {
         const allOn = can.length > 0 && can.every(x => ticked.has(x.row.key));
         const headLine = el('div', 'TradeCenterMaster_line TradeCenterMaster_headLine');
         const headTick = look.tickBox(allOn, 'TradeCenterMaster_headTick TradeCenterMaster_pick');
-        env.addTip(headTick, allOn ? 'Untick shown' : 'Tick all shown');
+        env.addTip(headTick, allOn ? 'Deselect shown' : 'Select all shown');
         headTick.addEventListener('click', () => {
             if (allOn) for (const x of shown) ticked.delete(x.row.key);
             else for (const x of can) ticked.add(x.row.key);
@@ -342,7 +342,7 @@ export function createTradesDesk(env) {
     function rightPanel() {
         const p = el('div', 'TradeCenterMaster_side');
         const chosen = tickedRows();
-        p.appendChild(el('div', 'TradeCenterMaster_tickedCount BEAST_title', `${chosen.length} ticked`));
+        p.appendChild(el('div', 'TradeCenterMaster_tickedCount BEAST_title', `${chosen.length} selected`));
         p.appendChild(toggle(Object.entries(TABS).map(([k, label]) => chip(label, tab === k, () => {
             tab = k;
             render();

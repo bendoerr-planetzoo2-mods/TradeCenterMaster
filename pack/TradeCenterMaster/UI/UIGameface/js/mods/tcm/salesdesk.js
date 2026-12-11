@@ -248,8 +248,12 @@ export function createSalesDesk(env) {
         }, !anyFilter(filters), `TradeCenterMaster_pick TradeCenterMaster_reset${anyFilter(filters) ? ' BEAST_on' : ''}`, true);
         bar.appendChild(reset);
         bar.appendChild(el('div', 'TradeCenterMaster_grow'));
+        // the shown count, and under it what is selected (UI list item 43: "selected", not "ticked")
+        const counts = el('div', 'TradeCenterMaster_counts');
         const count = el('div', 'TradeCenterMaster_shown BEAST_text BEAST_soft', `${shown.length} shown`);
-        bar.appendChild(count);
+        counts.appendChild(count);
+        counts.appendChild(el('div', 'TradeCenterMaster_selectedCount BEAST_text BEAST_strong', `${ticked.size} selected`));
+        bar.appendChild(counts);
         ui = { ...(ui || {}), shown: count, reset };
         return bar;
     }
@@ -491,7 +495,7 @@ export function createSalesDesk(env) {
         const allOn = can.length > 0 && can.every(r => ticked.has(r.key));
         const headLine = el('div', 'TradeCenterMaster_line TradeCenterMaster_headLine');
         const headTick = look.tickBox(allOn, 'TradeCenterMaster_headTick TradeCenterMaster_pick');
-        env.addTip(headTick, allOn ? 'Untick shown' : 'Tick all shown');
+        env.addTip(headTick, allOn ? 'Deselect shown' : 'Select all shown');
         headTick.addEventListener('click', () => {
             // the shown rows as they are when pressed: the search redraws the table in place
             const now = filterRows(rows, filters);
@@ -528,6 +532,8 @@ export function createSalesDesk(env) {
                 if (k === 'genes') cell.classList.add('BEAST_sorted');
                 if (k === 'confidence') env.addTip(cell, `${CONFIDENCE_WORDS[r.confidence] || 'None'}: ${r.count} comparable listings`);
                 if (k === 'morph' && c.morph && c.morph !== '–') env.addTip(cell, c.morph);
+                // State's words in full: the column is narrow on a 98rem page (UI list item 34)
+                if (k === 'state' && c.state) env.addTip(cell, c.state);
                 pill.appendChild(cell);
             }
             line.appendChild(pill);
@@ -588,7 +594,7 @@ export function createSalesDesk(env) {
         const items = want.map(r => ({ rowKey: r.key, key: slotOf(r), print: env.printOf(r) }));
         const started = env.engine.run('check', items);
         run = { req: started.req, mode: 'check', auto: true, rowKeys: started.items.map(it => it.rowKey), total: started.items.length, done: 0 };
-        env.report('info', `Sales Desk: checking ${items.length} ticked`);
+        env.report('info', `Sales Desk: checking ${items.length} selected`);
     }
     const checking = r => !verdicts.has(r.key) && (checkQueue.has(r.key) || !!(run && run.mode === 'check' && run.rowKeys.includes(r.key)));
 
@@ -603,9 +609,9 @@ export function createSalesDesk(env) {
         const sheet = quickSheet(rowsFor, mode, nameOf);
         const plural = n => `${n} animal${n > 1 ? 's' : ''}`;
         let reason = '';
-        if (!rowsFor.length) reason = 'Nothing ticked that the game takes for this';
+        if (!rowsFor.length) reason = 'Nothing selected that the game takes for this';
         else if (waiting) reason = `Waiting for ${plural(waiting)} to be checked`;
-        else if (unchecked) reason = `${plural(unchecked)} not checked: Check storage, or untick and tick again`;
+        else if (unchecked) reason = `${plural(unchecked)} not checked: Check storage, or deselect and select again`;
         else if (run) reason = 'Wait for the run going to end';
         else if (marketBusy()) reason = 'Wait for Refresh prices to end';
         return { n: rowsFor.length, waiting, unchecked, total: sheet.total, reason };
@@ -655,7 +661,7 @@ export function createSalesDesk(env) {
     // again in their own row; the actions stacked at the foot in the darker strip
     function actionsView(p) {
         const all = tickedRows();
-        p.appendChild(el('div', 'TradeCenterMaster_tickedCount BEAST_title', `${all.length} ticked`));
+        p.appendChild(el('div', 'TradeCenterMaster_paneHeading BEAST_title', 'Bulk Actions'));
         const well = el('div', 'TradeCenterMaster_paneWell');
         well.appendChild(el('div', 'TradeCenterMaster_popupWellBg'));
         // every ticked animal, the wheel scrolling them as the table's (Lilith on #41)
@@ -690,7 +696,7 @@ export function createSalesDesk(env) {
         const strip = el('div', 'TradeCenterMaster_paneStrip');
         const listN = all.filter(r => eligible(r, 'list')).length;
         strip.appendChild(actionButton('list', 'List on market', listN ? String(listN) : '',
-            listN ? '' : 'Nothing ticked that the market takes', () => {
+            listN ? '' : 'Nothing selected that the market takes', () => {
                 view = 'list';
                 render();
             }));
@@ -773,7 +779,7 @@ export function createSalesDesk(env) {
         p.appendChild(el('div', 'TradeCenterMaster_grow'));
         runLine(p);
         const strip = el('div', 'TradeCenterMaster_paneStrip');
-        const reason = !job.items.length ? 'Nothing to list at this price' : run ? (run.auto ? 'Waiting for the ticked animals\' checks (Stop ends them)' : 'Wait for the run going to end')
+        const reason = !job.items.length ? 'Nothing to list at this price' : run ? (run.auto ? 'Waiting for the selected animals\' checks (Stop ends them)' : 'Wait for the run going to end')
             : marketBusy() ? 'Wait for Refresh prices to end' : '';
         strip.appendChild(actionButton('list', buttonText('list', job.items.length),
             job.items.length ? { text: moneyText({ amount: job.total, cash: false }), icon: ICON_CC } : '', reason, () => go('list')));
@@ -822,7 +828,7 @@ export function createSalesDesk(env) {
         const body = env.page.body;
         while (body.firstChild) body.removeChild(body.firstChild);
         const shown = filterRows(rows, filters);
-        const wrap = el('div', 'TradeCenterMaster_desk TradeCenterMaster_ledger');
+        const wrap = el('div', 'TradeCenterMaster_desk TradeCenterMaster_sales TradeCenterMaster_ledger');
         wrap.appendChild(speciesColumn());
         const middle = el('div', 'TradeCenterMaster_middle');
         middle.appendChild(filterBar(shown));
