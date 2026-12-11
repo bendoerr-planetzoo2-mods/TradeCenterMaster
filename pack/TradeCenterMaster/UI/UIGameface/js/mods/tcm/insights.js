@@ -44,7 +44,7 @@ const CONFIDENCE_WORDS = { high: 'High', medium: 'Medium', low: 'Low', none: 'No
 const OWN_WEIGHT = Object.freeze({ price: 'BEAST_strong', quick: 'BEAST_strong', asking: 'BEAST_strong', vs: 'BEAST_soft', margin: 'BEAST_strong' });
 const pctText = f => (f == null ? '–' : `${f > 0 ? '+' : f < 0 ? '−' : '±'}${Math.abs(Math.round(f * 100))}%`);
 // the list's columns per tab: the animal's in the shared look (look.js), the tab's own as words (UI pass step 4)
-const COLUMNS = {
+export const COLUMNS = {
     storage: [['animal', 'Animal'], ['sex', 'Sex'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'], ['v', 'V'], ['l', 'L'], ['f', 'F'],
         ['i', 'I'], ['morph', 'Colour morph'], ['price', 'Recommended'], ['confidence', 'Confidence'], ['quick', 'Quick trade']],
     mine: [['animal', 'Animal'], ['sex', 'Sex'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'], ['v', 'V'], ['l', 'L'], ['f', 'F'],
@@ -426,6 +426,9 @@ export function createInsights(env) {
         if (tab === 'market') tabs.appendChild(toggle([bargainsChip()]));
         box.appendChild(tabs);
         const t = div('TradeCenterMaster_table');
+        // the headings in a line with the rows' well's side padding, as the desks', so each sits over its column when the
+        // tab's own columns share the width left (UI list item 65)
+        const headLine = div('TradeCenterMaster_line TradeCenterMaster_headLine');
         const head = div('BEAST_tableHead TradeCenterMaster_head');
         for (const [k, label] of COLUMNS[tab]) {
             if (COLUMN_LOOK[k]) {
@@ -434,7 +437,8 @@ export function createInsights(env) {
                 head.appendChild(made.cell);
             } else head.appendChild(div(`TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_label`, label));
         }
-        t.appendChild(head);
+        headLine.appendChild(head);
+        t.appendChild(headLine);
         const { vp, content } = scroller('', 'list');
         for (const x of listRows()) {
             const base = cells(x.r, env.names);

@@ -433,3 +433,13 @@ test('the Animal pane: label and value cells; the game\'s price only when the ga
     none.ins.open();
     assert.ok(!none.texts('.TradeCenterMaster_statCell').includes("Game's price"), 'no price from the game: no line');
 });
+
+test('the list\'s headings in a line over the rows\' well, as the desks\' (UI list item 65)', () => {
+    const s = setup([data()]);
+    s.ins.open();
+    const table = s.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_table')[0];
+    const [line] = table.children;
+    assert.ok(line.classList.contains('TradeCenterMaster_line') && line.classList.contains('TradeCenterMaster_headLine'));
+    assert.ok(line.children[0].classList.contains('TradeCenterMaster_head'));
+    assert.deepEqual(line.children[0].children.map(c => c.textContent).filter(Boolean), ['Name', 'Maturity', 'Genes', 'Price', 'Confidence', 'Quick trade']);
+});

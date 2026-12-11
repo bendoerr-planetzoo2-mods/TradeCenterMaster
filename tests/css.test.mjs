@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
 import { COLUMNS as SALES_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
+import { COLUMNS as INSIGHTS_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/insights.js';
 
 const css = readFileSync(new URL('../pack/TradeCenterMaster/UI/UIGameface/css/mods/tcm.css', import.meta.url), 'utf8');
 const declarations = css.replace(/\/\*[\s\S]*?\*\//g, '').split(/[;{}]/).map(d => d.trim()).filter(d => d.includes(':'));
@@ -181,4 +182,45 @@ test('the Animal pane: labels at the left, values right-aligned at the pane\'s r
     assert.equal(valueOf(`${A} .TradeCenterMaster_statValue`, 'flex'), '0 0 auto', 'a value at its own width, at the right');
     assert.ok(rem(`${A} .TradeCenterMaster_statValue`, 'min-width') > 0, 'a value column\'s least width, so columns line up');
     assert.equal(valueOf('.TradeCenterMaster_ledger .TradeCenterMaster_statValue', 'justify-content'), 'flex-end');
+});
+
+// UI list item 63: the list under the panes a fixed height, about 8 rows, the panes the rest; 40% left 3 rows in a tall box
+// while the panes ran off their foot
+test('Market Insights: the list under the panes about 8 rows high, a fixed height; the panes take the rest (UI list item 63)', () => {
+    const L = '.TradeCenterMaster_ledger';
+    const box = lastSet('.TradeCenterMaster_insBottom', 'height').v;
+    assert.match(box, /rem$/, 'a fixed height, not a share of the page');
+    const h = rem('.TradeCenterMaster_insBottom', 'height');
+    const row = rem(`${L} .TradeCenterMaster_row`, 'height') + 0.1111111111;   // BEAST_row + BEAST_row's gap
+    assert.ok(h / row >= 7.5 && h / row <= 9, `${(h / row).toFixed(1)} rows high`);
+    // its tabs (BEAST's toggle, 2.2222rem, with its line's margins), its headings, the well's padding: the rows' room
+    const tabs = 2.2222222222 + 2 * 0.2777777778;
+    const head = rem(`${L} .TradeCenterMaster_head`, 'height') + rem(`${L} .TradeCenterMaster_headLine`, 'margin-bottom');
+    const rows = (h - tabs - head - 2 * rem(`${L} .TradeCenterMaster_viewport`, 'padding')) / row;
+    assert.ok(rows >= 5 && rows < 7, `${rows.toFixed(1)} rows show`);
+    assert.equal(valueOf('.TradeCenterMaster_insTop', 'flex'), '1', 'the panes take the rest');
+});
+
+// UI list item 65: the list's columns as the Sales Desk's: Name at its width, the tab's own columns sharing the width
+// left, every tab's columns within the 98rem page
+test('Market Insights: Name at its width, the tab\'s own columns sharing what is left, each tab within the 98rem page (UI list item 65)', () => {
+    const L = '.TradeCenterMaster_ledger';
+    const I = `${L}.TradeCenterMaster_insights`;
+    const prop = (k, p) => rem(`${I} .TradeCenterMaster_c_${k}`, p) ?? rem(`${L} .TradeCenterMaster_c_${k}`, p);
+    const grow = k => lastSet(`${I} .TradeCenterMaster_c_${k}`, 'flex-grow').v ?? lastSet(`${L} .TradeCenterMaster_c_${k}`, 'flex-grow').v;
+    assert.equal(prop('animal', 'width'), rem(`${L}.TradeCenterMaster_sales .TradeCenterMaster_c_animal`, 'width'), 'Name at the Sales Desk\'s width');
+    assert.equal(grow('animal'), '0', 'Name doesn\'t grow');
+    const room = 98 - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding')
+        - rem(`${L} .TradeCenterMaster_species`, 'width') - rem(`${L} .TradeCenterMaster_species`, 'margin-right')
+        - 2 * rem(`${L} .TradeCenterMaster_viewport`, 'padding');
+    const shared = new Set(SALES_COLUMNS);
+    for (const [tab, columns] of Object.entries(INSIGHTS_COLUMNS)) {
+        const keys = columns.map(([k]) => k);
+        assert.deepEqual(keys.filter(k => prop(k, 'width') == null), [], `${tab}: every column has its width`);
+        const sum = keys.reduce((n, k) => n + prop(k, 'width') + (prop(k, 'margin-left') ?? 0) + (prop(k, 'margin-right') ?? 0), 0);
+        assert.ok(sum <= room, `${tab}: columns ${sum.toFixed(2)}rem, room ${room.toFixed(2)}rem`);
+        const own = keys.filter(k => !shared.has(k) || ['price', 'confidence'].includes(k));
+        assert.deepEqual(own.filter(k => grow(k) !== '1'), [], `${tab}: its own columns share the width left`);
+        assert.deepEqual(keys.filter(k => !own.includes(k) && grow(k) === '1'), [], `${tab}: the animal's columns keep their widths`);
+    }
 });

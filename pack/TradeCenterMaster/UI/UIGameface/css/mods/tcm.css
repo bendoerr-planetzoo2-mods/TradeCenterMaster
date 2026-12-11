@@ -159,10 +159,12 @@
 }
 /* overflow: hidden, as the desks' middle column: a long list otherwise grew the bottom over the panes (S28a) */
 .TradeCenterMaster_insRight { flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
-/* the list a fixed share, the panes the rest: Gameface grew the list's box to its content, a long Market tab
-   squeezing the panes to a strip (S28, tried live) */
+/* the list a fixed height, the panes the rest: Gameface grew the list's box to its content, a long Market tab
+   squeezing the panes to a strip (S28, tried live). About 8 rows high: its tabs, its headings and 5 rows with part of a
+   sixth, its own scroll for more; 40% of the page left 3 rows in a tall box while the panes ran off their foot (UI
+   list item 63) */
 .TradeCenterMaster_insTop { flex-direction: row; flex: 1; min-height: 0; overflow: hidden; }
-.TradeCenterMaster_insBottom { flex-direction: column; flex: 0 0 auto; height: 40%; min-height: 0; overflow: hidden; border-top: 0.08rem solid #cbbda5; padding-top: 0.3rem; }
+.TradeCenterMaster_insBottom { flex-direction: column; flex: 0 0 auto; height: 16.6666666667rem; min-height: 0; overflow: hidden; border-top: 0.08rem solid #cbbda5; padding-top: 0.3rem; }
 .TradeCenterMaster_pane { flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; padding: 0.3rem 0.6rem; }
 .TradeCenterMaster_marketPane { flex: 1; }
 /* a fixed share too: an empty or short pane gave its width to the chart (S28) */
@@ -972,14 +974,18 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_ladderTrack { background-color: rgba(var(--brown-triplet), 0.14); }
 .TradeCenterMaster_ledger .TradeCenterMaster_ladderBar { background-color: var(--brown); }
 .TradeCenterMaster_ledger .TradeCenterMaster_ladderLabel { width: 11rem; }
-/* the list's widths: the shared columns as the desks', the tab's own after them */
-.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_animal { width: 8rem; flex-grow: 1; }
+/* the list's widths (UI list item 65), as the Sales Desk's: Name at its width, not growing; the animal's columns at the
+   desks' widths; the tab's own columns (Price, Confidence, Quick trade; Asking, vs Recommended or vs curve, Margin) each
+   from a width that holds its heading whole, sharing the width left between them. tests/css.test.mjs sums each tab's
+   against the 98rem page */
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_animal { width: 9.5rem; flex-grow: 0; }
 .TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_morph { width: 2.2rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_price,
-.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_quick,
-.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_asking { width: 5rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_vs { width: 5rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_margin { width: 8rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_asking { width: 5rem; flex-grow: 1; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_confidence { width: 5rem; flex-grow: 1; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_quick { width: 5.5rem; flex-grow: 1; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_vs { width: 7rem; flex-grow: 1; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_margin { width: 8rem; flex-grow: 1; justify-content: flex-end; }
 .TradeCenterMaster_ledger .TradeCenterMaster_buy {
     margin-top: 0.5555555556rem;
 }
