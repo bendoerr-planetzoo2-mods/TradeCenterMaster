@@ -337,7 +337,7 @@ export function createInsights(env) {
             const r = focus.kind === 'storage' ? ofSpecies(deskRows()).find(x => x.key === focus.rowKey) : listingRow(focus.listing);
             const c = cells(r, env.names);
             content.appendChild(div('TradeCenterMaster_paneTitle BEAST_title', c.animal));
-            const card = [['Age', c.age], ['Rating', c.rating], ['Genes', c.genes], ['V L F I', `${c.v} ${c.l} ${c.f} ${c.i}`], ['Colour morph', c.morph || '–']];
+            const card = [['Age', c.age], ['Rating', c.rating], ['Average genetics', c.genes], ['V L F I', `${c.v} ${c.l} ${c.f} ${c.i}`], ['Colour morph', c.morph || '–']];
             if (focus.kind === 'market') {
                 const b = bargainOf(focus.listing, list, rule(), bargainPct());
                 card.push(['Asking', cc(animal.price)], ['vs curve', pctText(b.vs)], ['Recommended', cc(b.recommended)],

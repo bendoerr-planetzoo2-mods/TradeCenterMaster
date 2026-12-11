@@ -462,6 +462,18 @@ test('the Animal pane: label and value cells; the game\'s price only when the ga
     assert.ok(!none.texts('.TradeCenterMaster_statCell').includes("Game's price"), 'no price from the game: no line');
 });
 
+test('the Animal pane\'s card names the gene score "Average genetics", for a storage animal and a market listing (UI list item 77)', () => {
+    const s = setup([data()], { book: T12_BOOK });
+    s.ins.open();
+    const labels = () => s.q('.TradeCenterMaster_animalPane')[0].all('.TradeCenterMaster_t_card')[0].children.map(r => r.children[0].textContent);
+    s.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children[0].fire('click');
+    assert.equal(s.ins.state().focus.kind, 'storage');
+    assert.ok(labels().includes('Average genetics'));
+    assert.ok(!labels().includes('Genes'));
+    s.ins.pick({ kind: 'market', listing: CHEAP });
+    assert.ok(labels().includes('Average genetics'), 'a market listing\'s card too');
+});
+
 test('the list\'s headings in a line over the rows\' well, as the desks\' (UI list item 65)', () => {
     const s = setup([data()]);
     s.ins.open();
