@@ -174,3 +174,11 @@ test('Market Insights: a gap between the Market pane\'s title and its note; a ta
     assert.ok(rem(`${L} .TradeCenterMaster_paneHead > .TradeCenterMaster_paneTitle`, 'margin-right') > 0, 'the title keeps a right margin');
     assert.equal(valueOf(`${L} .TradeCenterMaster_statValue`, 'justify-content'), 'flex-end');
 });
+
+test('the Animal pane: labels at the left, values right-aligned at the pane\'s right edge (UI list item 66)', () => {
+    const A = '.TradeCenterMaster_ledger .TradeCenterMaster_animalPane';
+    assert.equal(valueOf(`${A} .TradeCenterMaster_statLabel`, 'flex'), '1', 'the label takes what the values leave');
+    assert.equal(valueOf(`${A} .TradeCenterMaster_statValue`, 'flex'), '0 0 auto', 'a value at its own width, at the right');
+    assert.ok(rem(`${A} .TradeCenterMaster_statValue`, 'min-width') > 0, 'a value column\'s least width, so columns line up');
+    assert.equal(valueOf('.TradeCenterMaster_ledger .TradeCenterMaster_statValue', 'justify-content'), 'flex-end');
+});

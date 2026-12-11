@@ -414,3 +414,22 @@ test('the stats table: the heading\'s first cell in the label column, so each he
     assert.deepEqual(head.children.map(c => c.textContent).slice(1, 3), ['Count', 'Min']);
     assert.ok(body.every(r => r.children.slice(1).every(c => c.classList.contains('BEAST_strong'))), 'values bold');
 });
+
+test('the Animal pane: label and value cells; the game\'s price only when the game gives it (UI list items 66, 69)', () => {
+    const a = data();
+    const b = data();
+    const s = setup([a, b], { selected: a.context.at(-1) });
+    s.ins.open();
+    const pane = () => s.q('.TradeCenterMaster_animalPane')[0];
+    const card = () => pane().all('.TradeCenterMaster_statTable')[0].children;
+    const labels = () => card().map(r => r.children[0].textContent);
+    assert.ok(card().every(r => r.children[0].classList.contains('TradeCenterMaster_statLabel')
+        && r.children.slice(1).every(c => c.classList.contains('TradeCenterMaster_statValue'))), 'labels, then values');
+    assert.ok(labels().includes("Game's price"), 'the animal selected in the game\'s list: its price');
+    s.ins.pick({ kind: 'storage', rowKey: b.key });
+    assert.ok(labels().includes('Colour morph'));
+    assert.ok(!labels().includes("Game's price"), 'another animal: no line, not a dash');
+    const none = setup([a], { selected: a.context.at(-1), limits: { def: 0 } });
+    none.ins.open();
+    assert.ok(!none.texts('.TradeCenterMaster_statCell').includes("Game's price"), 'no price from the game: no line');
+});

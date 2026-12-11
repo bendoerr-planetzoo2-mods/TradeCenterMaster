@@ -326,9 +326,10 @@ export function createInsights(env) {
                 card.push(['Asking', cc(animal.price)], ['vs curve', pctText(b.vs)], ['Recommended', cc(b.recommended)],
                     [`Default (${ruleText(rule())})`, cc(b.price)], ['Margin', marginText(b)], ['Bargain', b.bargain ? 'Yes' : 'No']);
             } else {
+                // the game's price only when the game gives it: for the animal selected in its own list (UI list item 69)
                 const slot = r.context[r.context.length - 1];
                 const lim = env.selectedSlot() === slot ? env.limits() : null;
-                card.push(["Game's price", lim && lim.def > 0 ? cc(lim.def) : '–']);
+                if (lim && lim.def > 0) card.push(["Game's price", cc(lim.def)]);
             }
             content.appendChild(table(['', ''], card));
             if (focus.kind === 'market') content.appendChild(buyButton(focus.listing));

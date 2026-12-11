@@ -1506,3 +1506,14 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_statValue {
     justify-content: flex-end;
 }
+/* 66: the Animal pane's tables as the game's info panels show stats (ExpandibleFinanceStatsItem.css: the label flex 1,
+   the value at its own width after it): labels at the left, values right-aligned at the pane's right edge. A value
+   column is at least 5rem, so the Price table's two columns line up down its rows; a longer value (a colour morph's
+   name) takes its room from the label */
+.TradeCenterMaster_ledger .TradeCenterMaster_animalPane .TradeCenterMaster_statLabel {
+    flex: 1;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_animalPane .TradeCenterMaster_statValue {
+    flex: 0 0 auto;
+    min-width: 5rem;
+}
