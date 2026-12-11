@@ -120,6 +120,14 @@ function stateText(r, translate) {
     }
     return STATE_WORDS[r.block];
 }
+// the game's cap on an animal's listing price, from its check (the verdict's price limits), or null (UI list item 51)
+export function capOf(v) {
+    const max = v && typeof v === 'object' ? Number(v.priceMax) : NaN;
+    return Number.isFinite(max) && max > 0 ? max : null;
+}
+// a price held to the cap: the game lists an animal at its cap at most
+export const heldToCap = (price, cap) => (cap != null && price > cap ? cap : price);
+
 // The desk's row. data: BEAST's row { key, context, values }. ctx: { verdicts: Map(key -> verdict), price(animal) ->
 // { price, confidence, count } }. Shoals aren't sold from the desk; null for one.
 export function deskRow(data, ctx = {}) {
@@ -142,6 +150,7 @@ export function deskRow(data, ctx = {}) {
         timer: extra.timer,
         block,
         verdict,
+        cap: capOf(verdict),
         price: advice.price || 0,
         confidence: advice.confidence || 'none',
         count: advice.count || 0,
@@ -353,6 +362,7 @@ export function cells(r, names = {}) {
             medal: r.medal === undefined ? null : MEDAL_ICONS[r.medal],
             v: level('size'), l: level('longevity'), f: level('fertility'), i: level('immunity'),
             confidence: CONFIDENCE_LEVELS[r.confidence] ?? null,
+            capped: r.cap != null && r.price > r.cap,
             commonMorph: isCommonMorph(a.colourMorph),
         },
         animal: t(names.animal, a.name),
@@ -365,7 +375,8 @@ export function cells(r, names = {}) {
         f: pctText(geneOf(a, 'fertility')),
         i: pctText(geneOf(a, 'immunity')),
         morph: a.colourMorph ? t(names.morph, a.colourMorph) : '',
-        price: r.price > 0 ? String(Math.round(r.price)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '–',
+        // the price the market would take: held to the game's cap once a check knows it (UI list item 51)
+        price: r.price > 0 ? String(Math.round(heldToCap(r.price, r.cap))).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '–',
         confidence: r.confidence,
         state: stateText(r, names.problem),
     };

@@ -143,3 +143,11 @@ test('an action\'s value chip keeps its width at the right; the words take the r
     assert.equal(valueOf(`${L} .TradeCenterMaster_go > .TradeCenterMaster_buttonLabel`, 'overflow'), 'hidden');
     assert.equal(valueOf(`${L} .TradeCenterMaster_go > .TradeCenterMaster_goValue`, 'flex-shrink'), '0');
 });
+
+test('the S33 look (UI list items 47, 49, 50): room under the headings, the panel\'s title on the dark strip, a gap before the sex badge', () => {
+    const L = '.TradeCenterMaster_ledger';
+    assert.equal(valueOf(`${L} .TradeCenterMaster_headLine`, 'margin-bottom'), '0.2777777778rem');
+    assert.equal(valueOf(`${L} .TradeCenterMaster_side > .TradeCenterMaster_paneHeading`, 'background-color'), 'var(--brown10)');
+    assert.equal(valueOf('.TradeCenterMaster_paneStrip', 'background-color'), 'var(--brown10)', 'the same as the actions\' strip');
+    assert.equal(valueOf(`${L} .TradeCenterMaster_c_sex`, 'margin-left'), '0.5555555556rem');
+});
