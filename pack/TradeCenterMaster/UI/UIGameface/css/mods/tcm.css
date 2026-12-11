@@ -1550,3 +1550,49 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_t_confidence .TradeCenterMaster_v1 { width: 9.5rem; }
 .TradeCenterMaster_ledger .TradeCenterMaster_t_price .TradeCenterMaster_v1 { width: 6rem; }
 .TradeCenterMaster_ledger .TradeCenterMaster_t_price .TradeCenterMaster_v2 { width: 4.6rem; }
+/* 75: the game's scrollbar (ScrollBar.css, its managementList place; look.js createScrollBar) on Market Insights' three
+   scrolling boxes: its slim track (brown at 20%) and thumb (brown at 60%), 0.2222rem wide, at the box's right edge in
+   the well's right padding, shown only while the content is taller than the box. The wrapper takes the box's place
+   (flex: 1, overflow hidden, as the box); the box's right padding wider, the list's headings' too, so the bar takes no
+   width from the rows and the headings stay over their columns */
+.TradeCenterMaster_scrollPane {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+}
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_scrollPane > .TradeCenterMaster_viewport {
+    padding-right: 0.8333333333rem;
+}
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_headLine {
+    padding-right: 0.8333333333rem;
+}
+.TradeCenterMaster_scrollBar {
+    display: none;
+    position: absolute;
+    top: 0.2777777778rem;
+    bottom: 0.2777777778rem;
+    right: 0.2777777778rem;
+    width: 0.2222222222rem;
+}
+.TradeCenterMaster_scrollBar.TradeCenterMaster_scrollOn {
+    display: flex;
+}
+.TradeCenterMaster_scrollTrack, .TradeCenterMaster_scrollThumb {
+    display: flex;
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-radius: 0.1111111111rem;
+}
+.TradeCenterMaster_scrollTrack {
+    top: 0;
+    bottom: 0;
+    background-color: var(--brown20);
+}
+.TradeCenterMaster_scrollThumb {
+    background-color: var(--brown);
+    opacity: 0.6;
+}

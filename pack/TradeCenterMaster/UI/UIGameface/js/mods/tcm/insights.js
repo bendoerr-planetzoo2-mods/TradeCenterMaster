@@ -24,7 +24,7 @@ import { moneyText } from './deskactions.js';
 import { ago, ruleOf } from './quicklist.js';
 import { createTips, deskVerdict } from './salesdesk.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
-import { COLUMN_LOOK, createLook } from './look.js';
+import { COLUMN_LOOK, createLook, scrollPane } from './look.js';
 import { CONFIDENCE_LEVELS } from './deskrows.js';
 import { isListing } from './reprice.js';
 import { speciesId } from './species.js';
@@ -124,11 +124,14 @@ export function createInsights(env) {
         return t;
     }
 
-    // a box whose content scrolls by the wheel (Gameface scrolls an overflow: hidden box by scrollTop)
+    // a box whose content scrolls by the wheel (Gameface scrolls an overflow: hidden box by scrollTop), with the game's
+    // scrollbar at its right edge while its content is taller than it (look.js; UI list item 75). root takes the box's
+    // place in the pane
     function scroller(cls, which) {
         const vp = div(`TradeCenterMaster_viewport ${cls}`);
         const content = div('TradeCenterMaster_content');
         vp.appendChild(content);
+        const { root, bar } = scrollPane(doc, vp);
         vp.addEventListener('wheel', e => {
             e.preventDefault();
             e.stopPropagation();
@@ -136,9 +139,13 @@ export function createInsights(env) {
             const max = Math.max(0, (vp.scrollHeight || 0) - r.height);
             vp.scrollTop = Math.max(0, Math.min(max, (vp.scrollTop || 0) + (e.deltaY > 0 ? WHEEL_PX : -WHEEL_PX)));
             scrolls[which] = vp.scrollTop;
+            bar.update();
         });
-        env.setTimeout(() => { vp.scrollTop = scrolls[which]; }, 0);
-        return { vp, content };
+        env.setTimeout(() => {
+            vp.scrollTop = scrolls[which];
+            bar.update();
+        }, 0);
+        return { root, vp, content, bar };
     }
 
     const book = () => env.book();
@@ -277,7 +284,7 @@ export function createInsights(env) {
         head.appendChild(div('TradeCenterMaster_grow'));
         head.appendChild(refresher.button(() => (species ? [rawSpecies()] : [])));
         pane.appendChild(head);
-        const { vp, content } = scroller('TradeCenterMaster_paneBody', 'market');
+        const { root, content } = scroller('TradeCenterMaster_paneBody', 'market');
         if (list.length) {
             const axes = div('TradeCenterMaster_sideLine TradeCenterMaster_paneTools');
             axes.appendChild(toggle(Object.entries(AXES).map(([k, label]) => chip(label, axis === k, () => { axis = k; render(); }))));
@@ -323,14 +330,14 @@ export function createInsights(env) {
         const mine = ofSpecies(deskRows()).filter(isListing).map(r => r.animal.price);
         const fp = footprint(mine, list);
         content.appendChild(div('TradeCenterMaster_paneNote BEAST_text BEAST_soft', `Yours: ${fp.mine} listed · ${Math.round(fp.share * 100)}% of the market · median ${cc(fp.median)}`));
-        pane.appendChild(vp);
+        pane.appendChild(root);
         return pane;
     }
 
     // ----- the Animal pane
     function animalPane() {
         const pane = div('TradeCenterMaster_pane TradeCenterMaster_animalPane');
-        const { vp, content } = scroller('TradeCenterMaster_paneBody', 'animal');
+        const { root, content } = scroller('TradeCenterMaster_paneBody', 'animal');
         const animal = focusAnimal();
         if (animal) {
             const list = listings();
@@ -369,7 +376,7 @@ export function createInsights(env) {
                     .concat(d.count ? [['Match', d.closeness], ['Scaled', d.scaled ? 'Yes' : 'No'], ['Guessed step', d.guessed ? 'Yes' : 'No']] : []), 'confidence'));
             }
         }
-        pane.appendChild(vp);
+        pane.appendChild(root);
         return pane;
     }
 
@@ -456,7 +463,7 @@ export function createInsights(env) {
         }
         headLine.appendChild(head);
         t.appendChild(headLine);
-        const { vp, content } = scroller('', 'list');
+        const { root, content } = scroller('', 'list');
         for (const x of listRows()) {
             const base = cells(x.r, env.names);
             const c = { ...base, ...x.extra };
@@ -474,7 +481,7 @@ export function createInsights(env) {
             line.addEventListener('click', () => { focus = x.focus; render(); });
             content.appendChild(line);
         }
-        t.appendChild(vp);
+        t.appendChild(root);
         box.appendChild(t);
         return box;
     }

@@ -220,7 +220,8 @@ test('the numbers tables: every column a fixed width, no cell grows, the label c
         - rem(`${L} .TradeCenterMaster_species`, 'margin-right');
     // the Animal pane 32% of the panes' row (its content box), its padding round it; the Market pane the rest
     const panePad = 2 * rem(`${L} .TradeCenterMaster_pane`, 'padding');
-    const wellPad = 2 * rem(`${L} .TradeCenterMaster_viewport`, 'padding');
+    // the well's padding, wider at the right for the scrollbar (UI list item 75)
+    const wellPad = rem(`${L} .TradeCenterMaster_viewport`, 'padding') + rem(`${L}.TradeCenterMaster_insights .TradeCenterMaster_scrollPane > .TradeCenterMaster_viewport`, 'padding-right');
     assert.equal(lastSet('.TradeCenterMaster_animalPane', 'width').v, '32%');
     const animal = room * 0.32;
     const market = room - animal - panePad - rem(`${L} .TradeCenterMaster_animalPane`, 'margin-left') - panePad - wellPad;
@@ -268,7 +269,7 @@ test('Market Insights: Name at its width, the tab\'s own columns sharing what is
     assert.equal(grow('animal'), '0', 'Name doesn\'t grow');
     const room = 98 - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding')
         - rem(`${L} .TradeCenterMaster_species`, 'width') - rem(`${L} .TradeCenterMaster_species`, 'margin-right')
-        - 2 * rem(`${L} .TradeCenterMaster_viewport`, 'padding');
+        - rem(`${L} .TradeCenterMaster_viewport`, 'padding') - rem(`${I} .TradeCenterMaster_scrollPane > .TradeCenterMaster_viewport`, 'padding-right');
     const shared = new Set(SALES_COLUMNS);
     for (const [tab, columns] of Object.entries(INSIGHTS_COLUMNS)) {
         const keys = columns.map(([k]) => k);
@@ -278,5 +279,25 @@ test('Market Insights: Name at its width, the tab\'s own columns sharing what is
         const own = keys.filter(k => !shared.has(k) || ['price', 'confidence'].includes(k));
         assert.deepEqual(own.filter(k => grow(k) !== '1'), [], `${tab}: its own columns share the width left`);
         assert.deepEqual(keys.filter(k => !own.includes(k) && grow(k) === '1'), [], `${tab}: the animal's columns keep their widths`);
+    }
+});
+
+// UI list item 75: the game's scrollbar (ScrollBar.css): its track brown at 20%, its thumb brown at 60%, 0.2222rem wide,
+// shown only while on; at the box's right edge in the well's right padding, so it covers no row; the list's headings
+// padded the same, so they stay over their columns
+test('Market Insights\' scrollbar: the game\'s track and thumb, hidden unless on, in the well\'s right padding (UI list item 75)', () => {
+    const I = '.TradeCenterMaster_ledger.TradeCenterMaster_insights';
+    assert.equal(valueOf('.TradeCenterMaster_scrollBar', 'display'), 'none');
+    assert.equal(valueOf('.TradeCenterMaster_scrollBar.TradeCenterMaster_scrollOn', 'display'), 'flex');
+    assert.equal(valueOf('.TradeCenterMaster_scrollBar', 'position'), 'absolute');
+    assert.equal(rem('.TradeCenterMaster_scrollBar', 'width'), 0.2222222222, 'the game\'s bar width');
+    assert.equal(valueOf('.TradeCenterMaster_scrollTrack', 'background-color'), 'var(--brown20)');
+    assert.equal(valueOf('.TradeCenterMaster_scrollThumb', 'background-color'), 'var(--brown)');
+    assert.equal(valueOf('.TradeCenterMaster_scrollThumb', 'opacity'), '0.6');
+    const pad = rem(`${I} .TradeCenterMaster_scrollPane > .TradeCenterMaster_viewport`, 'padding-right');
+    assert.ok(rem('.TradeCenterMaster_scrollBar', 'right') + rem('.TradeCenterMaster_scrollBar', 'width') < pad, 'inside the well\'s right padding');
+    assert.equal(rem(`${I} .TradeCenterMaster_headLine`, 'padding-right'), pad, 'the headings over their columns');
+    for (const p of ['flex', 'min-height', 'overflow']) {
+        assert.equal(valueOf('.TradeCenterMaster_scrollPane', p), valueOf('.TradeCenterMaster_viewport', p), `the wrapper fills and clips as the box: ${p}`);
     }
 });

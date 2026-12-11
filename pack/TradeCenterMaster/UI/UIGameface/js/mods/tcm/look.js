@@ -121,6 +121,52 @@ export function createLook(doc) {
     return { el, icon, headCell, tickBox, bodyCell };
 }
 
+// The game's scrollbar (ScrollBar.js, ScrollPane.js; UI list item 75): a slim track and a thumb at a scrolling box's
+// right edge, shown only while its content is taller than the box (the game's OnDemand); the thumb's size the share of
+// the content in view, never under a fifth of the track (minScrollBarThumbProp 0.2), its place following the scroll.
+// The look only: the wheel scrolls, the thumb shows where. thumbOf is the arithmetic: view and total in pixels (the
+// box's height, its scrollHeight), top its scrollTop; { show, size, at } as shares of the track
+export const THUMB_MIN = 0.2;
+export function thumbOf(view, total, top) {
+    if (!(view > 0) || !(total > view + 1)) return { show: false, size: 1, at: 0 };
+    const size = Math.max(THUMB_MIN, Math.min(1, view / total));
+    const at = Math.max(0, Math.min(1, (top || 0) / (total - view))) * (1 - size);
+    return { show: true, size, at };
+}
+
+// the bar for a box that scrolls by scrollTop (vp: overflow hidden); update() after a draw and after each scroll
+export function createScrollBar(doc, vp) {
+    const el = cls => {
+        const e = doc.createElement('div');
+        e.className = cls;
+        return e;
+    };
+    const bar = el('TradeCenterMaster_scrollBar');
+    const thumb = el('TradeCenterMaster_scrollThumb');
+    bar.appendChild(el('TradeCenterMaster_scrollTrack'));
+    bar.appendChild(thumb);
+    function update() {
+        const view = vp.getBoundingClientRect ? vp.getBoundingClientRect().height : 0;
+        const t = thumbOf(view, vp.scrollHeight || 0, vp.scrollTop || 0);
+        bar.classList[t.show ? 'add' : 'remove']('TradeCenterMaster_scrollOn');
+        thumb.style.top = `${(t.at * 100).toFixed(2)}%`;
+        thumb.style.height = `${(t.size * 100).toFixed(2)}%`;
+        return t;
+    }
+    return { el: bar, update };
+}
+
+// a scrolling box with its bar: root takes the box's place in the layout, the box filling it and the bar over the
+// box's right padding (tcm.css), so the bar takes no width from the rows
+export function scrollPane(doc, vp) {
+    const root = doc.createElement('div');
+    root.className = 'TradeCenterMaster_scrollPane';
+    const bar = createScrollBar(doc, vp);
+    root.appendChild(vp);
+    root.appendChild(bar.el);
+    return { root, bar };
+}
+
 // a viewport's wheel: whole rows at a time, measured from a row (rem-sized, so its pixels follow the player's screen
 // and UI scale), as the game's ScrollPane scrolls by script. onScroll(top) keeps the place for the next redraw
 export function wheelRows(vp, rows, onScroll, fallbackPx = 30) {

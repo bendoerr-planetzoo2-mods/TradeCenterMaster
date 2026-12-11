@@ -474,6 +474,30 @@ test('the Animal pane\'s card names the gene score "Average genetics", for a sto
     assert.ok(labels().includes('Average genetics'), 'a market listing\'s card too');
 });
 
+// UI list item 75: the Market pane, the Animal pane and the list each scroll in a box with the game's scrollbar, its
+// thumb following the wheel
+test('the panes and the list each scroll with the game\'s scrollbar beside them, the thumb following the wheel (UI list item 75)', () => {
+    const a = data();
+    const s = setup([a, data(), data()], { selected: a.context.at(-1) });
+    s.ins.open();
+    const boxes = [s.q('.TradeCenterMaster_marketPane')[0], s.q('.TradeCenterMaster_animalPane')[0], s.q('.TradeCenterMaster_insBottom')[0]];
+    for (const box of boxes) {
+        const panes = box.all('.TradeCenterMaster_scrollPane');
+        assert.equal(panes.length, 1, `${box.className}: one scrolling box`);
+        const [vp, bar] = panes[0].children;
+        assert.ok(vp.classList.contains('TradeCenterMaster_viewport') && bar.classList.contains('TradeCenterMaster_scrollBar'));
+        assert.ok(vp.children[0].classList.contains('TradeCenterMaster_content'));
+        assert.ok(!bar.classList.contains('TradeCenterMaster_scrollOn'), 'nothing measured yet');
+        vp.getBoundingClientRect = () => ({ height: 100 });
+        vp.scrollHeight = 500;
+        vp.fire('wheel', { deltaY: 1 });
+        assert.ok(bar.classList.contains('TradeCenterMaster_scrollOn'), 'taller content: the bar shows');
+        const thumb = bar.children[1];
+        assert.equal(thumb.style.height, '20.00%');
+        assert.equal(thumb.style.top, `${((90 / 400) * 80).toFixed(2)}%`, 'one wheel step down');
+    }
+});
+
 test('the list\'s headings in a line over the rows\' well, as the desks\' (UI list item 65)', () => {
     const s = setup([data()]);
     s.ins.open();
