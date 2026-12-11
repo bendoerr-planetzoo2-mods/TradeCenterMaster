@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
 import { COLUMNS as SALES_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { COLUMNS as INSIGHTS_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/insights.js';
+import { PAD } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/chart.js';
 
 const css = readFileSync(new URL('../pack/TradeCenterMaster/UI/UIGameface/css/mods/tcm.css', import.meta.url), 'utf8');
 const declarations = css.replace(/\/\*[\s\S]*?\*\//g, '').split(/[;{}]/).map(d => d.trim()).filter(d => d.includes(':'));
@@ -156,18 +157,33 @@ test('the S33 look (UI list items 47, 49, 50): room under the headings, the pane
     assert.equal(valueOf(`${L} .TradeCenterMaster_c_sex`, 'margin-left'), '0.5555555556rem');
 });
 
-// UI list item 64: the chart's words take the rows' text size from BEAST_text (chart.js), so no rule here sizes the axes
-// or the legend smaller; the axis's line and the legend's each have a height, the legend under the axis
-test('the chart\'s axes and legend at the rows\' text size, each on a line of its own (UI list item 64)', () => {
-    const chartText = /\.TradeCenterMaster_(axisX|axisY|axisLo|axisHi|axisName|axisGutter|legend|legendItem)\b/;
+// UI list items 64, 72-74: the chart's words take the rows' text size from BEAST_text (chart.js), so no rule here sizes
+// the axes or the medal names smaller; the axis's lines each have a height; no legend
+test('the chart\'s axes and medal names at the rows\' text size, each axis line a line of text; no legend (UI list items 64, 73)', () => {
+    const chartText = /\.TradeCenterMaster_(axisX|axisY|axisLine|axisName|axisGutter|axisTicks|axisTick|axisXTicks|medalName|medalWord)\b/;
     const sized = rules.filter(([sels, body]) => sels.some(s => chartText.test(s.split(' ').at(-1))) && /(?:^|;)\s*font-size\s*:/.test(body))
         .map(([sels]) => sels.join(', '));
     assert.deepEqual(sized, [], 'no font-size of their own');
-    for (const line of ['.TradeCenterMaster_axisX', '.TradeCenterMaster_legend', '.TradeCenterMaster_legendItem']) {
+    for (const line of ['.TradeCenterMaster_axisX', '.TradeCenterMaster_axisLine']) {
         assert.ok(rem(line, 'height') >= 1.6, `${line} as tall as a line of text`);
     }
-    assert.ok(rem('.TradeCenterMaster_legend', 'margin-top') > 0, 'the legend a little under the axis');
-    assert.equal(rem('.TradeCenterMaster_axisGutter', 'width'), rem('.TradeCenterMaster_axisY', 'width'), 'the axis\'s ends under the box\'s');
+    assert.equal(rem('.TradeCenterMaster_axisGutter', 'width'), rem('.TradeCenterMaster_axisY', 'width'), 'the axis\'s values under the box\'s');
+    assert.equal(valueOf('.TradeCenterMaster_axisXTicks', 'flex'), '1', 'as wide as the box');
+    assert.deepEqual(rules.filter(([sels]) => sels.some(s => /legend/i.test(s))).map(([sels]) => sels.join(', ')), [], 'no legend chips');
+});
+
+// UI list item 74: the plot's margin inside the box (chart.js PAD) holds the ring and a dot whole at any edge, each
+// centred on its value: its edge inside its size
+test('the chart: a dot or the ring at an edge drawn whole, centred on its value (UI list item 74)', () => {
+    for (const mark of ['.TradeCenterMaster_point', '.TradeCenterMaster_ring']) {
+        assert.equal(valueOf(mark, 'box-sizing'), 'border-box', `${mark}: its edge inside its size`);
+        const half = rem(mark, 'width') / 2;
+        const m = lastSet(mark, 'margin-left').v;
+        assert.equal(m, `-${half}rem`, `${mark}: centred across`);
+        assert.equal(lastSet(mark, 'margin-top').v, `-${half}rem`, `${mark}: centred up`);
+        assert.ok(PAD >= half, `${mark}: ${half}rem from its centre, within the plot's ${PAD}rem margin`);
+    }
+    assert.equal(valueOf('.TradeCenterMaster_chart', 'overflow'), 'hidden');
 });
 
 test('Market Insights: a gap between the Market pane\'s title and its note; a table\'s values right-aligned (UI list items 61, 67)', () => {

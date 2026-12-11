@@ -151,7 +151,7 @@
    that fill grow from 0 (flex: 1), as Gameface doesn't shrink a flex box below its content (S27c) */
 .TradeCenterMaster_insRight, .TradeCenterMaster_insTop, .TradeCenterMaster_insBottom, .TradeCenterMaster_pane,
 .TradeCenterMaster_paneHead, .TradeCenterMaster_paneTitle, .TradeCenterMaster_paneNote, .TradeCenterMaster_chartWrap,
-.TradeCenterMaster_axisX, .TradeCenterMaster_legend, .TradeCenterMaster_legendItem, .TradeCenterMaster_statTable,
+.TradeCenterMaster_axisX, .TradeCenterMaster_statTable,
 .TradeCenterMaster_statRow, .TradeCenterMaster_statCell, .TradeCenterMaster_premiums, .TradeCenterMaster_premium,
 .TradeCenterMaster_ladder, .TradeCenterMaster_ladderRow, .TradeCenterMaster_ladderLabel, .TradeCenterMaster_ladderTrack,
 .TradeCenterMaster_ladderCount {
@@ -175,28 +175,46 @@
 .TradeCenterMaster_icon.TradeCenterMaster_small { width: 1.6rem; height: 1.6rem; border-radius: 0.8rem; background-size: 1rem 1rem; }
 .TradeCenterMaster_chartWrap { flex-direction: column; flex-shrink: 0; margin: 0.3rem 0; }
 .TradeCenterMaster_chart { position: relative; height: 14rem; flex: 1; overflow: hidden; border: 0.08rem solid #cbbda5; background-color: #fbf7ef; }
-.TradeCenterMaster_point, .TradeCenterMaster_trail, .TradeCenterMaster_band, .TradeCenterMaster_ring { position: absolute; }
-.TradeCenterMaster_point { width: 0.6rem; height: 0.6rem; margin-left: -0.3rem; margin-top: -0.3rem; border-radius: 0.3rem; cursor: pointer; }
+/* the chart's layers (chart.js): absolute, each inset by chart.js (PAD inside every side, the medal names' rows over the
+   plot), so a dot or the ring at an edge is drawn whole (UI list item 74); the dots placed in the plot's layer */
+.TradeCenterMaster_chartLayer { display: flex; position: absolute; }
+.TradeCenterMaster_point, .TradeCenterMaster_trail, .TradeCenterMaster_band, .TradeCenterMaster_ring, .TradeCenterMaster_gridLine { position: absolute; }
+/* a dot and the ring centred on their value: their edge inside their size */
+.TradeCenterMaster_point { width: 0.6rem; height: 0.6rem; margin-left: -0.3rem; margin-top: -0.3rem; border-radius: 0.3rem; box-sizing: border-box; cursor: pointer; }
 .TradeCenterMaster_point.TradeCenterMaster_comp { border: 0.12rem solid #3c2d1e; }
 .TradeCenterMaster_trail { width: 0.25rem; height: 0.25rem; margin-left: -0.125rem; margin-top: -0.125rem; border-radius: 0.125rem; }
 .TradeCenterMaster_band { top: 0; height: 100%; opacity: 0.14; }
-.TradeCenterMaster_ring { width: 1.1rem; height: 1.1rem; margin-left: -0.55rem; margin-top: -0.55rem; border-radius: 0.55rem; border: 0.15rem solid #b8433a; }
-/* the axes (UI list items 64, 70): their words in the rows' text, sized on the elements that hold them (BEAST_text,
-   chart.js), none here. The price's values and name in a column left of the box; under the box a line of its own for
-   the chosen axis's ends and name, a gutter as wide as the price column first, so its ends sit under the box's; the
-   legend on the line after, so the axis's numbers never sit on its chips. Each line has a height and each word box its
-   display: without them the legend sat over the numbers in the game (screenshot 61-market-insights) */
-.TradeCenterMaster_chartBody, .TradeCenterMaster_axisY, .TradeCenterMaster_axisGutter, .TradeCenterMaster_axisLo,
-.TradeCenterMaster_axisHi, .TradeCenterMaster_axisName {
+.TradeCenterMaster_ring { width: 1.1rem; height: 1.1rem; margin-left: -0.55rem; margin-top: -0.55rem; border-radius: 0.55rem; box-sizing: border-box; border: 0.15rem solid #b8433a; }
+/* a faint line across the plot at each price step */
+.TradeCenterMaster_gridLine { display: flex; left: 0; right: 0; height: 0.0555555556rem; background-color: rgba(var(--brown-triplet), 0.1); }
+/* the medals' names (UI list items 72, 73): the game's medal icon and its word, on the gene score centred over the
+   band's top, on a gene above the end of the medal's line */
+.TradeCenterMaster_medalName { display: flex; flex-direction: row; align-items: center; position: absolute; height: 1.5555555556rem; white-space: nowrap; transform: translateX(-50%); }
+.TradeCenterMaster_medalName.TradeCenterMaster_lineEnd { transform: translate(-100%, -100%); }
+.TradeCenterMaster_medalName > .TradeCenterMaster_medal { margin-right: 0.2222222222rem; }
+.TradeCenterMaster_medalWord { display: flex; white-space: nowrap; }
+/* the axes (UI list items 64, 70, 74): their words in the rows' text, sized on the elements that hold them (BEAST_text,
+   chart.js), none here. The price's name on a line over its column; its values in the column left of the box, each
+   at its step; under the box a line for the chosen axis's values, a gutter as wide as the price column first, then a
+   box as wide as the chart's; the axis's name on the line after. The values' boxes are inset as the plot is (chart.js),
+   each value centred on its step. Each line has a height and each word box its display: without them words sat over
+   each other in the game (screenshot 61-market-insights) */
+.TradeCenterMaster_chartBody, .TradeCenterMaster_axisY, .TradeCenterMaster_axisGutter, .TradeCenterMaster_axisName,
+.TradeCenterMaster_axisLine, .TradeCenterMaster_axisXTicks, .TradeCenterMaster_axisTicks, .TradeCenterMaster_axisTick {
     display: flex;
 }
 .TradeCenterMaster_chartBody { flex-direction: row; flex-shrink: 0; }
-.TradeCenterMaster_axisY { flex-direction: column; align-items: flex-end; flex-shrink: 0; width: 3.8888888889rem; padding-right: 0.2777777778rem; box-sizing: border-box; overflow: hidden; }
+.TradeCenterMaster_axisY { position: relative; flex-shrink: 0; width: 3.8888888889rem; overflow: hidden; }
 .TradeCenterMaster_axisGutter { flex-shrink: 0; width: 3.8888888889rem; }
-.TradeCenterMaster_axisLo, .TradeCenterMaster_axisHi, .TradeCenterMaster_axisName { flex-shrink: 0; white-space: nowrap; }
-.TradeCenterMaster_axisX { flex-direction: row; align-items: center; flex-shrink: 0; height: 1.6666666667rem; }
-.TradeCenterMaster_legend { flex-direction: row; align-items: center; flex-shrink: 0; height: 1.6666666667rem; margin-top: 0.2777777778rem; overflow: hidden; }
-.TradeCenterMaster_legendItem { align-items: center; flex-shrink: 0; height: 1.6666666667rem; margin-right: 0.5555555556rem; padding: 0 0.5555555556rem; border-radius: 0.2777777778rem; white-space: nowrap; color: #f7f1e6; }
+.TradeCenterMaster_axisName { flex-shrink: 0; white-space: nowrap; }
+.TradeCenterMaster_axisLine { flex-direction: row; align-items: center; flex-shrink: 0; height: 1.6666666667rem; }
+.TradeCenterMaster_axisX { flex-direction: row; align-items: stretch; flex-shrink: 0; height: 1.6666666667rem; }
+.TradeCenterMaster_axisXTicks { position: relative; flex: 1; }
+.TradeCenterMaster_axisTicks { position: absolute; }
+.TradeCenterMaster_axisY > .TradeCenterMaster_axisTicks { left: 0; right: 0.2777777778rem; }
+.TradeCenterMaster_axisTick { position: absolute; white-space: nowrap; }
+.TradeCenterMaster_axisY .TradeCenterMaster_axisTick { right: 0; transform: translateY(-50%); }
+.TradeCenterMaster_axisXTicks .TradeCenterMaster_axisTick { top: 0.2777777778rem; transform: translateX(-50%); }
 .TradeCenterMaster_m_gold { background-color: #c9971c; }
 .TradeCenterMaster_m_silver { background-color: #8e98a3; }
 .TradeCenterMaster_m_bronze { background-color: #a86a3d; }
@@ -965,7 +983,6 @@
     border-bottom-color: var(--pink);
     border-left-color: var(--pink);
 }
-.TradeCenterMaster_ledger .TradeCenterMaster_legendItem { color: var(--brown); }
 .TradeCenterMaster_ledger .TradeCenterMaster_statRow {
     height: 1.6666666667rem;
     border-bottom-width: 0;
