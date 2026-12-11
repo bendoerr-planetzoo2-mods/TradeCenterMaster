@@ -29,7 +29,8 @@ import {
 
 export const PAGE = 'TradesDesk';
 export const ICON_REFRESH = 'img/icons/Icon_Cycle.svg';
-export const REFRESH_GAP_MS = 3500;   // between two species' refreshes: Lua refuses one within 3 s of the last
+export { REFRESH_GAP_MS } from './market.js';
+import { REFRESH_GAP_MS } from './market.js';
 export const REDRAW_MS = 250;
 const WHEEL_ROWS = 3;
 // the table's columns (spec 4.4): the animal's in the shared look (look.js), the listing's own after them, with their

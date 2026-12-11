@@ -25,17 +25,26 @@ import {
     quickValue, REFUSED, resultText,
     RULES, RUN_WORDS, TABS,
 } from './deskactions.js';
-import { hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
+import { ago, hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
 import { printOfValues } from './engine.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
 import { createRange, dragging as sliderDragging, letGo } from './slider.js';
+import { REFRESH_GAP_MS } from './market.js';
 
 export const PAGE = 'SalesDesk';
 export const ICON_CHECK = 'img/icons/IconInspect.svg';
 export const ICON_REREAD = 'img/icons/Icon_Cycle.svg';
 export const WHEEL_ROWS = 3;       // rows a wheel step scrolls
 export const REDRAW_MS = 250;      // a run's results redraw the desk at most this often
+// the band's buttons, the game's (AnimalMarketMarket.js: Refresh List's icon, the round filter and reset buttons) and the
+// search field's (InputField.js in search mode); the table follows the search 250 ms after the last key, as the
+// game's (onSearchInputChange)
+export const ICON_REFRESH_PRICES = 'img/icons/Icon_Info.svg';
+export const ICON_FILTER = 'img/icons/Icon_Filter.svg';
+export const ICON_RESET = 'img/icons/reset.svg';
+export const ICON_TICK = 'img/icons/Icon_Tick.svg';
+export const SEARCH_MS = 250;
 const OWN_BLOCKS = new Set(['listed', 'moving', 'pregnant', 'juvenile', 'elderly']);
 const AGE_LABELS = { juvenile: 'Juvenile', young: 'Young', adult: 'Adult', elderly: 'Elderly' };
 const MEDAL_LABELS = { none: 'None', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
@@ -58,7 +67,7 @@ export function checkItems(rows, species, printOf) {
 // env: { document, page (BEAST page), data() -> BEAST's storage rows, priceFor(animal) -> { price, confidence, count },
 //        listPrice(rule, animal) -> the rule's price, setting(key) -> TCM's setting, names: { animal, species, morph },
 //        engine (tcmEngine), printOf(row) -> the print of the row's animal, report(level, text), addTip(el, text),
-//        setTimeout, now() }
+//        setTimeout, now(), market (tcmMarket: refresh, busy), book() -> the price book (refreshedAt) }
 export function createSalesDesk(env) {
     const doc = env.document;
     const look = createLook(doc);
@@ -72,6 +81,11 @@ export function createSalesDesk(env) {
     let scroll = 0;
     let pending = false;            // rows changed while a box was being typed in
     let redrawTimer = null;
+    let refreshing = null;          // Refresh prices going: { species, done }
+    let ui = null;                  // the drawn desk's parts the search redraws in place: { middle, table, shown, reset }
+    // a refresh paging the Market, this desk's or another's: no run starts meanwhile, as the Trades Desk keeps them
+    // apart (tradesdesk.js marketBusy; Kitten on #39)
+    const marketBusy = () => !!refreshing || !!(env.market && typeof env.market.busy === 'function' && env.market.busy());
     // a box typed in, or a range dragged: redraws wait (Kitten on #24, #33)
     const typing = () => (typeof env.typing === 'function' && env.typing()) || sliderDragging();
     // Ticks and verdicts are kept by BEAST's row key, which the data layer builds from the animal's values (species,
@@ -192,43 +206,207 @@ export function createSalesDesk(env) {
         commit: (lo, hi) => setFilters({ [`${prefix}Min`]: lo, [`${prefix}Max`]: hi }),
     });
 
-    // the filters in the pop-up: all but Genes and the name, which sit on the band
-    const popupCount = f => {
-        const n = activeCount(f);
-        return n.total - (f.geneMin > 0 || f.geneMax < 100 ? 1 : 0) - (f.text.trim() ? 1 : 0);
-    };
+    // the filters in the pop-up: all but the name, which sits on the band
+    const popupCount = f => activeCount(f).total - (f.text.trim() ? 1 : 0);
+    const anyFilter = f => activeCount(f).total > 0;
 
-    // the band above the table (UI list item 6): Filters opens the game-style pop-up, the name box, the Genes range,
-    // then the shown count and the commands
+    // the band above the table (UI list items 6, 20, 21, 26): Refresh prices, the search field, then the game's round
+    // Filters and Reset buttons, each with its tooltip; the shown count and the tick commands at the right
     function filterBar(shown) {
         const bar = el('div', 'TradeCenterMaster_filters');
+        bar.appendChild(refreshButton(shown));
+        bar.appendChild(searchField());
         const n = popupCount(filters);
-        bar.appendChild(action(n > 0 ? `Filters (${n})` : 'Filters', () => {
+        bar.appendChild(iconButton(ICON_FILTER, n > 0 ? `Filters (${n} set)` : 'Filters', () => {
             filtersOpen = !filtersOpen;
             render();
-        }, `TradeCenterMaster_filterButton${filtersOpen ? ' TradeCenterMaster_open' : ''}${n > 0 ? ' TradeCenterMaster_set' : ''}`));
-        const name = box(filters.text, v => setFilters({ text: v }), 'TradeCenterMaster_search');
-        if (name.setAttribute) name.setAttribute('placeholder', 'Name');
-        bar.appendChild(name);
-        bar.appendChild(range('gene', 'Genes'));
+        }, false, `TradeCenterMaster_pick TradeCenterMaster_filterButton${filtersOpen || n > 0 ? ' BEAST_on' : ''}`));
+        // the game's Reset filters: pink while a filter is set, faded when none (AnimalMarketMarket.js:162)
+        const reset = iconButton(ICON_RESET, 'Reset filters', () => {
+            if (anyFilter(filters)) setFilters(resetFilters(filters));
+        }, !anyFilter(filters), `TradeCenterMaster_pick TradeCenterMaster_reset${anyFilter(filters) ? ' BEAST_on' : ''}`, true);
+        bar.appendChild(reset);
         bar.appendChild(el('div', 'TradeCenterMaster_grow'));
-        bar.appendChild(el('div', 'TradeCenterMaster_shown BEAST_text BEAST_soft', `${shown.length} shown`));
+        const count = el('div', 'TradeCenterMaster_shown BEAST_text BEAST_soft', `${shown.length} shown`);
+        bar.appendChild(count);
+        // the shown rows as they are when pressed: the search redraws the table without the band
         bar.appendChild(action('Tick all shown', () => {
-            for (const r of shown) if (tab === 'list' ? tickable(r, filters) : eligible(r, tab)) ticked.add(r.key);
+            for (const r of filterRows(rows, filters)) if (tab === 'list' ? tickable(r, filters) : eligible(r, tab)) ticked.add(r.key);
             render();
         }));
         bar.appendChild(action('Untick shown', () => {
-            for (const r of shown) ticked.delete(r.key);
+            for (const r of filterRows(rows, filters)) ticked.delete(r.key);
             render();
         }));
-        bar.appendChild(action('Reset', () => setFilters(reset(filters))));
+        ui = { ...(ui || {}), shown: count, reset };
         return bar;
     }
 
-    // the pop-up under Filters: each filter a group of the game's toggles, pink when on; V L F I as ranges with
-    // their full names (UI list item 18)
+    // every filter back to its start; the species chosen stays (the left column)
+    const resetFilters = f => ({ ...reset(f), species: f.species });
+
+    // the game's search field (InputField.js in search mode, as on the Trading tab; UI list item 21): its magnifier,
+    // its "Search..." prompt, its hover and focus looks, pink while it holds text, its X to clear. The table follows
+    // the text SEARCH_MS after the last key (UI list item 23); only the table redraws, so the box keeps its caret
+    function searchField() {
+        const root = el('div', `TradeCenterMaster_searchField${filters.text ? ' TradeCenterMaster_hasText' : ''}`);
+        root.appendChild(el('div', 'TradeCenterMaster_searchFill'));
+        root.appendChild(el('div', 'TradeCenterMaster_searchFrame'));
+        root.appendChild(el('div', 'TradeCenterMaster_searchIcon'));
+        root.appendChild(el('div', 'TradeCenterMaster_searchPrompt', 'Search...'));
+        const input = el('input', 'TradeCenterMaster_search');
+        input.type = 'text';
+        input.value = filters.text;
+        input.maxLength = 40;
+        root.appendChild(input);
+        const clear = el('div', 'TradeCenterMaster_searchClear TradeCenterMaster_pick');
+        root.appendChild(clear);
+        let seq = 0;
+        const mark = () => root.classList[input.value ? 'add' : 'remove']('TradeCenterMaster_hasText');
+        const apply = () => {
+            seq += 1;
+            if (input.value === filters.text) return false;
+            filters = normalize({ ...filters, text: input.value });
+            scroll = 0;
+            renderTable();
+            return true;
+        };
+        const later = () => {
+            mark();
+            seq += 1;
+            const mine = seq;
+            env.setTimeout(() => {
+                if (mine === seq) apply();
+            }, SEARCH_MS);
+        };
+        input.addEventListener('input', later);
+        input.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.keyCode === 13) apply();
+        });
+        input.addEventListener('focus', () => root.classList.add('TradeCenterMaster_focused'));
+        // leaving the box takes what it holds; a redraw only when rows came meanwhile (a blur that rebuilt the band
+        // would take the click that moved the focus, the Old Man on #33)
+        input.addEventListener('blur', () => {
+            root.classList.remove('TradeCenterMaster_focused');
+            // after the click that took the focus: a redraw now would replace the table under it (Kitten on #39); then
+            // the rows that came while typing
+            env.setTimeout(() => {
+                apply();
+                if (pending) {
+                    pending = false;
+                    refresh();
+                    render();
+                }
+            }, 0);
+        });
+        clear.addEventListener('click', () => {
+            input.value = '';
+            mark();
+            apply();
+        });
+        return root;
+    }
+
+    // the table and what follows it redrawn in place, the band kept (the search typing)
+    function renderTable() {
+        if (!ui || !ui.middle || !ui.table || !env.page.isShown()) {
+            render();
+            return;
+        }
+        const shown = filterRows(rows, filters);
+        const t = table(shown);
+        ui.middle.insertBefore(t, ui.table);
+        ui.middle.removeChild(ui.table);
+        ui.table = t;
+        if (ui.shown) ui.shown.textContent = `${shown.length} shown`;
+        if (ui.reset && ui.reset.classList) {
+            const on = anyFilter(filters);
+            ui.reset.classList[on ? 'add' : 'remove']('BEAST_on');
+            ui.reset.classList[on ? 'remove' : 'add']('BEAST_disabled');
+            ui.reset.classList[on ? 'remove' : 'add']('TradeCenterMaster_disabled');
+        }
+    }
+
+    // Refresh prices (UI list items 20, 26): the game's Refresh List button, its icon and words; it refreshes every
+    // species shown, one after another, as the Trades Desk does; its tooltip says how old each one's prices are
+    // the species shown now: the search redraws the table without the band, so the button reads them at the press and
+    // its tooltip at the hover (Lilith on #39)
+    const shownSpecies = () => [...new Set(filterRows(rows, filters).map(r => r.species))];
+    function refreshButton(shown) {
+        const busy = !!run || !env.market || !shown.length || marketBusy();
+        const label = refreshing ? `Refreshing ${refreshing.done + 1} of ${refreshing.species.length}` : 'Refresh prices';
+        const b = el('div', `BEAST_button BEAST_secondary TradeCenterMaster_minor TradeCenterMaster_pick TradeCenterMaster_refreshPrices${busy ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`);
+        b.appendChild(look.icon(ICON_REFRESH_PRICES));
+        b.appendChild(el('div', 'TradeCenterMaster_buttonLabel', label));
+        env.addTip(b, () => refreshTip(shownSpecies()));
+        b.addEventListener('click', () => {
+            const species = shownSpecies();
+            if (!run && env.market && species.length && !marketBusy()) refreshPrices(species);
+        });
+        return b;
+    }
+
+    function refreshTip(species) {
+        const book = typeof env.book === 'function' ? env.book() : null;
+        const now = typeof env.now === 'function' ? env.now() : 0;
+        const age = sp => {
+            const at = book && typeof book.refreshedAt === 'function' ? book.refreshedAt(sp) : undefined;
+            return typeof at === 'number' ? ago(now - at) : 'not refreshed';
+        };
+        if (!species.length) return 'Refresh prices: no species shown';
+        if (species.length > 6) {
+            const never = species.filter(sp => age(sp) === 'not refreshed').length;
+            return `Refresh prices for the ${species.length} species shown${never ? `; ${never} not refreshed yet` : ''}`;
+        }
+        return species.map(sp => `${env.names.species(sp)}: ${age(sp)}`).join(' · ');
+    }
+
+    async function refreshPrices(species) {
+        if (refreshing || run || !env.market || !species.length) return;
+        refreshing = { species, done: 0 };
+        render();
+        const failed = [];
+        for (let i = 0; i < species.length; i += 1) {
+            if (i > 0) await new Promise(res => env.setTimeout(res, REFRESH_GAP_MS));
+            refreshing.done = i;
+            if (!typing()) render();
+            let r;
+            try {
+                r = await env.market.refresh(species[i]);
+            } catch (e) {
+                r = { complete: false, reason: String((e && e.message) || e) };
+            }
+            if (!r || !r.complete) failed.push(`${env.names.species(species[i])}: ${(r && r.reason) || 'failed'}`);
+        }
+        refreshing = null;
+        lastResult = failed.length ? `Not refreshed: ${failed.join(', ')}` : '';
+        env.report('info', `Sales Desk: Refresh prices, ${species.length} species${failed.length ? `; ${failed.join(', ')}` : ''}`);
+        refresh();
+        if (typing()) pending = true;
+        else render();
+    }
+
+    // the pop-up under Filters (UI list items 17, 18, 27, 28): the game's filter pop-up frame (FiltersPopup.js): its
+    // green header with the filter icon, "Filters" and an X; the filters in a well (InnerPanel's background); a footer
+    // strip with Reset Filters and Apply. The layout inside is the owner's: one filter a row, toggles and ranges, Genes
+    // first. A pick changes the table at once, as the game's; Apply only closes (owner: "a placebo")
     function filterPopup() {
         const pop = el('div', 'TradeCenterMaster_filterPopup');
+        const head = el('div', 'TradeCenterMaster_popupHead');
+        head.appendChild(look.icon(ICON_FILTER, 'TradeCenterMaster_popupIcon'));
+        head.appendChild(el('div', 'TradeCenterMaster_popupTitle', 'Filters'));
+        const close = () => {
+            filtersOpen = false;
+            render();
+        };
+        const x = el('div', 'BEAST_round TradeCenterMaster_pick TradeCenterMaster_popupClose');
+        x.appendChild(el('div', 'BEAST_icon BEAST_iconClose'));
+        x.addEventListener('click', close);
+        head.appendChild(x);
+        pop.appendChild(head);
+        const well = el('div', 'TradeCenterMaster_popupWell');
+        well.appendChild(el('div', 'TradeCenterMaster_popupWellBg'));
+        const inside = el('div', 'TradeCenterMaster_popupInside');
         const grid = el('div', 'TradeCenterMaster_popupGroups');
         grid.appendChild(group('Sex', ...['any', 'male', 'female'].map(v => chip(v === 'any' ? 'Any' : v === 'male' ? 'Male' : 'Female',
             filters.sex === v, () => setFilters({ sex: v })))));
@@ -240,15 +418,16 @@ export function createSalesDesk(env) {
         grid.appendChild(group('Pregnant', ...['any', 'hide', 'only'].map(v => chip(v === 'any' ? 'Any' : v === 'hide' ? 'Hide' : 'Only',
             filters.pregnant === v, () => setFilters({ pregnant: v })))));
         grid.appendChild(group('Storage tag', ...TAG_LABELS.map((t, i) => chip(t, filters.tags.includes(i), () => setFilters({ tags: toggleIn(filters.tags, i) })))));
-        pop.appendChild(grid);
-        pop.appendChild(divider());
+        inside.appendChild(grid);
+        inside.appendChild(divider());
         const genes = el('div', 'TradeCenterMaster_popupRanges');
+        genes.appendChild(range('gene', 'Genes'));
         genes.appendChild(range('v', 'Vitality'));
         genes.appendChild(range('l', 'Longevity'));
         genes.appendChild(range('f', 'Fertility'));
         genes.appendChild(range('i', 'Immunity'));
-        pop.appendChild(genes);
-        pop.appendChild(divider());
+        inside.appendChild(genes);
+        inside.appendChild(divider());
         const rest = el('div', 'TradeCenterMaster_popupGroups');
         const best = el('div', 'TradeCenterMaster_group');
         best.appendChild(el('div', 'TradeCenterMaster_groupLabel BEAST_label BEAST_soft', 'Past the best'));
@@ -263,7 +442,22 @@ export function createSalesDesk(env) {
         prices.appendChild(box(filters.priceMax || '', v => setFilters({ priceMax: String(v).replace(/,/g, '') }), 'TradeCenterMaster_mid'));
         price.appendChild(prices);
         rest.appendChild(price);
-        pop.appendChild(rest);
+        inside.appendChild(rest);
+        well.appendChild(inside);
+        pop.appendChild(well);
+        const foot = el('div', 'TradeCenterMaster_popupFoot');
+        // the pop-up's Reset clears its own filters and keeps the name, as the game's (OnFilterMenuClear)
+        const clearAll = el('div', 'BEAST_button BEAST_secondary TradeCenterMaster_pick TradeCenterMaster_popupReset');
+        clearAll.appendChild(look.icon(ICON_RESET));
+        clearAll.appendChild(el('div', 'TradeCenterMaster_buttonLabel', 'Reset Filters'));
+        clearAll.addEventListener('click', () => setFilters({ ...resetFilters(filters), text: filters.text }));
+        foot.appendChild(clearAll);
+        const apply = el('div', 'BEAST_button TradeCenterMaster_pick TradeCenterMaster_popupApply');
+        apply.appendChild(look.icon(ICON_TICK));
+        apply.appendChild(el('div', 'TradeCenterMaster_buttonLabel', 'Apply'));
+        apply.addEventListener('click', close);
+        foot.appendChild(apply);
+        pop.appendChild(foot);
         return pop;
     }
 
@@ -313,13 +507,14 @@ export function createSalesDesk(env) {
         return t;
     }
 
-    // the game's round button with its icon (BEAST_round); the whole button at 50% when it can't be used
-    function iconButton(icon, tip, fn, disabled) {
-        const b = el('div', `BEAST_round TradeCenterMaster_icon${disabled ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`);
+    // the game's round button with its icon (BEAST_round); the whole button at 50% when it can't be used. live: fn
+    // decides at the press, for a button the search redraws in place
+    function iconButton(icon, tip, fn, disabled, cls = '', live = false) {
+        const b = el('div', `BEAST_round TradeCenterMaster_icon${cls ? ` ${cls}` : ''}${disabled ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`);
         b.appendChild(look.icon(icon));
         env.addTip(b, tip);
         b.addEventListener('click', () => {
-            if (!disabled) fn();
+            if (live || !disabled) fn();
         });
         return b;
     }
@@ -392,7 +587,7 @@ export function createSalesDesk(env) {
     }
 
     function go() {
-        if (run || !env.engine) return;
+        if (run || !env.engine || marketBusy()) return;
         const chosen = tickedRows();
         if (tab === 'list') {
             const job = listJob(chosen, r => env.listPrice(opts.rule, r.animal), opts.hours, slotOf, env.printOf);
@@ -437,14 +632,14 @@ export function createSalesDesk(env) {
             p.appendChild(line);
         } else if (lastResult) p.appendChild(el('div', 'TradeCenterMaster_progress BEAST_text', lastResult));
         const bottom = el('div', 'TradeCenterMaster_sideBottom');
-        const off = !n || run;
+        const off = !n || run || marketBusy();
         const button = el('div', `BEAST_button TradeCenterMaster_go TradeCenterMaster_go_${tab}${off ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`, buttonText(tab, n));
         button.addEventListener('click', () => {
             if (n && !run) go();
         });
         bottom.appendChild(button);
-        bottom.appendChild(iconButton(ICON_CHECK, 'Check storage', checkStorage, !!run));
-        bottom.appendChild(iconButton(ICON_REREAD, 'Read storage again', readAgain, !!run));
+        bottom.appendChild(iconButton(ICON_CHECK, 'Check storage', checkStorage, !!run || marketBusy(), 'TradeCenterMaster_checkButton'));
+        bottom.appendChild(iconButton(ICON_REREAD, 'Read storage again', readAgain, !!run || marketBusy(), 'TradeCenterMaster_rereadButton'));
         p.appendChild(bottom);
         return p;
     }
@@ -458,7 +653,10 @@ export function createSalesDesk(env) {
         wrap.appendChild(speciesColumn());
         const middle = el('div', 'TradeCenterMaster_middle');
         middle.appendChild(filterBar(shown));
-        middle.appendChild(table(shown));
+        const t = table(shown);
+        middle.appendChild(t);
+        ui.middle = middle;
+        ui.table = t;
         if (filtersOpen) middle.appendChild(filterPopup());
         wrap.appendChild(middle);
         wrap.appendChild(rightPanel());
@@ -466,7 +664,7 @@ export function createSalesDesk(env) {
     }
 
     function checkStorage() {
-        if (run || !env.engine) return;
+        if (run || !env.engine || marketBusy()) return;
         const items = checkItems(rows, filters.species, env.printOf);
         if (!items.length) return;
         const started = env.engine.run('check', items);
@@ -585,7 +783,7 @@ export function createTips(doc) {
                 tip.className = 'TradeCenterMaster_deskTip';
                 doc.body.appendChild(tip);
             }
-            tip.textContent = text;
+            tip.textContent = typeof text === 'function' ? text() : text;
             const r = target.getBoundingClientRect ? target.getBoundingClientRect() : null;
             if (r) {
                 tip.style.left = `${Math.round(r.left)}px`;
@@ -659,6 +857,8 @@ export async function start(mod) {
         now: () => Date.now(),
         names: { animal: s => gameText(Loc.translate, s), species: speciesName, morph: s => gameText(Loc.translate, s) },
         engine: engineMod.tcmEngine(),
+        market: marketMod.tcmMarket(),
+        book: () => marketMod.priceBook(),
         printOf: printOfRow,
         report: (level, text) => report('TradeCenterMaster', level, text),
         addTip,
