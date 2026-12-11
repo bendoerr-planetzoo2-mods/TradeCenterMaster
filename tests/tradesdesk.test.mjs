@@ -1,10 +1,11 @@
 // The Trades Desk page (tradesdesk.js; spec 4; release 1 plan T10) on a small fake DOM: only the player's listings,
 // the columns, Reprice in two phases (off, a wait, on again at the new price, found by row key), a 0 never taken off,
-// Stop lists nothing again, Unlist, Refresh prices species by species, the button after the Sales Desk's.
+// Stop lists nothing again, Unlist, Refresh prices species by species; the band and the Bulk Actions panel as the
+// Sales Desk's (UI list items 58, 59).
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTradesDesk, COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
+import { createTradesDesk, COLUMNS, ACTION_ICONS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
 import { SEARCH_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js';
 import { printOfRow } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
@@ -59,10 +60,15 @@ function setup(list, settings = {}, over = {}) {
     const q = sel => body.all(sel);
     const rows = () => q('.TradeCenterMaster_content')[0].children;
     const chips = label => q('.TradeCenterMaster_pick').filter(c => c.textContent === label);
-    const go = () => q('.TradeCenterMaster_go')[0];
+    // the panel's action buttons: Reprice, Unlist
+    const go = (mode = 'reprice') => q(`.TradeCenterMaster_go_${mode}`)[0];
     const cell = (row, k) => row.all(`.TradeCenterMaster_c_${k}`)[0].textContent;
     return { desk, body, runs, stops, refreshed, q, rows, chips, go, cell };
 }
+// a stacked action button's words, its value chip's text, and whether it is greyed
+const label = b => b.all('.TradeCenterMaster_buttonLabel')[0].textContent;
+const valueOf = b => (b.all('.TradeCenterMaster_valueText')[0] || { textContent: '' }).textContent;
+const off = b => b.classList.contains('TradeCenterMaster_disabled');
 
 test('only the listings; the columns; the species counts', () => {
     const tips = new Map();
@@ -86,10 +92,12 @@ test('Reprice: off, a wait, then on again at the new price, found by its row key
     const a = data({ auctionPrice: 1500 });
     const b = data({ auctionPrice: 2000 });
     const list = [a, b];
-    const s = setup(list, { priceRule: 'fixed', fixedPrice: 2000 });
+    const tips = new Map();
+    const s = setup(list, { priceRule: 'fixed', fixedPrice: 2000 }, { tips });
     s.q('.TradeCenterMaster_headTick')[0].fire('click');
-    assert.equal(s.go().textContent, 'Reprice 1', 'the one at 2,000 already is left out');
-    assert.ok(s.q('.TradeCenterMaster_sideTotal').some(t => t.textContent === '1 unchanged'));
+    assert.equal(label(s.go()), 'Reprice', 'no count (UI list item 40)');
+    assert.equal(valueOf(s.go()), '1,500 → 2,000', 'the one at 2,000 already is left out: its asking total and the total after');
+    assert.equal(tips.get(s.go()), '1,500 CC → 2,000 CC; 1 unchanged left out');
     s.go().fire('click');
     assert.equal(s.runs[0].mode, 'unlist');
     assert.deepEqual(s.runs[0].items, [{ key: a.context.at(-1), print: printOfRow(a), rowKey: a.key }]);
@@ -108,13 +116,16 @@ test('Reprice: off, a wait, then on again at the new price, found by its row key
 
 test('a new price of 0 never takes a listing off; Tick all shown leaves it', () => {
     const c = data({ species: 'Cheetah' });
-    const s = setup([c], { priceRule: 'recommended', recommendedPct: 0 });
+    const tips = new Map();
+    const s = setup([c], { priceRule: 'recommended', recommendedPct: 0 }, { tips });
     s.q('.TradeCenterMaster_headTick')[0].fire('click');
     assert.deepEqual(s.desk.state().ticked, []);
     s.rows()[0].fire('click');
-    assert.equal(s.go().textContent, 'Reprice 0');
-    assert.ok(s.q('.TradeCenterMaster_sideTotal').some(t => t.textContent === '1 with no price'));
-    s.desk.go();
+    assert.ok(off(s.go()), 'Reprice greyed');
+    assert.equal(valueOf(s.go()), '', 'no value');
+    assert.equal(tips.get(s.go()), 'Nothing to reprice: 1 with no price');
+    s.go().fire('click');
+    s.desk.go('reprice');
     assert.equal(s.runs.length, 0, 'nothing sent');
 });
 
@@ -133,10 +144,11 @@ test('a Stop while taking off lists nothing again', () => {
 test('Unlist: the ticked listings, whatever their price', () => {
     const c = data({ species: 'Cheetah' });
     const s = setup([c]);
-    s.desk.setTab('unlist');
-    s.q('.TradeCenterMaster_headTick')[0].fire('click');
-    assert.equal(s.go().textContent, 'Unlist 1');
-    s.go().fire('click');
+    s.rows()[0].fire('click');
+    assert.equal(label(s.go('unlist')), 'Unlist');
+    assert.equal(valueOf(s.go('unlist')), '1 listing', 'how many it takes off');
+    assert.ok(!off(s.go('unlist')), 'open, though Reprice has no price for it');
+    s.go('unlist').fire('click');
     assert.deepEqual(s.runs[0], { mode: 'unlist', items: [{ key: c.context.at(-1), print: printOfRow(c), rowKey: c.key }] });
     s.desk.onState({ req: 'R1', phase: 'done', results: [{ key: c.context.at(-1), status: 'unlisted' }] });
     assert.equal(s.runs.length, 1, 'nothing listed again');
@@ -311,4 +323,136 @@ test('while Refresh prices runs the panel shows its progress; Stop ends it after
     assert.equal(s.q('.TradeCenterMaster_refreshLine').length, 0, 'the actions come back');
     assert.equal(s.desk.state().lastResult, 'Refresh stopped after 1 of 2 species');
     assert.equal(s.q('.TradeCenterMaster_progress')[0].textContent, 'Refresh stopped after 1 of 2 species', 'as the last result');
+});
+
+// ----- UI list item 58: the right panel as the Sales Desk's -----
+
+test('Bulk Actions: the title on the dark strip; a card for each selected listing, its asking price and the new one in its confidence\'s colour; a click deselects (UI list items 52, 58)', () => {
+    const tips = new Map();
+    const w = data({ name: 'Ayo', auctionPrice: 1500 });
+    const c = data({ name: 'Bisi', species: 'Cheetah', auctionPrice: 900 });
+    const s = setup([w, c], { priceRule: 'fixed', fixedPrice: 1420 }, { tips });
+    const side = () => s.q('.TradeCenterMaster_side')[0];
+    assert.equal(side().children[0].className, 'TradeCenterMaster_paneHeading BEAST_title');
+    assert.equal(side().children[0].textContent, 'Bulk Actions');
+    assert.equal(s.q('.TradeCenterMaster_tickedCount').length, 0, 'the count is the band\'s now');
+    assert.equal(s.q('.TradeCenterMaster_card').length, 0);
+    s.rows().forEach(r => r.fire('click'));
+    const cards = s.q('.TradeCenterMaster_card');
+    assert.equal(cards.length, 2, 'one card a selected listing');
+    const ayo = cards.find(k => k.all('.TradeCenterMaster_cardName')[0].textContent === 'n:Ayo');
+    assert.equal(ayo.all('.TradeCenterMaster_cardSpecies')[0].textContent, 'Warthog', 'the species at the right');
+    assert.equal(tips.get(ayo), 'Click to deselect');
+    const value = ayo.all('.TradeCenterMaster_cardValue_reprice')[0];
+    assert.equal(value.all('.TradeCenterMaster_cardIcon')[0].style.backgroundImage, `url(/${ACTION_ICONS.reprice})`, 'Reprice\'s icon');
+    assert.deepEqual(value.children.slice(1).map(e => e.textContent), ['1,500', '→', '1,420 CC'], 'asking, then the price Reprice lists it at');
+    const confidence = s.desk.state().rows.find(x => x.row.key === w.key).a.confidence;
+    assert.equal(confidence, 'high');
+    assert.ok(ayo.all('.TradeCenterMaster_cardNew')[0].classList.contains('BEAST_good'), 'the new price in its confidence\'s colour');
+    const bisi = cards.find(k => k.all('.TradeCenterMaster_cardName')[0].textContent === 'n:Bisi');
+    const bisiNew = bisi.all('.TradeCenterMaster_cardNew')[0];
+    assert.equal(bisiNew.textContent, '1,420 CC');
+    assert.ok(!['BEAST_good', 'BEAST_warn', 'BEAST_bad'].some(k => bisiNew.classList.contains(k)), 'no comparables: no colour');
+    ayo.fire('click');
+    assert.deepEqual(s.desk.state().ticked, [c.key], 'the card\'s listing deselected');
+    assert.equal(s.q('.TradeCenterMaster_card').length, 1);
+});
+
+test('Market Pricing: the Trades Desk\'s six rules in the drop-down; the pill follows each; the cards, New price and Reprice follow the rule (UI list item 58)', () => {
+    const w = data({ name: 'Ayo', auctionPrice: 2000 });
+    const s = setup([w], { priceRule: 'recommended', recommendedPct: -3, undercutPct: 5, fixedPrice: 1800 });
+    s.rows()[0].fire('click');
+    const strip = s.q('.TradeCenterMaster_paneStrip')[0];
+    assert.equal(strip.children[0].className, 'TradeCenterMaster_pricing', 'Market Pricing at the top of the strip');
+    const drop = () => s.q('.TradeCenterMaster_dropdown')[0];
+    const pill = () => s.q('.TradeCenterMaster_adjust')[0];
+    const pillLabel = () => pill().all('.TradeCenterMaster_controlLabel')[0].textContent;
+    const pick = i => {
+        drop().fire('click');
+        s.q('.TradeCenterMaster_menuItem')[i].fire('click');
+    };
+    assert.equal(drop().all('.TradeCenterMaster_controlValue')[0].textContent, 'Recommended', 'the settings\' default');
+    assert.equal(s.q('.TradeCenterMaster_stepValue')[0].value, '-3%');
+    drop().fire('click');
+    assert.deepEqual(s.q('.TradeCenterMaster_menuItem').map(i => i.textContent), ['Recommended', 'Suggested', 'Match cheapest', 'Undercut by', 'Fixed', 'Cut mine by']);
+    drop().fire('click');
+    assert.equal(s.q('.TradeCenterMaster_menuItem').length, 0, 'a second press closes the menu');
+    const typed = () => s.q('.TradeCenterMaster_stepValue')[0];
+    typed().value = '-80';
+    typed().fire('keydown', { key: 'Enter' });
+    assert.equal(s.desk.state().opts.rule.pct, -50, 'Recommended held to its setting\'s range');
+    pick(1);
+    assert.equal(s.desk.state().opts.rule.kind, 'suggested');
+    assert.equal(pill().all('.TradeCenterMaster_controlValue')[0].textContent, 'N/A');
+    pick(2);
+    assert.equal(pill().all('.TradeCenterMaster_controlValue')[0].textContent, 'N/A', 'Match cheapest: N/A');
+    pick(3);
+    assert.equal(pillLabel(), 'Undercut by');
+    assert.equal(typed().value, '5%', 'Undercut by from its setting');
+    s.q('.TradeCenterMaster_stepUp')[0].fire('click');
+    assert.equal(s.desk.state().opts.rule.pct, 6);
+    pick(5);
+    assert.deepEqual(s.desk.state().opts.rule, { kind: 'cutMine', pct: 0, price: undefined }, 'Cut mine by starts at 0%: no setting holds it');
+    assert.equal(pillLabel(), 'Cut mine by');
+    s.q('.TradeCenterMaster_stepDown')[0].fire('click');
+    assert.equal(s.desk.state().opts.rule.pct, 0, 'Cut mine by stays at 0 or more');
+    typed().value = '10';
+    typed().fire('keydown', { key: 'Enter' });
+    assert.equal(s.desk.state().opts.rule.pct, 10);
+    const newText = () => s.q('.TradeCenterMaster_cardNew')[0].textContent;
+    assert.equal(newText(), '1,800 CC', 'the card: 10% under its own 2,000');
+    assert.equal(s.cell(s.rows()[0], 'new'), '1,800', 'and the New price column');
+    assert.equal(valueOf(s.go()), '2,000 → 1,800', 'and Reprice\'s value');
+    typed().value = '80';
+    typed().fire('keydown', { key: 'Enter' });
+    assert.equal(s.desk.state().opts.rule.pct, 50, 'Cut mine by held to 50');
+    pick(4);
+    assert.equal(pillLabel(), 'Price');
+    const price = s.q('.TradeCenterMaster_priceBox')[0];
+    assert.equal(price.value, '1800', 'Fixed from its setting');
+    price.value = '2500';
+    price.fire('keydown', { key: 'Enter' });
+    assert.equal(newText(), '2,500 CC', 'the card follows the price');
+    assert.equal(valueOf(s.go()), '2,000 → 2,500');
+    s.go().fire('click');
+    assert.equal(s.runs.length, 1, 'one click: Reprice takes it off');
+    assert.equal(s.runs[0].mode, 'unlist');
+    assert.equal(s.desk.state().run.want[0].price, 2500, 'to list again at the price set');
+});
+
+test('Reprice and Unlist are stacked buttons with their values; no Duration: Reprice lists again for the settings\' Duration; each starts its job on one click (UI list item 58)', () => {
+    const a = data({ auctionPrice: 1500 });
+    const b = data({ auctionPrice: 1500 });
+    const s = setup([a, b], { priceRule: 'fixed', fixedPrice: 1300, duration: 'default' });
+    for (const t of ['Longest', 'Game default', 'Duration']) assert.equal(s.q('.TradeCenterMaster_pick').filter(c => c.textContent === t).length + s.q('.TradeCenterMaster_groupLabel').filter(c => c.textContent === t).length, 0, `no ${t}`);
+    assert.equal(s.q('.TradeCenterMaster_tabs').length, 0, 'no Reprice | Unlist tabs');
+    assert.ok(off(s.go()) && off(s.go('unlist')), 'nothing selected: both greyed');
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
+    const strip = s.q('.TradeCenterMaster_paneStrip')[0];
+    assert.deepEqual(strip.children.map(c => c.className.match(/TradeCenterMaster_(pricing|go_\w+)/)[1]), ['pricing', 'go_reprice', 'go_unlist'],
+        'Market Pricing, then Reprice, then Unlist');
+    assert.equal(s.go().all('.TradeCenterMaster_goIcon')[0].style.backgroundImage, `url(/${ACTION_ICONS.reprice})`);
+    assert.equal(s.go('unlist').all('.TradeCenterMaster_goIcon')[0].style.backgroundImage, `url(/${ACTION_ICONS.unlist})`);
+    assert.equal(valueOf(s.go()), '3,000 → 2,600');
+    assert.equal(s.go().all('.TradeCenterMaster_valueIcon')[0].style.backgroundImage, 'url(/img/icons/Icon_ConservationCutout.svg)', 'the CC icon');
+    assert.equal(valueOf(s.go('unlist')), '2 listings');
+    s.go().fire('click');
+    assert.equal(s.runs[0].mode, 'unlist');
+    assert.deepEqual(s.runs[0].items.map(i => i.rowKey).sort(), [a.key, b.key].sort());
+    assert.equal(s.desk.state().run.hours, 'default', 'the settings\' Duration');
+    const progress = s.q('.TradeCenterMaster_progress')[0];
+    assert.equal(progress.textContent, 'Taking off 0 of 2', 'the run\'s progress in the panel');
+    assert.ok(off(s.go()) && off(s.go('unlist')), 'no second run while one goes');
+    for (const x of [a, b]) x.values = { ...x.values, auctionTimerSeconds: -1 };
+    s.desk.onState({ req: 'R1', phase: 'done', results: [a, b].map(x => ({ key: x.context.at(-1), status: 'unlisted' })) });
+    assert.equal(s.runs[1].mode, 'list');
+    assert.deepEqual(s.runs[1].items.map(i => [i.price, i.hours]), [[1300, 'default'], [1300, 'default']], 'listed again for the settings\' Duration');
+
+    const u = setup([data(), data()]);
+    u.q('.TradeCenterMaster_headTick')[0].fire('click');
+    u.go('unlist').fire('click');
+    assert.equal(u.runs.length, 1, 'one click: no confirm (agent notes 2.8)');
+    assert.equal(u.runs[0].mode, 'unlist');
+    assert.equal(u.desk.state().run.mode, 'unlist', 'Unlist only takes off');
+    assert.equal(u.q('.TradeCenterMaster_progress')[0].textContent, 'Unlisting 0 of 2');
 });

@@ -177,7 +177,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 
 | Column | Change |
 |---|---|
-| Species, Animal, Sex, Age, Rating, Genes, Colour morph | As the Sales Desk (3.5), in its order, without V, L, F, I (item 56) |
+| Species, Animal, Sex, Age, Rating, Genes, Colour morph | As the Sales Desk (3.5), in its order, without V, L, F, I (item 56); Name and Species take the room those left |
 | Asking | Kept: the listing's price now |
 | vs Recommended | Was "vs fair": the asking price against the Recommended price (3.8), in %; "–" when Recommended is 0 |
 | Confidence | New, as the Sales Desk (3.10) |
@@ -186,18 +186,19 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 | Staleness | Kept: the score and verdict |
 | New price | Kept: the price Reprice lists it at |
 
-4.5. **Right panel:**
+4.5. **Bulk Actions** (UI list item 58): the right panel as the Sales Desk's (3.6), drawn from the same parts, at the same width; the species list too. Each action is one click, no confirm. Quick trade and Quick release are not here: they are the Sales Desk's, after an Unlist.
 
-| Part | Change |
+| Part | What |
 |---|---|
-| Reprice, Unlist | The tabs. Quick trade and Quick release are removed: they are the Sales Desk's, after an Unlist |
-| Ticked count | As the Sales Desk |
-| Price | Reprice only: the price rules (3.8), all six |
-| Duration | Reprice only: as the Sales Desk, opening on the global default (5.2) |
-| Preview | Reprice: asking now and after, in totals |
-| Reprice N listings | Kept: takes each off, waits for it to settle, lists it again at the new price |
-| Unlist N listings | New: takes each off the market, back to storage. The engine's `unlist` job, Reprice's first phase |
-| Refresh prices | An icon button with a tooltip at the bottom, as the Sales Desk's (3.2); the tooltip gives how long ago each species' prices were refreshed |
+| Title | "Bulk Actions" on the darker strip across the panel's top (3.6) |
+| Cards | One for each selected listing: its name, its species at the right; under them, with Reprice's icon, its asking price, an arrow and the price Reprice lists it at ("1,500 → 1,420 CC"), the new price in the listing's confidence's colour (item 52). The cards scroll with the wheel; a click on one deselects that listing |
+| Market Pricing | The Sales Desk's drop-down and the pill under it, with all six rules (3.8): Recommended (−50 to 50%), Suggested, Match cheapest, Undercut by (0 to 50%), Fixed (the price typed), Cut mine by (0 to 50%, opening at 0%: no setting holds it). The others open on the settings' defaults (5.2). Each change redraws the cards, the New price column and Reprice's value. At the top of the actions' strip |
+| Duration | None on the panel: Reprice lists again for the settings' default (5.2), as List on market does on the Sales Desk |
+| Reprice | A stacked action button with the game's trade icon: takes each listing off, waits for it to settle, lists it again at the new price. Its value chip is the asking total and the total after ("4,500 → 4,200" with the CC icon, as the game's ButtonWithValue); its tooltip gives both in CC and the listings left out (unchanged, or with no price). Greyed with its reason when nothing selected has a new price |
+| Unlist | A stacked action button with the game's Cancel icon (`Icon_Close.svg`, its own on a listed storage animal): takes each listing off the market, back to storage. The engine's `unlist` job, Reprice's first phase. Its value chip is how many listings |
+| Run | Its progress ("Taking off 2 of 4", "Unlisting 1 of 3") with Stop above the strip, or the last result, as the Sales Desk's (7.2) |
+| Selected count | On the band, under the shown count (4.3) |
+| Refresh prices | On the band (4.3); its progress takes the panel while it runs |
 | Pause | BEAST's global action pause (8.2) |
 | Explanation lines | Dropped, with the quick-action notes |
 
