@@ -66,6 +66,7 @@ const GAME_TEXT = { '[AnimalList_Problem_SeriouslyInjured]': '- Animal is injure
 
 test('an animal the game refuses everything: State in the game\'s words for why (UI list item 29)', () => {
     assert.equal(problemOf(INJURED), '[AnimalList_Problem_SeriouslyInjured]');
+    assert.equal(problemOf({ trade: false, tradeWhy: '[AnimalList_SelectionCannotTrade] [AnimalList_Problem_Infected]' }), '[AnimalList_Problem_Infected]', 'sick, as the game words it');
     assert.equal(problemOf({ trade: false, tradeWhy: '' }), null);
     assert.equal(problemOf(null), null);
     const d = data();
