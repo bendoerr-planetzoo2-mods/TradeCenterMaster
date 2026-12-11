@@ -301,6 +301,8 @@ test("a run's burst of states redraws once in REDRAW_MS, and not while a box is 
     assert.equal(redraws().length, 2, 'fired: the next state queues another');
     typingNow = false;
     name.fire('blur');
+    // the blur's step runs after the click that took the focus (Kitten on #39)
+    for (const t of timers.filter(x => x.ms === 0).splice(0)) t.fn();
     assert.equal(progress(), 'Checking 3 of 3', 'left: redrawn');
     assert.equal(s.rows().length, 1, 'the filter taken');
 });
@@ -455,3 +457,37 @@ test("Check storage: a verdict found at another slot goes to its own row; done c
     assert.equal(s.desk.state().run.done, 1);
     assert.deepEqual([...s.desk.state().verdicts.keys()], [list[0].key], "Ayo's verdict, by its place in the job");
 });
+
+test('no run starts while Refresh prices pages the Market, this desk\'s or another\'s (Kitten on #39)', async () => {
+    let release;
+    const s = setup([data({ name: 'A1' }), data()], {
+        market: { refresh: () => new Promise(res => { release = res; }), busy: () => false },
+    });
+    s.q('.TradeCenterMaster_headTick')[0] ? s.q('.TradeCenterMaster_headTick')[0].fire('click') : s.chips('Tick all shown')[0].fire('click');
+    s.q('.TradeCenterMaster_refreshPrices')[0].fire('click');
+    await new Promise(res => setImmediate(res));
+    s.desk.go();
+    s.desk.checkStorage();
+    assert.equal(s.runs.length, 0, 'nothing runs while the refresh goes');
+    release({ complete: true });
+    for (let i = 0; i < 5; i += 1) await new Promise(res => setImmediate(res));
+    s.desk.checkStorage();
+    assert.equal(s.runs.length, 1, 'after it, runs start again');
+    const other = setup([data()], { market: { refresh: async () => ({ complete: true }), busy: () => true } });
+    other.desk.checkStorage();
+    assert.equal(other.runs.length, 0, 'another page\'s refresh going: none either');
+});
+
+test('after a search, Refresh prices refreshes only the species shown now (Lilith on #39)', async () => {
+    const asked = [];
+    const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi', species: '[Animal_Warthog]' })], {
+        market: { refresh: async sp => { asked.push(sp); return { complete: true }; }, busy: () => false },
+    });
+    const name = s.q('.TradeCenterMaster_search')[0];
+    name.value = 'bisi';
+    name.fire('keydown', { key: 'Enter' });
+    s.q('.TradeCenterMaster_refreshPrices')[0].fire('click');
+    for (let i = 0; i < 10; i += 1) await new Promise(res => setImmediate(res));
+    assert.deepEqual(asked, ['[Animal_Warthog]']);
+});
+

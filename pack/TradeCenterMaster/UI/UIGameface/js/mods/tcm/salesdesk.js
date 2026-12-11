@@ -83,6 +83,9 @@ export function createSalesDesk(env) {
     let redrawTimer = null;
     let refreshing = null;          // Refresh prices going: { species, done }
     let ui = null;                  // the drawn desk's parts the search redraws in place: { middle, table, shown, reset }
+    // a refresh paging the Market, this desk's or another's: no run starts meanwhile, as the Trades Desk keeps them
+    // apart (tradesdesk.js marketBusy; Kitten on #39)
+    const marketBusy = () => !!refreshing || !!(env.market && typeof env.market.busy === 'function' && env.market.busy());
     // a box typed in, or a range dragged: redraws wait (Kitten on #24, #33)
     const typing = () => (typeof env.typing === 'function' && env.typing()) || sliderDragging();
     // Ticks and verdicts are kept by BEAST's row key, which the data layer builds from the animal's values (species,
@@ -285,12 +288,16 @@ export function createSalesDesk(env) {
         // would take the click that moved the focus, the Old Man on #33)
         input.addEventListener('blur', () => {
             root.classList.remove('TradeCenterMaster_focused');
-            apply();
-            if (pending) {
-                pending = false;
-                refresh();
-                render();
-            }
+            // after the click that took the focus: a redraw now would replace the table under it (Kitten on #39); then
+            // the rows that came while typing
+            env.setTimeout(() => {
+                apply();
+                if (pending) {
+                    pending = false;
+                    refresh();
+                    render();
+                }
+            }, 0);
         });
         clear.addEventListener('click', () => {
             input.value = '';
@@ -322,17 +329,19 @@ export function createSalesDesk(env) {
 
     // Refresh prices (UI list items 20, 26): the game's Refresh List button, its icon and words; it refreshes every
     // species shown, one after another, as the Trades Desk does; its tooltip says how old each one's prices are
+    // the species shown now: the search redraws the table without the band, so the button reads them at the press and
+    // its tooltip at the hover (Lilith on #39)
+    const shownSpecies = () => [...new Set(filterRows(rows, filters).map(r => r.species))];
     function refreshButton(shown) {
-        const species = [...new Set(shown.map(r => r.species))];
-        const busy = !!refreshing || !!run || !env.market || !species.length
-            || (typeof env.market.busy === 'function' && env.market.busy());
+        const busy = !!run || !env.market || !shown.length || marketBusy();
         const label = refreshing ? `Refreshing ${refreshing.done + 1} of ${refreshing.species.length}` : 'Refresh prices';
         const b = el('div', `BEAST_button BEAST_secondary TradeCenterMaster_minor TradeCenterMaster_pick TradeCenterMaster_refreshPrices${busy ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`);
         b.appendChild(look.icon(ICON_REFRESH_PRICES));
         b.appendChild(el('div', 'TradeCenterMaster_buttonLabel', label));
-        env.addTip(b, refreshTip(species));
+        env.addTip(b, () => refreshTip(shownSpecies()));
         b.addEventListener('click', () => {
-            if (!busy) refreshPrices(species);
+            const species = shownSpecies();
+            if (!run && env.market && species.length && !marketBusy()) refreshPrices(species);
         });
         return b;
     }
@@ -578,7 +587,7 @@ export function createSalesDesk(env) {
     }
 
     function go() {
-        if (run || !env.engine) return;
+        if (run || !env.engine || marketBusy()) return;
         const chosen = tickedRows();
         if (tab === 'list') {
             const job = listJob(chosen, r => env.listPrice(opts.rule, r.animal), opts.hours, slotOf, env.printOf);
@@ -623,14 +632,14 @@ export function createSalesDesk(env) {
             p.appendChild(line);
         } else if (lastResult) p.appendChild(el('div', 'TradeCenterMaster_progress BEAST_text', lastResult));
         const bottom = el('div', 'TradeCenterMaster_sideBottom');
-        const off = !n || run;
+        const off = !n || run || marketBusy();
         const button = el('div', `BEAST_button TradeCenterMaster_go TradeCenterMaster_go_${tab}${off ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`, buttonText(tab, n));
         button.addEventListener('click', () => {
             if (n && !run) go();
         });
         bottom.appendChild(button);
-        bottom.appendChild(iconButton(ICON_CHECK, 'Check storage', checkStorage, !!run, 'TradeCenterMaster_checkButton'));
-        bottom.appendChild(iconButton(ICON_REREAD, 'Read storage again', readAgain, !!run, 'TradeCenterMaster_rereadButton'));
+        bottom.appendChild(iconButton(ICON_CHECK, 'Check storage', checkStorage, !!run || marketBusy(), 'TradeCenterMaster_checkButton'));
+        bottom.appendChild(iconButton(ICON_REREAD, 'Read storage again', readAgain, !!run || marketBusy(), 'TradeCenterMaster_rereadButton'));
         p.appendChild(bottom);
         return p;
     }
@@ -655,7 +664,7 @@ export function createSalesDesk(env) {
     }
 
     function checkStorage() {
-        if (run || !env.engine) return;
+        if (run || !env.engine || marketBusy()) return;
         const items = checkItems(rows, filters.species, env.printOf);
         if (!items.length) return;
         const started = env.engine.run('check', items);
@@ -774,7 +783,7 @@ export function createTips(doc) {
                 tip.className = 'TradeCenterMaster_deskTip';
                 doc.body.appendChild(tip);
             }
-            tip.textContent = text;
+            tip.textContent = typeof text === 'function' ? text() : text;
             const r = target.getBoundingClientRect ? target.getBoundingClientRect() : null;
             if (r) {
                 tip.style.left = `${Math.round(r.left)}px`;

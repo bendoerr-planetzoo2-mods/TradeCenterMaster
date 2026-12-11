@@ -537,8 +537,17 @@
     padding: 0 0.5555555556rem;
     box-sizing: border-box;
 }
-.TradeCenterMaster_searchField:hover, .TradeCenterMaster_searchField.TradeCenterMaster_focused {
+.TradeCenterMaster_searchField:hover {
     background-color: rgba(var(--pinkLight-triplet), 0.5);
+}
+/* while typing, the game's edit look (InputField.css editMode): pink-dark round it, the fill brown again even with text
+   (Lilith on #39) */
+.TradeCenterMaster_searchField.TradeCenterMaster_focused {
+    background-color: rgba(var(--pinkDark-triplet), 0.5);
+}
+.TradeCenterMaster_searchField.TradeCenterMaster_focused.TradeCenterMaster_hasText .TradeCenterMaster_searchFill {
+    background-color: var(--brown);
+    opacity: 0.5;
 }
 .TradeCenterMaster_searchFill {
     display: flex;
