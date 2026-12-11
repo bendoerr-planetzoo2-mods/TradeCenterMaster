@@ -176,8 +176,8 @@ test('Refresh prices refreshes every shown species, one after another (UI list i
     assert.ok(none.q('.TradeCenterMaster_refreshPrices')[0].classList.contains('TradeCenterMaster_disabled'), 'no market: faded');
 });
 
-test('Check storage: the shown species\' animals the market might take, by their row key and print; verdicts kept', () => {
-    const list = [data(), data({ isPregnant: true }), data({ species: '[Animal_Warthog]' })];
+test('Check storage: the shown species\' animals a check can read, by their row key and print; verdicts kept', () => {
+    const list = [data(), data({ auctionTimerSeconds: 3600 }), data({ species: '[Animal_Warthog]' })];
     assert.deepEqual(checkItems([], null, () => 'p'), []);
     const s = setup(list);
     s.desk.setFilters({ species: '[Animal_Cheetah]' });
@@ -185,7 +185,7 @@ test('Check storage: the shown species\' animals the market might take, by their
     assert.equal(s.runs.length, 1);
     assert.equal(s.runs[0].mode, 'check');
     const ctx = list[0].context.at(-1);
-    assert.deepEqual(s.runs[0].items, [{ rowKey: list[0].key, key: ctx, print: `print-${list[0].values.name}` }], 'not the pregnant one, not the other species');
+    assert.deepEqual(s.runs[0].items, [{ rowKey: list[0].key, key: ctx, print: `print-${list[0].values.name}` }], 'not the listed one, not the other species');
     assert.ok(s.q('.TradeCenterMaster_checkButton')[0].classList.contains('TradeCenterMaster_disabled'), 'no second run while one goes');
     s.desk.checkStorage();
     assert.equal(s.runs.length, 1);
@@ -462,6 +462,24 @@ test('ticking checks the animal at once; ticks made while a check runs wait for 
     s.rows()[0].fire('click');
     s.rows()[0].fire('click');
     assert.equal(s.runs.length, 2, 'an animal already checked isn\'t checked again');
+});
+
+test('Check storage asks about a pregnant animal too, so it no longer stays "not checked" (S32; Kitten, Lilith on #45)', () => {
+    const tips = new Map();
+    const list = [data(), data({ isPregnant: true }), data({ auctionTimerSeconds: 3600 })];
+    const s = setup(list, { tips });
+    s.desk.checkStorage();
+    const run = s.runs.at(-1);
+    assert.deepEqual(run.items.map(it => it.rowKey).sort(), [list[0].key, list[1].key].sort(), 'the pregnant one too; not the listed one');
+    const refused = { trade: false, quickTrade: false, quickRelease: false, rehome: false };
+    s.desk.onState({ req: `R${s.runs.length}`, phase: 'done',
+        results: run.items.map(it => ({ key: it.key, status: 'checked', verdict: it.rowKey === list[1].key ? refused : ALL })) });
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_tickedCount')[0].textContent, '2 ticked');
+    const trade = s.q('.TradeCenterMaster_go_quicktrade')[0];
+    assert.ok(!off(trade), 'Quick trade open: the pregnant one is checked, and the game left her out');
+    assert.equal(tips.get(trade), undefined);
+    assert.equal(valueOf(trade), '$1,000.00', 'the other animal only');
 });
 
 test('a tick queued while Check storage runs isn\'t checked again when Check storage has checked it', () => {

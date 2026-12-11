@@ -1194,8 +1194,9 @@ tSteps.find = function(tRun)
 		skip(tRun, "moving")
 		return
 	end
-	-- list and check only: the quick actions take these (reference :2315-2317)
-	if tRun.sMode ~= "unlist" and quickOf(tRun, tItem) == nil then
+	-- a list only: the market takes none of these. A check asks the game about them too, as the desk's quick actions
+	-- read its verdict, which take these (reference :2315-2317); skipped, they stayed "not checked" (S32)
+	if tRun.sMode == "list" then
 		if value(r, "isPregnant") == true then
 			skip(tRun, "pregnant")
 			return
