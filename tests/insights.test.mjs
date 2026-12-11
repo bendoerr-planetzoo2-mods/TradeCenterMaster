@@ -53,6 +53,8 @@ function setup(rows, over = {}) {
         setting: key => ({ priceRule: 'recommended', recommendedPct: -3, undercutPct: 5, ...(over.settings || {}) })[key],
         buy: over.buy,
         running: over.running,
+        engine: over.engine,
+        printOf: over.printOf || (r => `p:${r.key}`),
         verdictOf: key => (over.verdicts || {})[key],
         selectedSlot: () => over.selected || null,
         limits: () => ({ min: 100, max: 10000, def: 1234, ...(over.limits || {}) }),
@@ -64,7 +66,7 @@ function setup(rows, over = {}) {
     });
     const q = sel => body.all(sel);
     const texts = sel => q(sel).map(x => x.textContent);
-    return { ins, body, q, texts, refreshed, hidden, book, reports };
+    return { ins, body, q, texts, refreshed, hidden, book, reports, page };
 }
 
 test('opens on the storage panel\'s selected animal: its species, the chart, the stats, the Animal pane', () => {
@@ -506,4 +508,124 @@ test('the list\'s headings in a line over the rows\' well, as the desks\' (UI li
     assert.ok(line.classList.contains('TradeCenterMaster_line') && line.classList.contains('TradeCenterMaster_headLine'));
     assert.ok(line.children[0].classList.contains('TradeCenterMaster_head'));
     assert.deepEqual(line.children[0].children.map(c => c.textContent).filter(Boolean), ['Name', 'Maturity', 'Genes', 'Price', 'Confidence', 'Quick trade']);
+});
+
+// UI list item 76: choosing a storage animal checks it, as ticking one on the Sales Desk does; the quick prices fill from
+// the check's verdict, "checking…" while it runs
+function fakeEngine() {
+    const runs = [];
+    return {
+        runs,
+        run(mode, items) {
+            runs.push({ mode, items });
+            return { req: `R${runs.length}`, items, skipped: [] };
+        },
+    };
+}
+const VERDICT = { quickTradePrice: 356305, quickReleasePrice: 185, trade: true };
+const quickCells = s => {
+    const t = s.texts('.TradeCenterMaster_statCell');
+    return [t[t.indexOf('Quick trade pays') + 1], t[t.indexOf('Quick release pays') + 1]];
+};
+const storageRows = s => s.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children;
+
+test('choosing a storage animal checks it: "checking…" while it runs, then what Quick trade and Quick release pay (UI list item 76)', () => {
+    const engine = fakeEngine();
+    const a = data();
+    const b = data();
+    const s = setup([a, b], { engine });
+    s.ins.open();
+    assert.equal(engine.runs.length, 0, 'no animal chosen: no check');
+    storageRows(s)[1].fire('click');
+    assert.equal(s.ins.state().focus.rowKey, b.key);
+    assert.equal(engine.runs.length, 1, 'one check, at once');
+    assert.equal(engine.runs[0].mode, 'check');
+    assert.deepEqual(engine.runs[0].items, [{ rowKey: b.key, key: b.context.at(-1), print: `p:${b.key}` }], 'its slot and print, as the Sales Desk sends');
+    assert.deepEqual(quickCells(s), ['checking…', 'checking…']);
+    assert.equal(storageRows(s)[1].all('.TradeCenterMaster_c_quick')[0].textContent, 'checking…', 'and in the list');
+    assert.ok(s.reports.some(t => t.startsWith('Market Insights: checking')), 'a line in BEAST\'s log');
+    s.ins.render();
+    assert.equal(engine.runs.length, 1, 'a redraw while it runs: no second check');
+    s.ins.onState({ req: 'R1', phase: 'running', results: [{ status: 'working' }] });
+    assert.deepEqual(quickCells(s), ['checking…', 'checking…']);
+    s.ins.onState({ req: 'R1', phase: 'done', results: [{ status: 'checked', verdict: VERDICT }] });
+    assert.deepEqual(quickCells(s), ['$3,563.05', '185']);
+    assert.equal(storageRows(s)[1].all('.TradeCenterMaster_c_quick')[0].textContent, '$3,563.05');
+    assert.equal(s.ins.state().check, null);
+    storageRows(s)[0].fire('click');
+    storageRows(s)[1].fire('click');
+    assert.equal(engine.runs.length, 2, 'the other animal checked; this one, known, not again');
+    assert.equal(engine.runs[1].items[0].rowKey, a.key);
+});
+
+test('a check waits for a run or a refresh going and goes at its end; one that found nothing is not repeated until chosen again (UI list item 76)', () => {
+    const engine = fakeEngine();
+    let running = true;
+    const a = data();
+    const s = setup([a], { engine, running: () => running });
+    s.ins.open();
+    storageRows(s)[0].fire('click');
+    assert.equal(engine.runs.length, 0, 'a run going: it waits');
+    assert.equal(s.ins.state().wanted, a.key);
+    assert.deepEqual(quickCells(s), ['checking…', 'checking…'], 'waiting reads as checking');
+    running = false;
+    s.ins.onState({ req: 'Rother', phase: 'done', results: [] });
+    assert.equal(engine.runs.length, 1, 'the other run ended: the check goes');
+    s.ins.onState({ req: 'R1', phase: 'done', results: [{ status: 'notfound' }] });
+    assert.deepEqual(quickCells(s), ['–', '–'], 'nothing found: dashes, not checking');
+    s.ins.render();
+    s.ins.onRows();
+    assert.equal(engine.runs.length, 1, 'no loop of checks');
+    storageRows(s)[0].fire('click');
+    assert.equal(engine.runs.length, 2, 'chosen again: checked again');
+    s.ins.onState({ req: 'R2', phase: 'done', refused: true, message: 'a run is going', results: [] });
+    assert.equal(s.ins.state().check, null);
+    assert.deepEqual(quickCells(s), ['–', '–'], 'refused: dashes');
+    const busy = setup([data()], { engine: fakeEngine(), busy: true });
+    busy.ins.open();
+    storageRows(busy)[0].fire('click');
+    assert.equal(busy.ins.state().check, null, 'a refresh paging the Market: no check yet');
+    assert.ok(busy.ins.state().wanted);
+});
+
+test('no check for an animal on the market, one the Sales Desk checked, or the game\'s selected animal with its quick prices (UI list item 76)', () => {
+    const engine = fakeEngine();
+    const listed = data({ auctionTimerSeconds: 3600, auctionPrice: 2400 });
+    const desk = data();
+    const sel = data();
+    const s = setup([listed, desk, sel], { engine, verdicts: { [desk.key]: VERDICT }, selected: sel.context.at(-1), limits: { quickTrade: 73944, quickRelease: 48 } });
+    s.ins.open();
+    assert.equal(s.ins.state().focus.rowKey, sel.key);
+    assert.deepEqual(quickCells(s), ['$739.44', '48'], 'the game\'s own');
+    s.ins.pick({ kind: 'storage', rowKey: desk.key });
+    assert.deepEqual(quickCells(s), ['$3,563.05', '185'], 'the Sales Desk\'s verdict');
+    s.ins.pick({ kind: 'storage', rowKey: listed.key });
+    assert.equal(engine.runs.length, 0);
+    const none = setup([data()], {});
+    none.ins.open();
+    storageRows(none)[0].fire('click');
+    assert.deepEqual(quickCells(none), ['–', '–'], 'no engine: dashes');
+});
+
+test('a waiting check goes only for the animal still in the pane, and only while the page shows (UI list item 76)', () => {
+    const engine = fakeEngine();
+    let running = true;
+    const a = data();
+    const b = data();
+    const s = setup([a, b], { engine, running: () => running });
+    s.ins.open();
+    storageRows(s)[0].fire('click');
+    assert.equal(s.ins.state().wanted, a.key);
+    s.ins.pick({ kind: 'market', listing: BOOK[0] });
+    assert.equal(s.ins.state().wanted, null, 'a listing in the pane: the storage animal\'s check dropped');
+    storageRows(s)[1].fire('click');
+    assert.equal(s.ins.state().wanted, b.key);
+    s.page.shown = false;
+    running = false;
+    s.ins.onState({ req: 'Rother', phase: 'done', results: [] });
+    assert.equal(engine.runs.length, 0, 'the page closed while it waited: the run\'s end starts nothing');
+    s.page.shown = true;
+    s.ins.render();
+    assert.equal(engine.runs.length, 1, 'shown again: it goes');
+    assert.equal(engine.runs[0].items[0].rowKey, b.key);
 });

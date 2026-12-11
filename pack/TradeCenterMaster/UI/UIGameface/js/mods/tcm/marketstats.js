@@ -190,7 +190,7 @@ export function ruleText(rule) {
     }
 }
 
-// Every price (6.4), each with the place in line it takes: [{ label, price, place, of, cash }]. opts: { rule (the
+// Every price (6.4), each with the place in line it takes: [{ label, price, place, of, cash, quick }]. opts: { rule (the
 // default), undercutPct, limits, quick: { tradeCash, releaseCC } from Check storage when known }
 export function everyPrice(animal, listings, opts = {}) {
     const limits = opts.limits || {};
@@ -203,8 +203,8 @@ export function everyPrice(animal, listings, opts = {}) {
         ['Default', opts.rule ? priceBy(opts.rule, animal, listings, { limits }) : 0],
     ].map(([label, price]) => ({ label, price, ...(price > 0 ? placeOf(price, comps) : { place: null, of: null }) }));
     const q = opts.quick || {};
-    rows.push({ label: 'Quick trade pays', price: q.tradeCash ?? null, cash: true, place: null, of: null });
-    rows.push({ label: 'Quick release pays', price: q.releaseCC ?? null, place: null, of: null });
+    rows.push({ label: 'Quick trade pays', price: q.tradeCash ?? null, cash: true, place: null, of: null, quick: 'trade' });
+    rows.push({ label: 'Quick release pays', price: q.releaseCC ?? null, place: null, of: null, quick: 'release' });
     return rows;
 }
 

@@ -16,13 +16,16 @@
 // - Buy (6.5): the Animal pane's button for a market listing (buy.js; plan deviation 30), one click for the player
 //   (spec 6.5; agent notes: no second-click confirms); disabled while a run or a refresh goes and from the click until
 //   the game answers; the live price once the game has selected the listing.
+// - A storage animal chosen (in the list, or the selected one the page opens on) is checked, as a tick on the Sales Desk
+//   checks it: the engine's check job selects it in the game's list and reads what Quick trade and Quick release pay;
+//   "checking…" meanwhile (UI list item 76).
 // - Your past sales from the game's trade history wait for a check of its rows in the game (plan deviation 29).
 // - No explanations (spec 1.3): labels, numbers and tooltips.
 // No game imports at the top, so Node tests it.
 import { cells, deskRow } from './deskrows.js';
-import { moneyText } from './deskactions.js';
+import { byPlace, moneyText } from './deskactions.js';
 import { ago, ruleOf } from './quicklist.js';
-import { createTips, deskVerdict } from './salesdesk.js';
+import { createTips, deskVerdict, printOfRow } from './salesdesk.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { COLUMN_LOOK, createLook, scrollPane } from './look.js';
 import { CONFIDENCE_LEVELS } from './deskrows.js';
@@ -78,7 +81,8 @@ export function listingRow(l) {
 // env: { document, page, data() -> BEAST's storage rows, book() -> the price book, names: { animal, species, morph, problem },
 //        market (tcmMarket: refresh, busy), setting(key), verdictOf(rowKey), selectedSlot() -> the storage panel's
 //        selected slot, limits() -> the game's limits for it { min, max, def }, buy(listing, onUpdate) -> a buy's end
-//        (buy.js buyListing), running() -> an engine run goes, addTip, hideTip, report, now(), setTimeout }
+//        (buy.js buyListing), running() -> an engine run goes, engine (tcmEngine: run), printOf(row) -> the print of the
+//        row's animal, addTip, hideTip, report, now(), setTimeout }
 export function createInsights(env) {
     const doc = env.document;
     let species = null;             // the species id shown
@@ -90,6 +94,13 @@ export function createInsights(env) {
     const outcomes = new Map();     // listing key -> its last buy's end (buy.js)
     let rowsSig = '';              // what the page shows of storage, at the last redraw
     const scrolls = { market: 0, animal: 0, list: 0 };
+    // a storage animal chosen is checked, as ticking one on the Sales Desk checks it (UI list item 76): the engine selects
+    // it in the game's list and reads what the game allows and pays. Its verdict kept here by the row's key, beside the
+    // Sales Desk's
+    const verdicts = new Map();     // row key -> the engine's verdict, from this page's checks
+    const tried = new Set();        // row keys checked or refused since last chosen: not again until chosen again
+    let wanted = null;              // the row key waiting for its check (a run or a refresh going)
+    let check = null;               // the check going: { req, rowKey }
 
     function el(tag, cls, text) {
         const e = doc.createElement(tag);
@@ -104,10 +115,12 @@ export function createInsights(env) {
     // one species shown. The page has no panel for its progress: the button says it is refreshing
     const refresher = createPriceRefresh({
         env, parts: createDeskParts({ doc, env, look }), look, who: 'Market Insights',
-        idle: () => true,
+        idle: () => !check,
         render: () => render(),
         renderPanel: () => {},
         typing: () => false,
+        // a check that waited for the Market
+        ended: () => startCheck(),
         done: () => render(),
     });
     const refreshing = () => refresher.going();
@@ -199,6 +212,61 @@ export function createInsights(env) {
         return bargainCache.rows;
     }
     const bargainsChip = () => chip('Bargains', bargainsOnly, () => { bargainsOnly = !bargainsOnly; render(); });
+
+    // ----- checks (UI list item 76)
+    const verdictFor = r => (r ? verdicts.get(r.key) || env.verdictOf(r.key) : undefined);
+    // what a check can read: not on the market, not moving (the Sales Desk's check skips the same)
+    const checkable = r => !!r && !isListing(r) && r.block !== 'listed' && r.block !== 'moving';
+    const checking = r => !!r && !verdictFor(r) && ((check && check.rowKey === r.key) || wanted === r.key);
+    // the animal in the Animal pane, checked once: queued behind a run or a refresh going. Not the game's selected animal
+    // while the game gives its quick prices: the pane shows the game's own (S28a)
+    function ensureChecked(r) {
+        if (!env.engine || !checkable(r) || verdictFor(r) || tried.has(r.key)) return;
+        const lim = limitsFor(r);
+        if (typeof lim.quickTrade === 'number' && typeof lim.quickRelease === 'number') return;
+        wanted = r.key;
+        startCheck();
+    }
+    // only while the page shows: a check selects the animal in the game's list
+    function startCheck() {
+        if (check || !wanted || !env.engine || !env.page.isShown()) return;
+        if ((typeof env.running === 'function' && env.running()) || refreshing() || (env.market && env.market.busy())) return;
+        const r = deskRows().find(x => x.key === wanted);
+        wanted = null;
+        if (!checkable(r) || verdictFor(r)) return;
+        tried.add(r.key);
+        const print = typeof env.printOf === 'function' ? env.printOf(r) : '';
+        if (typeof print !== 'string' || !print) return;
+        const started = env.engine.run('check', [{ rowKey: r.key, key: r.context[r.context.length - 1], print }]);
+        if (!started || !Array.isArray(started.items) || !started.items.length) return;
+        check = { req: started.req, rowKey: r.key };
+        env.report('info', `Market Insights: checking ${r.displayName}`);
+    }
+    // the engine's state: this page's check's verdict, and its end; another's run ended lets a waiting check go
+    function onState(s) {
+        if (!s) return;
+        if (check && s.req === check.req) {
+            if (!s.refused) {
+                for (const [rowKey, res] of byPlace([check.rowKey], s.results)) {
+                    if (rowKey && res && res.verdict && typeof res.verdict === 'object') verdicts.set(rowKey, res.verdict);
+                }
+                if (s.phase === 'running') return;
+            }
+            check = null;
+            startCheck();
+            render();
+            return;
+        }
+        if (wanted && !s.refused && s.phase !== 'running') {
+            startCheck();
+            render();
+        }
+    }
+    // a storage animal chosen again may be checked again
+    function choose(f) {
+        focus = f;
+        if (f && f.kind === 'storage') tried.delete(f.rowKey);
+    }
 
     // ----- the left column
     function speciesColumn() {
@@ -362,14 +430,16 @@ export function createInsights(env) {
                 const lim = env.selectedSlot() === slot ? env.limits() : {};
                 content.appendChild(table(['Price steps', ''], priceSteps(animal, list, rule(), lim || {})
                     .map(s => [s.label, typeof s.value === 'number' ? cc(s.value) : String(s.value)]), 'steps'));
-                // what the quick actions pay: Check storage's verdict, else the game's own for the selected animal (S28a)
-                const v = env.verdictOf(r.key) || (lim && (lim.quickTrade != null || lim.quickRelease != null)
+                // what the quick actions pay: a check's verdict (this page's, else the Sales Desk's), else the game's own
+                // for the selected animal (S28a); "checking…" while this page checks it (UI list item 76)
+                const v = verdictFor(r) || (lim && (lim.quickTrade != null || lim.quickRelease != null)
                     ? { quickTradePrice: lim.quickTrade, quickReleasePrice: lim.quickRelease } : null);
                 const quick = v ? { tradeCash: typeof v.quickTradePrice === 'number' ? v.quickTradePrice / 100 : null,
                     releaseCC: typeof v.quickReleasePrice === 'number' ? v.quickReleasePrice : null } : {};
                 content.appendChild(table(['Price', '', 'In line'], everyPrice(animal, list, {
                     rule: rule(), undercutPct: env.setting ? env.setting('undercutPct') : 0, limits: lim || {}, quick,
-                }).map(p => [p.label, p.cash ? moneyText(p.price != null ? { amount: p.price, cash: true } : null) : cc(p.price),
+                }).map(p => [p.label, p.quick && p.price == null && checking(r) ? 'checking…'
+                    : p.cash ? moneyText(p.price != null ? { amount: p.price, cash: true } : null) : cc(p.price),
                     p.place ? `${p.place} of ${p.of}` : '–']), 'price'));
                 const d = confidenceDrivers(animal, list);
                 content.appendChild(table(['Confidence', ''], [[CONFIDENCE_WORDS[d.level] || 'None', `${d.count} comparables`]]
@@ -433,11 +503,12 @@ export function createInsights(env) {
         const rows = ofSpecies(deskRows()).filter(r => (tab === 'mine' ? isListing(r) : !isListing(r)));
         return rows.map(r => {
             const rec = recommend(r.animal, list, limitsFor(r));
-            const v = env.verdictOf(r.key);
+            const v = verdictFor(r);
             const extra = tab === 'mine'
                 ? { asking: cc(r.animal.price), vs: rec.price > 0 && r.animal.price > 0 ? pctText(r.animal.price / rec.price - 1) : '–' }
                 : { price: cc(rec.price), confidence: rec.confidence, confidenceLevel: CONFIDENCE_LEVELS[rec.confidence] ?? null,
-                    quick: moneyText(v && typeof v.quickTradePrice === 'number' ? { amount: v.quickTradePrice / 100, cash: true } : null) };
+                    quick: !v && checking(r) ? 'checking…'
+                        : moneyText(v && typeof v.quickTradePrice === 'number' ? { amount: v.quickTradePrice / 100, cash: true } : null) };
             return { r, focus: { kind: 'storage', rowKey: r.key }, extra };
         });
     }
@@ -478,7 +549,10 @@ export function createInsights(env) {
                     line.appendChild(cell);
                 } else line.appendChild(div(`TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_text ${OWN_WEIGHT[k] || ''}`, c[k] == null ? '' : String(c[k])));
             }
-            line.addEventListener('click', () => { focus = x.focus; render(); });
+            line.addEventListener('click', () => {
+                choose(x.focus);
+                render();
+            });
             content.appendChild(line);
         }
         t.appendChild(root);
@@ -502,6 +576,9 @@ export function createInsights(env) {
         // a tooltip up on an element this redraw takes away never gets its mouseleave (Old Man on #28)
         if (typeof env.hideTip === 'function') env.hideTip();
         rowsSig = storageSig();
+        // the animal in the Animal pane checked; one waiting that left the pane isn't
+        if (wanted && !(focus && focus.kind === 'storage' && focus.rowKey === wanted)) wanted = null;
+        ensureChecked(focusRow());
         const body = env.page.body;
         while (body.firstChild) body.removeChild(body.firstChild);
         const wrap = div('TradeCenterMaster_desk TradeCenterMaster_insights TradeCenterMaster_ledger');
@@ -537,7 +614,7 @@ export function createInsights(env) {
         const row = slot ? deskRows().find(r => r.context[r.context.length - 1] === slot) : null;
         if (row) {
             species = speciesId(row.species);
-            focus = { kind: 'storage', rowKey: row.key };
+            choose({ kind: 'storage', rowKey: row.key });
             tab = isListing(row) ? 'mine' : 'storage';
         } else if (!species) chooseSpecies();
         Object.keys(scrolls).forEach(k => { scrolls[k] = 0; });
@@ -559,7 +636,7 @@ export function createInsights(env) {
             if (env.page.isShown()) render();
         },
         refreshPrices,
-        state: () => ({ species, axis, tab, focus, refreshing: refreshing(), bargainsOnly, buying, outcomes }),
+        state: () => ({ species, axis, tab, focus, refreshing: refreshing(), bargainsOnly, buying, outcomes, check, wanted, verdicts: new Map(verdicts) }),
         setAxis(a) {
             if (AXES[a]) {
                 axis = a;
@@ -573,9 +650,10 @@ export function createInsights(env) {
             }
         },
         pick(f) {
-            focus = f;
+            choose(f);
             render();
         },
+        onState,
     };
 }
 
@@ -644,6 +722,8 @@ export async function start(mod) {
             market: marketMod.tcmMarket(), engine: engineMod.tcmEngine(), read,
             setTimeout: (fn, n) => globalThis.setTimeout(fn, n), clearTimeout: id => globalThis.clearTimeout(id),
         }, listing, onUpdate),
+        engine: engineMod.tcmEngine(),
+        printOf: printOfRow,
         running: () => {
             const e = engineMod.tcmEngine();
             const st = e ? e.state() : null;
@@ -657,6 +737,8 @@ export async function start(mod) {
     });
     current = insights;
     currentPage = page;
+    const eng = engineMod.tcmEngine();
+    if (eng) eng.onState(s => insights.onState(s));
     data.subscribe('storage', DESK_FIELDS, ({ complete }) => {
         if (complete) insights.onRows();
     }, 'TradeCenterMaster');
