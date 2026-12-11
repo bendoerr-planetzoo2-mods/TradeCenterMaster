@@ -31,6 +31,7 @@ export const SORT_CATEGORY = 'timeCategory';
 export const CATEGORY_NAMES = Object.freeze(['speciesCategory', 'genderCategory', 'maturityCategory', 'ratingsCategory',
     'appealCategory', 'sizeCategory', 'longevityCategory', 'fertilityCategory', 'immunityCategory', 'timeCategory', 'priceCategory']);
 export const PAGE_GAP_MS = 400;     // between two pages, as a player pages
+export const REFRESH_GAP_MS = 3500; // between two species' refreshes on a desk: Lua refuses one within 3 s of the last
 export const ANSWER_MS = 3000;      // for Lua's first answer
 export const LOAD_MS = 30000;       // for a page to load
 export const RELEASE_MS = 8000;     // for Lua to put the Market back: after paging, page 0's request first (at most 5 s, S26a 4.4)
