@@ -407,12 +407,40 @@ test('the stats table: the heading\'s first cell in the label column, so each he
     assert.ok(head.classList.contains('TradeCenterMaster_head'));
     assert.equal(head.children.length, body[0].children.length);
     const col = (row, i) => ['TradeCenterMaster_statLabel', 'TradeCenterMaster_statValue'].filter(c => row.children[i].classList.contains(c));
+    const values = row => row.children.filter(c => c.classList.contains('TradeCenterMaster_statCell')).slice(1);
     for (const row of [head, ...body]) {
         assert.deepEqual(col(row, 0), ['TradeCenterMaster_statLabel'], 'the label column, heading too');
-        for (let i = 1; i < row.children.length; i += 1) assert.deepEqual(col(row, i), ['TradeCenterMaster_statValue']);
+        assert.equal(values(row).length, 8);
+        for (const c of values(row)) assert.ok(c.classList.contains('TradeCenterMaster_statValue'));
     }
-    assert.deepEqual(head.children.map(c => c.textContent).slice(1, 3), ['Count', 'Min']);
-    assert.ok(body.every(r => r.children.slice(1).every(c => c.classList.contains('BEAST_strong'))), 'values bold');
+    assert.deepEqual(values(head).map(c => c.textContent).slice(0, 2), ['Count', 'Min']);
+    assert.ok(body.every(r => values(r).every(c => c.classList.contains('BEAST_strong'))), 'values bold');
+});
+
+// UI list item 71: the numbers in one straight line down each table. Every row the same cells in the same order: the
+// label, one empty gap, then the value columns, each with its column's class, so the fixed widths (tcm.css) line them
+// up; the label's full words in its tooltip, as a long label is cut
+test('the numbers tables: label, gap, then each value in its column\'s cell in every row; the label\'s words in its tooltip (UI list item 71)', () => {
+    const a = data();
+    const morphs = [...BOOK, entry('silver', 3000, 61), entry('silver', 3200, 62)].map((e, i) => (i >= 6 ? { ...e, colourMorph: '[White_fur_coat_with_grey_mottling]' } : e));
+    const s = setup([a], { selected: a.context.at(-1), book: morphs });
+    s.ins.open();
+    const shape = row => row.children.map(c => (c.classList.contains('TradeCenterMaster_statGap') ? 'gap'
+        : c.classList.contains('TradeCenterMaster_statLabel') ? 'label' : (c.className.match(/TradeCenterMaster_v\d+/) || ['?'])[0]));
+    const tables = [...s.q('.TradeCenterMaster_marketPane')[0].all('.TradeCenterMaster_statTable'),
+        ...s.q('.TradeCenterMaster_animalPane')[0].all('.TradeCenterMaster_statTable').filter(t => !t.classList.contains('TradeCenterMaster_t_card'))];
+    assert.deepEqual(tables.map(t => t.className.match(/TradeCenterMaster_t_(\w+)/)[1]), ['stats', 'steps', 'price', 'confidence']);
+    for (const t of tables) {
+        const shapes = t.children.map(shape);
+        const n = shapes[0].length - 2;
+        assert.deepEqual(shapes[0], ['label', 'gap', ...Array.from({ length: n }, (_, i) => `TradeCenterMaster_v${i + 1}`)]);
+        assert.ok(shapes.every(x => JSON.stringify(x) === JSON.stringify(shapes[0])), `${t.className}: every row the same columns`);
+    }
+    const stats = tables[0].children.slice(1);
+    const morphRow = stats.find(r => r.children[0].textContent === 'm:[White_fur_coat_with_grey_mottling]');
+    assert.ok(morphRow, 'the colour morph\'s row');
+    assert.equal(morphRow.children[0].tip, 'm:[White_fur_coat_with_grey_mottling]', 'its full words in the label\'s tooltip');
+    assert.ok(stats.every(r => r.children[0].tip === r.children[0].textContent), 'every label carries its tooltip');
 });
 
 test('the Animal pane: label and value cells; the game\'s price only when the game gives it (UI list items 66, 69)', () => {

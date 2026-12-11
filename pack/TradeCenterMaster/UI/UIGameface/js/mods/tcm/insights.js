@@ -40,6 +40,8 @@ import {
 export const PAGE = 'MarketInsights';
 export const TABS = Object.freeze({ storage: 'Storage', mine: 'My listings', market: 'Market' });
 const WHEEL_PX = 90;
+// a value longer than this many characters may not fit its column: its full text in a tooltip ("$3,563.05" fits)
+const LONG_VALUE = 9;
 const CONFIDENCE_WORDS = { high: 'High', medium: 'Medium', low: 'Low', none: 'None' };
 const OWN_WEIGHT = Object.freeze({ price: 'BEAST_strong', quick: 'BEAST_strong', asking: 'BEAST_strong', vs: 'BEAST_soft', margin: 'BEAST_strong' });
 const pctText = f => (f == null ? '–' : `${f > 0 ? '+' : f < 0 ? '−' : '±'}${Math.abs(Math.round(f * 100))}%`);
@@ -231,20 +233,35 @@ export function createInsights(env) {
     }
 
     // a table of a label column and value columns: the heading's first cell in the label column too, so each heading sits
-    // over its values (UI list item 67); the values bold, right-aligned under right-aligned headings (items 66, 67)
-    const column = i => (i === 0 ? 'TradeCenterMaster_statLabel' : 'TradeCenterMaster_statValue');
-    function table(headers, rows) {
-        const t = div('TradeCenterMaster_statTable');
-        const cell = (v, i) => div(`TradeCenterMaster_statCell ${column(i)} BEAST_text ${i === 0 ? 'BEAST_soft' : 'BEAST_strong'}`, v == null ? '–' : String(v));
+    // over its values (UI list item 67); the values bold, right-aligned under right-aligned headings (items 66, 67).
+    // kind names its column widths (tcm.css, TradeCenterMaster_t_<kind>): every column of a numbers table at a fixed
+    // width, an empty gap between the label and the values taking the rest, so every row's values stand in one line at
+    // the pane's right edge, whatever its label (UI list item 71: Gameface never shrinks a flex item below its text, so
+    // shares of the width followed each row's words). A label too long for its column is cut, its full text in a
+    // tooltip; so is a long value. The card (kind 'card') keeps its label taking the rest, its values their own width
+    const column = i => (i === 0 ? 'TradeCenterMaster_statLabel' : `TradeCenterMaster_statValue TradeCenterMaster_v${i}`);
+    function table(headers, rows, kind) {
+        const t = div(`TradeCenterMaster_statTable TradeCenterMaster_t_${kind}`);
+        const gap = kind !== 'card';
+        const line = (cls, values, cell) => {
+            const row = div(cls);
+            values.forEach((v, i) => {
+                row.appendChild(cell(v, i));
+                if (i === 0 && gap) row.appendChild(div('TradeCenterMaster_statGap'));
+            });
+            return row;
+        };
         if (headers.some(h => h)) {
-            const head = div('TradeCenterMaster_statRow TradeCenterMaster_head');
-            headers.forEach((h, i) => head.appendChild(div(`TradeCenterMaster_statCell ${column(i)} BEAST_label BEAST_soft`, h == null ? '' : String(h))));
-            t.appendChild(head);
+            t.appendChild(line('TradeCenterMaster_statRow TradeCenterMaster_head', headers,
+                (h, i) => div(`TradeCenterMaster_statCell ${column(i)} BEAST_label BEAST_soft`, h == null ? '' : String(h))));
         }
         for (const r of rows) {
-            const line = div('TradeCenterMaster_statRow');
-            r.forEach((v, i) => line.appendChild(cell(v, i)));
-            t.appendChild(line);
+            t.appendChild(line('TradeCenterMaster_statRow', r, (v, i) => {
+                const text = v == null ? '–' : String(v);
+                const c = div(`TradeCenterMaster_statCell ${column(i)} BEAST_text ${i === 0 ? 'BEAST_soft' : 'BEAST_strong'}`, text);
+                if (i === 0 ? text !== '' : text.length > LONG_VALUE) env.addTip(c, text);
+                return c;
+            }));
         }
         return t;
     }
@@ -280,7 +297,7 @@ export function createInsights(env) {
             content.appendChild(chart.el);
             content.appendChild(table(['', 'Count', 'Min', 'P25', 'Median', 'Average', 'P75', 'Max', 'Genes'],
                 segments(list).map(s => [s.morph ? env.names.morph(s.morph) : s.label, String(s.count), cc(s.min), cc(s.p25), cc(s.median), cc(s.avg), cc(s.p75), cc(s.max),
-                    s.score == null ? '–' : String(Math.round(s.score))])));
+                    s.score == null ? '–' : String(Math.round(s.score))]), 'stats'));
             const prem = div('TradeCenterMaster_premiums');
             for (const p of premiums(list)) {
                 const label = p.morph ? `${env.names.morph(p.morph)} / normal` : p.label;
@@ -331,13 +348,13 @@ export function createInsights(env) {
                 const lim = env.selectedSlot() === slot ? env.limits() : null;
                 if (lim && lim.def > 0) card.push(["Game's price", cc(lim.def)]);
             }
-            content.appendChild(table(['', ''], card));
+            content.appendChild(table(['', ''], card, 'card'));
             if (focus.kind === 'market') content.appendChild(buyButton(focus.listing));
             if (focus.kind === 'storage') {
                 const slot = r.context[r.context.length - 1];
                 const lim = env.selectedSlot() === slot ? env.limits() : {};
                 content.appendChild(table(['Price steps', ''], priceSteps(animal, list, rule(), lim || {})
-                    .map(s => [s.label, typeof s.value === 'number' ? cc(s.value) : String(s.value)])));
+                    .map(s => [s.label, typeof s.value === 'number' ? cc(s.value) : String(s.value)]), 'steps'));
                 // what the quick actions pay: Check storage's verdict, else the game's own for the selected animal (S28a)
                 const v = env.verdictOf(r.key) || (lim && (lim.quickTrade != null || lim.quickRelease != null)
                     ? { quickTradePrice: lim.quickTrade, quickReleasePrice: lim.quickRelease } : null);
@@ -346,10 +363,10 @@ export function createInsights(env) {
                 content.appendChild(table(['Price', '', 'In line'], everyPrice(animal, list, {
                     rule: rule(), undercutPct: env.setting ? env.setting('undercutPct') : 0, limits: lim || {}, quick,
                 }).map(p => [p.label, p.cash ? moneyText(p.price != null ? { amount: p.price, cash: true } : null) : cc(p.price),
-                    p.place ? `${p.place} of ${p.of}` : '–'])));
+                    p.place ? `${p.place} of ${p.of}` : '–']), 'price'));
                 const d = confidenceDrivers(animal, list);
                 content.appendChild(table(['Confidence', ''], [[CONFIDENCE_WORDS[d.level] || 'None', `${d.count} comparables`]]
-                    .concat(d.count ? [['Match', d.closeness], ['Scaled', d.scaled ? 'Yes' : 'No'], ['Guessed step', d.guessed ? 'Yes' : 'No']] : [])));
+                    .concat(d.count ? [['Match', d.closeness], ['Scaled', d.scaled ? 'Yes' : 'No'], ['Guessed step', d.guessed ? 'Yes' : 'No']] : []), 'confidence'));
             }
         }
         pane.appendChild(vp);
