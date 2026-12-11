@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
+import { COLUMNS as SALES_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 
 const css = readFileSync(new URL('../pack/TradeCenterMaster/UI/UIGameface/css/mods/tcm.css', import.meta.url), 'utf8');
 const declarations = css.replace(/\/\*[\s\S]*?\*\//g, '').split(/[;{}]/).map(d => d.trim()).filter(d => d.includes(':'));
@@ -49,7 +50,7 @@ test('the Trades Desk\'s columns fit the table at 16:9', () => {
     const room = page - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding')
         - rem(`${T} .TradeCenterMaster_species`, 'width') - rem(`${L} .TradeCenterMaster_species`, 'margin-right')
         - rem(`${T} .TradeCenterMaster_side`, 'width') - rem(`${L} .TradeCenterMaster_side`, 'margin-left')
-        - 2 * rem(`${L} .TradeCenterMaster_table`, 'padding');
+        - 2 * rem(`${L} .TradeCenterMaster_table`, 'padding') - 2 * rem(`${L} .TradeCenterMaster_viewport`, 'padding');
     assert.ok(columns <= room, `columns ${columns.toFixed(2)}rem, room ${room.toFixed(2)}rem`);
 });
 
@@ -96,4 +97,42 @@ test('a ticked row stays pink with cream text when it is also blocked: its rule 
     assert.equal(bg.v, 'var(--pink)');
     assert.equal(fg.v, 'var(--white)');
     assert.ok(bg.at > lastSet(blocked, 'background-color').at && fg.at > lastSet(blocked, 'color').at, 'the ticked rule comes after the blocked one');
+});
+
+// The Sales Desk's page is at most 98rem wide (BEAST#93), its 16:9 width: its columns, at their own widths (Species and
+// Name don't grow), fit beside the species list and the wider panel (UI list items 34, 38)
+test('the Sales Desk\'s columns fit its 98rem page, Species and Name at fixed widths', () => {
+    const L = '.TradeCenterMaster_ledger';
+    const S = `${L}.TradeCenterMaster_sales`;
+    const prop = (k, p) => rem(`${S} .TradeCenterMaster_c_${k}`, p) ?? rem(`${L} .TradeCenterMaster_c_${k}`, p);
+    const unset = SALES_COLUMNS.filter(k => prop(k, 'width') == null);
+    assert.deepEqual(unset, [], 'every column has its width');
+    const columns = SALES_COLUMNS.reduce((sum, k) => sum + prop(k, 'width') + (prop(k, 'margin-left') ?? 0) + (prop(k, 'margin-right') ?? 0), 0)
+        + rem(`${L} .TradeCenterMaster_tick`, 'width') + (rem(`${L} .TradeCenterMaster_line > .TradeCenterMaster_tick`, 'margin-right') ?? 0);
+    const room = 98 - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding')
+        - rem(`${S} .TradeCenterMaster_species`, 'width') - rem(`${L} .TradeCenterMaster_species`, 'margin-right')
+        - rem(`${S} .TradeCenterMaster_side`, 'width') - rem(`${L} .TradeCenterMaster_side`, 'margin-left')
+        - 2 * rem(`${L} .TradeCenterMaster_table`, 'padding') - 2 * rem(`${L} .TradeCenterMaster_viewport`, 'padding');
+    assert.ok(columns <= room, `columns ${columns.toFixed(2)}rem, room ${room.toFixed(2)}rem`);
+    const grows = k => /flex-grow\s*:\s*1/.test(rules.filter(([sels]) => sels.includes(`${S} .TradeCenterMaster_c_${k}`)).map(([, b]) => b).join(';'));
+    assert.ok(!grows('animal') && !grows('species'), 'Species and Name keep their widths on a wider screen (item 34)');
+});
+
+// a property's value on the last rule naming this selector, as written
+const valueOf = (selector, name) => lastSet(selector, name).v;
+
+test('the second look (UI list items 35-37, 42): underlined headings over a paper-shade well; on a selected row cream values, a ringed dial, the sorted pink full height', () => {
+    const L = '.TradeCenterMaster_ledger';
+    assert.equal(valueOf(`${L} .TradeCenterMaster_table`, 'background-color'), 'transparent', 'the headings sit on the page\'s cream');
+    assert.equal(valueOf(`${L} .TradeCenterMaster_viewport`, 'background-color'), 'var(--whiteBrown10)', 'the rows in the well');
+    const head = `${L} .TradeCenterMaster_head > .TradeCenterMaster_cell`;
+    assert.equal(valueOf(head, 'border-bottom-color'), 'var(--brown20)');
+    assert.equal(valueOf(head, 'font-size'), '1em');
+    assert.equal(valueOf(`${L} .TradeCenterMaster_row > .BEAST_sorted`, 'align-self'), 'stretch');
+    assert.equal(valueOf(`${L} .TradeCenterMaster_row.TradeCenterMaster_ticked > .BEAST_sorted`, 'background-color'), 'rgba(var(--pinkDark-triplet), 0.2)');
+    assert.equal(valueOf(`${L} .TradeCenterMaster_c_age > .TradeCenterMaster_dial`, 'border-top-color'), 'var(--white)');
+    for (const level of ['good', 'warn', 'bad']) assert.equal(valueOf(`${L} .TradeCenterMaster_ticked .BEAST_${level}`, 'color'), 'var(--white)');
+    assert.equal(valueOf(`${L} .TradeCenterMaster_ticked .TradeCenterMaster_meter .TradeCenterMaster_bar.TradeCenterMaster_on`, 'background-color'), 'var(--white)');
+    const good = lastSet(`${L} .TradeCenterMaster_good .TradeCenterMaster_bar.TradeCenterMaster_on`, 'background-color').at;
+    assert.ok(lastSet(`${L} .TradeCenterMaster_ticked .TradeCenterMaster_meter .TradeCenterMaster_bar.TradeCenterMaster_on`, 'background-color').at > good, 'after the traffic light');
 });

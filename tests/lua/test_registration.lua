@@ -70,6 +70,7 @@ check(type(tMod.pages) == "table" and #tMod.pages == 3 and tMod.pages[1].name ==
 	and tMod.pages[3].title == "TCM Market Insights", "the two desks' and Market Insights' pages (BEAST E1), short titles (UI list item 25)")
 check(tMod.pages[1].icon == "img/icons/IconTrade.svg" and tMod.pages[2].icon == "img/icons/TimeRemaining.svg"
 	and tMod.pages[3].icon == "img/icons/Icon_AnimalMarket.svg", "each page's icon is its toolbar button's (toolbar.js KINDS)")
+check(tMod.pages[1].width == 98 and tMod.pages[2].width == 98 and tMod.pages[3].width == 98, "each page at most 98rem wide, its 16:9 width (UI list item 34)")
 check(tMod.hub.css ~= nil and tMod.hub.css[1] == "css/mods/tcm.css", "its stylesheet")
 check(type(tMod.onPage) == "function", "onPage is a function")
 

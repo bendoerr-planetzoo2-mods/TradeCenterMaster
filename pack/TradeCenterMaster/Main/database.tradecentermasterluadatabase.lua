@@ -59,10 +59,12 @@ local BEASTEntry = {
 			hub = { css = { "css/mods/tcm.css" }, scripts = { "js/mods/tcm/engine.js", "js/mods/tcm/market.js", "js/mods/tcm/quicklist.js",
 				"js/mods/tcm/salesdesk.js", "js/mods/tcm/tradesdesk.js", "js/mods/tcm/insights.js" } },
 			-- the desks (release 1 plan T8-T10): BEAST pages (E1, BEAST plan section 9 row 8)
+			-- each page at most 98rem wide, its width on any 16:9 screen: wider screens keep the same layout
+			-- (BEAST#93; UI list item 34)
 			pages = {
-				{ name = "SalesDesk", title = "TCM Sales Desk", icon = "img/icons/IconTrade.svg" },
-				{ name = "TradesDesk", title = "TCM Trades Desk", icon = "img/icons/TimeRemaining.svg" },
-				{ name = "MarketInsights", title = "TCM Market Insights", icon = "img/icons/Icon_AnimalMarket.svg" },
+				{ name = "SalesDesk", title = "TCM Sales Desk", icon = "img/icons/IconTrade.svg", width = 98 },
+				{ name = "TradesDesk", title = "TCM Trades Desk", icon = "img/icons/TimeRemaining.svg", width = 98 },
+				{ name = "MarketInsights", title = "TCM Market Insights", icon = "img/icons/Icon_AnimalMarket.svg", width = 98 },
 			},
 			-- the global defaults every screen lists with (spec 5.2): the default price's rule and its value, Duration
 			-- and If refused; and Bargains' threshold (spec 6.5, 8.1). BEAST's settings page (release 1 plan B5) changes them

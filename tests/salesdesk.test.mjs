@@ -88,7 +88,7 @@ test('filters in the pop-up; Tick all shown takes only what can be sold; a row c
     assert.equal(s.rows().length, 2);
     s.q('.TradeCenterMaster_headTick')[0].fire('click');
     assert.deepEqual(s.desk.state().ticked, ['r6'], 'the listed one is not ticked');
-    assert.equal(s.q('.TradeCenterMaster_tickedCount')[0].textContent, '1 ticked');
+    assert.equal(s.q('.TradeCenterMaster_selectedCount')[0].textContent, '1 selected');
     s.q('.TradeCenterMaster_headTick')[0].fire('click');
     assert.deepEqual(s.desk.state().ticked, []);
     s.rows()[0].fire('click');
@@ -344,7 +344,8 @@ test('List on market opens its view on the global defaults; List N sends the rul
     const s = setup(list);
     assert.deepEqual(s.desk.state().opts, { rule: { kind: 'fixed', price: 1000000 }, hours: 'default', onRefused: 'release' });
     s.q('.TradeCenterMaster_headTick')[0].fire('click');
-    assert.equal(s.q('.TradeCenterMaster_tickedCount')[0].textContent, '3 ticked', 'every ticked animal (critique F2)');
+    assert.equal(s.q('.TradeCenterMaster_selectedCount')[0].textContent, '3 selected', 'every selected animal, under the shown count (UI list item 43)');
+    assert.equal(s.q('.TradeCenterMaster_paneHeading')[0].textContent, 'Bulk Actions', 'the panel\'s title (UI list item 44)');
     const open = s.q('.TradeCenterMaster_go_list')[0];
     assert.equal(valueOf(open), '2', 'the market takes two of them');
     open.fire('click');
@@ -416,7 +417,7 @@ test('a quick action waits, greyed with its reason, until its animals are checke
     s.q('.TradeCenterMaster_headTick')[0].fire('click');
     const release = () => s.q('.TradeCenterMaster_go_release')[0];
     assert.ok(off(release()));
-    assert.equal(tips.get(release()), '2 animals not checked: Check storage, or untick and tick again', 'nothing is checking them');
+    assert.equal(tips.get(release()), '2 animals not checked: Check storage, or deselect and select again', 'nothing is checking them');
     assert.equal(valueOf(release()), '2 not checked');
     release().fire('click');
     assert.equal(s.runs.length, 0, 'greyed: nothing runs');
@@ -438,7 +439,7 @@ test('a check that ends without a verdict (stopped, refused, not found) stops sa
     assert.equal(tips.get(trade()), 'Waiting for 2 animals to be checked', 'a check going for them');
     s.desk.onState({ req: 'R1', phase: 'stopped', results: [{ key: s.runs[0].items[0].key, status: 'checked', verdict: ALL }, { key: s.runs[0].items[1].key, status: 'failed' }] });
     assert.ok(off(trade()));
-    assert.equal(tips.get(trade()), '1 animal not checked: Check storage, or untick and tick again');
+    assert.equal(tips.get(trade()), '1 animal not checked: Check storage, or deselect and select again');
     assert.deepEqual(s.q('.TradeCenterMaster_sheetValue').map(v => v.textContent), ['$1,000.00 · 50 CC', 'not checked']);
     s.rows()[1].fire('click');
     s.rows()[1].fire('click');
@@ -475,7 +476,7 @@ test('Check storage asks about a pregnant animal too, so it no longer stays "not
     s.desk.onState({ req: `R${s.runs.length}`, phase: 'done',
         results: run.items.map(it => ({ key: it.key, status: 'checked', verdict: it.rowKey === list[1].key ? refused : ALL })) });
     s.q('.TradeCenterMaster_headTick')[0].fire('click');
-    assert.equal(s.q('.TradeCenterMaster_tickedCount')[0].textContent, '2 ticked');
+    assert.equal(s.q('.TradeCenterMaster_selectedCount')[0].textContent, '2 selected');
     const trade = s.q('.TradeCenterMaster_go_quicktrade')[0];
     assert.ok(!off(trade), 'Quick trade open: the pregnant one is checked, and the game left her out');
     assert.equal(tips.get(trade), undefined);
@@ -611,11 +612,11 @@ test('each line: its tick box outside the row\'s pill; the heading\'s box ticks 
         'the box, then the pill');
     assert.equal(s.chips('Tick all shown').length + s.chips('Untick shown').length, 0, 'the band\'s buttons are gone');
     const box = () => s.q('.TradeCenterMaster_headTick')[0];
-    assert.equal(tips.get(box()), 'Tick all shown');
+    assert.equal(tips.get(box()), 'Select all shown');
     box().fire('click');
     assert.equal(s.desk.state().ticked.length, 2, 'the two some action can take, not the one on the market');
     assert.equal(box().all('.TradeCenterMaster_tickFill').length, 1, 'the heading\'s box ticked');
-    assert.equal(tips.get(box()), 'Untick shown');
+    assert.equal(tips.get(box()), 'Deselect shown');
     box().fire('click');
     assert.deepEqual(s.desk.state().ticked, [], 'a second press unticks the shown');
 });
