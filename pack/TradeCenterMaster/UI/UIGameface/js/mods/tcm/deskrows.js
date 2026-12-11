@@ -125,8 +125,20 @@ export function capOf(v) {
     const max = v && typeof v === 'object' ? Number(v.priceMax) : NaN;
     return Number.isFinite(max) && max > 0 ? max : null;
 }
-// a price held to the cap: the game lists an animal at its cap at most
-export const heldToCap = (price, cap) => (cap != null && price > cap ? cap : price);
+// the game's least listing price, from its check, or null
+export function floorOf(v) {
+    const min = v && typeof v === 'object' ? Number(v.priceMin) : NaN;
+    return Number.isFinite(min) && min > 0 ? min : null;
+}
+// a price held to the game's limits as the engine's priceFor holds the price it sends: rounded, raised to the least
+// (rounded up), lowered to the cap (rounded down); none stays none (Lilith on #50)
+export function heldToCap(price, cap, floor = null) {
+    if (!(price > 0)) return price;
+    let n = Math.floor(price + 0.5);
+    if (floor != null && n < Math.ceil(floor)) n = Math.ceil(floor);
+    if (cap != null && n > Math.floor(cap)) n = Math.floor(cap);
+    return n;
+}
 
 // The desk's row. data: BEAST's row { key, context, values }. ctx: { verdicts: Map(key -> verdict), price(animal) ->
 // { price, confidence, count } }. Shoals aren't sold from the desk; null for one.
@@ -151,6 +163,7 @@ export function deskRow(data, ctx = {}) {
         block,
         verdict,
         cap: capOf(verdict),
+        floor: floorOf(verdict),
         price: advice.price || 0,
         confidence: advice.confidence || 'none',
         count: advice.count || 0,
@@ -376,7 +389,7 @@ export function cells(r, names = {}) {
         i: pctText(geneOf(a, 'immunity')),
         morph: a.colourMorph ? t(names.morph, a.colourMorph) : '',
         // the price the market would take: held to the game's cap once a check knows it (UI list item 51)
-        price: r.price > 0 ? String(Math.round(heldToCap(r.price, r.cap))).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '–',
+        price: r.price > 0 ? String(Math.round(heldToCap(r.price, r.cap, r.floor))).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '–',
         confidence: r.confidence,
         state: stateText(r, names.problem),
     };

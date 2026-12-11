@@ -523,7 +523,10 @@ export function createSalesDesk(env) {
         env.addTip(best, 'Sellable animals past the best N of each species and sex');
         rest.appendChild(best);
         const price = el('div', 'TradeCenterMaster_group');
-        price.appendChild(el('div', 'TradeCenterMaster_groupLabel BEAST_label BEAST_soft', 'Price'));
+        // the filter reads the Market's Recommended price, not the Price column, which follows Market Pricing (item 53):
+        // under Fixed every row shows the one price, so a filter on it would keep all or none (Kitten and Lilith on #50)
+        price.appendChild(el('div', 'TradeCenterMaster_groupLabel BEAST_label BEAST_soft', 'Recommended price'));
+        env.addTip(price, 'The Market\'s Recommended price, before Market Pricing');
         const prices = el('div', 'TradeCenterMaster_sideLine');
         prices.appendChild(box(filters.priceMin || '', v => setFilters({ priceMin: String(v).replace(/,/g, '') }), 'TradeCenterMaster_mid'));
         prices.appendChild(el('div', 'TradeCenterMaster_dash BEAST_text', '–'));
@@ -645,7 +648,9 @@ export function createSalesDesk(env) {
     const nameOf = r => r.displayName ?? String(r.animal.name ?? '');
     // what an animal lists for at the price set, held to the game's cap once a check knows it (UI list item 51)
     const rulePriceOf = r => Number(env.listPrice(opts.rule, r.animal)) || 0;
-    const listPriceOf = r => heldToCap(rulePriceOf(r), r.cap);
+    // what the panel shows a row listing at; the run sends the rule's own price, which the engine holds to the limits it
+    // reads at the run (#17; Lilith and Kitten on #50)
+    const listPriceOf = r => heldToCap(rulePriceOf(r), r.cap, r.floor);
     // why a price shows lower than the rule gives
     const capTip = (price, cap) => `Held to the game's cap of ${moneyText({ amount: cap, cash: false })}; the price set is ${moneyText({ amount: price, cash: false })}`;
 
@@ -782,10 +787,10 @@ export function createSalesDesk(env) {
         c.appendChild(top);
         const values = el('div', 'TradeCenterMaster_cardValues');
         const rule = eligible(r, 'list') ? rulePriceOf(r) : 0;
-        const price = heldToCap(rule, r.cap);
+        const price = heldToCap(rule, r.cap, r.floor);
         // in the confidence's colour, as the table's bars (UI list item 52); the lock when the cap holds it down (item 54)
         const level = price > 0 ? CONFIDENCE_LEVELS[r.confidence] : null;
-        const capped = price > 0 && price < rule;
+        const capped = price > 0 && r.cap != null && rule > r.cap;
         values.appendChild(cardValue('list', price > 0 ? moneyText({ amount: price, cash: false }) : '–', level ? LEVEL_TEXT[level] : '', capped ? capTip(rule, r.cap) : null));
         const quick = mode => (checking(r) ? 'checking…' : !r.verdict ? 'not checked' : moneyText(quickValue(r, mode)));
         values.appendChild(cardValue('quicktrade', quick('quicktrade')));
@@ -888,7 +893,7 @@ export function createSalesDesk(env) {
         if (run || !env.engine || marketBusy()) return;
         const chosen = tickedRows();
         if (mode === 'list') {
-            const job = listJob(chosen.filter(r => eligible(r, 'list')), listPriceOf, opts.hours, slotOf, env.printOf);
+            const job = listJob(chosen.filter(r => eligible(r, 'list')), rulePriceOf, opts.hours, slotOf, env.printOf);
             if (!job.items.length) return;
             const onRefused = opts.onRefused === 'leave' ? undefined : opts.onRefused;
             const started = env.engine.run('list', job.items, { onRefused });
