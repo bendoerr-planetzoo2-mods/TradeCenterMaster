@@ -232,5 +232,7 @@ test('the game\'s cap: from a check\'s verdict; a price over it is shown held to
     assert.equal(low.floor, 800);
     assert.equal(cells(low).price, '800', 'a price under the game\'s least shows the least (Lilith on #50)');
     assert.equal(c.look.confidence, 'bad', 'a capped price: its confidence in red (UI list item 55)');
+    assert.equal(c.confidence, 'low', 'and one bar (UI list item 60)');
+    assert.equal(cells(under).confidence, 'high', 'under the cap: its own bars');
     assert.equal(cells(under).look.confidence, 'good', 'under the cap: the confidence\'s own colour');
 });

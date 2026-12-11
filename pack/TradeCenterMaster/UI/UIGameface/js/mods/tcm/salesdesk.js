@@ -388,7 +388,8 @@ export function createSalesDesk(env) {
             for (const k of COLUMNS) {
                 const cell = look.bodyCell(k, c);
                 if (k === 'genes') cell.classList.add('BEAST_sorted');
-                if (k === 'confidence') env.addTip(cell, `${CONFIDENCE_WORDS[r.confidence] || 'None'}: ${r.count} comparable listings`);
+                if (k === 'confidence') env.addTip(cell, c.look.capped ? `Held to the game's cap, so one bar; ${r.count} comparable listings`
+                    : `${CONFIDENCE_WORDS[r.confidence] || 'None'}: ${r.count} comparable listings`);
                 if (k === 'morph' && c.morph && c.morph !== '–') env.addTip(cell, c.morph);
                 // State's words in full: the column is narrow on a 98rem page (UI list item 34)
                 if (k === 'state' && c.state) env.addTip(cell, c.state);

@@ -751,5 +751,6 @@ test('the Price column follows Market Pricing, held to each cap with the lock; a
     assert.ok(cardList.all('.TradeCenterMaster_cardText')[0].classList.contains('BEAST_bad'), 'the capped card value in red');
     assert.ok(!s.q('.TradeCenterMaster_card')[1].all('.TradeCenterMaster_cardText')[0].classList.contains('BEAST_bad'), 'B2\'s, under its cap, not red');
     assert.equal(s.rows()[0].all('.TradeCenterMaster_bad').length, 1, 'the capped row\'s bars in red');
+    assert.equal(s.rows()[0].all('.TradeCenterMaster_bad')[0].all('.TradeCenterMaster_on').length, 1, 'one bar (UI list item 60)');
     assert.equal(s.rows()[1].all('.TradeCenterMaster_bad').length, 0, 'not where the price is under the cap');
 });

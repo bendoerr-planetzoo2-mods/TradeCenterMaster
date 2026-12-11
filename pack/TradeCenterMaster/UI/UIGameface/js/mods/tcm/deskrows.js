@@ -399,7 +399,8 @@ export function cells(r, names = {}) {
         morph: a.colourMorph ? t(names.morph, a.colourMorph) : '',
         // the price the market would take: held to the game's cap once a check knows it (UI list item 51)
         price: r.price > 0 ? String(Math.round(heldToCap(r.price, r.cap, r.floor))).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '–',
-        confidence: r.confidence,
+        // a price held to the cap: one bar, in red (UI list items 55, 60)
+        confidence: capped ? 'low' : r.confidence,
         state: stateText(r, names.problem),
     };
 }
