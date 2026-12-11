@@ -714,7 +714,9 @@ test('a price over the game\'s cap shows the cap with the lock; a card lists at 
     assert.ok(listed.classList.contains('BEAST_good'), 'high confidence: the traffic light\'s good');
     assert.equal(valueOf(s.q('.TradeCenterMaster_go_list')[0]), '1,000 CC', 'and List on market\'s total');
     s.q('.TradeCenterMaster_go_list')[0].fire('click');
-    assert.deepEqual(s.runs.at(-1).items.map(i => i.price), [1000]);
+    assert.deepEqual(s.runs.at(-1).items.map(i => i.price), [1500], 'the run sends the rule\'s price; the engine holds it to the limits it reads (#17)');
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    assert.ok(s.q('.TradeCenterMaster_groupLabel').some(l => l.textContent === 'Recommended price'), 'the price filter says what it reads');
     const strip = s.q('.TradeCenterMaster_paneStrip')[0];
     assert.equal(strip.all('.TradeCenterMaster_pricing').length, 1, 'Market Pricing in the strip');
 });
