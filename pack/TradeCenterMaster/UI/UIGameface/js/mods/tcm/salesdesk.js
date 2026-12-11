@@ -1028,7 +1028,7 @@ export async function start(mod) {
         },
         setting: key => (mod.settings ? mod.settings.get(key) : undefined),
         now: () => Date.now(),
-        names: { animal: s => gameText(Loc.translate, s), species: speciesName, morph: s => gameText(Loc.translate, s) },
+        names: { animal: s => gameText(Loc.translate, s), species: speciesName, morph: s => gameText(Loc.translate, s), problem: s => gameText(Loc.translate, s) },
         engine: engineMod.tcmEngine(),
         market: marketMod.tcmMarket(),
         book: () => marketMod.priceBook(),

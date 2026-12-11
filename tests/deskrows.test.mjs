@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
     geneLevel, isCommonMorph,
     activeCount, ageYears, beyondBest, cells, deskRow, filterRows, FILTERS, normalize, reset, sortRows,
-    speciesCounts, STATE_WORDS, tickable, verdictBlock,
+    speciesCounts, STATE_WORDS, tickable, verdictBlock, problemOf,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskrows.js';
 import { genesOf } from './rows.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
@@ -54,6 +54,28 @@ test('the State: the row\'s own blocks first, then Check storage\'s verdict', ()
     const verdicts = new Map([[d.key, { trade: false, quickTrade: true }]]);
     assert.equal(deskRow(d, { verdicts }).block, 'quick');
     assert.equal(cells(deskRow(d, { verdicts })).state, STATE_WORDS.quick);
+});
+
+// the game's refusal of an injured animal, as S31 read it (BEAST#91 2.12)
+const INJURED = {
+    trade: false, quickTrade: false, quickRelease: false, rehome: false,
+    tradeWhy: '[AnimalExchange_Conditions_Concatenate:first=[AnimalExchange_Conditions_Concatenate:first=[AnimalList_SelectionCannotTrade]:second=[AnimalExchange_Conditions_NewLine]]:second=[AnimalList_Problem_SeriouslyInjured]]',
+    quickReleaseWhy: '[AnimalExchange_Conditions_Concatenate:first=[AnimalExchange_Conditions_Concatenate:first=[AnimalList_SelectionCannotRelease]:second=[AnimalExchange_Conditions_NewLine]]:second=[AnimalList_Problem_SeriouslyInjured]]',
+};
+const GAME_TEXT = { '[AnimalList_Problem_SeriouslyInjured]': '- Animal is injured' };
+
+test('an animal the game refuses everything: State in the game\'s words for why (UI list item 29)', () => {
+    assert.equal(problemOf(INJURED), '[AnimalList_Problem_SeriouslyInjured]');
+    assert.equal(problemOf({ trade: false, tradeWhy: '' }), null);
+    assert.equal(problemOf(null), null);
+    const d = data();
+    const r = deskRow(d, { verdicts: new Map([[d.key, INJURED]]) });
+    assert.equal(r.block, 'untradeable');
+    assert.equal(cells(r, { problem: s => GAME_TEXT[s] || s }).state, 'Animal is injured', 'the game\'s words, without its list dash');
+    assert.equal(cells(r).state, STATE_WORDS.untradeable, 'no game text: the desk\'s own word');
+    assert.equal(cells(r, { problem: s => s }).state, STATE_WORDS.untradeable, 'a symbol the game doesn\'t know: the desk\'s own word');
+    const quick = deskRow(d, { verdicts: new Map([[d.key, { ...INJURED, quickTrade: true }]]) });
+    assert.equal(cells(quick, { problem: s => GAME_TEXT[s] || s }).state, STATE_WORDS.quick, 'a quick trade still open: "Quick trade only"');
 });
 
 test('species counts: total, sellable, quick only; most sellable first', () => {
