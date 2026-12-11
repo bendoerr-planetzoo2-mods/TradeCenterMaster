@@ -76,6 +76,14 @@ test('layout: a median line per medal with 4 or more points, as a trail; medal b
     assert.equal(g.lines.find(x => x.medal === 'silver').trail.length, 0, 'two points: no line');
     assert.deepEqual(g.bands.map(b => b.medal), ['silver', 'gold']);
     assert.deepEqual(layout(BOOK, 'size').bands, [], 'no bands on a gene');
+    // the bands touch from the plot's left edge to 100, no gap where there is no listing (owner on S33f)
+    const [first, last] = [g.bands[0], g.bands.at(-1)];
+    assert.ok(Math.abs(first.left) < 1e-9, 'the first band from the left edge');
+    assert.ok(Math.abs(last.left + last.width - 100) < 1e-9, 'the last band to 100');
+    for (let i = 1; i < g.bands.length; i += 1) {
+        const prev = g.bands[i - 1];
+        assert.ok(Math.abs(prev.left + prev.width - g.bands[i].left) < 1e-9, `no gap before ${g.bands[i].medal}`);
+    }
     const r = layout([l('a', 'gold', 50, 1000), l('b', 'gold', 51, 1100)], 'score', { x: 52, y: 1200 });
     assert.ok(r.ring.left > 0 && r.ring.left < 100);
     assert.equal(layout(BOOK, 'score', { x: null, y: 100 }).ring, null);
@@ -111,8 +119,11 @@ test('the medal bands named at their top: the game\'s medal icon and word, the s
 test('the medal names: two bands too close for one row take two; on a gene each line named at its end, its slope per that gene\'s point', () => {
     const close = [l('a', 'bronze', 70, 1000), l('b', 'silver', 72, 1100), l('c', 'gold', 74, 1200)];
     const g = layout(close, 'score');
-    assert.equal(g.rows, 3, 'each within LABEL_PCT of the last: its own row');
-    assert.equal(g.plotTop, PAD + 3 * LABEL_ROW);
+    // the bands touch (bronze 70-72, silver 72-74, gold 74-100): bronze's and silver's names, close, take two rows; gold's,
+    // centred on its band to 100, sits back on the first
+    assert.equal(g.rows, 2, 'names within LABEL_PCT of the last: their own row');
+    assert.deepEqual(g.names.map(n => n.row), [0, 1, 0]);
+    assert.equal(g.plotTop, PAD + 2 * LABEL_ROW);
     assert.ok(g.names.every(n => n.left >= 0 && n.left <= 100));
     const spread = layout([l('a', 'bronze', 20, 1000), l('b', 'silver', 55, 1100), l('c', 'gold', 95, 1200)], 'score');
     assert.equal(spread.rows, 1, 'far apart: one row');

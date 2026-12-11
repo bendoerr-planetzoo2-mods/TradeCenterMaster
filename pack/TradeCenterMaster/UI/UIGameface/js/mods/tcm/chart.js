@@ -95,10 +95,19 @@ export function layout(listings, axis, ring = null) {
             return { left: left(x), top: top(v) };
         }) : [],
     }));
-    const bands = axis === 'score' ? lines.map(m => ({ medal: m.medal, left: left(m.band.lo), width: left(m.band.hi) - left(m.band.lo) })) : [];
-    // the medals' names (UI list items 72, 73): on the gene score at each band's top; on a gene at each line's end
+    // the medal bands touch, with no gap where there is no listing (owner on S33f): the first from the plot's left edge,
+    // each to where the next medal's listings start, the last to 100
+    const order = axis === 'score' ? [...lines].sort((a, b) => a.band.lo - b.band.lo) : [];
+    const spans = order.map((m, i) => {
+        const from = i === 0 ? lo : order[i].band.lo;
+        const to = i === order.length - 1 ? hi : Math.max(from, order[i + 1].band.lo);
+        return { m, from, to };
+    });
+    const bands = spans.map(({ m, from, to }) => ({ medal: m.medal, left: left(from), width: left(to) - left(from) }));
+    // the medals' names (UI list items 72, 73): on the gene score at the middle of each band's top; on a gene at each
+    // line's end
     const names = axis === 'score'
-        ? lines.map(m => ({ medal: m.medal, slope: m.slope, left: left((m.band.lo + m.band.hi) / 2), row: 0 }))
+        ? spans.map(({ m, from, to }) => ({ medal: m.medal, slope: m.slope, left: left((from + to) / 2), row: 0 }))
         : lines.filter(m => m.to).map(m => ({ medal: m.medal, slope: m.slope, left: left(m.to.x), top: top(m.to.y), end: true }));
     const rows = axis === 'score' ? rowsFor(names) : 0;
     const xTicks = [];
