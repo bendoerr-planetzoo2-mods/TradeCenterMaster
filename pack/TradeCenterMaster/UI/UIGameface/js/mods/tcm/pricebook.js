@@ -3,10 +3,11 @@
 // replacing its species; nothing is recorded from browsing. Kept in memory only (11.1 x): empty
 // after a restart. No game imports: the refresh reads the rows and hands them over.
 import { medalOf, readAnimal } from './animal.js';
+import { ageYears } from './deskrows.js';
 import { speciesId } from './species.js';
 
 // The row fields readListing reads besides the animal's (BEAST spec 4.7).
-export const LISTING_FIELDS = Object.freeze(['auctionSource', 'auctionSourcePlayerContext']);
+export const LISTING_FIELDS = Object.freeze(['age', 'auctionSource', 'auctionSourcePlayerContext']);
 
 // A listing's key: what the row shows, so a listing read twice in one refresh is one entry. Its
 // fields are the reference's (spec 6.8): species, name, sex, maturity, shoal, exhibit, the four
@@ -101,6 +102,8 @@ export function readListing(row, opts = {}) {
         sex: animal.sex,
         maturity: animal.maturity,
         stage: animal.stage,
+        // its age in years when the refresh read it (the Animal pane's timeline, UI list item 79), or null
+        age: ageYears(row.get('age')),
         isShoal: animal.isShoal,
         isExhibit: animal.isExhibit,
         medal: medalOf(animal),

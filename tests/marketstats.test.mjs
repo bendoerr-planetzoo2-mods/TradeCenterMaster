@@ -87,6 +87,8 @@ test('the price steps, in 3.9\'s order, then the default\'s', () => {
     assert.equal(thin.at(-1).label, 'Recommended');
     assert.equal(thin.at(-1).value, 0, 'under 6 comparables: no price');
     assert.equal(ruleText({ kind: 'fixed', price: 5000 }), 'Fixed 5000');
+    assert.deepEqual(held.map(s => s.key), ['count', 'group', 'median', 'fitted', 'range', 'limits', 'recommended', 'default'],
+        'each step named, so the Animal pane shows Recommended and the default once, in Prices (UI list item 78)');
 });
 
 test('every price with the place in line it takes; the quick prices from Check storage', () => {
@@ -95,6 +97,7 @@ test('every price with the place in line it takes; the quick prices from Check s
         ['Recommended', 1700, 3, 7], ['Suggested', 1470, 1, 7], ['Match cheapest', 1500, 1, 7], ['Undercut by 5%', 1430, 1, 7],
         ['Default', 1650, 3, 7], ['Quick trade pays', 3563.05, null, null], ['Quick release pays', 185, null, null],
     ]);
+    assert.deepEqual(rows.map(r => r.key), ['recommended', 'suggested', 'cheapest', 'undercut', 'default', 'quickTrade', 'quickRelease']);
     assert.deepEqual(placeOf(1600, { list: [{ price: 1500 }, { price: 1600 }, { price: 1700 }] }), { place: 2, of: 4 });
 });
 

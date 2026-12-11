@@ -150,29 +150,30 @@ export function placeOf(price, comps) {
     return { place: ladderPrices.filter(p => p < price).length + 1, of: ladderPrices.length + 1 };
 }
 
-// The price steps (6.4), as numbers in 3.9's order, then the default's: [{ label, value }] with value a number or text.
-// rule: the default price rule (5.2); limits: the game's for this animal when known
+// The price steps (6.4), as numbers in 3.9's order, then the default's: [{ key, label, value }] with value a number or
+// text; key names the step (count, group, scaled, median, fitted, range, limits, recommended, default). rule: the default
+// price rule (5.2); limits: the game's for this animal when known
 export function priceSteps(animal, listings, rule, limits = {}) {
     const rec = recommend(animal, listings, limits);
     const s = rec.steps;
     const scaled = [s.medalMode === 'scaled' ? 'medals scaled' : '', s.morphMode === 'scaled' ? 'colour morph scaled' : '',
         s.morphMode === 'any morph' ? 'any colour morph' : ''].filter(Boolean).join(', ');
-    const steps = [{ label: 'Comparables', value: s.count }];
+    const steps = [{ key: 'count', label: 'Comparables', value: s.count }];
     // with none, nothing else holds a figure (S28a)
-    if (!s.count) return steps.concat([{ label: 'Recommended', value: 0 }]);
-    steps.push({ label: 'Group', value: TIER_WORDS[s.tier] || '–' });
-    if (scaled) steps.push({ label: 'Scaled', value: scaled });
-    steps.push({ label: 'Median', value: s.median });
+    if (!s.count) return steps.concat([{ key: 'recommended', label: 'Recommended', value: 0 }]);
+    steps.push({ key: 'group', label: 'Group', value: TIER_WORDS[s.tier] || '–' });
+    if (scaled) steps.push({ key: 'scaled', label: 'Scaled', value: scaled });
+    steps.push({ key: 'median', label: 'Median', value: s.median });
     if (rec.price > 0) {
-        steps.push({ label: s.method === 'fit' ? 'Fitted to genes' : s.method === 'median, gene-adjusted' ? 'Gene-adjusted' : 'Median used', value: s.fitted });
-        steps.push({ label: '×0.75 – ×1.25', value: `${cc(s.lowest * 0.75)} – ${cc(s.highest * 1.25)}` });
+        steps.push({ key: 'fitted', label: s.method === 'fit' ? 'Fitted to genes' : s.method === 'median, gene-adjusted' ? 'Gene-adjusted' : 'Median used', value: s.fitted });
+        steps.push({ key: 'range', label: '×0.75 – ×1.25', value: `${cc(s.lowest * 0.75)} – ${cc(s.highest * 1.25)}` });
         // the game's limits for this animal, when it gives them (the selected animal only)
-        if (limits.min > 0 || limits.max > 0) steps.push({ label: "Game's limits", value: `${cc(limits.min)} – ${cc(limits.max)}` });
-        steps.push({ label: 'Recommended', value: rec.price });
+        if (limits.min > 0 || limits.max > 0) steps.push({ key: 'limits', label: "Game's limits", value: `${cc(limits.min)} – ${cc(limits.max)}` });
+        steps.push({ key: 'recommended', label: 'Recommended', value: rec.price });
         const def = priceBy(rule, animal, listings, { limits });
-        steps.push({ label: `Default (${ruleText(rule)})`, value: def });
+        steps.push({ key: 'default', label: `Default (${ruleText(rule)})`, value: def });
     } else {
-        steps.push({ label: 'Recommended', value: 0 });
+        steps.push({ key: 'recommended', label: 'Recommended', value: 0 });
     }
     return steps;
 }
@@ -190,21 +191,22 @@ export function ruleText(rule) {
     }
 }
 
-// Every price (6.4), each with the place in line it takes: [{ label, price, place, of, cash, quick }]. opts: { rule (the
-// default), undercutPct, limits, quick: { tradeCash, releaseCC } from Check storage when known }
+// Every price (6.4), each with the place in line it takes: [{ key, label, price, place, of, cash, quick }]; key names the
+// price (recommended, suggested, cheapest, undercut, default, quickTrade, quickRelease). opts: { rule (the default),
+// undercutPct, limits, quick: { tradeCash, releaseCC } from Check storage when known }
 export function everyPrice(animal, listings, opts = {}) {
     const limits = opts.limits || {};
     const comps = comparables(animal, listings);
     const rows = [
-        ['Recommended', recommend(animal, listings, limits).price],
-        ['Suggested', suggested(animal, listings, limits)],
-        ['Match cheapest', priceBy({ kind: 'cheapest' }, animal, listings, { limits })],
-        [`Undercut by ${Number(opts.undercutPct) || 0}%`, priceBy({ kind: 'undercut', pct: Number(opts.undercutPct) || 0 }, animal, listings, { limits })],
-        ['Default', opts.rule ? priceBy(opts.rule, animal, listings, { limits }) : 0],
-    ].map(([label, price]) => ({ label, price, ...(price > 0 ? placeOf(price, comps) : { place: null, of: null }) }));
+        ['recommended', 'Recommended', recommend(animal, listings, limits).price],
+        ['suggested', 'Suggested', suggested(animal, listings, limits)],
+        ['cheapest', 'Match cheapest', priceBy({ kind: 'cheapest' }, animal, listings, { limits })],
+        ['undercut', `Undercut by ${Number(opts.undercutPct) || 0}%`, priceBy({ kind: 'undercut', pct: Number(opts.undercutPct) || 0 }, animal, listings, { limits })],
+        ['default', 'Default', opts.rule ? priceBy(opts.rule, animal, listings, { limits }) : 0],
+    ].map(([key, label, price]) => ({ key, label, price, ...(price > 0 ? placeOf(price, comps) : { place: null, of: null }) }));
     const q = opts.quick || {};
-    rows.push({ label: 'Quick trade pays', price: q.tradeCash ?? null, cash: true, place: null, of: null, quick: 'trade' });
-    rows.push({ label: 'Quick release pays', price: q.releaseCC ?? null, place: null, of: null, quick: 'release' });
+    rows.push({ key: 'quickTrade', label: 'Quick trade pays', price: q.tradeCash ?? null, cash: true, place: null, of: null, quick: 'trade' });
+    rows.push({ key: 'quickRelease', label: 'Quick release pays', price: q.releaseCC ?? null, place: null, of: null, quick: 'release' });
     return rows;
 }
 
