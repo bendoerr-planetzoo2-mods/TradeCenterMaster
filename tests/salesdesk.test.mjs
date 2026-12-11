@@ -664,3 +664,36 @@ test('each line: its tick box outside the row\'s pill; the heading\'s box ticks 
     assert.deepEqual(s.desk.state().ticked, [], 'a second press unticks the shown');
 });
 
+
+test('while Refresh prices runs the panel shows its progress; Stop ends it after the species now; the actions come back (UI list item 33)', async () => {
+    const asked = [];
+    let progress = null;
+    let release = null;
+    const s = setup([data(), data({ species: '[Animal_Warthog]' })], {
+        market: {
+            refresh: (sp, onProgress) => {
+                asked.push(sp);
+                progress = onProgress;
+                return new Promise(res => { release = res; });
+            },
+            busy: () => false,
+        },
+    });
+    s.q('.TradeCenterMaster_refreshPrices')[0].fire('click');
+    const heading = () => s.q('.TradeCenterMaster_paneHeading')[0].textContent;
+    const lines = () => s.q('.TradeCenterMaster_refreshLine').map(l => [l.all('.TradeCenterMaster_refreshName')[0].textContent, l.all('.TradeCenterMaster_refreshValue')[0].textContent]);
+    assert.equal(heading(), 'Refreshing prices');
+    progress({ page: 1, pages: 3, listings: 12 });
+    assert.deepEqual(lines()[0], ['Cheetah', 'page 1 of 3']);
+    assert.deepEqual(lines()[1], ['Species', '1 of 2']);
+    assert.deepEqual(lines().at(-2), ['Cheetah', '12 so far']);
+    assert.deepEqual(lines().at(-1), ['Warthog', 'waiting']);
+    assert.equal(s.q('.TradeCenterMaster_refreshFill')[0].style.width, '33%');
+    s.q('.TradeCenterMaster_refreshStop')[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_refreshStop')[0].textContent, 'Stopping after this species');
+    release({ complete: true, listings: 27 });
+    for (let i = 0; i < 10; i += 1) await new Promise(res => setImmediate(res));
+    assert.deepEqual(asked, ['[Animal_Cheetah]'], 'the next species never starts');
+    assert.equal(heading(), 'Bulk Actions', 'the actions come back');
+    assert.equal(s.desk.state().lastResult, 'Refresh stopped after 1 of 2 species');
+});

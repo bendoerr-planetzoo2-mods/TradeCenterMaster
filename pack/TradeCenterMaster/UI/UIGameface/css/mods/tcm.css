@@ -1393,3 +1393,49 @@
 .TradeCenterMaster_paneStrip > .TradeCenterMaster_paneTools {
     margin: 0.2777777778rem 0 0 0;
 }
+/* UI list item 33: the panel while Refresh prices runs: lines of a name and its figure at the right, two bars (the
+   species' pages, the species), the game's tick beside each species done; Stop in the strip */
+.TradeCenterMaster_refreshLine {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin: 0.1111111111rem 0;
+}
+.TradeCenterMaster_refreshName {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.TradeCenterMaster_refreshValue {
+    margin-left: 0.5555555556rem;
+    white-space: nowrap;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_refreshIcon {
+    width: 0.8888888889rem;
+    height: 0.8888888889rem;
+    margin-right: 0.2777777778rem;
+    filter: var(--brown-filter);
+}
+.TradeCenterMaster_refreshBar {
+    display: flex;
+    flex-shrink: 0;
+    height: 0.5555555556rem;
+    margin: 0.2777777778rem 0 0.5555555556rem 0;
+    border-radius: 0.2777777778rem;
+    background-color: rgba(var(--brown-triplet), 0.14);
+    overflow: hidden;
+}
+.TradeCenterMaster_refreshFill {
+    display: flex;
+    height: 100%;
+    background-color: var(--pink);
+}
+.TradeCenterMaster_refreshList {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 1;
+    min-height: 0;
+    overflow: hidden;
+    margin-top: 0.2777777778rem;
+}
