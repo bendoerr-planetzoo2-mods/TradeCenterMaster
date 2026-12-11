@@ -435,8 +435,11 @@ export function createInsights(env) {
                 || (focus.kind === 'market' && x.focus.kind === 'market' && focus.listing.key === x.focus.listing.key));
             const line = div(`BEAST_row TradeCenterMaster_row${on ? ' BEAST_on TradeCenterMaster_ticked' : ''}`);
             for (const [k] of COLUMNS[tab]) {
-                if (COLUMN_LOOK[k]) line.appendChild(look.bodyCell(k, c));
-                else line.appendChild(div(`TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_text ${OWN_WEIGHT[k] || ''}`, c[k] == null ? '' : String(c[k])));
+                if (COLUMN_LOOK[k]) {
+                    const cell = look.bodyCell(k, c);
+                    if (k === 'morph' && c.morph && c.morph !== '–') env.addTip(cell, c.morph);
+                    line.appendChild(cell);
+                } else line.appendChild(div(`TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_text ${OWN_WEIGHT[k] || ''}`, c[k] == null ? '' : String(c[k])));
             }
             line.addEventListener('click', () => { focus = x.focus; render(); });
             content.appendChild(line);

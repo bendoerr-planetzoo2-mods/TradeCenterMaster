@@ -3,7 +3,7 @@
 // button. Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkItems, createSalesDesk, printOfRow, typingIn, REDRAW_MS, SEARCH_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
+import { checkItems, COLUMNS, createSalesDesk, printOfRow, typingIn, REDRAW_MS, SEARCH_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { genesOf } from './rows.mjs';
 import { node } from './dom.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
@@ -42,7 +42,7 @@ function setup(list, opts = {}) {
         engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}`, items }; }, stop: () => runs.push({ mode: "stop" }) },
         printOf: opts.printOf || (r => `print-${r.values.name}`),
         report: (lvl, t) => reports.push(t),
-        addTip: () => {},
+        addTip: (e, text) => { if (opts.tips) opts.tips.set(e, text); },
         setTimeout: opts.setTimeout || (fn => fn()),
         typing: () => typingNow,
         listPrice: (rule, a) => (rule.kind === 'fixed' ? rule.price : a.name === 'A1' ? 1500 : 0),
@@ -85,10 +85,10 @@ test('filters in the pop-up; Tick all shown takes only what can be sold; a row c
     assert.ok(s.q('.TradeCenterMaster_filterButton')[0].classList.contains('BEAST_on'), 'Filters pink while one is set');
     assert.ok(s.q('.TradeCenterMaster_reset')[0].classList.contains('BEAST_on'), 'Reset pink while one is set');
     assert.equal(s.rows().length, 2);
-    s.chips('Tick all shown')[0].fire('click');
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
     assert.deepEqual(s.desk.state().ticked, ['r6'], 'the listed one is not ticked');
     assert.equal(s.q('.TradeCenterMaster_tickedCount')[0].textContent, '1 ticked');
-    s.chips('Untick shown')[0].fire('click');
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
     assert.deepEqual(s.desk.state().ticked, []);
     s.rows()[0].fire('click');
     assert.deepEqual(s.desk.state().ticked, ['r6']);
@@ -329,7 +329,7 @@ test('List on market: opens on the global defaults; List N sends the rule\'s pri
     const list = [data(), data(), data({ isPregnant: true })];
     const s = setup(list);
     assert.deepEqual(s.desk.state().opts, { rule: { kind: 'fixed', price: 1000000 }, hours: 'default', onRefused: 'release' });
-    s.chips('Tick all shown')[0].fire('click');
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
     const go = s.q('.TradeCenterMaster_go')[0];
     assert.equal(go.textContent, 'List 2');
     go.fire('click');
@@ -347,7 +347,7 @@ test('List on market: opens on the global defaults; List N sends the rule\'s pri
 test('List N with Recommended: an animal with no price is left out and counted', () => {
     const list = [data({ name: 'A1' }), data()];
     const s = setup(list);
-    s.chips('Tick all shown')[0].fire('click');
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
     assert.equal(s.q('.TradeCenterMaster_sideTotal')[0].textContent, '1 at 1,500 CC, 1 with no price');
     s.q('.TradeCenterMaster_go')[0].fire('click');
     assert.equal(s.runs[0].items.length, 1);
@@ -364,7 +364,7 @@ test('a quick tab: what the game pays per animal and in all; one click runs it',
     ] });
     s.desk.setTab('quicktrade');
     assert.equal(s.rows()[0].all('.TradeCenterMaster_c_price')[0].textContent, '$3,563.05', 'the Price column shows what the game pays');
-    s.chips('Tick all shown')[0].fire('click');
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
     assert.equal(s.desk.state().ticked.length, 2, 'not the one on the market');
     assert.deepEqual(s.q('.TradeCenterMaster_sheetValue').map(v => v.textContent), ['$3,563.05', '$1,000.00']);
     assert.equal(s.q('.TradeCenterMaster_sideTotal')[0].textContent, 'Total $4,563.05');
@@ -383,7 +383,7 @@ test('every quick tab runs on one click, for the rows ticked at the click (agent
         const s = setup([data(), data(), data(), data()]);
         s.desk.setTab(tab);
         const go = () => s.q('.TradeCenterMaster_go')[0];
-        s.chips('Tick all shown')[0].fire('click');
+        s.q('.TradeCenterMaster_headTick')[0].fire('click');
         s.rows()[3].fire('click');
         assert.match(go().textContent, / 3$/);
         go().fire('click');
@@ -414,7 +414,7 @@ test('a list read that drops a ticked row: the button counts the rows left and r
     const list = [data(), data()];
     const s = setup(list);
     s.desk.setTab('release');
-    s.chips('Tick all shown')[0].fire('click');
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
     const go = () => s.q('.TradeCenterMaster_go')[0];
     assert.equal(go().textContent, 'Quick release 2');
     list.pop();
@@ -463,7 +463,7 @@ test('no run starts while Refresh prices pages the Market, this desk\'s or anoth
     const s = setup([data({ name: 'A1' }), data()], {
         market: { refresh: () => new Promise(res => { release = res; }), busy: () => false },
     });
-    s.q('.TradeCenterMaster_headTick')[0] ? s.q('.TradeCenterMaster_headTick')[0].fire('click') : s.chips('Tick all shown')[0].fire('click');
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
     s.q('.TradeCenterMaster_refreshPrices')[0].fire('click');
     await new Promise(res => setImmediate(res));
     s.desk.go();
@@ -489,5 +489,37 @@ test('after a search, Refresh prices refreshes only the species shown now (Lilit
     s.q('.TradeCenterMaster_refreshPrices')[0].fire('click');
     for (let i = 0; i < 10; i += 1) await new Promise(res => setImmediate(res));
     assert.deepEqual(asked, ['[Animal_Warthog]']);
+});
+
+test('the table: the owner\'s column order, the colour morph as the game\'s icon with its name as a tooltip, faint for the common colouring (UI list item 22)', () => {
+    const tips = new Map();
+    const s = setup([data({ colormorphLabel: '[Cheetah_colourmorph1]' }), data({ colormorphLabel: '[Cheetah_variation_default]' }), data()], { tips });
+    assert.deepEqual(COLUMNS, ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'v', 'l', 'f', 'i', 'morph', 'price', 'confidence', 'state']);
+    const head = s.q('.TradeCenterMaster_head')[0];
+    assert.deepEqual(head.children.map(c => c.className.match(/TradeCenterMaster_c_(\w+)/)[1]), COLUMNS, 'the headings in that order');
+    const [variant, common, none] = s.rows().map(r => r.all('.TradeCenterMaster_c_morph')[0]);
+    assert.equal(variant.all('.TradeCenterMaster_morphIcon').length, 1, 'a colour morph: the icon');
+    assert.equal(tips.get(variant), '[Cheetah_colourmorph1]', 'its name in the tooltip');
+    assert.ok(!variant.all('.TradeCenterMaster_morphIcon')[0].classList.contains('TradeCenterMaster_faintIcon'));
+    assert.ok(common.all('.TradeCenterMaster_morphIcon')[0].classList.contains('TradeCenterMaster_faintIcon'), 'the common colouring faint');
+    assert.equal(none.all('.TradeCenterMaster_morphIcon').length, 0, 'no colour morph: no icon');
+    assert.equal(variant.textContent, '', 'no text in the cell');
+});
+
+test('each line: its tick box outside the row\'s pill; the heading\'s box ticks all that can be ticked, then unticks the shown (UI list item 24)', () => {
+    const tips = new Map();
+    const s = setup([data(), data({ isPregnant: true }), data()], { tips });
+    const line = s.rows()[0];
+    assert.deepEqual(line.children.map(c => (c.classList.contains('TradeCenterMaster_tick') ? 'tick' : c.classList.contains('TradeCenterMaster_row') ? 'pill' : '?')), ['tick', 'pill'],
+        'the box, then the pill');
+    assert.equal(s.chips('Tick all shown').length + s.chips('Untick shown').length, 0, 'the band\'s buttons are gone');
+    const box = () => s.q('.TradeCenterMaster_headTick')[0];
+    assert.equal(tips.get(box()), 'Tick all shown');
+    box().fire('click');
+    assert.equal(s.desk.state().ticked.length, 2, 'the two that can be sold, not the pregnant one');
+    assert.equal(box().all('.TradeCenterMaster_tickFill').length, 1, 'the heading\'s box ticked');
+    assert.equal(tips.get(box()), 'Untick shown');
+    box().fire('click');
+    assert.deepEqual(s.desk.state().ticked, [], 'a second press unticks the shown');
 });
 
