@@ -268,12 +268,15 @@
     border-bottom-width: 0.2222222222rem;
     cursor: pointer;
 }
-.TradeCenterMaster_ledger .TradeCenterMaster_row.TradeCenterMaster_ticked {
-    background-color: var(--pink);
-}
 .TradeCenterMaster_ledger .TradeCenterMaster_row.TradeCenterMaster_blocked {
     background-color: var(--whiteDisabled);
     color: rgba(var(--brown-triplet), 0.72);
+}
+/* a ticked row is pink with cream text, also when it is blocked: after the blocked rule, at its weight, so the
+   pale fill and brown text don't leave the ticked row's cream text on cream (S31, BEAST#91 2.13) */
+.TradeCenterMaster_ledger .TradeCenterMaster_row.TradeCenterMaster_ticked {
+    background-color: var(--pink);
+    color: var(--white);
 }
 .TradeCenterMaster_ledger .TradeCenterMaster_cell {
     align-items: center;

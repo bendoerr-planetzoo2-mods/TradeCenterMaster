@@ -88,3 +88,12 @@ test('an "on" round button shows its white icon on pink: the pink comes after th
     assert.equal(white.v, 'var(--white)');
     assert.ok(on.at > white.at && on.at > hover.at, 'the pink rule comes last');
 });
+
+test('a ticked row stays pink with cream text when it is also blocked: its rule after the blocked one (S31, BEAST#91 2.13)', () => {
+    const ticked = '.TradeCenterMaster_ledger .TradeCenterMaster_row.TradeCenterMaster_ticked';
+    const blocked = '.TradeCenterMaster_ledger .TradeCenterMaster_row.TradeCenterMaster_blocked';
+    const bg = lastSet(ticked, 'background-color'), fg = lastSet(ticked, 'color');
+    assert.equal(bg.v, 'var(--pink)');
+    assert.equal(fg.v, 'var(--white)');
+    assert.ok(bg.at > lastSet(blocked, 'background-color').at && fg.at > lastSet(blocked, 'color').at, 'the ticked rule comes after the blocked one');
+});
