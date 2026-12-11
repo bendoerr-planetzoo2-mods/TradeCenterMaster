@@ -1003,4 +1003,102 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_line > .TradeCenterMaster_tick .TradeCenterMaster_tickFill {
     filter: var(--pink-filter);
 }
+/* UI list item 30: the actions pane as the game's right panel for a selected storage animal (AnimalStorageInfoPanel.css):
+   the ticked animals in a well; the tools in their own row; the actions stacked at the foot in a strip of brown at 10%
+   (FiltersPopup.css .FiltersPopup_footer's colour), each a full-width button with its icon and its value at the right */
+.TradeCenterMaster_paneWell {
+    display: flex;
+    position: relative;
+    flex-shrink: 1;
+    min-height: 0;
+    margin: 0.2777777778rem 0;
+    padding: 0.5555555556rem 0.6944444444rem;
+    overflow: hidden;
+}
+.TradeCenterMaster_paneWell > .TradeCenterMaster_sheet {
+    position: relative;
+    flex: 1;
+}
+.TradeCenterMaster_paneTools {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin: 0.2777777778rem 0;
+}
+.TradeCenterMaster_paneTools > .BEAST_button {
+    flex: 1;
+    margin-right: 0.2777777778rem;
+}
+.TradeCenterMaster_paneStrip {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    margin: 0.2777777778rem -0.5555555556rem -0.5555555556rem -0.5555555556rem;
+    padding: 0.5555555556rem;
+    border-bottom-left-radius: 0.2777777778rem;
+    border-bottom-right-radius: 0.2777777778rem;
+    background-color: var(--brown10);
+}
+.TradeCenterMaster_paneStrip > .BEAST_button + .BEAST_button {
+    margin-top: 0.2777777778rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_paneStrip > .TradeCenterMaster_go {
+    justify-content: flex-start;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_go > .TradeCenterMaster_goIcon {
+    margin-right: 0.5555555556rem;
+    filter: var(--white-filter);
+}
+/* the value on the button, as the game's ButtonWithValue: at the right, on a lighter chip */
+.TradeCenterMaster_goValue {
+    display: flex;
+    margin-left: auto;
+    padding: 0 0.5555555556rem;
+    border-radius: 0.5555555556rem;
+    background-color: rgba(var(--white-triplet), 0.2);
+    white-space: nowrap;
+}
+/* the list view's section titles: an icon and bold words, as the game's option titles */
+.TradeCenterMaster_paneTitle {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin: 0.5555555556rem 0 0.2777777778rem 0;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_paneTitle > .BEAST_icon {
+    margin-right: 0.3333333333rem;
+}
+/* the price rules, one a row, each with the total it gives; the chosen one pink, as the game's chosen option */
+.TradeCenterMaster_rules {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+.TradeCenterMaster_ruleRow {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    height: 1.9444444444rem;
+    padding: 0 0.6944444444rem;
+    margin-bottom: 0.2777777778rem;
+    border-radius: 0.9722222222rem;
+    background-color: rgba(var(--white-triplet), 0.7);
+    cursor: pointer;
+}
+.TradeCenterMaster_ruleRow:hover {
+    background-color: var(--pinkLight);
+}
+.TradeCenterMaster_ruleRow.BEAST_on {
+    background-color: var(--pink);
+    color: var(--white);
+}
+.TradeCenterMaster_ruleRow > .TradeCenterMaster_box {
+    margin-left: 0.5555555556rem;
+}
+.TradeCenterMaster_unit {
+    display: flex;
+    margin-left: 0.2777777778rem;
+}
 
