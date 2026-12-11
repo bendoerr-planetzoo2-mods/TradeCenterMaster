@@ -328,7 +328,7 @@ test("typing: an input inside the desk has the keyboard, whatever the tag name's
 
 // the pane's parts (UI list item 30)
 const label = b => b.all('.TradeCenterMaster_buttonLabel')[0].textContent;
-const valueOf = b => (b.all('.TradeCenterMaster_goValue')[0] || { textContent: '' }).textContent;
+const valueOf = b => (b.all('.TradeCenterMaster_valueText')[0] || { textContent: '' }).textContent;
 const off = b => b.classList.contains('TradeCenterMaster_disabled');
 // Check storage's verdicts for the rows, as the engine's results give them
 function checked(s, verdict) {
@@ -416,8 +416,8 @@ test('a quick action waits, greyed with its reason, until its animals are checke
     s.q('.TradeCenterMaster_headTick')[0].fire('click');
     const release = () => s.q('.TradeCenterMaster_go_release')[0];
     assert.ok(off(release()));
-    assert.equal(tips.get(release()), 'Waiting for 2 animals to be checked');
-    assert.equal(valueOf(release()), 'checking 2');
+    assert.equal(tips.get(release()), '2 animals not checked: Check storage, or untick and tick again', 'nothing is checking them');
+    assert.equal(valueOf(release()), '2 not checked');
     release().fire('click');
     assert.equal(s.runs.length, 0, 'greyed: nothing runs');
     assert.deepEqual(s.q('.TradeCenterMaster_sheetValue').map(v => v.textContent), ['not checked', 'not checked']);
@@ -427,6 +427,22 @@ test('a quick action waits, greyed with its reason, until its animals are checke
     assert.equal(valueOf(s.q('.TradeCenterMaster_go_rehome')[0]), '', 'the game has no value for Rehome');
     assert.equal(s.q('.TradeCenterMaster_rereadButton')[0].all('.BEAST_icon')[0].style.backgroundImage, 'url(/img/icons/Icon_CircleWithArrows.svg)',
         'Read storage again: not Refresh prices\' icon (UI list item 20)');
+});
+
+test('a check that ends without a verdict (stopped, refused, not found) stops saying "Waiting": its animal is not checked (Lilith, Kitten on #41)', () => {
+    const tips = new Map();
+    const list = [data(), data()];
+    const s = setup(list, { checkOnTick: true, tips });
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
+    const trade = () => s.q('.TradeCenterMaster_go_quicktrade')[0];
+    assert.equal(tips.get(trade()), 'Waiting for 2 animals to be checked', 'a check going for them');
+    s.desk.onState({ req: 'R1', phase: 'stopped', results: [{ key: s.runs[0].items[0].key, status: 'checked', verdict: ALL }, { key: s.runs[0].items[1].key, status: 'failed' }] });
+    assert.ok(off(trade()));
+    assert.equal(tips.get(trade()), '1 animal not checked: Check storage, or untick and tick again');
+    assert.deepEqual(s.q('.TradeCenterMaster_sheetValue').map(v => v.textContent), ['$1,000.00 · 50 CC', 'not checked']);
+    s.rows()[1].fire('click');
+    s.rows()[1].fire('click');
+    assert.equal(s.runs.length, 2, 'untick and tick again checks it');
 });
 
 test('ticking checks the animal at once; ticks made while a check runs wait for it (owner, UI list item 30)', () => {

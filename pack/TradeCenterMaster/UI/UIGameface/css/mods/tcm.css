@@ -1050,14 +1050,37 @@
     margin-right: 0.5555555556rem;
     filter: var(--white-filter);
 }
-/* the value on the button, as the game's ButtonWithValue: at the right, on a lighter chip */
+/* the value on the button, as the game's ButtonWithValue (Button.js: a StatItem, tiny white round): a cream chip at the
+   right, the currency's icon, the value in brown bold at 1.1111em (Button.css; StatItem.css .StatItem_bg.white) */
 .TradeCenterMaster_goValue {
     display: flex;
+    flex-direction: row;
+    align-items: center;
     margin-left: auto;
-    padding: 0 0.5555555556rem;
-    border-radius: 0.5555555556rem;
-    background-color: rgba(var(--white-triplet), 0.2);
+    padding: 0 0.5555555556rem 0 0.2777777778rem;
+    border-radius: 0.6944444444rem;
+    background-color: var(--white);
+    color: var(--brown);
+    font-size: 1.1111111111em;
+    font-weight: bold;
     white-space: nowrap;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_goValue > .TradeCenterMaster_valueIcon {
+    margin-right: 0.2777777778rem;
+    filter: var(--brown-filter);
+}
+/* the well's list scrolls in its own box (Lilith on #41) */
+.TradeCenterMaster_wellView {
+    display: flex;
+    position: relative;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+.TradeCenterMaster_paneWell .TradeCenterMaster_sheet {
+    max-height: none;
+    flex-shrink: 0;
 }
 /* the list view's section titles: an icon and bold words, as the game's option titles */
 .TradeCenterMaster_paneTitle {
