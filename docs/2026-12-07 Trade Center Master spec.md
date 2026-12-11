@@ -234,7 +234,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 | Left | The species list: each species' listings known, as one count, as the desks' species lists; its median price and how long ago it was checked in the count's tooltip; "–" for a species not refreshed (UI list item 62) |
 | Top left | The Market pane: the species (6.2, 6.3) |
 | Top right | The Animal pane: one animal (6.4) |
-| Bottom | The animal list (6.6): a fixed height, about 8 rows (its tabs, its headings and 5 rows), its own scroll for more. The panes take the rest of the height and scroll what still doesn't fit (item 63) |
+| Bottom | The animal list (6.6): a fixed height, about 8 rows (its tabs, its headings and 5 rows), its own scroll for more. The panes take the rest of the height and scroll what still doesn't fit (item 63). Each of the three scrolling boxes shows the game's scrollbar (a slim track and thumb at its right edge, the thumb's size and place following the scroll) while its content is taller than it; the wheel scrolls (item 75) |
 
 Everything the Market Lister's panel showed is in it (5.4): the live market by sex, medal and colour morph; the price strip, now the chart (6.3); the closest listings; the Recommended price, its confidence and its inputs; Refresh prices.
 
@@ -243,7 +243,7 @@ Everything the Market Lister's panel showed is in it (5.4): the live market by s
 | Part | Shows |
 |---|---|
 | Listings | **CC listings from players only** (owner, 11.1 v). Left out everywhere, from the price book on: cash listings, and Frontier Zoo's own listings, CC ones included (its starter animals). So the stats, the chart, Bargains, the Market tab and the Recommended price never see them |
-| Stats table | One row per segment: all, each sex and age group, each medal, each colour morph. Columns: count, min, P25, median, average, P75, max, median gene score. Each heading over its column, the values bold and right-aligned under right-aligned headings (UI list item 67) |
+| Stats table | One row per segment: all, each sex and age group, each medal, each colour morph. Columns: count, min, P25, median, average, P75, max, median gene score. Each heading over its column, the values bold and right-aligned under right-aligned headings (UI list item 67). Every column at a fixed width, the label's at the left, the values' at the pane's right edge, so each column's values stand in one straight line whatever the row's label; a label too long for its column is cut, its words in a tooltip (item 71) |
 | Chart | 6.3 |
 | Premiums | Multipliers: each medal against the one below, each colour morph against normal, female against male, juvenile against adult. PZ2QoL already works out the medal steps (`ratioGroups`, `pricing.js`) and never shows them |
 | Price ladder | A histogram of asking prices with a running count: the place in line at any price |
@@ -253,11 +253,11 @@ Everything the Market Lister's panel showed is in it (5.4): the live market by s
 6.3. **Chart** (owner):
 - every listing is a dot, coloured by medal; price up the side;
 - across: **Gene score, Vitality or Longevity**, a selector;
-- a median line per band, and its slope as CC per point;
-- on Gene score, the medal bands shaded;
+- a median line per band; its slope, as CC per point, in the tooltip of the medal's name;
+- on Gene score, the medal bands shaded, each named at its top by the game's medal icon and the medal's word, the names in rows over the plot so none covers another or a dot (item 72); on Vitality and Longevity, each median line named the same way at its end. No legend (item 73);
 - the Animal pane's animal ringed; its comparables highlighted;
 - a click on a dot puts that listing in the Animal pane;
-- the axes named, each with its ends: Price (CC), its top and 0, in a column left of the chart, so no number covers a dot; under the chart the chosen axis's name and its two ends; the legend (each medal's slope) on a line under that. The axes and the legend at the rows' text size (UI list items 64, 70).
+- the axes (UI list items 64, 70, 74): across, from the whole ten at or under the least value to 100, always, a value every 10 under the chart and the axis's name under them; up, from 0 to the dearest listing (or the ringed animal) rounded up to a round step, 4 or 5 steps, a value and a faint line at each step, the values in a column left of the chart and "Price (CC)" over it. No listing is cut off, and a margin inside the chart keeps a dot or the ring at any edge whole. The axes and the medals' names at the rows' text size.
 
 Vitality and Longevity need each listing's own genes. PZ2QoL's price book keeps only the gene score (`pricebook.js` `toListing`), though the market rows carry V, L, F and I. TCM's keeps all four (6.8).
 
@@ -267,15 +267,15 @@ Vitality and Longevity need each listing's own genes. PZ2QoL's price book keeps 
 
 | Part | Shows |
 |---|---|
-| Card | Sex, age, medal, gene score, V, L, F, I, colour morph, the game's price. The game gives its price only for the animal selected in its own list, so the line shows only then (UI list item 69) |
+| Card | Sex, age, medal, gene score (labelled Average genetics, item 77), V, L, F, I, colour morph, the game's price. The game gives its price only for the animal selected in its own list, so the line shows only then (UI list item 69) |
 | Price steps | Why this price, as numbers, no sentence, in 3.9's order: comparables (how many, which group; medal and colour morph scaling) → median → gene fit → within 0.75 × the cheapest and 1.25 × the dearest → rounding and the game's limits → Recommended; then the default's % → rounded and clamped to the game's limits again → the default price |
 | Comparables | The listings the price stands on, highlighted on the chart |
-| Every price | Recommended, Suggested, Match cheapest, Undercut by %, the default, what Quick trade and Quick release pay; each with the place in line it takes |
+| Every price | Recommended, Suggested, Match cheapest, Undercut by %, the default, what Quick trade and Quick release pay; each with the place in line it takes. A storage animal chosen (in the list, or the selected one the page opens on) is checked, as a tick on the Sales Desk checks it (3.6): the engine's check job, queued behind a run or a refresh going, only while the page shows; "checking…" in both quick lines and the list's Quick trade until its verdict fills them. Not checked: an animal on the market or moving, one the Sales Desk or this page already checked, and the game's selected animal while the game gives its quick prices (item 76) |
 | Confidence | Its level and drivers: comparables, how close a match, a scaled price, a guessed step (3.10) |
 
 For a market listing (a dot, or the Market tab): the card, its price against the curve (in %), and Buy (6.5).
 
-Each of the pane's tables has its labels at the left and its values bold and right-aligned at the pane's right edge, as the game's info panels show stats (UI list item 66).
+Each of the pane's tables has its labels at the left and its values bold and right-aligned at the pane's right edge, as the game's info panels show stats (UI list item 66). The numbers tables (Price steps, Price, Confidence) have every column at a fixed width, as the stats table (item 71); the card keeps its label taking the room its values leave.
 
 6.5. **Bargains** (owner; buying):
 - **A Bargains filter** on the chart and in the Market tab (owner, 11.1 w): outliers priced well under what the market expects for them, where buying to resell may pay, or a cheap animal with high genes. A listing is a bargain when its price is at least **30%** under its own Recommended price, a TCM setting (E4), and that price's confidence is Medium or High, so a thin market makes no false bargains. Its own Recommended price is 3.9's formula applied to the listing's animal, with the listing itself not among its comparables, as PZ2QoL's `comparablesIn` already does (`pricing.js:304-306`).
