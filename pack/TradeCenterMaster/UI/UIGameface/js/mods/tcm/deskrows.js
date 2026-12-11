@@ -97,6 +97,29 @@ export function verdictBlock(v) {
     return 'untradeable';
 }
 
+
+// the game's own reason a checked animal is refused everything: the first problem it names, as '[symbol]'
+// (AnimalList_Problem_SeriouslyInjured for an injured animal, S31, BEAST#91 2.12), or null
+export function problemOf(v) {
+    if (!v || typeof v !== 'object') return null;
+    for (const why of [v.tradeWhy, v.quickTradeWhy, v.quickReleaseWhy]) {
+        const m = typeof why === 'string' ? why.match(/\[(AnimalList_Problem_[A-Za-z0-9_]+)\]/) : null;
+        if (m) return `[${m[1]}]`;
+    }
+    return null;
+}
+
+// the State column's words: an animal the game refuses everything shows the game's words for why ("Animal is
+// injured"; its list strings start "- "), else the desk's own word for the block
+function stateText(r, translate) {
+    if (!r.block) return '';
+    const symbol = r.block === 'untradeable' ? problemOf(r.verdict) : null;
+    if (symbol && typeof translate === 'function') {
+        const t = String(translate(symbol) || '').replace(/^\s*-\s*/, '').trim();
+        if (t && !t.startsWith('[')) return t;
+    }
+    return STATE_WORDS[r.block];
+}
 // The desk's row. data: BEAST's row { key, context, values }. ctx: { verdicts: Map(key -> verdict), price(animal) ->
 // { price, confidence, count } }. Shoals aren't sold from the desk; null for one.
 export function deskRow(data, ctx = {}) {
@@ -317,7 +340,7 @@ export const isCommonMorph = raw => /_variation_default\]?$/i.test(String(raw ==
 export const CONFIDENCE_LEVELS = Object.freeze({ high: 'good', medium: 'warn', low: 'bad', none: null });
 
 // the table's cells (spec 3.5): Animal, Species, Age, Rating, Genes, V, L, F, I, Colour morph, Price, Confidence,
-// State. names: { animal(raw), species(raw), morph(raw) }, the game's text. look: the icons and traffic-light levels
+// State. names: { animal(raw), species(raw), morph(raw), problem(symbol) }, the game's text. look: the icons and traffic-light levels
 // the game would show for them
 export function cells(r, names = {}) {
     const a = r.animal;
@@ -344,7 +367,7 @@ export function cells(r, names = {}) {
         morph: a.colourMorph ? t(names.morph, a.colourMorph) : '',
         price: r.price > 0 ? String(Math.round(r.price)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '–',
         confidence: r.confidence,
-        state: r.block ? STATE_WORDS[r.block] : '',
+        state: stateText(r, names.problem),
     };
 }
 

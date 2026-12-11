@@ -72,7 +72,7 @@ export function listingRow(l) {
     };
 }
 
-// env: { document, page, data() -> BEAST's storage rows, book() -> the price book, names: { animal, species, morph },
+// env: { document, page, data() -> BEAST's storage rows, book() -> the price book, names: { animal, species, morph, problem },
 //        market (tcmMarket: refresh, busy), setting(key), verdictOf(rowKey), selectedSlot() -> the storage panel's
 //        selected slot, limits() -> the game's limits for it { min, max, def }, buy(listing, onUpdate) -> a buy's end
 //        (buy.js buyListing), running() -> an engine run goes, addTip, hideTip, report, now(), setTimeout }
@@ -600,7 +600,7 @@ export async function start(mod) {
         page,
         data: () => data.rows('storage').rows || [],
         book: () => marketMod.priceBook(),
-        names: { animal: gameText, species: speciesName, morph: gameText },
+        names: { animal: gameText, species: speciesName, morph: gameText, problem: gameText },
         market: marketMod.tcmMarket(),
         setting: key => (mod.settings ? mod.settings.get(key) : undefined),
         verdictOf: rowKey => deskVerdict(rowKey),
