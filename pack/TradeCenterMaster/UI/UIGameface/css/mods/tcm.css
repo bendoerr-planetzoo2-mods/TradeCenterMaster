@@ -866,19 +866,21 @@
    are wider */
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_species { width: 12rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_side { width: 20rem; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_animal { width: 8.5rem; flex-grow: 1; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_species { width: 5.5rem; flex-grow: 1; }
+/* S33d: room for the headings and values cut in the game (Confidence, New price, On market's two times, the species)
+   from Name, vs Rec. and In line, which had more than they show */
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_animal { width: 7.5rem; flex-grow: 1; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_species { width: 5.9rem; flex-grow: 1; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_sex,
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_rating { width: 2rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_age { width: 4rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_genes { width: 3rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_morph { width: 2.2rem; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_asking,
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_new { width: 4rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_vs { width: 4.6rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_confidence { width: 4rem; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_line { width: 3.8rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_market { width: 5.2rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_asking { width: 4rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_new { width: 4.6rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_vs { width: 3.6rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_confidence { width: 4.8rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_line { width: 3.4rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_market { width: 6.4rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_stale { width: 5rem; }
 /* UI list item 59: the band as the Sales Desk's, on one line beside the panel. Refresh prices, the search field, Show's six
    options, Expiring, the counts and Select stale take about 65rem with the Sales Desk's 14.2rem field (measured on S33's
