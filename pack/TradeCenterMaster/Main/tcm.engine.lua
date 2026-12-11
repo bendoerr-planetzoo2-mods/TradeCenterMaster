@@ -119,7 +119,8 @@ local math         = global.math
 
 local Engine = module(...)
 
--- PZ2QoL's timings, the reference's facts (pz2qol.lister.lua:61-85 at d9e56bf; seconds)
+-- PZ2QoL's timings, the reference's facts (pz2qol.lister.lua:61-85 at d9e56bf; seconds). SETTLE and ACCEPT_SAME hold
+-- a list and the quick actions only: a check takes the data at once (tSteps.select; S31, BEAST#91 3.1)
 local T = {
 	BUSY_LIMIT = 10, REQUESTS_GRACE = 2, QUIET_AFTER_TIMEOUT = 3,
 	CLEAR_WAIT = 1, SELECT_LIMIT = 5, SETTLE = 0.6, ACCEPT_SAME = 1.5, REPORT_FRESH = 0.6, RESETTLES = 3,
@@ -1244,7 +1245,17 @@ end
 
 tSteps.select = function(tRun)
 	local tItem = tRun.tItems[tRun.nIndex]
-	if selectionData(tRun, tItem) ~= nil then
+	local tData = selectionData(tRun, tItem)
+	if tData ~= nil then
+		-- a check takes the data at once: the game changes the selection, its values and its limits in one frame,
+		-- by click and by this select (S31, BEAST#91 3.1), so the animal selected alone is the data's identity
+		if tRun.sMode == "check" then
+			tItem.tVerdict = tData
+			tItem.sDataPrint = tData.sPrint
+			tRun.nMiss = 0
+			result(tRun, "checked")
+			return
+		end
 		tRun.nSettleAt = now()
 		step(tRun, "settle")
 		return

@@ -542,6 +542,24 @@ check(has(s, '"trade":true') and has(s, '"trade":false') and has(s, '"quickRelea
 check(count("list") == 0, "a check never lists")
 check(G.tCalls[#G.tCalls] == "clear", "the selection is cleared at the end")
 
+-- a check takes the game's data at the first report showing the animal selected alone: no settle, no wait
+-- for data like the last animal's (the game changes selection and values in one frame, S31, BEAST#91 3.1)
+boot()
+animal("animal_1")
+animal("animal_2")
+G.tAllowed.animal_2 = G.tAllowed.animal_1
+oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1"), line("animal_2") }))
+local nCheckStart = G.nMs
+for _ = 1, 100 do
+	if has(state(), '"phase":"done"') then
+		break
+	end
+	run(0.05)
+end
+s = state()
+check(select(2, string.gsub(s, '"status":"checked"', "")) == 2 and G.nMs - nCheckStart <= 1000,
+	"two animals with the same values checked within 1 s (took " .. (G.nMs - nCheckStart) .. " ms)")
+
 -----------------------------------------------------------------------
 -- 6. The rules
 -----------------------------------------------------------------------
@@ -791,6 +809,8 @@ for _ = 1, 100 do
 	run(0.05)
 end
 oView.tListeners.TCM_EngineStop()
+-- the game's data for animal_2 not in yet: its selection stays, as a check takes data at once
+G.tAllowed.animal_2 = { trade = nil }
 oView.tListeners.TCM_EngineStart("R2", job("check", { line("animal_2") }))
 run(1)
 local nNewSelect = callAt("select id_animal_2") or 0
