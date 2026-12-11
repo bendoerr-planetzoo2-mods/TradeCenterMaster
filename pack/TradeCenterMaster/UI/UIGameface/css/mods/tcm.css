@@ -449,6 +449,11 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_icon:hover {
     background-color: var(--pinkLight);
 }
+/* an "on" round button (Filters while its pop-up is open or a filter is set, Reset while a filter is set): BEAST's
+   pink fill, which the white above would cover, so its white icon shows (S31, BEAST#91 2.5) */
+.TradeCenterMaster_ledger .TradeCenterMaster_icon.BEAST_on {
+    background-color: var(--pink);
+}
 /* a small command: the game's white button at the Ledger's text size */
 .TradeCenterMaster_ledger .TradeCenterMaster_minor {
     height: 1.8888888889rem;
