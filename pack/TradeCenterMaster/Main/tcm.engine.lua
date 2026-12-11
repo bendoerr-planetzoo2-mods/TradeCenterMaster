@@ -119,7 +119,9 @@ local math         = global.math
 
 local Engine = module(...)
 
--- PZ2QoL's timings, the reference's facts (pz2qol.lister.lua:61-85 at d9e56bf; seconds)
+-- PZ2QoL's timings, the reference's facts (pz2qol.lister.lua:61-85 at d9e56bf; seconds). SETTLE holds a list and the
+-- quick actions only: a check takes the data at once, with ACCEPT_SAME only after a clear that never showed empty
+-- (tSteps.select; S31, BEAST#91 3.1)
 local T = {
 	BUSY_LIMIT = 10, REQUESTS_GRACE = 2, QUIET_AFTER_TIMEOUT = 3,
 	CLEAR_WAIT = 1, SELECT_LIMIT = 5, SETTLE = 0.6, ACCEPT_SAME = 1.5, REPORT_FRESH = 0.6, RESETTLES = 3,
@@ -1059,6 +1061,12 @@ local function selectionData(tRun, tItem)
 	if tSeen.bTrade == nil then
 		return nil
 	end
+	-- a check takes the data at once (tSteps.select), so it waits for every flag its verdict carries: PZ2QoL settled
+	-- because "the native may write it in parts" (pz2qol.lister.lua nSettle), and a missing quick flag would read as
+	-- the game's no (Lilith, Kitten on #42)
+	if tRun.sMode == "check" and (type(tSeen.bQuickTrade) ~= "boolean" or type(tSeen.bQuickRelease) ~= "boolean") then
+		return nil
+	end
 	local l = tSeen.tLimits
 	if tSeen.bTrade and (l.nPriceMin == nil or l.nPriceMax == nil or (l.nHoursMax == nil and l.nHoursDefault == nil)) then
 		return nil
@@ -1244,7 +1252,24 @@ end
 
 tSteps.select = function(tRun)
 	local tItem = tRun.tItems[tRun.nIndex]
-	if selectionData(tRun, tItem) ~= nil then
+	local tData = selectionData(tRun, tItem)
+	if tData ~= nil then
+		-- a check takes the data at once: the game changes the selection, its values and its limits in one frame,
+		-- by click and by this select (S31, BEAST#91 3.1), so the animal selected alone is the data's identity
+		if tRun.sMode == "check" then
+			-- unless the clear never showed empty and the data reads as the animal's before: then the old values may
+			-- still be on show, so the same-as-before wait holds (Kitten on #42; it costs nothing when the clear shows
+			-- empty, as each did in S31)
+			if tRun.sBeforePrint ~= nil and tData.sPrint == tRun.sBeforePrint and not tRun.bClearedEmpty
+				and now() - tRun.nSelectAt < T.ACCEPT_SAME then
+				return
+			end
+			tItem.tVerdict = tData
+			tItem.sDataPrint = tData.sPrint
+			tRun.nMiss = 0
+			result(tRun, "checked")
+			return
+		end
 		tRun.nSettleAt = now()
 		step(tRun, "settle")
 		return
