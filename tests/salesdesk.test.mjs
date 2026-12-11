@@ -698,7 +698,7 @@ test('while Refresh prices runs the panel shows its progress; Stop ends it after
     assert.equal(s.desk.state().lastResult, 'Refresh stopped after 1 of 2 species');
 });
 
-test('a price over the game\'s cap shows the cap with the lock; a card lists at it, in its confidence\'s colour; the pricing sits in the actions\' strip (UI list items 48, 51, 52)', () => {
+test('a price over the game\'s cap shows the cap with the lock; a card lists at it, in red; the pricing sits in the actions\' strip (UI list items 48, 51, 52)', () => {
     const tips = new Map();
     const list = [data({ name: 'A1' })];
     const s = setup(list, { tips });
@@ -711,7 +711,7 @@ test('a price over the game\'s cap shows the cap with the lock; a card lists at 
     assert.equal(tips.get(price), 'Held to the game\'s cap of 1,000 CC; the price set is 1,500 CC');
     const listed = s.q('.TradeCenterMaster_card')[0].all('.TradeCenterMaster_cardText')[0];
     assert.equal(listed.textContent, '1,000 CC', 'the card lists at the cap');
-    assert.ok(listed.classList.contains('BEAST_good'), 'high confidence: the traffic light\'s good');
+    assert.ok(listed.classList.contains('BEAST_bad'), 'held to the cap: red, whatever the confidence (UI list item 55)');
     assert.equal(valueOf(s.q('.TradeCenterMaster_go_list')[0]), '1,000 CC', 'and List on market\'s total');
     s.q('.TradeCenterMaster_go_list')[0].fire('click');
     assert.deepEqual(s.runs.at(-1).items.map(i => i.price), [1500], 'the run sends the rule\'s price; the engine holds it to the limits it reads (#17)');
@@ -747,4 +747,9 @@ test('the Price column follows Market Pricing, held to each cap with the lock; a
     assert.equal(cardList.all('.TradeCenterMaster_capIcon').length, 1, 'the card\'s value has the lock too');
     assert.equal(tips.get(cardList), 'Held to the game\'s cap of 1,000 CC; the price set is 2,000 CC');
     assert.equal(s.q('.TradeCenterMaster_card')[1].all('.TradeCenterMaster_capIcon').length, 0, 'none where the cap is higher');
+    // a capped price shows red: the card's value and the row's bars (UI list item 55)
+    assert.ok(cardList.all('.TradeCenterMaster_cardText')[0].classList.contains('BEAST_bad'), 'the capped card value in red');
+    assert.ok(!s.q('.TradeCenterMaster_card')[1].all('.TradeCenterMaster_cardText')[0].classList.contains('BEAST_bad'), 'B2\'s, under its cap, not red');
+    assert.equal(s.rows()[0].all('.TradeCenterMaster_bad').length, 1, 'the capped row\'s bars in red');
+    assert.equal(s.rows()[1].all('.TradeCenterMaster_bad').length, 0, 'not where the price is under the cap');
 });

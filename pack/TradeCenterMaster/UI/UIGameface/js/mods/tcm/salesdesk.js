@@ -788,9 +788,10 @@ export function createSalesDesk(env) {
         const values = el('div', 'TradeCenterMaster_cardValues');
         const rule = eligible(r, 'list') ? rulePriceOf(r) : 0;
         const price = heldToCap(rule, r.cap, r.floor);
-        // in the confidence's colour, as the table's bars (UI list item 52); the lock when the cap holds it down (item 54)
-        const level = price > 0 ? CONFIDENCE_LEVELS[r.confidence] : null;
+        // in the confidence's colour, as the table's bars (UI list item 52); the lock when the cap holds it down (item 54),
+        // and then red (item 55)
         const capped = price > 0 && r.cap != null && rule > r.cap;
+        const level = !(price > 0) ? null : capped ? 'bad' : CONFIDENCE_LEVELS[r.confidence];
         values.appendChild(cardValue('list', price > 0 ? moneyText({ amount: price, cash: false }) : '–', level ? LEVEL_TEXT[level] : '', capped ? capTip(rule, r.cap) : null));
         const quick = mode => (checking(r) ? 'checking…' : !r.verdict ? 'not checked' : moneyText(quickValue(r, mode)));
         values.appendChild(cardValue('quicktrade', quick('quicktrade')));

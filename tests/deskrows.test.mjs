@@ -231,4 +231,6 @@ test('the game\'s cap: from a check\'s verdict; a price over it is shown held to
     const low = deskRow(d, { verdicts: new Map([[d.key, { trade: true, priceMin: 800, priceMax: 10000 }]]), price: () => ({ price: 500, confidence: 'high', count: 9 }) });
     assert.equal(low.floor, 800);
     assert.equal(cells(low).price, '800', 'a price under the game\'s least shows the least (Lilith on #50)');
+    assert.equal(c.look.confidence, 'bad', 'a capped price: its confidence in red (UI list item 55)');
+    assert.equal(cells(under).look.confidence, 'good', 'under the cap: the confidence\'s own colour');
 });

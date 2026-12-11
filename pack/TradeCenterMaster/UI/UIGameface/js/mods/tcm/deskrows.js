@@ -368,14 +368,16 @@ export function cells(r, names = {}) {
     const a = r.animal;
     const t = (fn, raw) => (typeof fn === 'function' ? fn(raw) : String(raw == null ? '' : raw));
     const level = id => (geneOf(a, id) == null ? null : geneLevel((a.genes || {})[id]));
+    const capped = r.cap != null && r.price > r.cap;
     return {
         look: {
             sex: SEX_LOOK[a.sex] || null,
             age: MATURITY_ICONS[a.maturity] || null,
             medal: r.medal === undefined ? null : MEDAL_ICONS[r.medal],
             v: level('size'), l: level('longevity'), f: level('fertility'), i: level('immunity'),
-            confidence: CONFIDENCE_LEVELS[r.confidence] ?? null,
-            capped: r.cap != null && r.price > r.cap,
+            // a price held to the game's cap shows its confidence in red (UI list item 55)
+            confidence: capped ? 'bad' : CONFIDENCE_LEVELS[r.confidence] ?? null,
+            capped,
             commonMorph: isCommonMorph(a.colourMorph),
         },
         animal: t(names.animal, a.name),
