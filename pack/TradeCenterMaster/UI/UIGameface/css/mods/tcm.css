@@ -172,17 +172,29 @@
 .TradeCenterMaster_paneNote { color: #6b5844; white-space: nowrap; margin: 0.2rem 0; }
 .TradeCenterMaster_icon.TradeCenterMaster_small { width: 1.6rem; height: 1.6rem; border-radius: 0.8rem; background-size: 1rem 1rem; }
 .TradeCenterMaster_chartWrap { flex-direction: column; flex-shrink: 0; margin: 0.3rem 0; }
-.TradeCenterMaster_chart { position: relative; height: 14rem; flex-shrink: 0; overflow: hidden; border: 0.08rem solid #cbbda5; background-color: #fbf7ef; }
-.TradeCenterMaster_point, .TradeCenterMaster_trail, .TradeCenterMaster_band, .TradeCenterMaster_ring, .TradeCenterMaster_axisY { position: absolute; }
+.TradeCenterMaster_chart { position: relative; height: 14rem; flex: 1; overflow: hidden; border: 0.08rem solid #cbbda5; background-color: #fbf7ef; }
+.TradeCenterMaster_point, .TradeCenterMaster_trail, .TradeCenterMaster_band, .TradeCenterMaster_ring { position: absolute; }
 .TradeCenterMaster_point { width: 0.6rem; height: 0.6rem; margin-left: -0.3rem; margin-top: -0.3rem; border-radius: 0.3rem; cursor: pointer; }
 .TradeCenterMaster_point.TradeCenterMaster_comp { border: 0.12rem solid #3c2d1e; }
 .TradeCenterMaster_trail { width: 0.25rem; height: 0.25rem; margin-left: -0.125rem; margin-top: -0.125rem; border-radius: 0.125rem; }
 .TradeCenterMaster_band { top: 0; height: 100%; opacity: 0.14; }
 .TradeCenterMaster_ring { width: 1.1rem; height: 1.1rem; margin-left: -0.55rem; margin-top: -0.55rem; border-radius: 0.55rem; border: 0.15rem solid #b8433a; }
-.TradeCenterMaster_axisY { left: 0.2rem; top: 0.1rem; font-size: 0.7rem; color: #6b5844; }
-.TradeCenterMaster_axisX { flex-direction: row; font-size: 0.7rem; color: #6b5844; }
-.TradeCenterMaster_legend { flex-direction: row; flex-wrap: wrap; font-size: 0.75rem; }
-.TradeCenterMaster_legendItem { margin-right: 0.8rem; padding: 0 0.3rem; border-radius: 0.2rem; color: #f7f1e6; }
+/* the axes (UI list items 64, 70): their words in the rows' text, sized on the elements that hold them (BEAST_text,
+   chart.js), none here. The price's values and name in a column left of the box; under the box a line of its own for
+   the chosen axis's ends and name, a gutter as wide as the price column first, so its ends sit under the box's; the
+   legend on the line after, so the axis's numbers never sit on its chips. Each line has a height and each word box its
+   display: without them the legend sat over the numbers in the game (screenshot 61-market-insights) */
+.TradeCenterMaster_chartBody, .TradeCenterMaster_axisY, .TradeCenterMaster_axisGutter, .TradeCenterMaster_axisLo,
+.TradeCenterMaster_axisHi, .TradeCenterMaster_axisName {
+    display: flex;
+}
+.TradeCenterMaster_chartBody { flex-direction: row; flex-shrink: 0; }
+.TradeCenterMaster_axisY { flex-direction: column; align-items: flex-end; flex-shrink: 0; width: 3.8888888889rem; padding-right: 0.2777777778rem; box-sizing: border-box; overflow: hidden; }
+.TradeCenterMaster_axisGutter { flex-shrink: 0; width: 3.8888888889rem; }
+.TradeCenterMaster_axisLo, .TradeCenterMaster_axisHi, .TradeCenterMaster_axisName { flex-shrink: 0; white-space: nowrap; }
+.TradeCenterMaster_axisX { flex-direction: row; align-items: center; flex-shrink: 0; height: 1.6666666667rem; }
+.TradeCenterMaster_legend { flex-direction: row; align-items: center; flex-shrink: 0; height: 1.6666666667rem; margin-top: 0.2777777778rem; overflow: hidden; }
+.TradeCenterMaster_legendItem { align-items: center; flex-shrink: 0; height: 1.6666666667rem; margin-right: 0.5555555556rem; padding: 0 0.5555555556rem; border-radius: 0.2777777778rem; white-space: nowrap; color: #f7f1e6; }
 .TradeCenterMaster_m_gold { background-color: #c9971c; }
 .TradeCenterMaster_m_silver { background-color: #8e98a3; }
 .TradeCenterMaster_m_bronze { background-color: #a86a3d; }
@@ -953,10 +965,6 @@
     border-left-color: var(--pink);
 }
 .TradeCenterMaster_ledger .TradeCenterMaster_legendItem { color: var(--brown); }
-.TradeCenterMaster_ledger .TradeCenterMaster_axisX, .TradeCenterMaster_ledger .TradeCenterMaster_axisY {
-    color: rgba(var(--brown-triplet), 0.72);
-    font-size: 0.8888888889em;
-}
 .TradeCenterMaster_ledger .TradeCenterMaster_statRow {
     height: 1.6666666667rem;
     border-bottom-width: 0;

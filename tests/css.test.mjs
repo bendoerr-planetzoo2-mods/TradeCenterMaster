@@ -154,3 +154,17 @@ test('the S33 look (UI list items 47, 49, 50): room under the headings, the pane
     assert.equal(valueOf('.TradeCenterMaster_paneStrip', 'background-color'), 'var(--brown10)', 'the same as the actions\' strip');
     assert.equal(valueOf(`${L} .TradeCenterMaster_c_sex`, 'margin-left'), '0.5555555556rem');
 });
+
+// UI list item 64: the chart's words take the rows' text size from BEAST_text (chart.js), so no rule here sizes the axes
+// or the legend smaller; the axis's line and the legend's each have a height, the legend under the axis
+test('the chart\'s axes and legend at the rows\' text size, each on a line of its own (UI list item 64)', () => {
+    const chartText = /\.TradeCenterMaster_(axisX|axisY|axisLo|axisHi|axisName|axisGutter|legend|legendItem)\b/;
+    const sized = rules.filter(([sels, body]) => sels.some(s => chartText.test(s.split(' ').at(-1))) && /(?:^|;)\s*font-size\s*:/.test(body))
+        .map(([sels]) => sels.join(', '));
+    assert.deepEqual(sized, [], 'no font-size of their own');
+    for (const line of ['.TradeCenterMaster_axisX', '.TradeCenterMaster_legend', '.TradeCenterMaster_legendItem']) {
+        assert.ok(rem(line, 'height') >= 1.6, `${line} as tall as a line of text`);
+    }
+    assert.ok(rem('.TradeCenterMaster_legend', 'margin-top') > 0, 'the legend a little under the axis');
+    assert.equal(rem('.TradeCenterMaster_axisGutter', 'width'), rem('.TradeCenterMaster_axisY', 'width'), 'the axis\'s ends under the box\'s');
+});

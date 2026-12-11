@@ -5,9 +5,14 @@
 // Drawn as plain elements placed by percentages in a box: no canvas and no sizes in pixels, so Gameface lays it out at
 // whatever size its pane has. The median lines are trails of small dots. layout() is the arithmetic, Node tests it.
 import { medalOf } from './animal.js';
-import { axisValue, medalLines } from './marketstats.js';
+import { AXES, axisValue, medalLines } from './marketstats.js';
 
 export const LINE_STEPS = 24;     // dots in a median line's trail
+// the price axis's name, on two lines to fit the column of its values; the axes' words in the table rows' text
+// (BEAST_text, 1em): the names bold, the values in the quieter ink (UI list items 64, 70)
+export const PRICE_AXIS = Object.freeze(['Price', '(CC)']);
+const AXIS_NAME_CLASS = 'BEAST_text BEAST_strong';
+const AXIS_VALUE_CLASS = 'BEAST_text BEAST_soft';
 
 const pct = v => `${Math.max(0, Math.min(100, v)).toFixed(2)}%`;
 
@@ -97,15 +102,29 @@ export function buildChart(doc, opts) {
         ring.style.top = pct(g.ring.top);
         box.appendChild(ring);
     }
-    box.appendChild(el('TradeCenterMaster_axisY', opts.priceText ? opts.priceText(g.y.hi) : String(Math.round(g.y.hi))));
-    wrap.appendChild(box);
+    // the axes named, each with its ends (UI list item 70), in the rows' text (item 64): the price's top and bottom and
+    // its name between them in a column left of the box, so no number covers a dot; under the box the chosen axis's
+    // ends with its name between them; the legend under that, on its own line
+    const body = el('TradeCenterMaster_chartBody');
+    const yAxis = el('TradeCenterMaster_axisY');
+    yAxis.appendChild(el(`TradeCenterMaster_axisHi ${AXIS_VALUE_CLASS}`, opts.priceText ? opts.priceText(g.y.hi) : String(Math.round(g.y.hi))));
+    yAxis.appendChild(el('TradeCenterMaster_grow'));
+    for (const word of PRICE_AXIS) yAxis.appendChild(el(`TradeCenterMaster_axisName ${AXIS_NAME_CLASS}`, word));
+    yAxis.appendChild(el('TradeCenterMaster_grow'));
+    yAxis.appendChild(el(`TradeCenterMaster_axisLo ${AXIS_VALUE_CLASS}`, '0'));
+    body.appendChild(yAxis);
+    body.appendChild(box);
+    wrap.appendChild(body);
     const axis = el('TradeCenterMaster_axisX');
-    axis.appendChild(el('TradeCenterMaster_axisLo', String(Math.round(g.x.lo))));
+    axis.appendChild(el('TradeCenterMaster_axisGutter'));
+    axis.appendChild(el(`TradeCenterMaster_axisLo ${AXIS_VALUE_CLASS}`, String(Math.round(g.x.lo))));
     axis.appendChild(el('TradeCenterMaster_grow'));
-    axis.appendChild(el('TradeCenterMaster_axisHi', String(Math.round(g.x.hi))));
+    axis.appendChild(el(`TradeCenterMaster_axisName ${AXIS_NAME_CLASS}`, AXES[opts.axis] || String(opts.axis)));
+    axis.appendChild(el('TradeCenterMaster_grow'));
+    axis.appendChild(el(`TradeCenterMaster_axisHi ${AXIS_VALUE_CLASS}`, String(Math.round(g.x.hi))));
     wrap.appendChild(axis);
     const legend = el('TradeCenterMaster_legend');
-    for (const line of g.lines) legend.appendChild(el(`TradeCenterMaster_legendItem TradeCenterMaster_m_${line.medal}`, slopeText(line.medal, line.slope)));
+    for (const line of g.lines) legend.appendChild(el(`TradeCenterMaster_legendItem BEAST_text TradeCenterMaster_m_${line.medal}`, slopeText(line.medal, line.slope)));
     wrap.appendChild(legend);
     return { el: wrap, geometry: g };
 }

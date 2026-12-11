@@ -3,7 +3,7 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildChart, layout, LINE_STEPS, slopeText } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/chart.js';
+import { buildChart, layout, LINE_STEPS, PRICE_AXIS, slopeText } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/chart.js';
 import { node } from './dom.mjs';
 
 const l = (key, medal, score, price, size = 0.5) => ({ key, medal, score, price, genes: { size, longevity: 0.5 } });
@@ -55,4 +55,27 @@ test('the element: a point per listing, the comparables marked, a click hands ba
     assert.equal(el.all('.TradeCenterMaster_ring').length, 1);
     assert.deepEqual(el.all('.TradeCenterMaster_legendItem').map(x => x.textContent), ['Silver –', 'Gold +100 CC/pt']);
     assert.equal(slopeText('bronze', 12.4), 'Bronze +12 CC/pt');
+});
+
+// UI list items 64, 70: the axes named with their ends, every word in the rows' text (BEAST_text); the legend on a line
+// of its own after the axis's
+test('the axes: the price\'s top, name and 0 in a column left of the box; the chosen axis\'s ends and name under it; then the legend', () => {
+    const doc = { createElement: () => node() };
+    const { el, geometry } = buildChart(doc, { listings: BOOK, axis: 'size', priceText: v => `p${Math.round(v)}` });
+    const [body, axisX, legend] = el.children;
+    assert.ok(body.classList.contains('TradeCenterMaster_chartBody'));
+    const [yAxis, box] = body.children;
+    assert.ok(yAxis.classList.contains('TradeCenterMaster_axisY') && box.classList.contains('TradeCenterMaster_chart'), 'the price column left of the box');
+    const words = n => n.children.filter(c => c.textContent).map(c => c.textContent);
+    assert.deepEqual(words(yAxis), [`p${Math.round(geometry.y.hi)}`, ...PRICE_AXIS, '0'], 'top, name, bottom');
+    assert.deepEqual(PRICE_AXIS.join(' '), 'Price (CC)');
+    assert.ok(axisX.classList.contains('TradeCenterMaster_axisX'));
+    assert.ok(axisX.children[0].classList.contains('TradeCenterMaster_axisGutter'), 'its ends under the box\'s, past the price column');
+    assert.deepEqual(words(axisX), [String(Math.round(geometry.x.lo)), 'Vitality', String(Math.round(geometry.x.hi))]);
+    assert.deepEqual(words(buildChart(doc, { listings: BOOK, axis: 'score' }).el.children[1]).slice(1, 2), ['Gene score']);
+    assert.deepEqual(words(buildChart(doc, { listings: BOOK, axis: 'longevity' }).el.children[1]).slice(1, 2), ['Longevity']);
+    assert.ok(legend.classList.contains('TradeCenterMaster_legend'), 'the legend last, after the axis');
+    const text = [...yAxis.children, ...axisX.children, ...legend.children].filter(c => c.textContent);
+    assert.ok(text.length > 0);
+    assert.deepEqual(text.filter(c => !c.classList.contains('BEAST_text')).map(c => c.textContent), [], 'every word at the rows\' text size');
 });
