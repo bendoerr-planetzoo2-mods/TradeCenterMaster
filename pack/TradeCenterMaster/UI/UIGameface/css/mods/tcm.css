@@ -1489,3 +1489,20 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_ticked .TradeCenterMaster_capIcon {
     filter: var(--white-filter);
 }
+/* UI list items 61-70: Market Insights as the owner saw it (screenshot 61-market-insights) */
+/* 61: a gap between the Market pane's title and its note; the list view's title rule above (its margin shorthand) took
+   the title's right margin, so "Grey Wolf" ran into "120 listings" */
+.TradeCenterMaster_ledger .TradeCenterMaster_paneHead > .TradeCenterMaster_paneTitle {
+    margin-top: 0;
+    margin-bottom: 0;
+    margin-right: 0.5555555556rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_paneHead > .TradeCenterMaster_paneNote {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+/* 67: a table's values right-aligned under right-aligned headings; the heading's first cell has the label column's
+   width (insights.js table()), so each heading sits over its values */
+.TradeCenterMaster_ledger .TradeCenterMaster_statValue {
+    justify-content: flex-end;
+}

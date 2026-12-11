@@ -46,14 +46,17 @@ function setup(rows, over = {}) {
         data: () => rows,
         book: () => book,
         names: { animal: s => `n:${s}`, species: s => (String(s).includes('Warthog') ? 'Warthog' : 'Cheetah'), morph: s => `m:${s}` },
-        market: { refresh: async sp => { refreshed.push(sp); return { complete: true, listings: 6 }; }, busy: () => false },
+        market: {
+            refresh: async sp => { refreshed.push(sp); return over.refresh ? over.refresh(sp) : { complete: true, listings: 6 }; },
+            busy: () => !!over.busy,
+        },
         setting: key => ({ priceRule: 'recommended', recommendedPct: -3, undercutPct: 5, ...(over.settings || {}) })[key],
         buy: over.buy,
         running: over.running,
         verdictOf: key => (over.verdicts || {})[key],
         selectedSlot: () => over.selected || null,
         limits: () => ({ min: 100, max: 10000, def: 1234, ...(over.limits || {}) }),
-        addTip: () => {},
+        addTip: (el, tip) => { el.tip = tip; },
         hideTip: () => { hidden.n += 1; },
         report: (level, text) => reports.push(text),
         now: over.now || (() => 61000),
@@ -71,7 +74,9 @@ test('opens on the storage panel\'s selected animal: its species, the chart, the
     assert.equal(s.ins.state().species, 'Warthog_Common');
     assert.deepEqual(s.ins.state().focus, { kind: 'storage', rowKey: a.key });
     assert.deepEqual(s.texts('.TradeCenterMaster_speciesName'), ['Warthog', 'Cheetah'], 'the book\'s species, then storage\'s');
-    assert.deepEqual(s.texts('.TradeCenterMaster_speciesCount'), ['6 · 1,750', '–']);
+    assert.deepEqual(s.texts('.TradeCenterMaster_speciesCount'), ['6', '–'], 'one count a species, the listings (UI list item 62)');
+    assert.deepEqual(s.q('.TradeCenterMaster_speciesCount').map(c => c.tip), ['6 listings, median 1,750 CC, 1 min ago', 'Not refreshed'],
+        'the median and the age in its tooltip');
     assert.equal(s.q('.TradeCenterMaster_point').length, 6);
     assert.equal(s.q('.TradeCenterMaster_ring').length, 1);
     const cellsText = s.texts('.TradeCenterMaster_statCell');
@@ -358,4 +363,54 @@ test('opened before Storage\'s rows came (from the Trading tab right after a sta
     s.ins.onRows();
     assert.notEqual(s.q('.TradeCenterMaster_speciesRow')[0], before, 'a species swapped for another: redrawn');
     assert.equal(s.q('.TradeCenterMaster_speciesRow').length, 2);
+});
+
+// UI list items 61, 67, 68: the Market pane's head as the desks' band, its stats table's headings over their values
+test('the Market pane: its title, its note, the desks\' Refresh prices for the species shown, greyed while busy (UI list items 61, 68)', async () => {
+    let finish;
+    const s = setup([data()], { refresh: () => new Promise(r => { finish = r; }) });
+    s.ins.open();
+    const head = () => s.q('.TradeCenterMaster_marketPane')[0].all('.TradeCenterMaster_paneHead')[0];
+    assert.deepEqual(head().children.slice(0, 2).map(c => c.textContent), ['Warthog', '6 listings · 1 min ago']);
+    assert.ok(head().children[0].classList.contains('TradeCenterMaster_paneTitle') && head().children[1].classList.contains('TradeCenterMaster_paneNote'));
+    assert.equal(head().all('.TradeCenterMaster_icon').length, 0, 'not the bare round icon');
+    const button = () => head().all('.TradeCenterMaster_refreshPrices')[0];
+    assert.ok(button().classList.contains('BEAST_button'));
+    assert.equal(button().all('.TradeCenterMaster_buttonLabel')[0].textContent, 'Refresh prices', 'its icon and words');
+    assert.equal(button().all('.BEAST_icon').length, 1);
+    assert.equal(button().tip(), 'Warthog: 1 min ago', 'its tooltip how old the prices are');
+    assert.ok(!button().classList.contains('TradeCenterMaster_disabled'));
+    button().fire('click');
+    assert.deepEqual(s.refreshed, ['[Animal_Warthog_Common]'], 'the one species shown');
+    assert.ok(button().classList.contains('TradeCenterMaster_disabled'), 'greyed while it goes');
+    assert.equal(s.ins.state().refreshing, true);
+    button().fire('click');
+    assert.equal(s.refreshed.length, 1, 'one refresh at a time');
+    finish({ complete: true, listings: 6 });
+    await new Promise(r => setImmediate(r));
+    assert.ok(!button().classList.contains('TradeCenterMaster_disabled'));
+    assert.equal(button().all('.TradeCenterMaster_buttonLabel')[0].textContent, 'Refresh prices');
+    assert.ok(s.reports.some(t => t.startsWith('Market Insights: Refresh prices')), 'one line in BEAST\'s log');
+    const busy = setup([data()], { busy: true });
+    busy.ins.open();
+    const other = busy.q('.TradeCenterMaster_refreshPrices')[0];
+    assert.ok(other.classList.contains('TradeCenterMaster_disabled'), 'greyed while another refresh pages the Market');
+    other.fire('click');
+    assert.deepEqual(busy.refreshed, []);
+});
+
+test('the stats table: the heading\'s first cell in the label column, so each heading sits over its values; the values right-aligned and bold (UI list item 67)', () => {
+    const s = setup([data()]);
+    s.ins.open();
+    const stats = s.q('.TradeCenterMaster_marketPane')[0].all('.TradeCenterMaster_statTable')[0];
+    const [head, ...body] = stats.children;
+    assert.ok(head.classList.contains('TradeCenterMaster_head'));
+    assert.equal(head.children.length, body[0].children.length);
+    const col = (row, i) => ['TradeCenterMaster_statLabel', 'TradeCenterMaster_statValue'].filter(c => row.children[i].classList.contains(c));
+    for (const row of [head, ...body]) {
+        assert.deepEqual(col(row, 0), ['TradeCenterMaster_statLabel'], 'the label column, heading too');
+        for (let i = 1; i < row.children.length; i += 1) assert.deepEqual(col(row, i), ['TradeCenterMaster_statValue']);
+    }
+    assert.deepEqual(head.children.map(c => c.textContent).slice(1, 3), ['Count', 'Min']);
+    assert.ok(body.every(r => r.children.slice(1).every(c => c.classList.contains('BEAST_strong'))), 'values bold');
 });

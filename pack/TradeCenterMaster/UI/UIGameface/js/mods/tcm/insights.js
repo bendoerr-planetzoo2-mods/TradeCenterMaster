@@ -3,10 +3,11 @@
 // the selected animal.
 // BEAST draws the frame: the icon and title "TCM Market Insights", the gear and the X; Esc closes the page.
 //
-// One species at a time. On the left the species in the price book with their listings known, median price and how long
-// ago they were checked, then the species in storage the book hasn't seen. On top the Market pane (freshness and Refresh
-// prices, the chart, the stats table, the premiums, the price ladder, your footprint) and the Animal pane (the card, the
-// price steps, every price with its place in line, the confidence); below, the animal list: Storage, My listings, Market.
+// One species at a time. On the left the species in the price book with their listings known (the median price and how
+// long ago they were checked in its tooltip), then the species in storage the book hasn't seen. On top the Market pane
+// (freshness and Refresh prices, the chart, the stats table, the premiums, the price ladder, your footprint) and the
+// Animal pane (the card, the price steps, every price with its place in line, the confidence); below, the animal list:
+// Storage, My listings, Market.
 // - The book holds CC listings from players only, the player's own never among them (6.2), and only what Refresh prices
 //   read (6.8): a species not refreshed shows no market.
 // - Bargains (6.5): a listing at least bargainPct% under its own Recommended, at Medium or High confidence; a chip on the
@@ -30,13 +31,13 @@ import { speciesId } from './species.js';
 import { buildChart } from './chart.js';
 import { recommend, comparables } from './pricing.js';
 import { buyListing } from './buy.js';
+import { createDeskParts, createPriceRefresh } from './deskparts.js';
 import {
     AXES, BARGAIN_PCT, bargainOf, cc, confidenceDrivers, everyPrice, footprint, ladder, premiums, priceSteps, ruleText,
     segments, speciesRows,
 } from './marketstats.js';
 
 export const PAGE = 'MarketInsights';
-export const ICON_REFRESH = 'img/icons/Icon_Cycle.svg';
 export const TABS = Object.freeze({ storage: 'Storage', mine: 'My listings', market: 'Market' });
 const WHEEL_PX = 90;
 const CONFIDENCE_WORDS = { high: 'High', medium: 'Medium', low: 'Low', none: 'None' };
@@ -82,7 +83,6 @@ export function createInsights(env) {
     let axis = 'score';
     let tab = 'storage';
     let focus = null;               // { kind: 'storage', rowKey } | { kind: 'market', listing }
-    let refreshing = false;
     let bargainsOnly = false;       // the Bargains filter, on the chart and in the Market tab
     let buying = null;              // the buy going: { key, price } (price: the live one, once the game selected it)
     const outcomes = new Map();     // listing key -> its last buy's end (buy.js)
@@ -97,6 +97,18 @@ export function createInsights(env) {
     }
     const div = (cls, text) => el('div', cls, text);
     const look = createLook(doc);
+    // Refresh prices as the desks' (deskparts.js; UI list item 68): the game's Refresh List button with its icon and
+    // words, its tooltip how old the species' prices are, faded while a refresh pages the Market; here it refreshes the
+    // one species shown. The page has no panel for its progress: the button says it is refreshing
+    const refresher = createPriceRefresh({
+        env, parts: createDeskParts({ doc, env, look }), look, who: 'Market Insights',
+        idle: () => true,
+        render: () => render(),
+        renderPanel: () => {},
+        typing: () => false,
+        done: () => render(),
+    });
+    const refreshing = () => refresher.going();
 
     // a choice: an option of the game's segmented toggle, Rose Pink when chosen (as the desks')
     function chip(label, on, fn) {
@@ -195,7 +207,8 @@ export function createInsights(env) {
         for (const s of lines) {
             const line = div(`TradeCenterMaster_speciesRow${species === s.species ? ' TradeCenterMaster_on' : ''}`);
             line.appendChild(div('TradeCenterMaster_speciesName BEAST_text', env.names.species(s.raw)));
-            const count = div('TradeCenterMaster_speciesCount BEAST_text', s.count ? `${s.count} · ${cc(s.median)}` : '–');
+            // one count, the listings, as the desks' species lists; the median and the age in its tooltip (UI list item 62)
+            const count = div('TradeCenterMaster_speciesCount BEAST_text', s.at != null ? String(s.count) : '–');
             env.addTip(count, s.at != null ? `${s.count} listings, median ${cc(s.median)} CC, ${ago(env.now() - s.at)}` : 'Not refreshed');
             line.appendChild(count);
             line.addEventListener('click', () => {
@@ -217,12 +230,15 @@ export function createInsights(env) {
         return r ? r.animal : null;
     }
 
+    // a table of a label column and value columns: the heading's first cell in the label column too, so each heading sits
+    // over its values (UI list item 67); the values bold, right-aligned under right-aligned headings (items 66, 67)
+    const column = i => (i === 0 ? 'TradeCenterMaster_statLabel' : 'TradeCenterMaster_statValue');
     function table(headers, rows) {
         const t = div('TradeCenterMaster_statTable');
-        const cell = (v, i) => div(`TradeCenterMaster_statCell BEAST_text${i === 0 ? ' TradeCenterMaster_statLabel BEAST_soft' : ''}`, v == null ? '–' : String(v));
+        const cell = (v, i) => div(`TradeCenterMaster_statCell ${column(i)} BEAST_text ${i === 0 ? 'BEAST_soft' : 'BEAST_strong'}`, v == null ? '–' : String(v));
         if (headers.some(h => h)) {
             const head = div('TradeCenterMaster_statRow TradeCenterMaster_head');
-            headers.forEach(h => head.appendChild(div('TradeCenterMaster_statCell BEAST_label BEAST_soft', h == null ? '' : String(h))));
+            headers.forEach((h, i) => head.appendChild(div(`TradeCenterMaster_statCell ${column(i)} BEAST_label BEAST_soft`, h == null ? '' : String(h))));
             t.appendChild(head);
         }
         for (const r of rows) {
@@ -242,15 +258,7 @@ export function createInsights(env) {
         head.appendChild(div('TradeCenterMaster_paneTitle BEAST_title', species ? env.names.species(rawSpecies()) : ''));
         head.appendChild(div('TradeCenterMaster_paneNote BEAST_text BEAST_soft', at != null ? `${list.length} listings · ${ago(env.now() - at)}` : 'Not refreshed'));
         head.appendChild(div('TradeCenterMaster_grow'));
-        const busy = refreshing || !!(env.market && env.market.busy());
-        // Refresh prices: the game's round button with its icon, the whole button at 50% when it can't be used
-        const refresh = div(`BEAST_round TradeCenterMaster_icon${busy || !species ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`);
-        refresh.appendChild(look.icon(ICON_REFRESH));
-        env.addTip(refresh, at != null ? `Refresh prices: ${ago(env.now() - at)}` : 'Refresh prices');
-        refresh.addEventListener('click', () => {
-            if (!busy && species) refreshPrices();
-        });
-        head.appendChild(refresh);
+        head.appendChild(refresher.button(() => (species ? [rawSpecies()] : [])));
         pane.appendChild(head);
         const { vp, content } = scroller('TradeCenterMaster_paneBody', 'market');
         if (list.length) {
@@ -351,7 +359,7 @@ export function createInsights(env) {
     function buyButton(listing) {
         const out = outcomes.get(listing.key);
         const mine = buying && buying.key === listing.key;
-        const busy = !!buying || (typeof env.running === 'function' && env.running()) || refreshing || !!(env.market && env.market.busy());
+        const busy = !!buying || (typeof env.running === 'function' && env.running()) || refreshing() || !!(env.market && env.market.busy());
         const done = !!out && SPENT.includes(out.status);
         let label = 'Buy';
         if (mine) label = buying.price > 0 ? `Buy ${cc(buying.price)}` : 'Buy …';
@@ -479,20 +487,9 @@ export function createInsights(env) {
         body.appendChild(wrap);
     }
 
+    // the species shown, as its button does (deskparts.js createPriceRefresh); a click while one goes does nothing
     async function refreshPrices() {
-        if (!env.market || refreshing || !species) return;
-        refreshing = true;
-        render();
-        const sp = species;
-        let r;
-        try {
-            r = await env.market.refresh(rawSpecies());
-        } catch (e) {
-            r = { complete: false, reason: String((e && e.message) || e) };
-        }
-        refreshing = false;
-        env.report('info', `Market Insights: Refresh prices ${sp}: ${r && r.complete ? `${r.listings} listings` : (r && r.reason) || 'failed'}`);
-        render();
+        if (species) await refresher.start([rawSpecies()]);
     }
 
     // no species chosen: the book's first, else the first of Storage's rows, else none yet
@@ -533,7 +530,7 @@ export function createInsights(env) {
             if (env.page.isShown()) render();
         },
         refreshPrices,
-        state: () => ({ species, axis, tab, focus, refreshing, bargainsOnly, buying, outcomes }),
+        state: () => ({ species, axis, tab, focus, refreshing: refreshing(), bargainsOnly, buying, outcomes }),
         setAxis(a) {
             if (AXES[a]) {
                 axis = a;

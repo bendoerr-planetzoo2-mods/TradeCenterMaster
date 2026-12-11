@@ -168,3 +168,9 @@ test('the chart\'s axes and legend at the rows\' text size, each on a line of it
     assert.ok(rem('.TradeCenterMaster_legend', 'margin-top') > 0, 'the legend a little under the axis');
     assert.equal(rem('.TradeCenterMaster_axisGutter', 'width'), rem('.TradeCenterMaster_axisY', 'width'), 'the axis\'s ends under the box\'s');
 });
+
+test('Market Insights: a gap between the Market pane\'s title and its note; a table\'s values right-aligned (UI list items 61, 67)', () => {
+    const L = '.TradeCenterMaster_ledger';
+    assert.ok(rem(`${L} .TradeCenterMaster_paneHead > .TradeCenterMaster_paneTitle`, 'margin-right') > 0, 'the title keeps a right margin');
+    assert.equal(valueOf(`${L} .TradeCenterMaster_statValue`, 'justify-content'), 'flex-end');
+});
