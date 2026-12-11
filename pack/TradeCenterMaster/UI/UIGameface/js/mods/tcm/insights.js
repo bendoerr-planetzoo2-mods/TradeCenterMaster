@@ -97,6 +97,9 @@ export function listingRow(l) {
 //        selected slot, limits() -> the game's limits for it { min, max, def }, buy(listing, onUpdate) -> a buy's end
 //        (buy.js buyListing), running() -> an engine run goes, engine (tcmEngine: run), printOf(row) -> the print of the
 //        row's animal, addTip, hideTip, report, now(), setTimeout }
+// when a scrolling box measures itself again after a draw, ms (S33f: its bar showed only after the first wheel)
+export const LAYOUT_RECHECK_MS = Object.freeze([0, 60, 250, 800]);
+
 export function createInsights(env) {
     const doc = env.document;
     let species = null;             // the species id shown
@@ -168,10 +171,14 @@ export function createInsights(env) {
             scrolls[which] = vp.scrollTop;
             bar.update();
         });
-        env.setTimeout(() => {
-            vp.scrollTop = scrolls[which];
-            bar.update();
-        }, 0);
+        // measured again as the game lays the page out: drawn at once the box can read 0 high, and the bar stayed
+        // hidden until the first wheel (S33f)
+        for (const ms of LAYOUT_RECHECK_MS) {
+            env.setTimeout(() => {
+                vp.scrollTop = scrolls[which];
+                bar.update();
+            }, ms);
+        }
         return { root, vp, content, bar };
     }
 

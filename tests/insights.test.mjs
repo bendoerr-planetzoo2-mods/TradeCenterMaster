@@ -4,7 +4,7 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInsights, listingRow, openInsights } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/insights.js';
+import { createInsights, LAYOUT_RECHECK_MS, listingRow, openInsights } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/insights.js';
 import { createPriceBook, listingKey } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 import { genesOf } from './rows.mjs';
@@ -62,7 +62,7 @@ function setup(rows, over = {}) {
         hideTip: () => { hidden.n += 1; },
         report: (level, text) => reports.push(text),
         now: over.now || (() => 61000),
-        setTimeout: fn => fn(),
+        setTimeout: over.setTimeout || (fn => fn()),
     });
     const q = sel => body.all(sel);
     const texts = sel => q(sel).map(x => x.textContent);
@@ -106,6 +106,15 @@ test('opens on the storage panel\'s selected animal: its species, the chart, the
     assert.ok(paneRows(s).some(r => r.label === 'Default (Recommended −3%)'));
     assert.equal(paneValue(s, 'Quick trade pays'), '$3,563.05');
     assert.ok(paneRows(s).some(r => r.label === 'Undercut by 5%'));
+});
+
+test('each scrolling box measures its bar again as the game lays the page out, not only at once (S33f: the list\'s bar showed only after a wheel)', () => {
+    const delays = [];
+    const a = data();
+    const s = setup([a], { selected: a.context.at(-1), setTimeout: (fn, ms) => { delays.push(ms); fn(); } });
+    s.ins.open();
+    assert.ok(LAYOUT_RECHECK_MS.some(ms => ms >= 250), 'a recheck after layout');
+    for (const ms of LAYOUT_RECHECK_MS) assert.ok(delays.filter(d => d === ms).length >= 3, `the Market pane, the Animal pane and the list again at ${ms} ms`);
 });
 
 test('a dot puts its listing in the Animal pane, against the curve', () => {
