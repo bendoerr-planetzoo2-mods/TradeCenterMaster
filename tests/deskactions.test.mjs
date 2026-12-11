@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    buttonText, eligible, listJob, moneyText, quickJob, quickSheet, quickValue, resultText, RULES,
+    eligible, listJob, moneyText, quickJob, quickSheet, quickValue, resultText, RULES,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskactions.js';
 
 const r = (key, block = null, verdict = null, extra = {}) => ({ key, block, verdict, context: ['l', `animal_${key}`], animal: { name: key }, ...extra });
@@ -56,8 +56,6 @@ test('List N: each sellable animal at its rule\'s price, by its slot and print n
     const q = quickJob(rows, 'release', x => x.context[1], x => `p-${x.key}`);
     assert.deepEqual(q.items.map(i => i.key), ['animal_a', 'animal_b', 'animal_c']);
     assert.deepEqual(q.items.map(i => i.print), ['p-a', 'p-b', 'p-c'], 'the print of the row, not of its slot (Kitten on #25)');
-    assert.equal(buttonText('list', 3), 'List 3');
-    assert.equal(buttonText('rehome', 1), 'Rehome 1');
     assert.equal(resultText([{ status: 'listed' }, { status: 'refused' }, { status: 'listed' }]), '2 listed, 1 refused');
     assert.deepEqual(RULES.map(x => x.kind), ['recommended', 'suggested', 'cheapest', 'undercut', 'fixed'], 'no Cut mine on the Sales Desk');
 });

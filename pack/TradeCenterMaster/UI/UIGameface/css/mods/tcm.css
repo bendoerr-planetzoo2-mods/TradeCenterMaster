@@ -1225,3 +1225,171 @@
 .TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_species { width: 7.5rem; flex-grow: 0; }
 .TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_confidence { width: 5rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_state { width: 5.5rem; flex-grow: 1; }
+/* UI list items 39-41, 45, 46: the Bulk Actions panel (the owner's mock-up) */
+/* the cards: one per selected animal on a darker step of the paper shade, rounded; Blush on hover, as a click deselects
+   it; the wheel scrolls them */
+.TradeCenterMaster_cards {
+    display: flex;
+    position: relative;
+    flex-direction: column;
+    flex-shrink: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+.TradeCenterMaster_cardList {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+.TradeCenterMaster_card {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    margin-bottom: 0.2777777778rem;
+    padding: 0.2777777778rem 0.5555555556rem;
+    border-radius: 0.5555555556rem;
+    background-color: rgba(var(--brown-triplet), 0.08);
+    cursor: pointer;
+}
+.TradeCenterMaster_card:hover {
+    background-color: var(--pinkLight);
+}
+.TradeCenterMaster_cardTop, .TradeCenterMaster_cardValues, .TradeCenterMaster_cardValue {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+}
+.TradeCenterMaster_cardName {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.TradeCenterMaster_cardSpecies {
+    margin-left: 0.5555555556rem;
+    white-space: nowrap;
+}
+.TradeCenterMaster_cardValues {
+    justify-content: space-between;
+    margin-top: 0.1111111111rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_cardIcon {
+    width: 0.8888888889rem;
+    height: 0.8888888889rem;
+    margin-right: 0.2222222222rem;
+    filter: var(--brown-filter);
+}
+/* Market Pricing and the pill under it, as the game's drop-down and stepper rows (DropDown.css, NumericStepper.css): a
+   white pill with a 20% brown edge, its icon, the label, the value at the right; the drop-down's caret; its menu under
+   it, the chosen rule pink. The stepper's − and + are the game's round buttons, smaller, the % typed between them */
+.TradeCenterMaster_pricing {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    margin-top: 0.2777777778rem;
+}
+.TradeCenterMaster_control, .TradeCenterMaster_menu {
+    border-top-width: 0.1111111111rem;
+    border-right-width: 0.1111111111rem;
+    border-bottom-width: 0.2222222222rem;
+    border-left-width: 0.1111111111rem;
+    border-top-style: solid;
+    border-right-style: solid;
+    border-bottom-style: solid;
+    border-left-style: solid;
+    border-top-color: rgba(var(--brown-triplet), 0.2);
+    border-right-color: rgba(var(--brown-triplet), 0.2);
+    border-bottom-color: rgba(var(--brown-triplet), 0.2);
+    border-left-color: rgba(var(--brown-triplet), 0.2);
+    background-color: var(--white);
+}
+.TradeCenterMaster_control {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 1.9444444444rem;
+    margin-bottom: 0.2777777778rem;
+    padding: 0 0.2777777778rem 0 0.5555555556rem;
+    border-radius: 5.5rem;
+}
+.TradeCenterMaster_dropdown {
+    cursor: pointer;
+}
+.TradeCenterMaster_dropdown:hover, .TradeCenterMaster_dropdown.BEAST_on {
+    background-color: var(--pinkLight);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_controlIcon {
+    width: 1.1111111111rem;
+    height: 1.1111111111rem;
+    margin-right: 0.4444444444rem;
+    filter: var(--brown-filter);
+}
+.TradeCenterMaster_controlLabel {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.TradeCenterMaster_controlValue {
+    margin-left: 0.2777777778rem;
+    margin-right: 0.2777777778rem;
+    white-space: nowrap;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_expand {
+    width: 0.8888888889rem;
+    height: 0.8888888889rem;
+    margin-right: 0.2777777778rem;
+    filter: var(--brown-filter);
+}
+.TradeCenterMaster_menu {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    margin-bottom: 0.2777777778rem;
+    padding: 0.2777777778rem;
+    border-radius: 0.5555555556rem;
+}
+.TradeCenterMaster_menuItem {
+    padding: 0.2222222222rem 0.5555555556rem;
+    border-radius: 0.8333333333rem;
+    cursor: pointer;
+}
+.TradeCenterMaster_menuItem:hover {
+    background-color: var(--pinkLight);
+}
+.TradeCenterMaster_menuItem.BEAST_on {
+    background-color: var(--pink);
+    color: var(--white);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_step {
+    width: 1.3333333333rem;
+    height: 1.3333333333rem;
+    font-weight: bold;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_control > .TradeCenterMaster_stepValue {
+    width: 3.3333333333rem;
+    height: 1.3333333333rem;
+    margin: 0 0.2777777778rem;
+    padding: 0;
+    text-align: center;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_control > .TradeCenterMaster_priceBox {
+    width: 5.5555555556rem;
+    height: 1.3333333333rem;
+    margin-right: 0.2777777778rem;
+    text-align: right;
+}
+/* 40: an action's words take what the chip leaves and are cut short, never under it; the chip keeps its width at the
+   button's right (the game's ButtonWithValue) */
+.TradeCenterMaster_ledger .TradeCenterMaster_go > .TradeCenterMaster_buttonLabel {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_go > .TradeCenterMaster_goValue {
+    flex-shrink: 0;
+    margin-left: 0.5555555556rem;
+}
+/* 41: Check storage and Read storage again in the strip, under Rehome */
+.TradeCenterMaster_paneStrip > .TradeCenterMaster_paneTools {
+    margin: 0.2777777778rem 0 0 0;
+}
