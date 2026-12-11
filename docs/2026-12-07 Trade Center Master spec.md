@@ -231,10 +231,10 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 
 | Area | Holds |
 |---|---|
-| Left | The species list: listings known, median price, how long ago checked |
+| Left | The species list: each species' listings known, as one count, as the desks' species lists; its median price and how long ago it was checked in the count's tooltip; "–" for a species not refreshed (UI list item 62) |
 | Top left | The Market pane: the species (6.2, 6.3) |
 | Top right | The Animal pane: one animal (6.4) |
-| Bottom | The animal list (6.6) |
+| Bottom | The animal list (6.6): a fixed height, about 8 rows (its tabs, its headings and 5 rows), its own scroll for more. The panes take the rest of the height and scroll what still doesn't fit (item 63) |
 
 Everything the Market Lister's panel showed is in it (5.4): the live market by sex, medal and colour morph; the price strip, now the chart (6.3); the closest listings; the Recommended price, its confidence and its inputs; Refresh prices.
 
@@ -243,12 +243,12 @@ Everything the Market Lister's panel showed is in it (5.4): the live market by s
 | Part | Shows |
 |---|---|
 | Listings | **CC listings from players only** (owner, 11.1 v). Left out everywhere, from the price book on: cash listings, and Frontier Zoo's own listings, CC ones included (its starter animals). So the stats, the chart, Bargains, the Market tab and the Recommended price never see them |
-| Stats table | One row per segment: all, each sex and age group, each medal, each colour morph. Columns: count, min, P25, median, average, P75, max, median gene score |
+| Stats table | One row per segment: all, each sex and age group, each medal, each colour morph. Columns: count, min, P25, median, average, P75, max, median gene score. Each heading over its column, the values bold and right-aligned under right-aligned headings (UI list item 67) |
 | Chart | 6.3 |
 | Premiums | Multipliers: each medal against the one below, each colour morph against normal, female against male, juvenile against adult. PZ2QoL already works out the medal steps (`ratioGroups`, `pricing.js`) and never shows them |
 | Price ladder | A histogram of asking prices with a running count: the place in line at any price |
 | Your footprint | Your live listings and their share of the market; your past sales of the species (count, average, last price), read from the game's trade history when shown, against the market median |
-| Freshness | Listings known, how long ago checked, Refresh prices |
+| Freshness | The pane's head: the species' name, its listings known and how long ago they were checked, then at the right the desks' **Refresh prices** (3.4: the game's Refresh List button, its icon and words), which refreshes the species shown; its tooltip how old its prices are; faded while a refresh pages the Market (UI list items 61, 68) |
 
 6.3. **Chart** (owner):
 - every listing is a dot, coloured by medal; price up the side;
@@ -256,7 +256,8 @@ Everything the Market Lister's panel showed is in it (5.4): the live market by s
 - a median line per band, and its slope as CC per point;
 - on Gene score, the medal bands shaded;
 - the Animal pane's animal ringed; its comparables highlighted;
-- a click on a dot puts that listing in the Animal pane.
+- a click on a dot puts that listing in the Animal pane;
+- the axes named, each with its ends: Price (CC), its top and 0, in a column left of the chart, so no number covers a dot; under the chart the chosen axis's name and its two ends; the legend (each medal's slope) on a line under that. The axes and the legend at the rows' text size (UI list items 64, 70).
 
 Vitality and Longevity need each listing's own genes. PZ2QoL's price book keeps only the gene score (`pricebook.js` `toListing`), though the market rows carry V, L, F and I. TCM's keeps all four (6.8).
 
@@ -266,13 +267,15 @@ Vitality and Longevity need each listing's own genes. PZ2QoL's price book keeps 
 
 | Part | Shows |
 |---|---|
-| Card | Sex, age, medal, gene score, V, L, F, I, colour morph, the game's price |
+| Card | Sex, age, medal, gene score, V, L, F, I, colour morph, the game's price. The game gives its price only for the animal selected in its own list, so the line shows only then (UI list item 69) |
 | Price steps | Why this price, as numbers, no sentence, in 3.9's order: comparables (how many, which group; medal and colour morph scaling) → median → gene fit → within 0.75 × the cheapest and 1.25 × the dearest → rounding and the game's limits → Recommended; then the default's % → rounded and clamped to the game's limits again → the default price |
 | Comparables | The listings the price stands on, highlighted on the chart |
 | Every price | Recommended, Suggested, Match cheapest, Undercut by %, the default, what Quick trade and Quick release pay; each with the place in line it takes |
 | Confidence | Its level and drivers: comparables, how close a match, a scaled price, a guessed step (3.10) |
 
 For a market listing (a dot, or the Market tab): the card, its price against the curve (in %), and Buy (6.5).
+
+Each of the pane's tables has its labels at the left and its values bold and right-aligned at the pane's right edge, as the game's info panels show stats (UI list item 66).
 
 6.5. **Bargains** (owner; buying):
 - **A Bargains filter** on the chart and in the Market tab (owner, 11.1 w): outliers priced well under what the market expects for them, where buying to resell may pay, or a cheap animal with high genes. A listing is a bargain when its price is at least **30%** under its own Recommended price, a TCM setting (E4), and that price's confidence is Medium or High, so a thin market makes no false bargains. Its own Recommended price is 3.9's formula applied to the listing's animal, with the listing itself not among its comparables, as PZ2QoL's `comparablesIn` already does (`pricing.js:304-306`).
@@ -299,6 +302,8 @@ For a market listing (a dot, or the Market tab): the card, its price against the
 | Storage | Your storage animals of the species | The Sales Desk's (3.5), with what Quick trade pays |
 | My listings | Your live listings of it | The Sales Desk's, with Asking and vs Recommended |
 | Market | Every listing known (CC, players' only, 6.2), less your own (in My listings) | As My listings, with the margin; the Bargains filter |
+
+**Widths** (UI list item 65), as the Sales Desk's (3.5): Name at the Sales Desk's width, not growing; the animal's columns at the desks' widths; the tab's own columns share the width left, each from a width that holds its heading whole. The headings sit in a line over the rows' well, as the desks'.
 
 6.7. **Releases** (owner):
 
