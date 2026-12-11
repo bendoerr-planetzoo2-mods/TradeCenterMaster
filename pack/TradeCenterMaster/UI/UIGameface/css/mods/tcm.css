@@ -1133,3 +1133,95 @@
     margin-left: 0.2777777778rem;
 }
 
+/* UI list items 34-38, 42-44: the owner's second look (S32) */
+/* 42: the headings as the game's list headings (ManagementListHeadingTab.css): on the page's cream, not the rows' paper
+   shade; each 2rem tall, underlined in brown at 20%; the sorted one pink at 20%, as .toggled. Its words at the rows' 1em,
+   a little larger than the label size they had (the owner's "a smidge larger"; the game's 1.1111em leaves Confidence no
+   room in a 98rem page). The
+   rows sit below in the paper-shade well, as the game's list in its inner panel; the heading line has the well's side
+   padding, so the headings stay over their columns */
+.TradeCenterMaster_ledger .TradeCenterMaster_table {
+    padding: 0;
+    background-color: transparent;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_headLine {
+    padding-left: 0.2777777778rem;
+    padding-right: 0.2777777778rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_viewport {
+    padding: 0.2777777778rem;
+    border-radius: 0.2777777778rem;
+    background-color: var(--whiteBrown10);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_head {
+    height: 2rem;
+    align-items: stretch;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_head > .TradeCenterMaster_cell {
+    align-items: flex-end;
+    padding-bottom: 0.2777777778rem;
+    border-top-left-radius: 0.2777777778rem;
+    border-top-right-radius: 0.2777777778rem;
+    border-bottom-width: 0.1111111111rem;
+    border-bottom-style: solid;
+    border-bottom-color: var(--brown20);
+    font-size: 1em;
+}
+/* 37: the sorted column's pink runs the row's full height (MarketAnimalListItem.css .sortedColumn fills its cell), and
+   on a selected row it is the game's darker pink at 20% (.sortedColumn.selected) */
+.TradeCenterMaster_ledger .TradeCenterMaster_row > .BEAST_sorted {
+    align-self: stretch;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_row.TradeCenterMaster_ticked > .BEAST_sorted {
+    background-color: rgba(var(--pinkDark-triplet), 0.2);
+}
+/* 35: the age dial in a cream ring, as the sex badge's, so it stays clear on a selected row's pink */
+.TradeCenterMaster_ledger .TradeCenterMaster_c_age > .TradeCenterMaster_dial {
+    border-radius: 5.5rem;
+    border-top-width: 0.1111111111rem;
+    border-right-width: 0.1111111111rem;
+    border-bottom-width: 0.1111111111rem;
+    border-left-width: 0.1111111111rem;
+    border-top-style: solid;
+    border-right-style: solid;
+    border-bottom-style: solid;
+    border-left-style: solid;
+    border-top-color: var(--white);
+    border-right-color: var(--white);
+    border-bottom-color: var(--white);
+    border-left-color: var(--white);
+}
+/* 36: on a selected row the gene values and the confidence bars are cream, as the game's selected row's text
+   (MarketAnimalListItem.css .selected): their traffic-light colours don't read on pink */
+.TradeCenterMaster_ledger .TradeCenterMaster_ticked .BEAST_good,
+.TradeCenterMaster_ledger .TradeCenterMaster_ticked .BEAST_warn,
+.TradeCenterMaster_ledger .TradeCenterMaster_ticked .BEAST_bad {
+    color: var(--white);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_ticked .TradeCenterMaster_bar {
+    background-color: rgba(var(--white-triplet), 0.35);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_ticked .TradeCenterMaster_meter .TradeCenterMaster_bar.TradeCenterMaster_on {
+    background-color: var(--white);
+}
+/* 43: the shown count, and under it what is selected */
+.TradeCenterMaster_counts {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    margin-left: 0.5555555556rem;
+}
+/* 44: the panel's title */
+.TradeCenterMaster_ledger .TradeCenterMaster_paneHeading {
+    margin-bottom: 0.2777777778rem;
+}
+/* 34, 38: the Sales Desk's page is at most 98rem wide (its 16:9 width, BEAST#93), and its columns keep their widths on a
+   wider screen: Species and Name don't grow, State takes what is left. A narrower species list and a wider panel; the
+   Confidence column wide enough for its heading; Species narrower (the species list names them in full). State, last,
+   takes the rest, about 7rem, its words in a tooltip too. tests/css.test.mjs sums them against 98rem */
+.TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_species { width: 12rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_side { width: 20rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_animal { width: 9.5rem; flex-grow: 0; }
+.TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_species { width: 7.5rem; flex-grow: 0; }
+.TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_confidence { width: 5rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_state { width: 5.5rem; flex-grow: 1; }
