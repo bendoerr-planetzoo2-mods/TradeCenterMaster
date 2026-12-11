@@ -338,7 +338,11 @@ function checked(s, verdict) {
 }
 const ALL = { trade: true, quickTrade: true, quickRelease: true, rehome: true, quickTradePrice: 100000, quickReleasePrice: 50 };
 
-test('List on market opens its view on the global defaults; List N sends the rule\'s prices, leaves out 0s, with If refused', () => {
+const cards = s => s.q('.TradeCenterMaster_card').map(c => c.all('.TradeCenterMaster_cardText').map(t => t.textContent));
+const quickTexts = s => cards(s).map(c => c.slice(1));
+const WORDS = { list: 'List on market', quicktrade: 'Quick trade', release: 'Quick release', rehome: 'Rehome' };
+
+test('List on market lists at once at the panel\'s price, with the settings\' Duration and If refused; its chip is the total (UI list items 39, 40, 46)', () => {
     settings = { priceRule: 'fixed', fixedPrice: 1000000, duration: 'default', ifRefused: 'release' };
     const list = [data(), data(), data({ isPregnant: true })];
     const s = setup(list);
@@ -346,38 +350,77 @@ test('List on market opens its view on the global defaults; List N sends the rul
     s.q('.TradeCenterMaster_headTick')[0].fire('click');
     assert.equal(s.q('.TradeCenterMaster_selectedCount')[0].textContent, '3 selected', 'every selected animal, under the shown count (UI list item 43)');
     assert.equal(s.q('.TradeCenterMaster_paneHeading')[0].textContent, 'Bulk Actions', 'the panel\'s title (UI list item 44)');
-    const open = s.q('.TradeCenterMaster_go_list')[0];
-    assert.equal(valueOf(open), '2', 'the market takes two of them');
-    open.fire('click');
-    assert.equal(s.desk.state().view, 'list');
     const go = s.q('.TradeCenterMaster_go_list')[0];
-    assert.equal(label(go), 'List 2');
+    assert.equal(label(go), 'List on market', 'no count');
+    assert.equal(valueOf(go), '2,000,000 CC', 'the two the market takes, at the fixed price');
     go.fire('click');
     const runs = s.runs;
-    assert.equal(runs.length, 1);
+    assert.equal(runs.length, 1, 'one click lists: no second view');
     assert.equal(runs[0].mode, 'list');
     assert.deepEqual(runs[0].items.map(i => i.price), [1000000, 1000000]);
     assert.equal(runs[0].items[0].hours, 'default');
     s.desk.onState({ req: 'R1', phase: 'done', results: [{ key: runs[0].items[0].key, status: 'listed' }, { key: runs[0].items[1].key, status: 'refused' }] });
     assert.equal(s.q('.TradeCenterMaster_progress')[0].textContent, '1 listed, 1 refused');
-    assert.deepEqual(s.desk.state().ticked, [list[2].key], 'the run\'s ticks go; the pregnant one stays ticked');
-    s.q('.TradeCenterMaster_back')[0].fire('click');
-    assert.equal(s.desk.state().view, 'actions', 'Back to actions');
+    assert.deepEqual(s.desk.state().ticked, [list[2].key], 'the run\'s selections go; the pregnant one stays selected');
     settings = { priceRule: 'recommended', recommendedPct: -3, duration: 'longest', ifRefused: 'leave' };
 });
-test('the list view: the five price rules, each with the total it gives; an animal with no price left out and said', () => {
+test('Market Pricing: its menu has the five rules; the pill under it follows the rule; the cards and List on market follow both (UI list item 46)', () => {
+    const tips = new Map();
     const list = [data({ name: 'A1' }), data()];
-    const s = setup(list);
+    const s = setup(list, { tips });
     s.q('.TradeCenterMaster_headTick')[0].fire('click');
-    s.desk.setView('list');
-    assert.deepEqual(s.q('.TradeCenterMaster_ruleName').map(n => n.textContent), ['Recommended', 'Suggested', 'Match cheapest', 'Undercut by', 'Fixed']);
-    assert.equal(s.q('.TradeCenterMaster_ruleTotal')[0].textContent, '1,500 CC');
-    assert.ok(s.q('.TradeCenterMaster_ruleRow')[0].classList.contains('BEAST_on'), 'the chosen rule pink');
-    assert.equal(s.q('.TradeCenterMaster_sideTotal')[0].textContent, '1 with no price, left out');
-    s.q('.TradeCenterMaster_go_list')[0].fire('click');
-    assert.equal(s.runs[0].items.length, 1);
-    s.q('.TradeCenterMaster_ruleRow')[4].fire('click');
-    assert.equal(s.desk.state().opts.rule.kind, 'fixed', 'a row chooses its rule');
+    const listed = () => cards(s).map(c => c[0]);
+    assert.deepEqual(listed(), ['1,500 CC', '–'], 'each card lists at its price; one with no price shows none');
+    const go = () => s.q('.TradeCenterMaster_go_list')[0];
+    assert.equal(valueOf(go()), '1,500 CC');
+    assert.equal(tips.get(go()), '1 with no price left out');
+    assert.equal(s.q('.TradeCenterMaster_dropdown')[0].all('.TradeCenterMaster_controlValue')[0].textContent, 'Recommended', 'the settings\' default');
+    assert.equal(s.q('.TradeCenterMaster_stepValue')[0].value, '-3%');
+    s.q('.TradeCenterMaster_stepUp')[0].fire('click');
+    assert.equal(s.desk.state().opts.rule.pct, -2, '+ adds a point');
+    s.q('.TradeCenterMaster_stepDown')[0].fire('click');
+    s.q('.TradeCenterMaster_stepDown')[0].fire('click');
+    assert.equal(s.desk.state().opts.rule.pct, -4, '− takes one');
+    const typed = s.q('.TradeCenterMaster_stepValue')[0];
+    typed.value = '-80';
+    typed.fire('keydown', { key: 'Enter' });
+    assert.equal(s.desk.state().opts.rule.pct, -50, 'typed, and held to the setting\'s range');
+    s.q('.TradeCenterMaster_dropdown')[0].fire('click');
+    assert.deepEqual(s.q('.TradeCenterMaster_menuItem').map(i => i.textContent), ['Recommended', 'Suggested', 'Match cheapest', 'Undercut by', 'Fixed']);
+    s.q('.TradeCenterMaster_menuItem')[1].fire('click');
+    assert.equal(s.desk.state().opts.rule.kind, 'suggested');
+    assert.equal(s.q('.TradeCenterMaster_menuItem').length, 0, 'the menu closes');
+    assert.equal(s.q('.TradeCenterMaster_adjust')[0].all('.TradeCenterMaster_controlValue')[0].textContent, 'N/A');
+    s.q('.TradeCenterMaster_dropdown')[0].fire('click');
+    s.q('.TradeCenterMaster_menuItem')[3].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_adjust')[0].all('.TradeCenterMaster_controlLabel')[0].textContent, 'Undercut by');
+    assert.equal(s.q('.TradeCenterMaster_stepValue')[0].value, '0%');
+    s.q('.TradeCenterMaster_stepDown')[0].fire('click');
+    assert.equal(s.desk.state().opts.rule.pct, 0, 'Undercut by stays at 0 or more');
+    s.q('.TradeCenterMaster_dropdown')[0].fire('click');
+    s.q('.TradeCenterMaster_menuItem')[4].fire('click');
+    const price = s.q('.TradeCenterMaster_priceBox')[0];
+    price.value = '2000';
+    price.fire('keydown', { key: 'Enter' });
+    assert.deepEqual(listed(), ['2,000 CC', '2,000 CC'], 'the cards follow the price');
+    assert.equal(valueOf(go()), '4,000 CC', 'and List on market\'s total');
+    go().fire('click');
+    assert.deepEqual(s.runs.at(-1).items.map(i => i.price), [2000, 2000]);
+});
+test('a card deselects its animal; Check storage and Read storage again sit under Rehome (UI list items 41, 45)', () => {
+    const tips = new Map();
+    const list = [data(), data()];
+    const s = setup(list, { tips });
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
+    const first = s.q('.TradeCenterMaster_card')[0];
+    assert.equal(tips.get(first), 'Click to deselect');
+    assert.equal(first.all('.TradeCenterMaster_cardSpecies')[0].textContent, 'Cheetah', 'the species at the right');
+    first.fire('click');
+    assert.equal(s.desk.state().ticked.length, 1);
+    assert.equal(s.q('.TradeCenterMaster_card').length, 1);
+    const strip = s.q('.TradeCenterMaster_paneStrip')[0];
+    const order = strip.children.map(c => c.className);
+    assert.ok(order.findIndex(c => c.includes('TradeCenterMaster_go_rehome')) < order.findIndex(c => c.includes('TradeCenterMaster_paneTools')), 'the tools under Rehome');
 });
 test('the actions: each ticked animal with what the quick actions pay; each button with its total; one click runs it', () => {
     const list = [data(), data(), data({ auctionTimerSeconds: 50 })];
@@ -386,9 +429,9 @@ test('the actions: each ticked animal with what the quick actions pay; each butt
         { trade: true, quickTrade: true, quickRelease: true, quickTradePrice: 100000, quickReleasePrice: 90 }][i]);
     s.q('.TradeCenterMaster_headTick')[0].fire('click');
     assert.equal(s.desk.state().ticked.length, 2, 'not the one on the market');
-    assert.deepEqual(s.q('.TradeCenterMaster_sheetValue').map(v => v.textContent), ['$3,563.05 · 185 CC', '$1,000.00 · 90 CC']);
+    assert.deepEqual(quickTexts(s), [['$3,563.05', '185 CC'], ['$1,000.00', '90 CC']], 'each card with what the quick actions pay');
     const trade = () => s.q('.TradeCenterMaster_go_quicktrade')[0];
-    assert.equal(label(trade()), 'Quick trade 2');
+    assert.equal(label(trade()), 'Quick trade', 'no count (UI list item 40)');
     assert.equal(valueOf(trade()), '$4,563.05');
     assert.equal(valueOf(s.q('.TradeCenterMaster_go_release')[0]), '275 CC');
     trade().fire('click');
@@ -403,7 +446,7 @@ test('every quick action runs on one click, for the rows ticked at the click (ag
         const go = () => s.q(`.TradeCenterMaster_go_${mode}`)[0];
         s.q('.TradeCenterMaster_headTick')[0].fire('click');
         s.rows()[3].fire('click');
-        assert.match(label(go()), / 3$/);
+        assert.equal(label(go()), WORDS[mode]);
         go().fire('click');
         assert.equal(s.runs.length, 2, mode);
         assert.equal(s.runs[1].mode, mode);
@@ -421,7 +464,7 @@ test('a quick action waits, greyed with its reason, until its animals are checke
     assert.equal(valueOf(release()), '2 not checked');
     release().fire('click');
     assert.equal(s.runs.length, 0, 'greyed: nothing runs');
-    assert.deepEqual(s.q('.TradeCenterMaster_sheetValue').map(v => v.textContent), ['not checked', 'not checked']);
+    assert.deepEqual(quickTexts(s), [['not checked', 'not checked'], ['not checked', 'not checked']]);
     checked(s, ALL);
     assert.ok(!off(release()));
     assert.equal(valueOf(release()), '100 CC');
@@ -440,7 +483,7 @@ test('a check that ends without a verdict (stopped, refused, not found) stops sa
     s.desk.onState({ req: 'R1', phase: 'stopped', results: [{ key: s.runs[0].items[0].key, status: 'checked', verdict: ALL }, { key: s.runs[0].items[1].key, status: 'failed' }] });
     assert.ok(off(trade()));
     assert.equal(tips.get(trade()), '1 animal not checked: Check storage, or deselect and select again');
-    assert.deepEqual(s.q('.TradeCenterMaster_sheetValue').map(v => v.textContent), ['$1,000.00 · 50 CC', 'not checked']);
+    assert.deepEqual(quickTexts(s), [['$1,000.00', '50 CC'], ['not checked', 'not checked']]);
     s.rows()[1].fire('click');
     s.rows()[1].fire('click');
     assert.equal(s.runs.length, 2, 'untick and tick again checks it');
@@ -453,7 +496,7 @@ test('ticking checks the animal at once; ticks made while a check runs wait for 
     assert.equal(s.runs.length, 1);
     assert.equal(s.runs[0].mode, 'check');
     assert.deepEqual(s.runs[0].items.map(i => i.rowKey), [list[0].key]);
-    assert.equal(s.q('.TradeCenterMaster_sheetValue')[0].textContent, 'checking…');
+    assert.deepEqual(quickTexts(s)[0], ['checking…', 'checking…']);
     s.rows()[1].fire('click');
     s.rows()[2].fire('click');
     assert.equal(s.runs.length, 1, 'queued behind the check going');
@@ -509,16 +552,16 @@ test("a job's print is the ticked row's animal, whoever the game has put in its 
     assert.deepEqual(s.runs[1].items, [{ key: slot, print: printOfValues(ayo.values), rowKey: ayo.key }], "Ayo's print: the engine finds Ayo, or stops");
     assert.equal(s.runs[1].items[0].print.split('\x1f')[1], 'Ayo');
 });
-test('a list read that drops a ticked row: the button counts the rows left and runs only them (Kitten on #25)', () => {
+test('a list read that drops a selected row: the button totals the rows left and runs only them (Kitten on #25)', () => {
     const list = [data(), data()];
     const s = setup(list);
     checked(s, ALL);
     s.q('.TradeCenterMaster_headTick')[0].fire('click');
     const go = () => s.q('.TradeCenterMaster_go_release')[0];
-    assert.equal(label(go()), 'Quick release 2');
+    assert.equal(valueOf(go()), '100 CC');
     list.pop();
     s.desk.onRows();
-    assert.equal(label(go()), 'Quick release 1');
+    assert.equal(valueOf(go()), '50 CC');
     go().fire('click');
     assert.equal(s.runs.length, 2);
     assert.equal(s.runs[1].items.length, 1, 'the one left');
@@ -621,3 +664,36 @@ test('each line: its tick box outside the row\'s pill; the heading\'s box ticks 
     assert.deepEqual(s.desk.state().ticked, [], 'a second press unticks the shown');
 });
 
+
+test('while Refresh prices runs the panel shows its progress; Stop ends it after the species now; the actions come back (UI list item 33)', async () => {
+    const asked = [];
+    let progress = null;
+    let release = null;
+    const s = setup([data(), data({ species: '[Animal_Warthog]' })], {
+        market: {
+            refresh: (sp, onProgress) => {
+                asked.push(sp);
+                progress = onProgress;
+                return new Promise(res => { release = res; });
+            },
+            busy: () => false,
+        },
+    });
+    s.q('.TradeCenterMaster_refreshPrices')[0].fire('click');
+    const heading = () => s.q('.TradeCenterMaster_paneHeading')[0].textContent;
+    const lines = () => s.q('.TradeCenterMaster_refreshLine').map(l => [l.all('.TradeCenterMaster_refreshName')[0].textContent, l.all('.TradeCenterMaster_refreshValue')[0].textContent]);
+    assert.equal(heading(), 'Refreshing prices');
+    progress({ page: 1, pages: 3, listings: 12 });
+    assert.deepEqual(lines()[0], ['Cheetah', 'page 1 of 3']);
+    assert.deepEqual(lines()[1], ['Species', '1 of 2']);
+    assert.deepEqual(lines().at(-2), ['Cheetah', '12 so far']);
+    assert.deepEqual(lines().at(-1), ['Warthog', 'waiting']);
+    assert.equal(s.q('.TradeCenterMaster_refreshFill')[0].style.width, '33%');
+    s.q('.TradeCenterMaster_refreshStop')[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_refreshStop')[0].textContent, 'Stopping after this species');
+    release({ complete: true, listings: 27 });
+    for (let i = 0; i < 10; i += 1) await new Promise(res => setImmediate(res));
+    assert.deepEqual(asked, ['[Animal_Cheetah]'], 'the next species never starts');
+    assert.equal(heading(), 'Bulk Actions', 'the actions come back');
+    assert.equal(s.desk.state().lastResult, 'Refresh stopped after 1 of 2 species');
+});

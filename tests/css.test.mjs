@@ -136,3 +136,10 @@ test('the second look (UI list items 35-37, 42): underlined headings over a pape
     const good = lastSet(`${L} .TradeCenterMaster_good .TradeCenterMaster_bar.TradeCenterMaster_on`, 'background-color').at;
     assert.ok(lastSet(`${L} .TradeCenterMaster_ticked .TradeCenterMaster_meter .TradeCenterMaster_bar.TradeCenterMaster_on`, 'background-color').at > good, 'after the traffic light');
 });
+
+test('an action\'s value chip keeps its width at the right; the words take the rest, cut short, never under it (UI list item 40)', () => {
+    const L = '.TradeCenterMaster_ledger';
+    assert.equal(valueOf(`${L} .TradeCenterMaster_go > .TradeCenterMaster_buttonLabel`, 'flex'), '1');
+    assert.equal(valueOf(`${L} .TradeCenterMaster_go > .TradeCenterMaster_buttonLabel`, 'overflow'), 'hidden');
+    assert.equal(valueOf(`${L} .TradeCenterMaster_go > .TradeCenterMaster_goValue`, 'flex-shrink'), '0');
+});

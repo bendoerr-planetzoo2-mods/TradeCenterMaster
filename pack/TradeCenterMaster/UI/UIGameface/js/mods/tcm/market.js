@@ -133,9 +133,11 @@ export function createMarket(env) {
         return { rows, settled: false };
     }
 
-    // Refresh prices for one species: { complete, kept, dropped, pages, listings, reason }. complete: every page
+    // Refresh prices for one species: { complete, kept, dropped, pages, listings, reason }. onProgress({ page, pages,
+    // listings }), if given, after each page read: the pages read, the pages to read, the listings so far (UI list item
+    // 33). complete: every page
     // the Market shows was read and the book now holds them; else the book is as it was.
-    async function refresh(species) {
+    async function refresh(species, onProgress) {
         if (going) return { complete: false, reason: 'busy', pages: 0 };
         nReq += 1;
         const req = `P${env.pageId}_${nReq}`;
@@ -198,6 +200,12 @@ export function createMarket(env) {
                 for (const ctx of rows) {
                     const e = readListing(rowOf(ctx), { read: env.read });
                     if (e) entries.push(e);
+                }
+                // the caller's progress: a throw there is the caller's, and never stops the read
+                if (typeof onProgress === 'function') {
+                    try {
+                        onProgress({ page: pagesRead, pages: Math.min(MAX_PAGES, known), listings: entries.length });
+                    } catch (e) { /* the caller's */ }
                 }
                 if (page + 1 >= Math.min(MAX_PAGES, known)) break;
                 await sleep(PAGE_GAP_MS);

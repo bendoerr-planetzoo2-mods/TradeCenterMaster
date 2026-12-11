@@ -153,7 +153,7 @@ function world(pages, opts = {}) {
     return {
         market, book, sent, now: c.now,
         count: name => sent.filter(s => s.name === name).length,
-        refresh: species => c.run(market.refresh(species)),
+        refresh: (species, onProgress) => c.run(market.refresh(species, onProgress)),
         run: p => c.run(p),
     };
 }
@@ -539,4 +539,15 @@ test('Buy: a listing no page shows is gone, nothing acted on; busy while a refre
     const p = w2.market.refresh(SPECIES);
     assert.deepEqual(await w2.market.find(SPECIES, target.key, async () => {}), { found: false, reason: 'busy' });
     await w2.run(p);
+});
+
+test('a refresh tells its progress after each page: the pages read, the pages to read, the listings so far (UI list item 33)', async () => {
+    const w = world([pageOf(12), pageOf(12, 12), pageOf(3, 24)]);
+    const seen = [];
+    const r = await w.refresh(SPECIES, p => seen.push(p));
+    assert.equal(r.complete, true);
+    assert.deepEqual(seen, [{ page: 1, pages: 3, listings: 12 }, { page: 2, pages: 3, listings: 24 }, { page: 3, pages: 3, listings: 27 }]);
+    const w2 = world([pageOf(12), pageOf(3, 12)]);
+    const r2 = await w2.refresh(SPECIES, () => { throw new Error('the caller\'s'); });
+    assert.equal(r2.complete, true, 'a throw in the callback never stops the read');
 });
