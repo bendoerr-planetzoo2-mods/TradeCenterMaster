@@ -755,6 +755,8 @@ local function verdictJson(v)
 		tradeWhy = v.sTradeWhy, quickTradeWhy = v.sQuickTradeWhy, quickReleaseWhy = v.sQuickReleaseWhy,
 		quickTradeValue = v.sQuickTradeValue, quickReleaseValue = v.sQuickReleaseValue,
 		quickTradePrice = v.nQuickTradePrice, quickReleasePrice = v.nQuickReleasePrice,
+		-- the game's listing price limits for the animal: the desk marks a price over the cap (UI list item 51)
+		priceMin = v.tLimits and v.tLimits.nPriceMin or nil, priceMax = v.tLimits and v.tLimits.nPriceMax or nil,
 	}
 end
 

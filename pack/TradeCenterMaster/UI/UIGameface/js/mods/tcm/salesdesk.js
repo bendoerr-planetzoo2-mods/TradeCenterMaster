@@ -17,7 +17,8 @@
 // - No explanations (spec 1.3): labels, numbers and tooltips.
 // No game imports at the top, so Node tests it.
 import {
-    activeCount, AGES, cells, deskRow, filterRows, normalize, reset, SHOW, sortRows, speciesCounts, TAG_KEEP,
+    activeCount, AGES, cells, CONFIDENCE_LEVELS, deskRow, filterRows, heldToCap, normalize, reset, SHOW, sortRows,
+    speciesCounts, TAG_KEEP,
 } from './deskrows.js';
 import { MEDALS } from './animal.js';
 import {
@@ -53,6 +54,8 @@ export const ACTION_WORDS = Object.freeze({ list: 'List on market', quicktrade: 
 const PCT_RANGE = Object.freeze({ recommended: [-50, 50], undercut: [0, 50] });
 const FIXED_MAX = 1000000;
 const QUICK = ['quicktrade', 'release', 'rehome'];
+// the traffic light's text colours (fieldkit.css)
+const LEVEL_TEXT = Object.freeze({ good: 'BEAST_good', warn: 'BEAST_warn', bad: 'BEAST_bad' });
 // the price rules' words in Market Pricing (UI list item 46)
 const RULE_WORDS = Object.freeze({ recommended: 'Recommended', suggested: 'Suggested', cheapest: 'Match cheapest', undercut: 'Undercut by', fixed: 'Fixed' });
 export const WHEEL_ROWS = 3;       // rows a wheel step scrolls
@@ -601,6 +604,7 @@ export function createSalesDesk(env) {
                 if (k === 'morph' && c.morph && c.morph !== '–') env.addTip(cell, c.morph);
                 // State's words in full: the column is narrow on a 98rem page (UI list item 34)
                 if (k === 'state' && c.state) env.addTip(cell, c.state);
+                if (k === 'price' && c.look.capped) env.addTip(cell, `Held to the game\'s cap of ${moneyText({ amount: r.cap, cash: false })}; the price is ${moneyText({ amount: r.price, cash: false })}`);
                 pill.appendChild(cell);
             }
             line.appendChild(pill);
@@ -637,6 +641,8 @@ export function createSalesDesk(env) {
 
 
     const nameOf = r => r.displayName ?? String(r.animal.name ?? '');
+    // what an animal lists for at the price set, held to the game's cap once a check knows it (UI list item 51)
+    const listPriceOf = r => heldToCap(Number(env.listPrice(opts.rule, r.animal)) || 0, r.cap);
 
     // ticking checks an animal at once (owner, UI list item 30: "it should just check the value as I checkmark them"):
     // a check job for the ticked rows with no verdict, queued behind a run going. Each takes about half a second (spec 3.6)
@@ -727,10 +733,11 @@ export function createSalesDesk(env) {
         env.setTimeout(() => { vp.scrollTop = wellScroll; }, 0);
         p.appendChild(vp);
         p.appendChild(el('div', 'TradeCenterMaster_grow'));
-        p.appendChild(pricing());
         runLine(p);
+        // Market Pricing and its pill in the actions' strip (UI list item 48)
         const strip = el('div', 'TradeCenterMaster_paneStrip');
-        const job = listJob(all, r => env.listPrice(opts.rule, r.animal), opts.hours, slotOf, () => 'x');
+        strip.appendChild(pricing());
+        const job = listJob(all, listPriceOf, opts.hours, slotOf, () => 'x');
         const listN = all.filter(r => eligible(r, 'list')).length;
         const listReason = !listN ? 'Nothing selected that the market takes'
             : !job.items.length ? 'No price for them at this setting'
@@ -769,8 +776,10 @@ export function createSalesDesk(env) {
         top.appendChild(el('div', 'TradeCenterMaster_cardSpecies BEAST_text BEAST_soft', env.names.species(r.species)));
         c.appendChild(top);
         const values = el('div', 'TradeCenterMaster_cardValues');
-        const price = eligible(r, 'list') ? Number(env.listPrice(opts.rule, r.animal)) || 0 : 0;
-        values.appendChild(cardValue('list', price > 0 ? moneyText({ amount: price, cash: false }) : '–'));
+        const price = eligible(r, 'list') ? listPriceOf(r) : 0;
+        // in the confidence's colour, as the table's bars (UI list item 52)
+        const level = price > 0 ? CONFIDENCE_LEVELS[r.confidence] : null;
+        values.appendChild(cardValue('list', price > 0 ? moneyText({ amount: price, cash: false }) : '–', level ? LEVEL_TEXT[level] : ''));
         const quick = mode => (checking(r) ? 'checking…' : !r.verdict ? 'not checked' : moneyText(quickValue(r, mode)));
         values.appendChild(cardValue('quicktrade', quick('quicktrade')));
         values.appendChild(cardValue('release', quick('release')));
@@ -783,10 +792,10 @@ export function createSalesDesk(env) {
         });
         return c;
     }
-    function cardValue(mode, text) {
+    function cardValue(mode, text, cls = '') {
         const v = el('div', `TradeCenterMaster_cardValue TradeCenterMaster_cardValue_${mode}`);
         v.appendChild(look.icon(ACTION_ICONS[mode], 'TradeCenterMaster_cardIcon'));
-        v.appendChild(el('div', 'TradeCenterMaster_cardText BEAST_text BEAST_strong', text));
+        v.appendChild(el('div', `TradeCenterMaster_cardText BEAST_text BEAST_strong${cls ? ` ${cls}` : ''}`, text));
         return v;
     }
 
@@ -868,7 +877,7 @@ export function createSalesDesk(env) {
         if (run || !env.engine || marketBusy()) return;
         const chosen = tickedRows();
         if (mode === 'list') {
-            const job = listJob(chosen.filter(r => eligible(r, 'list')), r => env.listPrice(opts.rule, r.animal), opts.hours, slotOf, env.printOf);
+            const job = listJob(chosen.filter(r => eligible(r, 'list')), listPriceOf, opts.hours, slotOf, env.printOf);
             if (!job.items.length) return;
             const onRefused = opts.onRefused === 'leave' ? undefined : opts.onRefused;
             const started = env.engine.run('list', job.items, { onRefused });

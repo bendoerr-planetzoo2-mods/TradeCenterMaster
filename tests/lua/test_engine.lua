@@ -558,6 +558,7 @@ run(5)
 s = state()
 check(has(s, '"phase":"done"') and select(2, string.gsub(s, '"status":"checked"', "")) == 2, "a check runs offline and records both")
 check(has(s, '"trade":true') and has(s, '"trade":false') and has(s, '"quickReleaseValue":"10 CC"'), "with what the game allows and pays")
+check(has(s, '"priceMax":5000') and has(s, '"priceMin":100'), "with the game's listing price limits (UI list item 51)")
 check(count("list") == 0, "a check never lists")
 check(G.tCalls[#G.tCalls] == "clear", "the selection is cleared at the end")
 

@@ -697,3 +697,24 @@ test('while Refresh prices runs the panel shows its progress; Stop ends it after
     assert.equal(heading(), 'Bulk Actions', 'the actions come back');
     assert.equal(s.desk.state().lastResult, 'Refresh stopped after 1 of 2 species');
 });
+
+test('a price over the game\'s cap shows the cap with the lock; a card lists at it, in its confidence\'s colour; the pricing sits in the actions\' strip (UI list items 48, 51, 52)', () => {
+    const tips = new Map();
+    const list = [data({ name: 'A1' })];
+    const s = setup(list, { tips });
+    checked(s, { ...ALL, priceMax: 1000 });
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
+    const price = s.rows()[0].all('.TradeCenterMaster_c_price')[0];
+    assert.equal(price.all('.TradeCenterMaster_capIcon').length, 1, 'the lock');
+    assert.equal(price.all('.TradeCenterMaster_capIcon')[0].style.backgroundImage, 'url(/img/icons/IconLock.svg)');
+    assert.equal(price.children.at(-1).textContent, '1,000', 'the cap after the lock');
+    assert.equal(tips.get(price), 'Held to the game\'s cap of 1,000 CC; the price is 1,500 CC');
+    const listed = s.q('.TradeCenterMaster_card')[0].all('.TradeCenterMaster_cardText')[0];
+    assert.equal(listed.textContent, '1,000 CC', 'the card lists at the cap');
+    assert.ok(listed.classList.contains('BEAST_good'), 'high confidence: the traffic light\'s good');
+    assert.equal(valueOf(s.q('.TradeCenterMaster_go_list')[0]), '1,000 CC', 'and List on market\'s total');
+    s.q('.TradeCenterMaster_go_list')[0].fire('click');
+    assert.deepEqual(s.runs.at(-1).items.map(i => i.price), [1000]);
+    const strip = s.q('.TradeCenterMaster_paneStrip')[0];
+    assert.equal(strip.all('.TradeCenterMaster_pricing').length, 1, 'Market Pricing in the strip');
+});

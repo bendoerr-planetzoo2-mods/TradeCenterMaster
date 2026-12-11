@@ -1439,3 +1439,35 @@
     overflow: hidden;
     margin-top: 0.2777777778rem;
 }
+/* UI list items 47-52: the owner's look at S33 */
+/* 47: a little room between the headings and the rows' well */
+.TradeCenterMaster_ledger .TradeCenterMaster_headLine {
+    margin-bottom: 0.2777777778rem;
+}
+/* 50: a gap between Name and the sex badge */
+.TradeCenterMaster_ledger .TradeCenterMaster_c_sex {
+    margin-left: 0.5555555556rem;
+}
+/* 49: the panel's title on the actions' darker strip, across the panel's top, as the strip runs across its foot */
+.TradeCenterMaster_ledger .TradeCenterMaster_side > .TradeCenterMaster_paneHeading {
+    margin: -0.5555555556rem -0.5555555556rem 0.2777777778rem -0.5555555556rem;
+    padding: 0.5555555556rem;
+    border-top-left-radius: 0.2777777778rem;
+    border-top-right-radius: 0.2777777778rem;
+    background-color: var(--brown10);
+}
+/* 48: Market Pricing and its pill at the top of the strip, above the actions */
+.TradeCenterMaster_paneStrip > .TradeCenterMaster_pricing {
+    margin-top: 0;
+    margin-bottom: 0.2777777778rem;
+}
+/* 51: the lock before a price held to the game's cap */
+.TradeCenterMaster_ledger .TradeCenterMaster_capIcon {
+    width: 0.8888888889rem;
+    height: 0.8888888889rem;
+    margin-right: 0.2222222222rem;
+    filter: var(--brown-filter);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_ticked .TradeCenterMaster_capIcon {
+    filter: var(--white-filter);
+}
