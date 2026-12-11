@@ -171,7 +171,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 
 4.2. **Left column:** the species list with each species' listing count, as the Sales Desk's; its stale, watch and expiring counts in the count's tooltip (item 57).
 
-4.3. **Filters:** Show (All, Stale, Watch, Underpriced, Healthy, No data), Expiring < 1h; Select stale and the shown count; the heading's tick box for all shown, as the Sales Desk's (3.4). Kept. The staleness legend line is dropped: its formula goes in the Staleness column's tooltip.
+4.3. **Filters** (UI list item 59): one band above the table, the Sales Desk's parts (3.4), left to right: **Refresh prices**, which refreshes every species shown, one after another, its tooltip how old each one's prices are; the **search field**, which filters the table by the animal's name 250 ms after the last key, as the Sales Desk's; Show (All, Stale, Watch, Underpriced, Healthy, No data) and Expiring < 1h; at the right "N shown" with "N selected" under it (as item 43), then Select stale. The search field is narrower than the Sales Desk's, so the band fits on one line beside the panel. While Refresh prices runs, the right panel shows its progress with Stop, as the Sales Desk's (3.4; item 33). The heading's tick box selects all shown, as the Sales Desk's. Select stale and the heading's box take only listings with a new price under the rule (3.8); a row click selects any listing. The staleness legend line is dropped: its formula goes in the Staleness column's tooltip.
 
 4.4. **Table columns:**
 

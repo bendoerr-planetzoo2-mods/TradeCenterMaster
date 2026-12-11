@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTradesDesk, COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
+import { SEARCH_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js';
 import { printOfRow } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 import { genesOf } from './rows.mjs';
@@ -44,7 +45,7 @@ function setup(list, settings = {}, over = {}) {
         book: () => ({ forSpecies: sp => (sp === 'Warthog_Common' ? BOOK : []), refreshedAt: () => undefined }),
         names: { animal: s => `n:${s}`, species: s => (s === 'Warthog_Common' ? 'Warthog' : 'Cheetah'), morph: s => s },
         engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}`, items }; }, stop: () => stops.push(1), listedHours: over.listedHours, forgetListed: over.forgetListed },
-        market: { refresh: async sp => { refreshed.push(sp); return { complete: true }; }, busy: () => false },
+        market: over.market || { refresh: async sp => { refreshed.push(sp); return { complete: true }; }, busy: () => false },
         printOf: printOfRow,
         setting: key => settings[key],
         report: () => {},
@@ -213,3 +214,101 @@ test('the Trades Desk\'s animal columns in the Sales Desk\'s order without V, L,
     assert.deepEqual(COLUMNS.filter(([k]) => ['v', 'l', 'f', 'i'].includes(k)), [], 'no gene columns');
 });
 
+// ----- UI list item 59: the band as the Sales Desk's -----
+
+test('the band: Refresh prices first, then the search field, Show, Expiring, the counts with "N selected" under "N shown", Select stale (UI list items 43, 59)', () => {
+    const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi' })]);
+    const band = s.q('.TradeCenterMaster_filters')[0];
+    const kinds = band.children.map(c => (c.classList.contains('TradeCenterMaster_refreshPrices') ? 'refresh'
+        : c.classList.contains('TradeCenterMaster_searchField') ? 'search'
+            : c.classList.contains('TradeCenterMaster_group') ? c.all('.TradeCenterMaster_groupLabel')[0].textContent
+                : c.classList.contains('TradeCenterMaster_grow') ? 'grow'
+                    : c.classList.contains('TradeCenterMaster_counts') ? 'counts' : c.textContent));
+    assert.deepEqual(kinds, ['refresh', 'search', 'Show', 'Expiring', 'grow', 'counts', 'Select stale']);
+    assert.equal(band.children[0].all('.TradeCenterMaster_buttonLabel')[0].textContent, 'Refresh prices');
+    assert.equal(s.q('.TradeCenterMaster_searchPrompt')[0].textContent, 'Search...');
+    const counts = s.q('.TradeCenterMaster_counts')[0].children.map(c => c.textContent);
+    assert.deepEqual(counts, ['2 shown', '0 selected']);
+    s.rows()[0].fire('click');
+    assert.deepEqual(s.q('.TradeCenterMaster_counts')[0].children.map(c => c.textContent), ['2 shown', '1 selected'], 'the selected count under the shown');
+    assert.equal(s.q('.TradeCenterMaster_side')[0].all('.TradeCenterMaster_icon').length, 0, 'no round refresh button at the panel\'s foot');
+});
+
+test('the search: the table follows the name SEARCH_MS after the last key; only the table redraws, the band kept; its X clears; Select stale takes the rows shown (UI list item 59)', () => {
+    const timers = [];
+    // all three stale: far over Recommended
+    const list = [data({ name: 'Ayo', auctionPrice: 5000 }), data({ name: 'Bisi', auctionPrice: 5000 }), data({ name: 'Bola', auctionPrice: 5000 })];
+    const s = setup(list, { priceRule: 'fixed', fixedPrice: 900 }, { setTimeout: (fn, ms) => timers.push({ fn, ms }) });
+    const input = s.q('.TradeCenterMaster_search')[0];
+    const band = s.q('.TradeCenterMaster_filters')[0];
+    input.value = 'b';
+    input.fire('input');
+    input.value = 'bi';
+    input.fire('input');
+    assert.equal(s.rows().length, 3, 'not yet');
+    const due = timers.filter(t => t.ms === SEARCH_MS);
+    assert.equal(due.length, 2);
+    due[0].fn();
+    assert.equal(s.rows().length, 3, 'a key came after it: the earlier one does nothing');
+    due[1].fn();
+    assert.deepEqual(s.rows().map(r => s.cell(r, 'animal')), ['n:Bisi'], 'the name holds the text, any case');
+    assert.equal(s.q('.TradeCenterMaster_shown')[0].textContent, '1 shown');
+    assert.equal(s.q('.TradeCenterMaster_filters')[0], band, 'the band kept');
+    assert.equal(s.q('.TradeCenterMaster_search')[0], input, 'the box kept, with its caret');
+    assert.equal(s.desk.state().filters.text, 'bi');
+    s.chips('Select stale')[0].fire('click');
+    assert.deepEqual(s.desk.state().ticked, [list[1].key], 'Select stale takes the rows shown now, not those the band was drawn with');
+    s.q('.TradeCenterMaster_searchClear')[0].fire('click');
+    assert.equal(s.rows().length, 3, 'the X clears at once');
+    input.value = 'bo';
+    input.fire('keydown', { key: 'Enter' });
+    assert.deepEqual(s.rows().map(r => s.cell(r, 'animal')), ['n:Bola'], 'Enter takes it at once');
+});
+
+test('after a search, Refresh prices refreshes only the species shown, one after another (UI list item 59)', async () => {
+    const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi', species: 'Cheetah' }), data({ name: 'Chidi', species: 'Cheetah' })]);
+    const input = s.q('.TradeCenterMaster_search')[0];
+    input.value = 'i';
+    input.fire('keydown', { key: 'Enter' });
+    s.q('.TradeCenterMaster_refreshPrices')[0].fire('click');
+    for (let i = 0; i < 10; i += 1) await new Promise(res => setImmediate(res));
+    assert.deepEqual(s.refreshed, ['Cheetah'], 'Bisi and Chidi: one species, once');
+});
+
+test('while Refresh prices runs the panel shows its progress; Stop ends it after the species now; the actions come back (UI list items 33, 59)', async () => {
+    const asked = [];
+    let progress = null;
+    let release = null;
+    const s = setup([data(), data({ species: 'Cheetah' })], { priceRule: 'fixed', fixedPrice: 2000 }, {
+        market: {
+            refresh: (sp, onProgress) => {
+                asked.push(sp);
+                progress = onProgress;
+                return new Promise(res => { release = res; });
+            },
+            busy: () => false,
+        },
+    });
+    s.q('.TradeCenterMaster_refreshPrices')[0].fire('click');
+    const side = () => s.q('.TradeCenterMaster_side')[0];
+    const heading = () => side().all('.TradeCenterMaster_paneHeading')[0].textContent;
+    const lines = () => s.q('.TradeCenterMaster_refreshLine').map(l => [l.all('.TradeCenterMaster_refreshName')[0].textContent, l.all('.TradeCenterMaster_refreshValue')[0].textContent]);
+    assert.equal(heading(), 'Refreshing prices');
+    assert.equal(s.q('.TradeCenterMaster_refreshPrices')[0].all('.TradeCenterMaster_buttonLabel')[0].textContent, 'Refreshing 1 of 2', 'the button counts the species');
+    progress({ page: 2, pages: 4, listings: 30 });
+    assert.deepEqual(lines()[0], ['Warthog', 'page 2 of 4']);
+    assert.deepEqual(lines()[1], ['Species', '1 of 2']);
+    assert.deepEqual(lines().at(-1), ['Cheetah', 'waiting']);
+    assert.equal(s.q('.TradeCenterMaster_refreshFill')[0].style.width, '50%');
+    s.rows()[0].fire('click');
+    s.desk.go();
+    assert.equal(s.runs.length, 0, 'no run while the refresh pages the Market');
+    s.q('.TradeCenterMaster_refreshStop')[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_refreshStop')[0].textContent, 'Stopping after this species');
+    release({ complete: true, listings: 30 });
+    for (let i = 0; i < 10; i += 1) await new Promise(res => setImmediate(res));
+    assert.deepEqual(asked, ['Warthog_Common'], 'the next species never starts');
+    assert.equal(s.q('.TradeCenterMaster_refreshLine').length, 0, 'the actions come back');
+    assert.equal(s.desk.state().lastResult, 'Refresh stopped after 1 of 2 species');
+    assert.equal(s.q('.TradeCenterMaster_progress')[0].textContent, 'Refresh stopped after 1 of 2 species', 'as the last result');
+});

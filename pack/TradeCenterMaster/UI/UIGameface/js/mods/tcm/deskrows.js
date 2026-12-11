@@ -264,11 +264,18 @@ export function beyondBest(rows, keep) {
 
 const nameOf = r => String(r.displayName ?? r.animal.name ?? '');
 
+// the search's match, on both desks: a row whose name (its displayName, the game's text, when set) holds the text, any
+// case; every row for no text
+export function nameMatch(text) {
+    const t = String(text ?? '').trim().toLowerCase();
+    return r => !t || nameOf(r).toLowerCase().includes(t);
+}
+
 // the rows the filters show. A row's displayName (the game's text) is what the name filter matches, when set
 export function filterRows(rows, filters) {
     const f = normalize(filters);
     const beyond = f.keepBest > 0 ? beyondBest(rows, f.keepBest) : null;
-    const text = f.text.trim().toLowerCase();
+    const named = nameMatch(f.text);
     return rows.filter(r => {
         const a = r.animal;
         if (f.species && r.species !== f.species) return false;
@@ -298,7 +305,7 @@ export function filterRows(rows, filters) {
         if (beyond && !beyond.has(r.key)) return false;
         if (f.priceMin > 0 && r.price < f.priceMin) return false;
         if (f.priceMax > 0 && !(r.price > 0 && r.price <= f.priceMax)) return false;
-        if (text && !nameOf(r).toLowerCase().includes(text)) return false;
+        if (!named(r)) return false;
         return true;
     });
 }

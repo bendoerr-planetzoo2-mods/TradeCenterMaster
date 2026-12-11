@@ -878,6 +878,10 @@
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_line { width: 3.8rem; justify-content: flex-end; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_market { width: 5.2rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_stale { width: 5rem; }
+/* UI list item 59: the band as the Sales Desk's, on one line beside the panel. Refresh prices, the search field, Show's six
+   options, Expiring, the counts and Select stale take about 65rem with the Sales Desk's 14.2rem field (measured on S33's
+   screenshots), over the middle's 64rem at 16:9; the field here is narrower, so nothing runs past the panel */
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_searchField { width: 10.5rem; }
 .TradeCenterMaster_ledger .TradeCenterMaster_cell {
     text-overflow: ellipsis;
 }
