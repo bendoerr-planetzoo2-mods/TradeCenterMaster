@@ -464,6 +464,24 @@ for _, k in ipairs({ "listed", "moving", "pregnant", "elderly", "juvenile", "gon
 end
 check(count("select") == 0 and count("list") == 0, "none of them selected or listed")
 
+-- a check asks the game about a pregnant, elderly or juvenile animal too: the desk's quick actions read its verdict
+-- (S32: skipped, 20 stayed "not checked" and greyed Quick trade for the whole selection)
+boot()
+for i, tOver in ipairs({ { isPregnant = true }, { maturity = 6 }, { maturity = 0 } }) do
+	animal("animal_" .. i, tOver)
+end
+G.tAllowed.animal_1.qt, G.tAllowed.animal_1.qr = true, false
+oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1"), line("animal_2"), line("animal_3") }))
+for _ = 1, 100 do
+	if has(state(), '"phase":"done"') then
+		break
+	end
+	run(0.05)
+end
+s = state()
+check(select(2, string.gsub(s, '"status":"checked"', "")) == 3 and count("select") == 3, "a check selects and records all three")
+check(has(s, '"quickRelease":false'), "with the game's own answer")
+
 -- a fingerprint written with | for reading; the engine's separator is byte 31 (S26a 4.2)
 local function P(s)
 	return (string.gsub(s, "|", "\31"))

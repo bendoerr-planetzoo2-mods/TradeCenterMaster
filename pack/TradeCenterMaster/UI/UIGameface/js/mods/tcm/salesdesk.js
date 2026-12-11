@@ -60,7 +60,9 @@ export const ICON_FILTER = 'img/icons/Icon_Filter.svg';
 export const ICON_RESET = 'img/icons/reset.svg';
 export const ICON_TICK = 'img/icons/Icon_Tick.svg';
 export const SEARCH_MS = 250;
-const OWN_BLOCKS = new Set(['listed', 'moving', 'pregnant', 'juvenile', 'elderly']);
+// what Check storage leaves out: an animal listed or being moved, as the engine's check does (tcm.engine.lua). A pregnant,
+// juvenile or elderly one is checked: the quick actions read its verdict (S32; Kitten, Lilith on #45)
+const CHECK_SKIPS = new Set(['listed', 'moving']);
 const AGE_LABELS = { juvenile: 'Juvenile', young: 'Young', adult: 'Adult', elderly: 'Elderly' };
 const MEDAL_LABELS = { none: 'None', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
 const TAG_LABELS = ['No tag', 'Sell', 'Release', 'Move', 'Keep'];
@@ -68,14 +70,14 @@ const TAG_LABELS = ['No tag', 'Sell', 'Release', 'Move', 'Keep'];
 // before the medal and after the colour morph (tcm.css)
 export const COLUMNS = ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'v', 'l', 'f', 'i', 'morph', 'price', 'confidence', 'state'];
 
-// the check job's animals: the shown species' rows the market might take (not checked yet or checked)
 // the print of the animal a desk row shows, from the row's own values, never from its slot (Kitten on #25): the desk's
 // printOf in the game
 export const printOfRow = r => printOfValues(r.values);
 
+// the check job's animals: the shown species' rows a check can read (not checked yet or checked)
 export function checkItems(rows, species, printOf) {
     return rows
-        .filter(r => (!species || r.species === species) && !OWN_BLOCKS.has(r.block))
+        .filter(r => (!species || r.species === species) && !CHECK_SKIPS.has(r.block))
         .map(r => ({ rowKey: r.key, key: r.context[r.context.length - 1], print: printOf(r) }))
         .filter(it => typeof it.print === 'string' && it.print !== '');
 }
