@@ -107,7 +107,7 @@ export function createSalesDesk(env) {
     let scroll = 0;
     let pending = false;            // rows changed while a box was being typed in
     let redrawTimer = null;
-    let refreshing = null;          // Refresh prices going: { species, done }
+    let refreshing = null;          // Refresh prices going: { species, done, page, pages, listings, results, stop }
     let ui = null;                  // the drawn desk's parts the search redraws in place: { middle, table, shown, reset }
     // a refresh paging the Market, this desk's or another's: no run starts meanwhile, as the Trades Desk keeps them
     // apart (tradesdesk.js marketBusy; Kitten on #39)
@@ -384,29 +384,91 @@ export function createSalesDesk(env) {
 
     async function refreshPrices(species) {
         if (refreshing || run || !env.market || !species.length) return;
-        refreshing = { species, done: 0 };
+        // done: the species now (its index); page, pages, listings: its progress; results: the species done; stop: Stop
+        // pressed, ending it after the species now (UI list item 33)
+        refreshing = { species, done: 0, page: 0, pages: 0, listings: 0, results: [], stop: false };
         render();
         const failed = [];
-        for (let i = 0; i < species.length; i += 1) {
+        for (let i = 0; i < species.length && !refreshing.stop; i += 1) {
             if (i > 0) await new Promise(res => env.setTimeout(res, REFRESH_GAP_MS));
-            refreshing.done = i;
+            if (refreshing.stop) break;
+            Object.assign(refreshing, { done: i, page: 0, pages: 0, listings: 0 });
             if (!typing()) render();
             let r;
             try {
-                r = await env.market.refresh(species[i]);
+                r = await env.market.refresh(species[i], p => {
+                    if (!refreshing || !p) return;
+                    Object.assign(refreshing, { page: p.page, pages: p.pages, listings: p.listings });
+                    if (!typing()) renderPanel();
+                });
             } catch (e) {
                 r = { complete: false, reason: String((e && e.message) || e) };
             }
-            if (!r || !r.complete) failed.push(`${env.names.species(species[i])}: ${(r && r.reason) || 'failed'}`);
+            const ok = !!(r && r.complete);
+            refreshing.results.push({ species: species[i], ok, listings: ok ? Number(r.listings) || 0 : 0, reason: ok ? '' : (r && r.reason) || 'failed' });
+            if (!ok) failed.push(`${env.names.species(species[i])}: ${(r && r.reason) || 'failed'}`);
         }
+        const stopped = refreshing.stop && refreshing.results.length < species.length ? refreshing.results.length : null;
         refreshing = null;
-        // the ticked animals' checks that waited for the Market
+        // the selected animals' checks that waited for the Market
         startChecks();
-        lastResult = failed.length ? `Not refreshed: ${failed.join(', ')}` : '';
-        env.report('info', `Sales Desk: Refresh prices, ${species.length} species${failed.length ? `; ${failed.join(', ')}` : ''}`);
+        const parts = [];
+        if (stopped !== null) parts.push(`Refresh stopped after ${stopped} of ${species.length} species`);
+        if (failed.length) parts.push(`Not refreshed: ${failed.join(', ')}`);
+        lastResult = parts.join('; ');
+        env.report('info', `Sales Desk: Refresh prices, ${species.length} species${stopped !== null ? `, stopped after ${stopped}` : ''}${failed.length ? `; ${failed.join(', ')}` : ''}`);
         refresh();
         if (typing()) pending = true;
         else render();
+    }
+
+    // the panel while Refresh prices runs (UI list item 33; the owner's mock-up): the species now with its pages, the
+    // species count, each species done with its listings (or "not refreshed", why in a tooltip), the one now with its
+    // listings so far, the ones still to come; Stop ends it after the species now. The actions come back when it ends
+    function refreshView(p) {
+        const R = refreshing;
+        const n = R.species.length;
+        const name = sp => env.names.species(sp);
+        const line = (left, right, cls = '', icon = null) => {
+            const l = el('div', `TradeCenterMaster_refreshLine${cls ? ` ${cls}` : ''}`);
+            if (icon) l.appendChild(look.icon(icon, 'TradeCenterMaster_refreshIcon'));
+            l.appendChild(el('div', 'TradeCenterMaster_refreshName BEAST_text', left));
+            l.appendChild(el('div', 'TradeCenterMaster_refreshValue BEAST_text', right));
+            return l;
+        };
+        const bar = frac => {
+            const b = el('div', 'TradeCenterMaster_refreshBar');
+            const f = el('div', 'TradeCenterMaster_refreshFill');
+            f.style.width = `${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%`;
+            b.appendChild(f);
+            return b;
+        };
+        p.appendChild(el('div', 'TradeCenterMaster_paneHeading BEAST_title', 'Refreshing prices'));
+        p.appendChild(line(name(R.species[R.done]), R.pages ? `page ${R.page} of ${R.pages}` : 'starting', 'BEAST_strong'));
+        p.appendChild(bar(R.pages ? R.page / R.pages : 0));
+        p.appendChild(line('Species', `${R.done + 1} of ${n}`));
+        p.appendChild(bar(R.done / n));
+        const list = el('div', 'TradeCenterMaster_refreshList');
+        for (const d of R.results) {
+            const l = line(name(d.species), d.ok ? `${d.listings} listings` : 'not refreshed', d.ok ? '' : 'BEAST_soft', d.ok ? ICON_TICK : null);
+            if (!d.ok) env.addTip(l, d.reason);
+            list.appendChild(l);
+        }
+        list.appendChild(line(name(R.species[R.done]), `${R.listings} so far`, 'BEAST_strong', ICON_REFRESH_PRICES));
+        const rest = R.species.slice(R.done + 1).map(name);
+        if (rest.length) {
+            list.appendChild(line(rest.length <= 2 ? rest.join(', ') : `${rest[0]}, ${rest[1]} and ${rest.length - 2} more`, 'waiting', 'BEAST_soft'));
+        }
+        p.appendChild(list);
+        p.appendChild(el('div', 'TradeCenterMaster_grow'));
+        const strip = el('div', 'TradeCenterMaster_paneStrip');
+        strip.appendChild(action(R.stop ? 'Stopping after this species' : 'Stop', () => {
+            if (refreshing) {
+                refreshing.stop = true;
+                renderPanel();
+            }
+        }, 'TradeCenterMaster_refreshStop'));
+        p.appendChild(strip);
     }
 
     // the pop-up under Filters (UI list items 17, 18, 27, 28): the game's filter pop-up frame (FiltersPopup.js): its
@@ -827,8 +889,21 @@ export function createSalesDesk(env) {
     // UI list items 11, 30, 39-46)
     function rightPanel() {
         const p = el('div', 'TradeCenterMaster_side');
-        actionsView(p);
+        if (refreshing) refreshView(p);
+        else actionsView(p);
         return p;
+    }
+
+    // the panel alone redrawn in place: a refresh's pages come often, and the table needn't follow them
+    function renderPanel() {
+        if (!ui || !ui.wrap || !ui.side || !env.page.isShown()) {
+            render();
+            return;
+        }
+        const p = rightPanel();
+        ui.wrap.insertBefore(p, ui.side);
+        ui.wrap.removeChild(ui.side);
+        ui.side = p;
     }
 
     function render() {
@@ -846,7 +921,9 @@ export function createSalesDesk(env) {
         ui.table = t;
         if (filtersOpen) middle.appendChild(filterPopup());
         wrap.appendChild(middle);
-        wrap.appendChild(rightPanel());
+        ui.wrap = wrap;
+        ui.side = rightPanel();
+        wrap.appendChild(ui.side);
         body.appendChild(wrap);
     }
 
