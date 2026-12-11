@@ -23,7 +23,6 @@ export const REFUSED = Object.freeze({ leave: 'Leave it', quicktrade: 'Quick tra
 export const RUN_WORDS = Object.freeze({
     check: 'Checking', list: 'Listing', quicktrade: 'Quick trading', release: 'Releasing', rehome: 'Rehoming',
 });
-const BUTTON_WORDS = Object.freeze({ list: 'List', quicktrade: 'Quick trade', release: 'Quick release', rehome: 'Rehome' });
 
 // a row a tab takes: List on market the sellable ones; a quick tab any not on the market or moving whose verdict
 // allows its action, or that has none yet (the run checks it)
@@ -104,8 +103,6 @@ export const byPlace = (rowKeys, results) => (Array.isArray(results) ? results :
 export const doneCount = results => (Array.isArray(results) ? results : [])
     .filter(r => r && r.status !== 'pending' && r.status !== 'working').length;
 
-// the button's text: "List 3", "Quick trade 2"
-export const buttonText = (tab, n) => `${BUTTON_WORDS[tab]} ${n}`;
 
 // a finished run's results counted by status, for the panel: "2 listed, 1 refused"
 export function resultText(results) {

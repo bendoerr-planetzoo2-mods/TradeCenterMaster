@@ -21,8 +21,7 @@ import {
 } from './deskrows.js';
 import { MEDALS } from './animal.js';
 import {
-    buttonText, byPlace, doneCount, DURATIONS, eligible, listJob, moneyText, quickJob, quickSheet,
-    quickValue, REFUSED, resultText,
+    byPlace, doneCount, eligible, listJob, moneyText, quickJob, quickSheet, quickValue, resultText,
     RULES, RUN_WORDS, TABS,
 } from './deskactions.js';
 import { ago, hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
@@ -37,18 +36,24 @@ export const ICON_CHECK = 'img/icons/IconInspect.svg';
 // Read storage again: not Icon_Cycle, which is Refresh prices' on the other pages (UI list item 20)
 export const ICON_REREAD = 'img/icons/Icon_CircleWithArrows.svg';
 // the actions' icons, the game's own (AnimalStorageInfoPanel.js: Quick trade's cash, Quick release's credits, Rehome's;
-// the toolbar's Sales Desk gavel for the market); the list view's titles (UI list item 30, critique F1, F4)
+// the toolbar's Sales Desk gavel for the market); they mark the cards' values too (UI list items 30, 45)
 export const ACTION_ICONS = Object.freeze({
     list: 'img/icons/IconTrade.svg', quicktrade: 'img/icons/Icon_Cash_Symbol.svg',
     release: 'img/icons/Icon_ConservationCredits.svg', rehome: 'img/icons/IconRehome.svg',
 });
-export const ICON_PRICE = 'img/icons/Icon_ConservationCredits.svg';
 // the value chips' currency icons, the game's ButtonWithValue's (AnimalStorageInfoPanel.js:320-321)
 export const ICON_CASH = 'img/icons/Icon_Cash.svg';
 export const ICON_CC = 'img/icons/Icon_ConservationCutout.svg';
-export const ICON_DURATION = 'img/icons/TimeRemaining.svg';
+// Market Pricing's $ (the owner's mock-up: "Icon $"), its caret as the game's expand buttons (Button.js)
+export const ICON_PRICING = 'img/icons/Icon_Cash_Symbol.svg';
+export const ICON_EXPAND = 'img/shapes/shapes_caretfill.svg';
+// the actions' words: no count (UI list item 40)
+export const ACTION_WORDS = Object.freeze({ list: 'List on market', quicktrade: 'Quick trade', release: 'Quick release', rehome: 'Rehome' });
+// the % a rule takes, as its setting allows (database.tradecentermasterluadatabase.lua); Fixed's highest price
+const PCT_RANGE = Object.freeze({ recommended: [-50, 50], undercut: [0, 50] });
+const FIXED_MAX = 1000000;
 const QUICK = ['quicktrade', 'release', 'rehome'];
-// the price rules' words in the list view, their % or price beside them
+// the price rules' words in Market Pricing (UI list item 46)
 const RULE_WORDS = Object.freeze({ recommended: 'Recommended', suggested: 'Suggested', cheapest: 'Match cheapest', undercut: 'Undercut by', fixed: 'Fixed' });
 export const WHEEL_ROWS = 3;       // rows a wheel step scrolls
 export const REDRAW_MS = 250;      // a run's results redraw the desk at most this often
@@ -95,14 +100,14 @@ export function createSalesDesk(env) {
     let filtersOpen = false;      // the filter pop-up
     let run = null;                 // the run going: { req, mode, rowKeys (in the order sent), total, done }
     let wellScroll = 0;             // the actions view's well, scrolled
-    let view = 'actions';           // the pane: 'actions', or 'list' once List on market is pressed (UI list item 30)
+    let pricingOpen = false;        // Market Pricing's menu (UI list item 46)
     const checkQueue = new Set();   // ticked rows waiting for their check (ticking checks an animal at once)
     let opts = { rule: { kind: 'recommended', pct: -3 }, hours: 'max', onRefused: 'leave' };
     let lastResult = '';            // the last run's results, counted
     let scroll = 0;
     let pending = false;            // rows changed while a box was being typed in
     let redrawTimer = null;
-    let refreshing = null;          // Refresh prices going: { species, done }
+    let refreshing = null;          // Refresh prices going: { species, done, page, pages, listings, results, stop }
     let ui = null;                  // the drawn desk's parts the search redraws in place: { middle, table, shown, reset }
     // a refresh paging the Market, this desk's or another's: no run starts meanwhile, as the Trades Desk keeps them
     // apart (tradesdesk.js marketBusy; Kitten on #39)
@@ -379,29 +384,91 @@ export function createSalesDesk(env) {
 
     async function refreshPrices(species) {
         if (refreshing || run || !env.market || !species.length) return;
-        refreshing = { species, done: 0 };
+        // done: the species now (its index); page, pages, listings: its progress; results: the species done; stop: Stop
+        // pressed, ending it after the species now (UI list item 33)
+        refreshing = { species, done: 0, page: 0, pages: 0, listings: 0, results: [], stop: false };
         render();
         const failed = [];
-        for (let i = 0; i < species.length; i += 1) {
+        for (let i = 0; i < species.length && !refreshing.stop; i += 1) {
             if (i > 0) await new Promise(res => env.setTimeout(res, REFRESH_GAP_MS));
-            refreshing.done = i;
+            if (refreshing.stop) break;
+            Object.assign(refreshing, { done: i, page: 0, pages: 0, listings: 0 });
             if (!typing()) render();
             let r;
             try {
-                r = await env.market.refresh(species[i]);
+                r = await env.market.refresh(species[i], p => {
+                    if (!refreshing || !p) return;
+                    Object.assign(refreshing, { page: p.page, pages: p.pages, listings: p.listings });
+                    if (!typing()) renderPanel();
+                });
             } catch (e) {
                 r = { complete: false, reason: String((e && e.message) || e) };
             }
-            if (!r || !r.complete) failed.push(`${env.names.species(species[i])}: ${(r && r.reason) || 'failed'}`);
+            const ok = !!(r && r.complete);
+            refreshing.results.push({ species: species[i], ok, listings: ok ? Number(r.listings) || 0 : 0, reason: ok ? '' : (r && r.reason) || 'failed' });
+            if (!ok) failed.push(`${env.names.species(species[i])}: ${(r && r.reason) || 'failed'}`);
         }
+        const stopped = refreshing.stop && refreshing.results.length < species.length ? refreshing.results.length : null;
         refreshing = null;
-        // the ticked animals' checks that waited for the Market
+        // the selected animals' checks that waited for the Market
         startChecks();
-        lastResult = failed.length ? `Not refreshed: ${failed.join(', ')}` : '';
-        env.report('info', `Sales Desk: Refresh prices, ${species.length} species${failed.length ? `; ${failed.join(', ')}` : ''}`);
+        const parts = [];
+        if (stopped !== null) parts.push(`Refresh stopped after ${stopped} of ${species.length} species`);
+        if (failed.length) parts.push(`Not refreshed: ${failed.join(', ')}`);
+        lastResult = parts.join('; ');
+        env.report('info', `Sales Desk: Refresh prices, ${species.length} species${stopped !== null ? `, stopped after ${stopped}` : ''}${failed.length ? `; ${failed.join(', ')}` : ''}`);
         refresh();
         if (typing()) pending = true;
         else render();
+    }
+
+    // the panel while Refresh prices runs (UI list item 33; the owner's mock-up): the species now with its pages, the
+    // species count, each species done with its listings (or "not refreshed", why in a tooltip), the one now with its
+    // listings so far, the ones still to come; Stop ends it after the species now. The actions come back when it ends
+    function refreshView(p) {
+        const R = refreshing;
+        const n = R.species.length;
+        const name = sp => env.names.species(sp);
+        const line = (left, right, cls = '', icon = null) => {
+            const l = el('div', `TradeCenterMaster_refreshLine${cls ? ` ${cls}` : ''}`);
+            if (icon) l.appendChild(look.icon(icon, 'TradeCenterMaster_refreshIcon'));
+            l.appendChild(el('div', 'TradeCenterMaster_refreshName BEAST_text', left));
+            l.appendChild(el('div', 'TradeCenterMaster_refreshValue BEAST_text', right));
+            return l;
+        };
+        const bar = frac => {
+            const b = el('div', 'TradeCenterMaster_refreshBar');
+            const f = el('div', 'TradeCenterMaster_refreshFill');
+            f.style.width = `${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%`;
+            b.appendChild(f);
+            return b;
+        };
+        p.appendChild(el('div', 'TradeCenterMaster_paneHeading BEAST_title', 'Refreshing prices'));
+        p.appendChild(line(name(R.species[R.done]), R.pages ? `page ${R.page} of ${R.pages}` : 'starting', 'BEAST_strong'));
+        p.appendChild(bar(R.pages ? R.page / R.pages : 0));
+        p.appendChild(line('Species', `${R.done + 1} of ${n}`));
+        p.appendChild(bar(R.done / n));
+        const list = el('div', 'TradeCenterMaster_refreshList');
+        for (const d of R.results) {
+            const l = line(name(d.species), d.ok ? `${d.listings} listings` : 'not refreshed', d.ok ? '' : 'BEAST_soft', d.ok ? ICON_TICK : null);
+            if (!d.ok) env.addTip(l, d.reason);
+            list.appendChild(l);
+        }
+        list.appendChild(line(name(R.species[R.done]), `${R.listings} so far`, 'BEAST_strong', ICON_REFRESH_PRICES));
+        const rest = R.species.slice(R.done + 1).map(name);
+        if (rest.length) {
+            list.appendChild(line(rest.length <= 2 ? rest.join(', ') : `${rest[0]}, ${rest[1]} and ${rest.length - 2} more`, 'waiting', 'BEAST_soft'));
+        }
+        p.appendChild(list);
+        p.appendChild(el('div', 'TradeCenterMaster_grow'));
+        const strip = el('div', 'TradeCenterMaster_paneStrip');
+        strip.appendChild(action(R.stop ? 'Stopping after this species' : 'Stop', () => {
+            if (refreshing) {
+                refreshing.stop = true;
+                renderPanel();
+            }
+        }, 'TradeCenterMaster_refreshStop'));
+        p.appendChild(strip);
     }
 
     // the pop-up under Filters (UI list items 17, 18, 27, 28): the game's filter pop-up frame (FiltersPopup.js): its
@@ -568,18 +635,11 @@ export function createSalesDesk(env) {
     const tickedRows = () => rows.filter(r => ticked.has(r.key));
     const slotOf = r => r.context[r.context.length - 1];
 
-    // a group of the pane: its label, then its options as the game's segmented toggle
-    function sideGroup(label, ...items) {
-        const g = el('div', 'TradeCenterMaster_sideGroup');
-        if (label) g.appendChild(el('div', 'TradeCenterMaster_groupLabel BEAST_label BEAST_soft', label));
-        g.appendChild(toggle(items));
-        return g;
-    }
 
     const nameOf = r => r.displayName ?? String(r.animal.name ?? '');
 
     // ticking checks an animal at once (owner, UI list item 30: "it should just check the value as I checkmark them"):
-    // a check job for the ticked rows with no verdict, queued behind a run going. Each takes about 3 s (spec 3.2)
+    // a check job for the ticked rows with no verdict, queued behind a run going. Each takes about half a second (spec 3.6)
     function ensureChecked(list) {
         if (!env.checkOnTick) return;
         for (const r of list) if (!verdicts.has(r.key) && pickable(r)) checkQueue.add(r.key);
@@ -637,13 +697,6 @@ export function createSalesDesk(env) {
         return b;
     }
 
-    // a section title of the list view, as the game's option titles: an icon and bold words (critique F4)
-    function paneTitle(icon, words) {
-        const t = el('div', 'TradeCenterMaster_paneTitle BEAST_title');
-        if (icon) t.appendChild(look.icon(icon));
-        t.appendChild(el('div', '', words));
-        return t;
-    }
 
     // a run's progress and Stop (spec 7.2), or the last run's result
     function runLine(p) {
@@ -657,29 +710,42 @@ export function createSalesDesk(env) {
         } else if (lastResult) p.appendChild(el('div', 'TradeCenterMaster_progress BEAST_text', lastResult));
     }
 
-    // the actions view: every ticked animal in a well with what the quick actions pay; Check storage and Read storage
-    // again in their own row; the actions stacked at the foot in the darker strip
+    // the Bulk Actions panel (UI list items 39-41, 44-46; the owner's mock-up): a card for each selected animal with what it
+    // lists for and what the quick actions pay, a click on it deselecting it; the price to list at (Market Pricing and the
+    // pill under it, opening on the settings' defaults); the actions stacked, each with its total at the right, no counts;
+    // Check storage and Read storage again at the foot, under Rehome. List on market lists at once: Duration and If
+    // refused are the settings' (owner)
     function actionsView(p) {
         const all = tickedRows();
         p.appendChild(el('div', 'TradeCenterMaster_paneHeading BEAST_title', 'Bulk Actions'));
-        const well = el('div', 'TradeCenterMaster_paneWell');
-        well.appendChild(el('div', 'TradeCenterMaster_popupWellBg'));
-        // every ticked animal, the wheel scrolling them as the table's (Lilith on #41)
-        const vp = el('div', 'TradeCenterMaster_wellView');
-        const list = el('div', 'TradeCenterMaster_sheet');
-        for (const r of all) {
-            const line = el('div', 'TradeCenterMaster_sheetLine');
-            line.appendChild(el('div', 'TradeCenterMaster_sheetName BEAST_text', nameOf(r)));
-            const pays = [quickValue(r, 'quicktrade'), quickValue(r, 'release')].filter(Boolean).map(moneyText).join(' · ');
-            const words = checking(r) ? 'checking…' : !r.verdict ? 'not checked' : (pays || '–');
-            line.appendChild(el('div', `TradeCenterMaster_sheetValue BEAST_text ${r.verdict ? 'BEAST_strong' : 'BEAST_soft'}`, words));
-            list.appendChild(line);
-        }
+        // every selected animal, the wheel scrolling them as the table's (Lilith on #41)
+        const vp = el('div', 'TradeCenterMaster_cards');
+        const list = el('div', 'TradeCenterMaster_cardList');
+        for (const r of all) list.appendChild(card(r));
         vp.appendChild(list);
-        well.appendChild(vp);
         wheelRows(vp, WHEEL_ROWS, top => { wellScroll = top; });
         env.setTimeout(() => { vp.scrollTop = wellScroll; }, 0);
-        p.appendChild(well);
+        p.appendChild(vp);
+        p.appendChild(el('div', 'TradeCenterMaster_grow'));
+        p.appendChild(pricing());
+        runLine(p);
+        const strip = el('div', 'TradeCenterMaster_paneStrip');
+        const job = listJob(all, r => env.listPrice(opts.rule, r.animal), opts.hours, slotOf, () => 'x');
+        const listN = all.filter(r => eligible(r, 'list')).length;
+        const listReason = !listN ? 'Nothing selected that the market takes'
+            : !job.items.length ? 'No price for them at this setting'
+                : run ? (run.auto ? 'Waiting for the selected animals\' checks (Stop ends them)' : 'Wait for the run going to end')
+                    : marketBusy() ? 'Wait for Refresh prices to end' : '';
+        const listButton = actionButton('list', ACTION_WORDS.list,
+            job.items.length ? { text: moneyText({ amount: job.total, cash: false }), icon: ICON_CC } : '', listReason, () => go('list'));
+        if (!listReason && job.left) env.addTip(listButton, `${job.left} with no price left out`);
+        strip.appendChild(listButton);
+        for (const mode of QUICK) {
+            const q = quickState(mode);
+            const value = mode === 'rehome' || !q.n ? '' : q.waiting ? `checking ${q.waiting}` : q.unchecked ? `${q.unchecked} not checked`
+                : { text: moneyText(q.total), icon: mode === 'quicktrade' ? ICON_CASH : ICON_CC };
+            strip.appendChild(actionButton(mode, ACTION_WORDS[mode], value, q.reason, () => go(mode)));
+        }
         const tools = el('div', 'TradeCenterMaster_paneTools');
         const check = el('div', `BEAST_button BEAST_secondary TradeCenterMaster_pick TradeCenterMaster_checkButton${run || marketBusy() ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`);
         check.appendChild(look.icon(ICON_CHECK));
@@ -690,23 +756,105 @@ export function createSalesDesk(env) {
         });
         tools.appendChild(check);
         tools.appendChild(iconButton(ICON_REREAD, 'Read storage again', readAgain, !!run || marketBusy(), 'TradeCenterMaster_rereadButton'));
-        p.appendChild(tools);
-        p.appendChild(el('div', 'TradeCenterMaster_grow'));
-        runLine(p);
-        const strip = el('div', 'TradeCenterMaster_paneStrip');
-        const listN = all.filter(r => eligible(r, 'list')).length;
-        strip.appendChild(actionButton('list', 'List on market', listN ? String(listN) : '',
-            listN ? '' : 'Nothing selected that the market takes', () => {
-                view = 'list';
-                render();
-            }));
-        for (const mode of QUICK) {
-            const q = quickState(mode);
-            const value = mode === 'rehome' || !q.n ? '' : q.waiting ? `checking ${q.waiting}` : q.unchecked ? `${q.unchecked} not checked`
-                : { text: moneyText(q.total), icon: mode === 'quicktrade' ? ICON_CASH : ICON_CC };
-            strip.appendChild(actionButton(mode, buttonText(mode, q.n), value, q.reason, () => go(mode)));
-        }
+        strip.appendChild(tools);
         p.appendChild(strip);
+    }
+
+    // a selected animal's card: its name, its species at the right; under them what it lists for at the price set, and
+    // what Quick trade and Quick release pay (its check's verdict); a click deselects it
+    function card(r) {
+        const c = el('div', 'TradeCenterMaster_card TradeCenterMaster_pick');
+        const top = el('div', 'TradeCenterMaster_cardTop');
+        top.appendChild(el('div', 'TradeCenterMaster_cardName BEAST_text BEAST_strong', nameOf(r)));
+        top.appendChild(el('div', 'TradeCenterMaster_cardSpecies BEAST_text BEAST_soft', env.names.species(r.species)));
+        c.appendChild(top);
+        const values = el('div', 'TradeCenterMaster_cardValues');
+        const price = eligible(r, 'list') ? Number(env.listPrice(opts.rule, r.animal)) || 0 : 0;
+        values.appendChild(cardValue('list', price > 0 ? moneyText({ amount: price, cash: false }) : '–'));
+        const quick = mode => (checking(r) ? 'checking…' : !r.verdict ? 'not checked' : moneyText(quickValue(r, mode)));
+        values.appendChild(cardValue('quicktrade', quick('quicktrade')));
+        values.appendChild(cardValue('release', quick('release')));
+        c.appendChild(values);
+        env.addTip(c, 'Click to deselect');
+        c.addEventListener('click', () => {
+            ticked.delete(r.key);
+            checkQueue.delete(r.key);
+            render();
+        });
+        return c;
+    }
+    function cardValue(mode, text) {
+        const v = el('div', `TradeCenterMaster_cardValue TradeCenterMaster_cardValue_${mode}`);
+        v.appendChild(look.icon(ACTION_ICONS[mode], 'TradeCenterMaster_cardIcon'));
+        v.appendChild(el('div', 'TradeCenterMaster_cardText BEAST_text BEAST_strong', text));
+        return v;
+    }
+
+    // Market Pricing (UI list item 46): the game's drop-down (DropDown.js: an icon, the label, the value and its caret,
+    // the choices in a menu under it), with the $ icon; under it a pill for the rule's figure, the checkmark icon:
+    // Recommended's and Undercut by's % between − and + (the game's NumericStepper, its value typed too), Fixed's price
+    // typed, N/A for Suggested and Match cheapest. Each change redraws the cards' prices and List on market's total
+    function pricing() {
+        const g = el('div', 'TradeCenterMaster_pricing');
+        const drop = el('div', `TradeCenterMaster_control TradeCenterMaster_dropdown TradeCenterMaster_pick${pricingOpen ? ' BEAST_on' : ''}`);
+        drop.appendChild(look.icon(ICON_PRICING, 'TradeCenterMaster_controlIcon'));
+        drop.appendChild(el('div', 'TradeCenterMaster_controlLabel BEAST_text', 'Market Pricing'));
+        drop.appendChild(el('div', 'TradeCenterMaster_controlValue BEAST_text BEAST_strong', RULE_WORDS[opts.rule.kind]));
+        drop.appendChild(look.icon(ICON_EXPAND, 'TradeCenterMaster_expand'));
+        drop.addEventListener('click', () => {
+            pricingOpen = !pricingOpen;
+            render();
+        });
+        g.appendChild(drop);
+        if (pricingOpen) {
+            const menu = el('div', 'TradeCenterMaster_menu');
+            for (const def of RULES) {
+                const item = el('div', `TradeCenterMaster_menuItem BEAST_text TradeCenterMaster_pick${opts.rule.kind === def.kind ? ' BEAST_on' : ''}`, RULE_WORDS[def.kind]);
+                item.addEventListener('click', () => {
+                    if (opts.rule.kind !== def.kind) opts.rule = ruleFor(def.kind);
+                    pricingOpen = false;
+                    render();
+                });
+                menu.appendChild(item);
+            }
+            g.appendChild(menu);
+        }
+        g.appendChild(adjuster());
+        return g;
+    }
+    function adjuster() {
+        const k = opts.rule.kind;
+        const a = el('div', 'TradeCenterMaster_control TradeCenterMaster_adjust');
+        a.appendChild(look.icon(ICON_TICK, 'TradeCenterMaster_controlIcon'));
+        a.appendChild(el('div', 'TradeCenterMaster_controlLabel BEAST_text', k === 'undercut' ? 'Undercut by' : k === 'fixed' ? 'Price' : 'Adjust price'));
+        if (PCT_RANGE[k]) {
+            const pct = Number(opts.rule.pct) || 0;
+            const set = n => {
+                const [lo, hi] = PCT_RANGE[k];
+                opts.rule = { ...opts.rule, pct: Math.max(lo, Math.min(hi, Math.round(n))) };
+                render();
+            };
+            a.appendChild(stepButton('−', () => set(pct - 1), 'TradeCenterMaster_stepDown'));
+            a.appendChild(box(`${pct}%`, v => {
+                const n = Number(String(v).replace(/[^\d.-]/g, ''));
+                set(Number.isFinite(n) ? n : pct);
+            }, 'TradeCenterMaster_stepValue'));
+            a.appendChild(stepButton('+', () => set(pct + 1), 'TradeCenterMaster_stepUp'));
+        } else if (k === 'fixed') {
+            a.appendChild(box(opts.rule.price || '', v => {
+                const n = Number(String(v).replace(/[^\d.]/g, ''));
+                opts.rule = { ...opts.rule, price: Number.isFinite(n) ? Math.max(0, Math.min(FIXED_MAX, n)) : 0 };
+                render();
+            }, 'TradeCenterMaster_priceBox'));
+            a.appendChild(el('div', 'TradeCenterMaster_unit BEAST_text', 'CC'));
+        } else a.appendChild(el('div', 'TradeCenterMaster_controlValue BEAST_text BEAST_soft', 'N/A'));
+        return a;
+    }
+    // the stepper's − and +: the game's round buttons
+    function stepButton(sign, fn, cls) {
+        const b = el('div', `BEAST_round TradeCenterMaster_step TradeCenterMaster_pick ${cls}`, sign);
+        b.addEventListener('click', fn);
+        return b;
     }
 
     // the price a rule gives: the chosen rule as set, another at its global default
@@ -714,83 +862,6 @@ export function createSalesDesk(env) {
         if (kind === opts.rule.kind) return opts.rule;
         const n = key => Number(typeof env.setting === 'function' ? env.setting(key) : 0) || 0;
         return { kind, pct: kind === 'recommended' ? n('recommendedPct') : kind === 'undercut' ? n('undercutPct') : undefined, price: kind === 'fixed' ? n('fixedPrice') : undefined };
-    }
-
-    // the list view: Price as a list of the five rules, each with the total it gives (owner: keep all five, laid out
-    // better); Duration and If refused as the game's toggles, If refused with what each pays; List N with its total
-    function listView(p) {
-        const chosen = tickedRows().filter(r => eligible(r, 'list'));
-        p.appendChild(el('div', 'TradeCenterMaster_tickedCount BEAST_title', `${chosen.length} to list`));
-        p.appendChild(paneTitle(ICON_PRICE, 'Price'));
-        const rules = el('div', 'TradeCenterMaster_rules');
-        for (const def of RULES) {
-            const rule = ruleFor(def.kind);
-            const on = opts.rule.kind === def.kind;
-            const job = listJob(chosen, x => env.listPrice(rule, x.animal), opts.hours, slotOf, () => 'x');
-            const row = el('div', `TradeCenterMaster_ruleRow TradeCenterMaster_pick${on ? ' BEAST_on' : ''}`);
-            row.appendChild(el('div', 'TradeCenterMaster_ruleName BEAST_text', RULE_WORDS[def.kind]));
-            if (def.pct) {
-                if (on) {
-                    row.appendChild(box(rule.pct ?? 0, v => {
-                        const n = Number(String(v).replace(/[^\d.-]/g, ''));
-                        opts.rule = { ...opts.rule, pct: Number.isFinite(n) ? n : 0 };
-                        render();
-                    }, 'TradeCenterMaster_small'));
-                    row.appendChild(el('div', 'TradeCenterMaster_unit BEAST_text', '%'));
-                } else row.appendChild(el('div', 'TradeCenterMaster_unit BEAST_text BEAST_soft', `${rule.pct ?? 0} %`));
-            }
-            if (def.price) {
-                if (on) {
-                    row.appendChild(box(rule.price || '', v => {
-                        const n = Number(String(v).replace(/[^\d.]/g, ''));
-                        opts.rule = { ...opts.rule, price: Number.isFinite(n) ? n : 0 };
-                        render();
-                    }, 'TradeCenterMaster_mid'));
-                } else row.appendChild(el('div', 'TradeCenterMaster_unit BEAST_text BEAST_soft', rule.price ? String(rule.price) : ''));
-            }
-            row.appendChild(el('div', 'TradeCenterMaster_grow'));
-            row.appendChild(el('div', 'TradeCenterMaster_ruleTotal BEAST_text BEAST_strong', job.total ? moneyText({ amount: job.total, cash: false }) : '–'));
-            row.addEventListener('click', () => {
-                if (opts.rule.kind === def.kind) return;
-                opts.rule = ruleFor(def.kind);
-                render();
-            });
-            rules.appendChild(row);
-        }
-        p.appendChild(rules);
-        p.appendChild(paneTitle(ICON_DURATION, 'Duration'));
-        p.appendChild(toggle(Object.entries(DURATIONS).map(([k, label]) => chip(label, opts.hours === k, () => {
-            opts.hours = k;
-            render();
-        }))));
-        // If refused: what each fallback pays for the animals to list, where Check storage or a tick's check knows it
-        const fallback = k => {
-            if (k === 'leave') return REFUSED[k];
-            const sheet = quickSheet(chosen, k, nameOf);
-            return sheet.total ? `${REFUSED[k]} ${moneyText(sheet.total)}` : REFUSED[k];
-        };
-        p.appendChild(paneTitle('', 'If refused'));
-        p.appendChild(toggle(Object.keys(REFUSED).map(k => chip(fallback(k), opts.onRefused === k, () => {
-            opts.onRefused = k;
-            render();
-        }))));
-        const job = listJob(chosen, r => env.listPrice(opts.rule, r.animal), opts.hours, slotOf, () => 'x');
-        if (job.left) p.appendChild(el('div', 'TradeCenterMaster_sideTotal BEAST_text BEAST_soft', `${job.left} with no price, left out`));
-        p.appendChild(el('div', 'TradeCenterMaster_grow'));
-        runLine(p);
-        const strip = el('div', 'TradeCenterMaster_paneStrip');
-        const reason = !job.items.length ? 'Nothing to list at this price' : run ? (run.auto ? 'Waiting for the selected animals\' checks (Stop ends them)' : 'Wait for the run going to end')
-            : marketBusy() ? 'Wait for Refresh prices to end' : '';
-        strip.appendChild(actionButton('list', buttonText('list', job.items.length),
-            job.items.length ? { text: moneyText({ amount: job.total, cash: false }), icon: ICON_CC } : '', reason, () => go('list')));
-        const back = el('div', 'BEAST_button BEAST_secondary TradeCenterMaster_pick TradeCenterMaster_back');
-        back.appendChild(el('div', 'TradeCenterMaster_buttonLabel', 'Back to actions'));
-        back.addEventListener('click', () => {
-            view = 'actions';
-            render();
-        });
-        strip.appendChild(back);
-        p.appendChild(strip);
     }
 
     function go(mode) {
@@ -814,13 +885,25 @@ export function createSalesDesk(env) {
         render();
     }
 
-    // the actions pane, laid out as the game's right panel for a selected storage animal (AnimalStorageInfoPanel.js;
-    // UI list items 11, 30): the actions view, or the list view once List on market is pressed
+    // the Bulk Actions panel, laid out as the game's right panel for a selected storage animal (AnimalStorageInfoPanel.js;
+    // UI list items 11, 30, 39-46)
     function rightPanel() {
         const p = el('div', 'TradeCenterMaster_side');
-        if (view === 'list') listView(p);
+        if (refreshing) refreshView(p);
         else actionsView(p);
         return p;
+    }
+
+    // the panel alone redrawn in place: a refresh's pages come often, and the table needn't follow them
+    function renderPanel() {
+        if (!ui || !ui.wrap || !ui.side || !env.page.isShown()) {
+            render();
+            return;
+        }
+        const p = rightPanel();
+        ui.wrap.insertBefore(p, ui.side);
+        ui.wrap.removeChild(ui.side);
+        ui.side = p;
     }
 
     function render() {
@@ -838,7 +921,9 @@ export function createSalesDesk(env) {
         ui.table = t;
         if (filtersOpen) middle.appendChild(filterPopup());
         wrap.appendChild(middle);
-        wrap.appendChild(rightPanel());
+        ui.wrap = wrap;
+        ui.side = rightPanel();
+        wrap.appendChild(ui.side);
         body.appendChild(wrap);
     }
 
@@ -935,15 +1020,9 @@ export function createSalesDesk(env) {
             refresh();
             render();
         },
-        state: () => ({ filters, ticked: [...ticked], verdicts: new Map(verdicts), run, rows, view, opts, lastResult }),
+        state: () => ({ filters, ticked: [...ticked], verdicts: new Map(verdicts), run, rows, opts, pricingOpen, lastResult }),
         // Check storage's verdict for a row key, for Market Insights' quick prices (T11)
         verdictOf: rowKey => verdicts.get(rowKey),
-        setView(v) {
-            if (v === 'actions' || v === 'list') {
-                view = v;
-                render();
-            }
-        },
         go,
         setFilters,
         checkStorage,
