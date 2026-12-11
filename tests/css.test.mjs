@@ -68,3 +68,23 @@ test('a ticked box outside the pill shows ticked: the game\'s pink fill on the c
     assert.equal(filterOf('.TradeCenterMaster_ledger .TradeCenterMaster_line > .TradeCenterMaster_tick .TradeCenterMaster_tickFill'), 'var(--pink-filter)');
 });
 
+
+// the index of the last rule that sets a property for this selector, and its value
+function lastSet(selector, name) {
+    let at = -1, v = null;
+    rules.forEach(([sels, body], i) => {
+        if (!sels.includes(selector)) return;
+        const m = body.match(new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([^;]+)`));
+        if (m) { at = i; v = m[1].trim(); }
+    });
+    return { at, v };
+}
+
+test('an "on" round button shows its white icon on pink: the pink comes after the white and the hover, at equal weight (S31, BEAST#91 2.5)', () => {
+    const on = lastSet('.TradeCenterMaster_ledger .TradeCenterMaster_icon.BEAST_on', 'background-color');
+    const white = lastSet('.TradeCenterMaster_ledger .TradeCenterMaster_icon', 'background-color');
+    const hover = lastSet('.TradeCenterMaster_ledger .TradeCenterMaster_icon:hover', 'background-color');
+    assert.equal(on.v, 'var(--pink)');
+    assert.equal(white.v, 'var(--white)');
+    assert.ok(on.at > white.at && on.at > hover.at, 'the pink rule comes last');
+});
