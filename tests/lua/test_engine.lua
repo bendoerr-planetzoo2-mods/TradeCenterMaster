@@ -532,7 +532,8 @@ check(has(s, '"status":"listed"'), "an Ok answer is no error")
 boot()
 animal("animal_1")
 animal("animal_2")
-G.tAllowed.animal_2 = { trade = false, why = "[AnimalList_Problem_X]" }
+-- the game always sends the quick flags, false for a refused animal (S31, BEAST#91 2.12)
+G.tAllowed.animal_2 = { trade = false, why = "[AnimalList_Problem_X]", qt = false, qr = false }
 G.sHubType = "offline"
 oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1"), line("animal_2") }))
 run(5)
@@ -559,6 +560,38 @@ end
 s = state()
 check(select(2, string.gsub(s, '"status":"checked"', "")) == 2 and G.nMs - nCheckStart <= 1000,
 	"two animals with the same values checked within 1 s (took " .. (G.nMs - nCheckStart) .. " ms)")
+
+-- a check waits for the quick flags too: a report with the trade data but not them yet is no verdict (Lilith,
+-- Kitten on #42: a missing flag would read as the game's no)
+boot()
+animal("animal_1")
+G.tAllowed.animal_1.qt, G.tAllowed.animal_1.qr = nil, nil
+oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1") }))
+run(1)
+check(not has(state(), '"status":"checked"'), "the quick flags not in yet: no verdict")
+G.tAllowed.animal_1.qt, G.tAllowed.animal_1.qr = true, false
+run(0.5)
+s = state()
+check(has(s, '"status":"checked"') and has(s, '"quickTrade":true') and has(s, '"quickRelease":false'), "in: checked, with both flags")
+
+-- a clear that never shows empty (the old values outlive it) and a next animal that reads the same: the
+-- same-as-before wait holds, as the list's does (Kitten on #42)
+boot()
+G.nLagMs = 1
+animal("animal_1")
+animal("animal_2")
+G.tAllowed.animal_2 = G.tAllowed.animal_1
+oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1"), line("animal_2") }))
+local nLagStart = G.nMs
+for _ = 1, 100 do
+	if has(state(), '"phase":"done"') then
+		break
+	end
+	run(0.05)
+end
+check(has(state(), '"phase":"done"') and G.nMs - nLagStart >= 1500,
+	"the clear not seen empty, the same values: the second waits 1.5 s (took " .. (G.nMs - nLagStart) .. " ms)")
+G.nLagMs = 0
 
 -----------------------------------------------------------------------
 -- 6. The rules
