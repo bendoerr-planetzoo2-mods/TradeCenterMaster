@@ -28,7 +28,7 @@ import {
 import { ago, hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
 import { printOfValues } from './engine.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
-import { CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
+import { CAP_ICON, CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
 import { createRange, dragging as sliderDragging, letGo } from './slider.js';
 import { REFRESH_GAP_MS } from './market.js';
 
@@ -592,7 +592,9 @@ export function createSalesDesk(env) {
         const content = el('div', 'TradeCenterMaster_content');
         vp.appendChild(content);
         for (const r of shown) {
-            const c = cells(r, env.names);
+            // the Price column follows Market Pricing: the price the panel would list at, held to the cap (UI list item 53)
+            const priced = { ...r, price: rulePriceOf(r) };
+            const c = cells(priced, env.names);
             const on = ticked.has(r.key);
             const line = el('div', `TradeCenterMaster_line${on ? ' TradeCenterMaster_lineOn' : ''}`);
             line.appendChild(look.tickBox(on));
@@ -604,7 +606,7 @@ export function createSalesDesk(env) {
                 if (k === 'morph' && c.morph && c.morph !== '–') env.addTip(cell, c.morph);
                 // State's words in full: the column is narrow on a 98rem page (UI list item 34)
                 if (k === 'state' && c.state) env.addTip(cell, c.state);
-                if (k === 'price' && c.look.capped) env.addTip(cell, `Held to the game\'s cap of ${moneyText({ amount: r.cap, cash: false })}; the price is ${moneyText({ amount: r.price, cash: false })}`);
+                if (k === 'price' && c.look.capped) env.addTip(cell, capTip(priced.price, r.cap));
                 pill.appendChild(cell);
             }
             line.appendChild(pill);
@@ -642,7 +644,10 @@ export function createSalesDesk(env) {
 
     const nameOf = r => r.displayName ?? String(r.animal.name ?? '');
     // what an animal lists for at the price set, held to the game's cap once a check knows it (UI list item 51)
-    const listPriceOf = r => heldToCap(Number(env.listPrice(opts.rule, r.animal)) || 0, r.cap);
+    const rulePriceOf = r => Number(env.listPrice(opts.rule, r.animal)) || 0;
+    const listPriceOf = r => heldToCap(rulePriceOf(r), r.cap);
+    // why a price shows lower than the rule gives
+    const capTip = (price, cap) => `Held to the game's cap of ${moneyText({ amount: cap, cash: false })}; the price set is ${moneyText({ amount: price, cash: false })}`;
 
     // ticking checks an animal at once (owner, UI list item 30: "it should just check the value as I checkmark them"):
     // a check job for the ticked rows with no verdict, queued behind a run going. Each takes about half a second (spec 3.6)
@@ -776,10 +781,12 @@ export function createSalesDesk(env) {
         top.appendChild(el('div', 'TradeCenterMaster_cardSpecies BEAST_text BEAST_soft', env.names.species(r.species)));
         c.appendChild(top);
         const values = el('div', 'TradeCenterMaster_cardValues');
-        const price = eligible(r, 'list') ? listPriceOf(r) : 0;
-        // in the confidence's colour, as the table's bars (UI list item 52)
+        const rule = eligible(r, 'list') ? rulePriceOf(r) : 0;
+        const price = heldToCap(rule, r.cap);
+        // in the confidence's colour, as the table's bars (UI list item 52); the lock when the cap holds it down (item 54)
         const level = price > 0 ? CONFIDENCE_LEVELS[r.confidence] : null;
-        values.appendChild(cardValue('list', price > 0 ? moneyText({ amount: price, cash: false }) : '–', level ? LEVEL_TEXT[level] : ''));
+        const capped = price > 0 && price < rule;
+        values.appendChild(cardValue('list', price > 0 ? moneyText({ amount: price, cash: false }) : '–', level ? LEVEL_TEXT[level] : '', capped ? capTip(rule, r.cap) : null));
         const quick = mode => (checking(r) ? 'checking…' : !r.verdict ? 'not checked' : moneyText(quickValue(r, mode)));
         values.appendChild(cardValue('quicktrade', quick('quicktrade')));
         values.appendChild(cardValue('release', quick('release')));
@@ -792,9 +799,13 @@ export function createSalesDesk(env) {
         });
         return c;
     }
-    function cardValue(mode, text, cls = '') {
+    function cardValue(mode, text, cls = '', capTipText = null) {
         const v = el('div', `TradeCenterMaster_cardValue TradeCenterMaster_cardValue_${mode}`);
         v.appendChild(look.icon(ACTION_ICONS[mode], 'TradeCenterMaster_cardIcon'));
+        if (capTipText) {
+            v.appendChild(look.icon(CAP_ICON, 'TradeCenterMaster_capIcon'));
+            env.addTip(v, capTipText);
+        }
         v.appendChild(el('div', `TradeCenterMaster_cardText BEAST_text BEAST_strong${cls ? ` ${cls}` : ''}`, text));
         return v;
     }

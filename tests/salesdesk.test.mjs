@@ -708,7 +708,7 @@ test('a price over the game\'s cap shows the cap with the lock; a card lists at 
     assert.equal(price.all('.TradeCenterMaster_capIcon').length, 1, 'the lock');
     assert.equal(price.all('.TradeCenterMaster_capIcon')[0].style.backgroundImage, 'url(/img/icons/IconLock.svg)');
     assert.equal(price.children.at(-1).textContent, '1,000', 'the cap after the lock');
-    assert.equal(tips.get(price), 'Held to the game\'s cap of 1,000 CC; the price is 1,500 CC');
+    assert.equal(tips.get(price), 'Held to the game\'s cap of 1,000 CC; the price set is 1,500 CC');
     const listed = s.q('.TradeCenterMaster_card')[0].all('.TradeCenterMaster_cardText')[0];
     assert.equal(listed.textContent, '1,000 CC', 'the card lists at the cap');
     assert.ok(listed.classList.contains('BEAST_good'), 'high confidence: the traffic light\'s good');
@@ -717,4 +717,32 @@ test('a price over the game\'s cap shows the cap with the lock; a card lists at 
     assert.deepEqual(s.runs.at(-1).items.map(i => i.price), [1000]);
     const strip = s.q('.TradeCenterMaster_paneStrip')[0];
     assert.equal(strip.all('.TradeCenterMaster_pricing').length, 1, 'Market Pricing in the strip');
+});
+
+test('the Price column follows Market Pricing, held to each cap with the lock; a capped card value has the lock and says why (UI list items 53, 54)', () => {
+    const tips = new Map();
+    const list = [data({ name: 'A1' }), data({ name: 'B2' })];
+    const s = setup(list, { tips });
+    checked(s, i => [{ ...ALL, priceMax: 1000 }, { ...ALL, priceMax: 9000 }][i]);
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
+    const priceText = i => {
+        const cell = s.rows()[i].all('.TradeCenterMaster_c_price')[0];
+        return cell.children.length ? cell.children.at(-1).textContent : cell.textContent;
+    };
+    const locks = i => s.rows()[i].all('.TradeCenterMaster_capIcon').length;
+    assert.equal(priceText(0), '1,000', 'Recommended 1,500, held to A1\'s cap');
+    assert.equal(priceText(1), '–', 'no price for B2 at Recommended');
+    s.q('.TradeCenterMaster_dropdown')[0].fire('click');
+    s.q('.TradeCenterMaster_menuItem')[4].fire('click');
+    const box = s.q('.TradeCenterMaster_priceBox')[0];
+    box.value = '2000';
+    box.fire('keydown', { key: 'Enter' });
+    assert.equal(priceText(0), '1,000');
+    assert.equal(locks(0), 1, 'A1 held to its cap: the lock');
+    assert.equal(priceText(1), '2,000', 'B2 at the fixed price, under its cap');
+    assert.equal(locks(1), 0);
+    const cardList = s.q('.TradeCenterMaster_card')[0].all('.TradeCenterMaster_cardValue_list')[0];
+    assert.equal(cardList.all('.TradeCenterMaster_capIcon').length, 1, 'the card\'s value has the lock too');
+    assert.equal(tips.get(cardList), 'Held to the game\'s cap of 1,000 CC; the price set is 2,000 CC');
+    assert.equal(s.q('.TradeCenterMaster_card')[1].all('.TradeCenterMaster_capIcon').length, 0, 'none where the cap is higher');
 });
