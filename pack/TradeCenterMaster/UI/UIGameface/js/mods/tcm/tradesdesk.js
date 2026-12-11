@@ -3,7 +3,7 @@
 // Master - Trades Desk", the gear and the X; Esc closes the desk only.
 //
 // The player's own live listings: the storage rows on the market (reprice.js). On the left the species with their
-// listed, stale, watch and expiring counts; in the middle Show, Expiring < 1h, the shown count and Tick stale, then
+// listing count, the stale, watch and expiring counts in its tooltip; in the middle Show, Expiring < 1h, the shown count and Tick stale, then
 // the table with its heading's tick box for all shown (spec 4.4); on the right the tabs Reprice and Unlist, the ticked count,
 // for Reprice the price rules (all six), Duration and the totals before and after, the go button, and at the bottom
 // Refresh prices, its tooltip how long ago each species was refreshed.
@@ -36,9 +36,10 @@ const WHEEL_ROWS = 3;
 // the table's columns (spec 4.4): the animal's in the shared look (look.js), the listing's own after them, with their
 // heading word and weight (UI pass step 4)
 // the Sales Desk's order for the animal's columns (UI list item 22), then the listing's own
+// no V, L, F, I: the room goes to the listing's own (UI list item 56)
 export const COLUMNS = [
     ['species', 'Species'], ['animal', 'Animal'], ['sex', 'Sex'], ['age', 'Maturity'], ['rating', 'Rating'], ['genes', 'Genes'],
-    ['v', 'V'], ['l', 'L'], ['f', 'F'], ['i', 'I'], ['morph', 'Colour morph'], ['asking', 'Asking'],
+    ['morph', 'Colour morph'], ['asking', 'Asking'],
     ['vs', 'vs Rec.'], ['confidence', 'Confidence'], ['line', 'In line'], ['market', 'On market'],
     ['stale', 'Staleness'], ['new', 'New price'],
 ];
@@ -155,7 +156,8 @@ export function createTradesDesk(env) {
         for (const c of speciesCounts(rows)) {
             const line = el('div', `TradeCenterMaster_speciesRow${filters.species === c.species ? ' TradeCenterMaster_on' : ''}`);
             line.appendChild(el('div', 'TradeCenterMaster_speciesName BEAST_text', env.names.species(c.species)));
-            const count = el('div', 'TradeCenterMaster_speciesCount BEAST_text', `${c.listed} · ${c.stale} · ${c.watch} · ${c.expiring}`);
+            // one count, the listings, as the Sales Desk's; the rest in its tooltip (UI list item 57)
+            const count = el('div', 'TradeCenterMaster_speciesCount BEAST_text', String(c.listed));
             env.addTip(count, `${c.listed} listed, ${c.stale} stale, ${c.watch} watch, ${c.expiring} expiring`);
             line.appendChild(count);
             line.addEventListener('click', () => setFilters({ species: c.species }));

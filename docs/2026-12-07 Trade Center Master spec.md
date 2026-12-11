@@ -169,7 +169,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 
 4.1. **Consistent with the Sales Desk, for its own job** (owner): the player's live listings, Reprice and Unlist. Header as 3.1: title "TCM Trades Desk" with its toolbar icon, the X, Esc closes the desk only.
 
-4.2. **Left column:** the species list with each species' listed, stale, watch and expiring counts. Kept.
+4.2. **Left column:** the species list with each species' listing count, as the Sales Desk's; its stale, watch and expiring counts in the count's tooltip (item 57).
 
 4.3. **Filters:** Show (All, Stale, Watch, Underpriced, Healthy, No data), Expiring < 1h; Select stale and the shown count; the heading's tick box for all shown, as the Sales Desk's (3.4). Kept. The staleness legend line is dropped: its formula goes in the Staleness column's tooltip.
 
@@ -177,7 +177,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 
 | Column | Change |
 |---|---|
-| Species, Animal, Sex, Age, Rating, Genes, V, L, F, I, Colour morph | As the Sales Desk (3.5), in its order |
+| Species, Animal, Sex, Age, Rating, Genes, Colour morph | As the Sales Desk (3.5), in its order, without V, L, F, I (item 56) |
 | Asking | Kept: the listing's price now |
 | vs Recommended | Was "vs fair": the asking price against the Recommended price (3.8), in %; "–" when Recommended is 0 |
 | Confidence | New, as the Sales Desk (3.10) |

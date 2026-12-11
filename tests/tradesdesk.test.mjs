@@ -48,7 +48,7 @@ function setup(list, settings = {}, over = {}) {
         printOf: printOfRow,
         setting: key => settings[key],
         report: () => {},
-        addTip: () => {},
+        addTip: over.tips ? (e, text) => over.tips.set(e, text) : () => {},
         typing: () => false,
         setTimeout: over.setTimeout || (fn => fn()),
         clearTimeout: () => {},
@@ -64,7 +64,8 @@ function setup(list, settings = {}, over = {}) {
 }
 
 test('only the listings; the columns; the species counts', () => {
-    const s = setup([data(), data({ auctionTimerSeconds: -1 }), data({ species: 'Cheetah', auctionPrice: 900 })]);
+    const tips = new Map();
+    const s = setup([data(), data({ auctionTimerSeconds: -1 }), data({ species: 'Cheetah', auctionPrice: 900 })], {}, { tips });
     assert.equal(s.rows().length, 2, 'the storage animal is left out');
     const w = s.rows().find(r => s.cell(r, 'species') === 'Warthog');
     assert.equal(s.cell(w, 'asking'), '1,500');
@@ -75,7 +76,9 @@ test('only the listings; the columns; the species counts', () => {
     const c = s.rows().find(r => s.cell(r, 'species') === 'Cheetah');
     assert.equal(s.cell(c, 'vs'), '–', 'no Recommended');
     assert.equal(s.cell(c, 'stale'), 'No data');
-    assert.deepEqual(s.q('.TradeCenterMaster_speciesCount').map(x => x.textContent).slice(0, 1), ['2']);
+    assert.deepEqual(s.q('.TradeCenterMaster_speciesCount').map(x => x.textContent), ['2', '1', '1'],
+        'one count a species, its listings, as the Sales Desk\'s (UI list item 57)');
+    assert.match(tips.get(s.q('.TradeCenterMaster_speciesCount')[1]), /^1 listed, \d+ stale, \d+ watch, \d+ expiring$/, 'the rest in the tooltip');
 });
 
 test('Reprice: off, a wait, then on again at the new price, found by its row key at its new slot', () => {
@@ -205,7 +208,8 @@ test("a length on record goes once the desk sees the animal back in storage, so 
     assert.deepEqual(forgotten, [printOfRow(a)]);
 });
 
-test('the Trades Desk\'s animal columns in the Sales Desk\'s order, the listing\'s own after (UI list item 22)', () => {
-    assert.deepEqual(COLUMNS.slice(0, 11).map(([k]) => k), ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'v', 'l', 'f', 'i', 'morph']);
+test('the Trades Desk\'s animal columns in the Sales Desk\'s order without V, L, F, I, the listing\'s own after (UI list items 22, 56)', () => {
+    assert.deepEqual(COLUMNS.slice(0, 7).map(([k]) => k), ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'morph']);
+    assert.deepEqual(COLUMNS.filter(([k]) => ['v', 'l', 'f', 'i'].includes(k)), [], 'no gene columns');
 });
 

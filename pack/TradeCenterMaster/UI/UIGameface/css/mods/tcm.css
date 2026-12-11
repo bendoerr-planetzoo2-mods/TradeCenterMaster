@@ -870,10 +870,6 @@
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_rating { width: 2rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_age { width: 4rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_genes { width: 3rem; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_v,
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_l,
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_f,
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_i { width: 2.2rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_morph { width: 2.2rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_asking,
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_new { width: 4rem; justify-content: flex-end; }
