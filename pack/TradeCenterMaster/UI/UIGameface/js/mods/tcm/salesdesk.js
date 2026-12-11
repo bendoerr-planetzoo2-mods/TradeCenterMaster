@@ -49,8 +49,9 @@ const OWN_BLOCKS = new Set(['listed', 'moving', 'pregnant', 'juvenile', 'elderly
 const AGE_LABELS = { juvenile: 'Juvenile', young: 'Young', adult: 'Adult', elderly: 'Elderly' };
 const MEDAL_LABELS = { none: 'None', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
 const TAG_LABELS = ['No tag', 'Sell', 'Release', 'Move', 'Keep'];
-// the table's columns, in order (spec 3.5; UI list items 8, 9, 12-15): their look is look.js's
-const COLUMNS = ['animal', 'species', 'sex', 'age', 'rating', 'genes', 'v', 'l', 'f', 'i', 'morph', 'price', 'confidence', 'state'];
+// the table's columns, in order (spec 3.5; UI list items 8, 9, 12-15, 22): their look is look.js's; a small gap
+// before the medal and after the colour morph (tcm.css)
+export const COLUMNS = ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'v', 'l', 'f', 'i', 'morph', 'price', 'confidence', 'state'];
 
 // the check job's animals: the shown species' rows the market might take (not checked yet or checked)
 // the print of the animal a desk row shows, from the row's own values, never from its slot (Kitten on #25): the desk's
@@ -229,15 +230,6 @@ export function createSalesDesk(env) {
         bar.appendChild(el('div', 'TradeCenterMaster_grow'));
         const count = el('div', 'TradeCenterMaster_shown BEAST_text BEAST_soft', `${shown.length} shown`);
         bar.appendChild(count);
-        // the shown rows as they are when pressed: the search redraws the table without the band
-        bar.appendChild(action('Tick all shown', () => {
-            for (const r of filterRows(rows, filters)) if (tab === 'list' ? tickable(r, filters) : eligible(r, tab)) ticked.add(r.key);
-            render();
-        }));
-        bar.appendChild(action('Untick shown', () => {
-            for (const r of filterRows(rows, filters)) ticked.delete(r.key);
-            render();
-        }));
         ui = { ...(ui || {}), shown: count, reset };
         return bar;
     }
@@ -463,16 +455,36 @@ export function createSalesDesk(env) {
 
     // the table (spec 3.5): the game's checkbox, then the columns in the game's look (look.js); the sorted column
     // tinted pink, as the game's (the desk's order: sellable first, then genes)
+    // the rows a tick can take on this tab: the market's for List, the action's for a quick one
+    const canTick = list => list.filter(r => (tab === 'list' ? tickable(r, filters) : eligible(r, tab)));
+
+    // each line: its tick box outside the row's pill, as the game's Storage list (UI list item 24); the heading's box
+    // ticks every shown row that can be ticked, or unticks the shown ones when they all are (Tick all shown and
+    // Untick shown, as the game's select-all box, ManagementListHeadingContainer.js)
     function table(shown) {
         const t = el('div', 'TradeCenterMaster_table');
+        const can = canTick(shown);
+        const allOn = can.length > 0 && can.every(r => ticked.has(r.key));
+        const headLine = el('div', 'TradeCenterMaster_line TradeCenterMaster_headLine');
+        const headTick = look.tickBox(allOn, 'TradeCenterMaster_headTick TradeCenterMaster_pick');
+        env.addTip(headTick, allOn ? 'Untick shown' : 'Tick all shown');
+        headTick.addEventListener('click', () => {
+            // the shown rows as they are when pressed: the search redraws the table in place
+            const now = filterRows(rows, filters);
+            const able = canTick(now);
+            if (able.length && able.every(r => ticked.has(r.key))) for (const r of now) ticked.delete(r.key);
+            else for (const r of able) ticked.add(r.key);
+            render();
+        });
+        headLine.appendChild(headTick);
         const head = el('div', 'BEAST_tableHead TradeCenterMaster_head');
-        head.appendChild(el('div', 'TradeCenterMaster_cell TradeCenterMaster_tick'));
         for (const k of COLUMNS) {
             const { cell, tip } = look.headCell(k, k === 'genes' ? 'BEAST_sorted' : '');
             if (tip) env.addTip(cell, tip);
             head.appendChild(cell);
         }
-        t.appendChild(head);
+        headLine.appendChild(head);
+        t.appendChild(headLine);
         // the viewport clips, the content scrolls in it: Gameface scrolls an overflow: hidden box by scrollTop
         // (PZ2QoL's scroll areas, d9e56bf; S27c: without min-height 0 the box grew and nothing scrolled)
         const vp = el('div', 'TradeCenterMaster_viewport');
@@ -481,19 +493,22 @@ export function createSalesDesk(env) {
         for (const r of shown) {
             const c = cells(r, env.names);
             const on = ticked.has(r.key);
-            const line = el('div', `BEAST_row TradeCenterMaster_row${r.block ? ' TradeCenterMaster_blocked' : ''}${on ? ' BEAST_on TradeCenterMaster_ticked' : ''}`);
+            const line = el('div', `TradeCenterMaster_line${on ? ' TradeCenterMaster_lineOn' : ''}`);
             line.appendChild(look.tickBox(on));
+            const pill = el('div', `BEAST_row TradeCenterMaster_row${r.block ? ' TradeCenterMaster_blocked' : ''}${on ? ' BEAST_on TradeCenterMaster_ticked' : ''}`);
             for (const k of COLUMNS) {
                 if (k === 'price' && tab !== 'list') {
                     // a quick tab: what the game pays (spec 3.11), known once Check storage or a run selected it
-                    line.appendChild(look.bodyCell(k, { ...c, price: moneyText(quickValue(r, tab)) }));
+                    pill.appendChild(look.bodyCell(k, { ...c, price: moneyText(quickValue(r, tab)) }));
                     continue;
                 }
                 const cell = look.bodyCell(k, c);
                 if (k === 'genes') cell.classList.add('BEAST_sorted');
                 if (k === 'confidence') env.addTip(cell, `${CONFIDENCE_WORDS[r.confidence] || 'None'}: ${r.count} comparable listings`);
-                line.appendChild(cell);
+                if (k === 'morph' && c.morph && c.morph !== '–') env.addTip(cell, c.morph);
+                pill.appendChild(cell);
             }
+            line.appendChild(pill);
             line.addEventListener('click', () => {
                 if (ticked.has(r.key)) ticked.delete(r.key);
                 else if (eligible(r, tab)) ticked.add(r.key);

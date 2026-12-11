@@ -4,7 +4,7 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTradesDesk } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
+import { createTradesDesk, COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
 import { printOfRow } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 import { genesOf } from './rows.mjs';
@@ -83,7 +83,7 @@ test('Reprice: off, a wait, then on again at the new price, found by its row key
     const b = data({ auctionPrice: 2000 });
     const list = [a, b];
     const s = setup(list, { priceRule: 'fixed', fixedPrice: 2000 });
-    s.chips('Tick all shown')[0].fire('click');
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
     assert.equal(s.go().textContent, 'Reprice 1', 'the one at 2,000 already is left out');
     assert.ok(s.q('.TradeCenterMaster_sideTotal').some(t => t.textContent === '1 unchanged'));
     s.go().fire('click');
@@ -105,7 +105,7 @@ test('Reprice: off, a wait, then on again at the new price, found by its row key
 test('a new price of 0 never takes a listing off; Tick all shown leaves it', () => {
     const c = data({ species: 'Cheetah' });
     const s = setup([c], { priceRule: 'recommended', recommendedPct: 0 });
-    s.chips('Tick all shown')[0].fire('click');
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
     assert.deepEqual(s.desk.state().ticked, []);
     s.rows()[0].fire('click');
     assert.equal(s.go().textContent, 'Reprice 0');
@@ -130,7 +130,7 @@ test('Unlist: the ticked listings, whatever their price', () => {
     const c = data({ species: 'Cheetah' });
     const s = setup([c]);
     s.desk.setTab('unlist');
-    s.chips('Tick all shown')[0].fire('click');
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
     assert.equal(s.go().textContent, 'Unlist 1');
     s.go().fire('click');
     assert.deepEqual(s.runs[0], { mode: 'unlist', items: [{ key: c.context.at(-1), print: printOfRow(c), rowKey: c.key }] });
@@ -167,7 +167,7 @@ test('Reprice waits for each listing to read back in storage, 30 s at most; prog
     const timers = [];
     const clock = { t: 0 };
     const s = setup([a, b], { priceRule: 'fixed', fixedPrice: 2000 }, { setTimeout: (fn, ms) => { timers.push({ fn, ms }); }, now: () => clock.t });
-    s.chips('Tick all shown')[0].fire('click');
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
     s.go().fire('click');
     s.desk.onState({ req: 'R1', phase: 'running', results: [{ key: a.context.at(-1), status: 'unlisted' }, { key: b.context.at(-1), status: 'pending' }] });
     assert.equal(s.desk.state().run.done, 1, 'one done, one pending');
@@ -204,3 +204,8 @@ test("a length on record goes once the desk sees the animal back in storage, so 
     setup([a], {}, { listedHours: () => 6, forgetListed: print => forgotten.push(print) });
     assert.deepEqual(forgotten, [printOfRow(a)]);
 });
+
+test('the Trades Desk\'s animal columns in the Sales Desk\'s order, the listing\'s own after (UI list item 22)', () => {
+    assert.deepEqual(COLUMNS.slice(0, 11).map(([k]) => k), ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'v', 'l', 'f', 'i', 'morph']);
+});
+

@@ -65,9 +65,9 @@ The game's right panel otherwise stays as the game draws it.
 
 3.3. **Left column:** the species list with each species' sellable and quick-trade counts. Kept.
 
-3.4. **Filters** (UI pass, items 17, 18, 20, 21, 23, 26-28): one band above the table holds, left to right: **Refresh prices** (the game's Refresh List button, its icon and words), which refreshes every species shown, one after another, its tooltip how old each one's prices are; the **search field**, the game's (a magnifier, "Search...", its hover and focus looks, pink while it holds text, an X to clear), which filters the table 250 ms after the last key, as the game's; **Filters** and **Reset filters** as the game's round buttons with tooltips, each pink while a filter is set and Reset faded when none; then the shown count, Tick all shown and Untick shown. **Filters** opens the game's filter pop-up frame: its green header with the filter icon, "Filters" and an X; the filters in a well; a footer with Reset Filters (the pop-up's filters, the name kept) and Apply. Inside, one filter a row, each as the game's toggle (pink when on): Sex, Age, Fertility, Genetic rating, Show, Pregnant, Storage tag; Genes, Vitality, Longevity, Fertility and Immunity as min-max sliders under their full names; Past the best and Price. A pick changes the table at once and Apply only closes the pop-up: the owner's choice (UI list item 28: "Change as I pick but the apply button is a placebo. Fixes my biggest gripe with the game's filter dialog"), a departure from the game, whose Confirm applies the filters on the Storage screen (`OnFilterMenuConfirm`). The gene presets are gone.
+3.4. **Filters** (UI pass, items 17, 18, 20, 21, 23, 26-28): one band above the table holds, left to right: **Refresh prices** (the game's Refresh List button, its icon and words), which refreshes every species shown, one after another, its tooltip how old each one's prices are; the **search field**, the game's (a magnifier, "Search...", its hover and focus looks, pink while it holds text, an X to clear), which filters the table 250 ms after the last key, as the game's; **Filters** and **Reset filters** as the game's round buttons with tooltips, each pink while a filter is set and Reset faded when none; then the shown count. Ticking is the table's: each row's tick box sits outside its pill, as on the game's Storage list, and the heading's box ticks every shown animal that can be ticked, or unticks the shown ones when they all are (item 24). **Filters** opens the game's filter pop-up frame: its green header with the filter icon, "Filters" and an X; the filters in a well; a footer with Reset Filters (the pop-up's filters, the name kept) and Apply. Inside, one filter a row, each as the game's toggle (pink when on): Sex, Age, Fertility, Genetic rating, Show, Pregnant, Storage tag; Genes, Vitality, Longevity, Fertility and Immunity as min-max sliders under their full names; Past the best and Price. A pick changes the table at once and Apply only closes the pop-up: the owner's choice (UI list item 28: "Change as I pick but the apply button is a placebo. Fixes my biggest gripe with the game's filter dialog"), a departure from the game, whose Confirm applies the filters on the Storage screen (`OnFilterMenuConfirm`). The gene presets are gone.
 
-3.5. **Table columns:**
+3.5. **Table columns**, in this order (item 22): Species, Name, Sex, Maturity (the dial at the column's left so the dials line up), a small gap, the medal, Genes, V, L, F, I, Colour morph, a small gap, Price, Confidence, State. The Trades Desk and Market Insights keep the same order for the animal's columns.
 
 | Column | Change |
 |---|---|
@@ -78,7 +78,7 @@ The game's right panel otherwise stays as the game draws it.
 | Rating | The game's medal icon (item 9) |
 | Genes | Kept: the overall gene score (8.3), bold; the desk's sort column, tinted pink as the game's |
 | V, L, F, I | Vitality, Longevity, Fertility, Immunity, headed by the game's gene icons; each bold in the game's traffic light: under 0.33 red, from 0.66 teal, orange between (item 13) |
-| Colour morph | New, in the quieter ink; a species' common colouring (the game's `_variation_default`) fainter still (item 16) |
+| Colour morph | The game's colour morph icon (`Icon_ColourVariant.svg`), the morph's name in its tooltip; faint for a species' common colouring (the game's `_variation_default`) (items 16, 22) |
 | Price | Kept: the Recommended price on List on market, bold. In the quick tabs, what the game pays (3.11) |
 | Confidence | New: the Recommended price's confidence (3.10), its bars in the traffic light's colours (item 10) |
 | State | Kept, in the quieter ink |
@@ -179,13 +179,13 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 
 4.2. **Left column:** the species list with each species' listed, stale, watch and expiring counts. Kept.
 
-4.3. **Filters:** Show (All, Stale, Watch, Underpriced, Healthy, No data), Expiring < 1h; Tick stale, Tick all shown, Untick shown, and the shown count. Kept. The staleness legend line is dropped: its formula goes in the Staleness column's tooltip.
+4.3. **Filters:** Show (All, Stale, Watch, Underpriced, Healthy, No data), Expiring < 1h; Tick stale and the shown count; the heading's tick box for all shown, as the Sales Desk's (3.4). Kept. The staleness legend line is dropped: its formula goes in the Staleness column's tooltip.
 
 4.4. **Table columns:**
 
 | Column | Change |
 |---|---|
-| Animal, Species, Age, Rating, Genes, V, L, F, I, Colour morph | As the Sales Desk (3.5) |
+| Species, Animal, Sex, Age, Rating, Genes, V, L, F, I, Colour morph | As the Sales Desk (3.5), in its order |
 | Asking | Kept: the listing's price now |
 | vs Recommended | Was "vs fair": the asking price against the Recommended price (3.8), in %; "–" when Recommended is 0 |
 | Confidence | New, as the Sales Desk (3.10) |

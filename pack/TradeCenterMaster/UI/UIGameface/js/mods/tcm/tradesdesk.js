@@ -3,8 +3,8 @@
 // Master - Trades Desk", the gear and the X; Esc closes the desk only.
 //
 // The player's own live listings: the storage rows on the market (reprice.js). On the left the species with their
-// listed, stale, watch and expiring counts; in the middle Show, Expiring < 1h, Tick stale, Tick all shown, Untick
-// shown and the shown count, then the table (spec 4.4); on the right the tabs Reprice and Unlist, the ticked count,
+// listed, stale, watch and expiring counts; in the middle Show, Expiring < 1h, the shown count and Tick stale, then
+// the table with its heading's tick box for all shown (spec 4.4); on the right the tabs Reprice and Unlist, the ticked count,
 // for Reprice the price rules (all six), Duration and the totals before and after, the go button, and at the bottom
 // Refresh prices, its tooltip how long ago each species was refreshed.
 // - Reprice takes each listing off (the engine's unlist job), waits SETTLE_MS at the least and then until each reads
@@ -35,8 +35,9 @@ export const REDRAW_MS = 250;
 const WHEEL_ROWS = 3;
 // the table's columns (spec 4.4): the animal's in the shared look (look.js), the listing's own after them, with their
 // heading word and weight (UI pass step 4)
+// the Sales Desk's order for the animal's columns (UI list item 22), then the listing's own
 export const COLUMNS = [
-    ['animal', 'Animal'], ['species', 'Species'], ['sex', 'Sex'], ['age', 'Maturity'], ['rating', 'Rating'], ['genes', 'Genes'],
+    ['species', 'Species'], ['animal', 'Animal'], ['sex', 'Sex'], ['age', 'Maturity'], ['rating', 'Rating'], ['genes', 'Genes'],
     ['v', 'V'], ['l', 'L'], ['f', 'F'], ['i', 'I'], ['morph', 'Colour morph'], ['asking', 'Asking'],
     ['vs', 'vs Rec.'], ['confidence', 'Confidence'], ['line', 'In line'], ['market', 'On market'],
     ['stale', 'Staleness'], ['new', 'New price'],
@@ -183,14 +184,6 @@ export function createTradesDesk(env) {
             for (const x of shown) if (x.a.verdict === 'stale' && tickable(x)) ticked.add(x.row.key);
             render();
         }));
-        bar.appendChild(action('Tick all shown', () => {
-            for (const x of shown) if (tab === 'unlist' || tickable(x)) ticked.add(x.row.key);
-            render();
-        }));
-        bar.appendChild(action('Untick shown', () => {
-            for (const x of shown) ticked.delete(x.row.key);
-            render();
-        }));
         return bar;
     }
 
@@ -213,10 +206,22 @@ export function createTradesDesk(env) {
     }
 
     // the table in the shared look (look.js): the animal's columns as on the Sales Desk, the listing's own as words
+    // each line: its tick box outside the row's pill, as the game's Storage list; the heading's box ticks every shown
+    // listing that can be ticked, or unticks the shown ones when they all are (UI list item 24)
     function table(shown) {
         const t = el('div', 'TradeCenterMaster_table');
+        const can = shown.filter(x => tab === 'unlist' || tickable(x));
+        const allOn = can.length > 0 && can.every(x => ticked.has(x.row.key));
+        const headLine = el('div', 'TradeCenterMaster_line TradeCenterMaster_headLine');
+        const headTick = look.tickBox(allOn, 'TradeCenterMaster_headTick TradeCenterMaster_pick');
+        env.addTip(headTick, allOn ? 'Untick shown' : 'Tick all shown');
+        headTick.addEventListener('click', () => {
+            if (allOn) for (const x of shown) ticked.delete(x.row.key);
+            else for (const x of can) ticked.add(x.row.key);
+            render();
+        });
+        headLine.appendChild(headTick);
         const head = el('div', 'BEAST_tableHead TradeCenterMaster_head');
-        head.appendChild(el('div', 'TradeCenterMaster_cell TradeCenterMaster_tick'));
         for (const [k, label] of COLUMNS) {
             let h;
             if (COLUMN_LOOK[k]) {
@@ -229,23 +234,27 @@ export function createTradesDesk(env) {
             if (k === 'vs') env.addTip(h, 'vs Recommended');
             head.appendChild(h);
         }
-        t.appendChild(head);
+        headLine.appendChild(head);
+        t.appendChild(headLine);
         const vp = el('div', 'TradeCenterMaster_viewport');
         const content = el('div', 'TradeCenterMaster_content');
         vp.appendChild(content);
         for (const x of shown) {
             const c = cellsOf(x);
             const on = ticked.has(x.row.key);
-            const line = el('div', `BEAST_row TradeCenterMaster_row${on ? ' BEAST_on TradeCenterMaster_ticked' : ''}`);
+            const line = el('div', `TradeCenterMaster_line${on ? ' TradeCenterMaster_lineOn' : ''}`);
             line.appendChild(look.tickBox(on));
+            const pill = el('div', `BEAST_row TradeCenterMaster_row${on ? ' BEAST_on TradeCenterMaster_ticked' : ''}`);
             for (const [k] of COLUMNS) {
                 let cell;
                 if (COLUMN_LOOK[k]) cell = look.bodyCell(k, c);
                 else cell = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_text ${OWN_WEIGHT[k] || ''}`, c[k]);
                 if (k === 'confidence') env.addTip(cell, `${CONFIDENCE_WORDS[x.a.confidence] || 'None'}: ${x.a.count} comparable listings`);
                 if (k === 'market') env.addTip(cell, `${spanText(x.a.clock.up)} up, ${spanText(x.a.clock.left)} left of ${Math.round(x.a.clock.duration / 3600)} h`);
-                line.appendChild(cell);
+                if (k === 'morph' && c.morph && c.morph !== '–') env.addTip(cell, c.morph);
+                pill.appendChild(cell);
             }
+            line.appendChild(pill);
             line.addEventListener('click', () => {
                 if (ticked.has(x.row.key)) ticked.delete(x.row.key);
                 else ticked.add(x.row.key);
