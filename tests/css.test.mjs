@@ -52,3 +52,19 @@ test('the Trades Desk\'s columns fit the table at 16:9', () => {
         - 2 * rem(`${L} .TradeCenterMaster_table`, 'padding');
     assert.ok(columns <= room, `columns ${columns.toFixed(2)}rem, room ${room.toFixed(2)}rem`);
 });
+
+// a filter on the last rule that names this selector, or null
+function filterOf(selector) {
+    let v = null;
+    for (const [sels, body] of rules) {
+        if (!sels.includes(selector)) continue;
+        const m = body.match(/(?:^|;)\s*filter\s*:\s*([^;]+)/);
+        if (m) v = m[1].trim();
+    }
+    return v;
+}
+
+test('a ticked box outside the pill shows ticked: the game\'s pink fill on the cream, not the white made for a pink pill (Kitten, Lilith on #40)', () => {
+    assert.equal(filterOf('.TradeCenterMaster_ledger .TradeCenterMaster_line > .TradeCenterMaster_tick .TradeCenterMaster_tickFill'), 'var(--pink-filter)');
+});
+

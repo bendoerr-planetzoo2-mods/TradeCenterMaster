@@ -998,4 +998,9 @@
     margin-right: 0.2777777778rem;
     cursor: pointer;
 }
+/* outside the pill the box sits on the table's cream: ticked, its fill is the game's pink and its frame stays brown at
+   20%, as the game's checkbox (Tick.css .Tick_tick.ticked) on the Storage list (Kitten, Lilith on #40) */
+.TradeCenterMaster_ledger .TradeCenterMaster_line > .TradeCenterMaster_tick .TradeCenterMaster_tickFill {
+    filter: var(--pink-filter);
+}
 
