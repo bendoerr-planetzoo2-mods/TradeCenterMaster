@@ -69,6 +69,26 @@ function setup(rows, over = {}) {
     return { ins, body, q, texts, refreshed, hidden, book, reports, page };
 }
 
+// the Animal pane (UI list item 78): its panels' titles, and its information rows as { label, value, place, cc, row },
+// all of them or one panel's
+const animalPane = s => s.q('.TradeCenterMaster_animalPane')[0];
+const panelTitles = s => animalPane(s).all('.TradeCenterMaster_panelTitle').map(t => t.textContent);
+function paneRows(s, panel) {
+    const box = panel == null ? animalPane(s)
+        : animalPane(s).all('.TradeCenterMaster_panel').find(p => (p.all('.TradeCenterMaster_panelTitle')[0] || {}).textContent === panel);
+    return box.all('.TradeCenterMaster_infoRow').map(r => {
+        const one = cls => r.all(cls)[0];
+        return {
+            label: (one('.TradeCenterMaster_infoLabel') || {}).textContent, value: (one('.TradeCenterMaster_infoText') || {}).textContent,
+            place: one('.TradeCenterMaster_infoPlace') ? one('.TradeCenterMaster_infoPlace').textContent : undefined,
+            cc: r.all('.TradeCenterMaster_ccIcon').length > 0, row: r,
+        };
+    });
+}
+const paneValue = (s, label) => (paneRows(s).find(r => r.label === label) || {}).value;
+// Buy as the game's Adopt: its words, then the price at its right, read as one line
+const buyText = b => [b.all('.TradeCenterMaster_buttonLabel')[0].textContent, ...b.all('.TradeCenterMaster_valueText').map(v => v.textContent)].join(' ');
+
 test('opens on the storage panel\'s selected animal: its species, the chart, the stats, the Animal pane', () => {
     const a = data();
     const s = setup([a, data({ species: '[Animal_Cheetah]' })], { selected: a.context.at(-1), verdicts: { [a.key]: { quickTradePrice: 356305, quickReleasePrice: 185 } } });
@@ -81,12 +101,11 @@ test('opens on the storage panel\'s selected animal: its species, the chart, the
         'the median and the age in its tooltip');
     assert.equal(s.q('.TradeCenterMaster_point').length, 6);
     assert.equal(s.q('.TradeCenterMaster_ring').length, 1);
-    const cellsText = s.texts('.TradeCenterMaster_statCell');
-    assert.ok(cellsText.includes('Female adult'));
-    assert.ok(cellsText.includes("Game's price") && cellsText.includes('1,234'), 'the selected animal: the game\'s price');
-    assert.ok(cellsText.includes('Default (Recommended −3%)'));
-    assert.ok(cellsText.includes('Quick trade pays') && cellsText.includes('$3,563.05'));
-    assert.ok(cellsText.includes('Undercut by 5%'));
+    assert.ok(s.texts('.TradeCenterMaster_statCell').includes('Female adult'));
+    assert.equal(paneValue(s, "Game's price"), '1,234', 'the selected animal: the game\'s price');
+    assert.ok(paneRows(s).some(r => r.label === 'Default (Recommended −3%)'));
+    assert.equal(paneValue(s, 'Quick trade pays'), '$3,563.05');
+    assert.ok(paneRows(s).some(r => r.label === 'Undercut by 5%'));
 });
 
 test('a dot puts its listing in the Animal pane, against the curve', () => {
@@ -94,10 +113,9 @@ test('a dot puts its listing in the Animal pane, against the curve', () => {
     s.ins.open();
     s.q('.TradeCenterMaster_point')[5].fire('click');
     assert.equal(s.ins.state().focus.kind, 'market');
-    const cellsText = s.texts('.TradeCenterMaster_statCell');
-    assert.ok(cellsText.includes('vs curve'));
-    assert.ok(cellsText.includes('2,000'), 'its asking price');
-    assert.ok(!cellsText.includes('Price steps'), 'a market listing: the card and the curve');
+    assert.ok(paneRows(s).some(r => r.label === 'vs curve'));
+    assert.equal(paneValue(s, 'Asking'), '2,000', 'its asking price');
+    assert.ok(!panelTitles(s).includes('Price steps'), 'a market listing: the animal and the curve');
 });
 
 test('the list\'s tabs: Storage, My listings, Market', () => {
@@ -141,9 +159,8 @@ test('S28a: colour morphs in the game’s words; the quick prices from the game 
     const cellsText = s.texts('.TradeCenterMaster_statCell');
     assert.ok(cellsText.includes('m:[Wolf_Variation_ColourMorph1]'), 'the stats row');
     assert.ok(s.texts('.TradeCenterMaster_premium').some(t => t.startsWith('m:[Wolf_Variation_ColourMorph1] / normal')), 'the premium');
-    const after = label => cellsText[cellsText.indexOf(label) + 1];
-    assert.equal(after('Quick trade pays'), '$739.44', 'no Check storage yet: the game’s own, in hundredths');
-    assert.equal(after('Quick release pays'), '48');
+    assert.equal(paneValue(s, 'Quick trade pays'), '$739.44', 'no Check storage yet: the game’s own, in hundredths');
+    assert.equal(paneValue(s, 'Quick release pays'), '48');
 });
 
 test("a listing's countdown redraws nothing; a change to what the page shows of storage does (Kitten on #28)", () => {
@@ -230,19 +247,17 @@ test('a market listing in the Animal pane: its Recommended, the default, the mar
     const s = setup([stored], { book: T12_BOOK, buy: async () => ({ status: 'bought', price: 1000 }) });
     s.ins.open();
     s.ins.pick({ kind: 'market', listing: CHEAP });
-    const cellsText = s.texts('.TradeCenterMaster_statCell');
-    const after = label => cellsText[cellsText.indexOf(label) + 1];
-    assert.equal(after('Asking'), '1,000');
-    assert.match(after('Recommended'), /^[\d,]+$/);
-    assert.ok(cellsText.includes('Default (Recommended −3%)'));
-    assert.match(after('Margin'), /^\+/);
-    assert.equal(after('Bargain'), 'Yes');
+    assert.equal(paneValue(s, 'Asking'), '1,000');
+    assert.match(paneValue(s, 'Recommended'), /^[\d,]+$/);
+    assert.ok(paneRows(s).some(r => r.label === 'Default (Recommended −3%)'));
+    assert.match(paneValue(s, 'Margin'), /^\+/);
+    assert.equal(paneValue(s, 'Bargain'), 'Yes');
     const buy = s.q('.TradeCenterMaster_buy');
     assert.equal(buy.length, 1);
-    assert.equal(buy[0].textContent, 'Buy', 'no price before the game selects it');
+    assert.equal(buyText(buy[0]), 'Buy', 'no price before the game selects it');
     assert.ok(!buy[0].classList.contains('TradeCenterMaster_disabled'));
     s.ins.pick({ kind: 'storage', rowKey: s.ins.state().buying === null ? stored.key : null });
-    assert.ok(s.texts('.TradeCenterMaster_statCell').includes('Price steps'), 'a storage animal in the pane');
+    assert.ok(panelTitles(s).includes('Price steps'), 'a storage animal in the pane');
     assert.equal(s.q('.TradeCenterMaster_buy').length, 0, 'and no Buy for it');
 });
 
@@ -262,18 +277,18 @@ test('Buy: one click buys; one buy; the live price once told; the end on the but
     s.ins.open();
     s.ins.pick({ kind: 'market', listing: CHEAP });
     const button = () => s.q('.TradeCenterMaster_buy')[0];
-    assert.equal(button().textContent, 'Buy');
+    assert.equal(buyText(button()), 'Buy');
     button().fire('click');
     assert.equal(calls, 1, 'one click: no second-click confirm (agent notes 2.8)');
-    assert.equal(button().textContent, 'Buy …');
+    assert.equal(buyText(button()), 'Buy …');
     assert.ok(button().classList.contains('TradeCenterMaster_disabled'));
     button().fire('click');
     assert.equal(calls, 1, 'a second click while it goes is not a second buy');
     update({ phase: 'running', results: [{ status: 'working', price: 1000 }] });
-    assert.equal(button().textContent, 'Buy 1,000', 'the live price, as the game told it');
+    assert.equal(buyText(button()), 'Buy 1,000', 'the live price, as the game told it');
     finish({ status: 'bought', price: 1000 });
     await new Promise(r => setImmediate(r));
-    assert.equal(button().textContent, 'Bought 1,000');
+    assert.equal(buyText(button()), 'Bought 1,000');
     assert.ok(button().classList.contains('TradeCenterMaster_disabled'), 'bought: never again');
     button().fire('click');
     assert.equal(calls, 1);
@@ -296,9 +311,9 @@ test("Buy: the game's reason in its own words; a listing not found can be tried 
         await new Promise(r => setImmediate(r));
     };
     await once();
-    assert.equal(s.q('.TradeCenterMaster_buy')[0].textContent, 'n:[AnimalExchange_CannotAfford]', "through the game's text");
+    assert.equal(buyText(s.q('.TradeCenterMaster_buy')[0]), 'n:[AnimalExchange_CannotAfford]', "through the game's text");
     await once();
-    assert.equal(s.q('.TradeCenterMaster_buy')[0].textContent, 'Not found');
+    assert.equal(buyText(s.q('.TradeCenterMaster_buy')[0]), 'Not found');
     assert.ok(!s.q('.TradeCenterMaster_buy')[0].classList.contains('TradeCenterMaster_disabled'));
 });
 
@@ -313,7 +328,7 @@ test('Buy: after an Adopt that may have gone, the button stays off (Old Man on #
     button().fire('click');
     await new Promise(r => setImmediate(r));
     assert.equal(calls, 1);
-    assert.equal(button().textContent, 'Check the trade centre', 'a timeout after the Adopt: not "No answer"');
+    assert.equal(buyText(button()), 'Check the trade centre', 'a timeout after the Adopt: not "No answer"');
     assert.ok(button().classList.contains('TradeCenterMaster_disabled'));
     button().fire('click');
     button().fire('click');
@@ -322,7 +337,7 @@ test('Buy: after an Adopt that may have gone, the button stays off (Old Man on #
     button().fire('click');
     await new Promise(r => setImmediate(r));
     assert.equal(calls, 2);
-    assert.equal(button().textContent, 'Check the trade centre');
+    assert.equal(buyText(button()), 'Check the trade centre');
     assert.ok(button().classList.contains('TradeCenterMaster_disabled'), 'the engine gone quiet mid-run: the same');
 });
 
@@ -419,19 +434,23 @@ test('the stats table: the heading\'s first cell in the label column, so each he
     assert.ok(body.every(r => values(r).every(c => c.classList.contains('BEAST_strong'))), 'values bold');
 });
 
-// UI list item 71: the numbers in one straight line down each table. Every row the same cells in the same order: the
-// label, one empty gap, then the value columns, each with its column's class, so the fixed widths (tcm.css) line them
-// up; the label's full words in its tooltip, as a long label is cut
-test('the numbers tables: label, gap, then each value in its column\'s cell in every row; the label\'s words in its tooltip (UI list item 71)', () => {
+// UI list item 71: the numbers in one straight line down the stats table. Every row the same cells in the same order:
+// the label, one empty gap, then the value columns, each with its column's class, so the fixed widths (tcm.css) line
+// them up; the label's full words in its tooltip, as a long label is cut. The Animal pane's numbers line up the same
+// way in its panels (UI list item 78): each priced row the label, the value, then the In line column
+test('the stats table: label, gap, then each value in its column\'s cell in every row; the label\'s words in its tooltip; the Animal pane\'s prices before one In line column (UI list items 71, 78)', () => {
     const a = data();
     const morphs = [...BOOK, entry('silver', 3000, 61), entry('silver', 3200, 62)].map((e, i) => (i >= 6 ? { ...e, colourMorph: '[White_fur_coat_with_grey_mottling]' } : e));
     const s = setup([a], { selected: a.context.at(-1), book: morphs });
     s.ins.open();
     const shape = row => row.children.map(c => (c.classList.contains('TradeCenterMaster_statGap') ? 'gap'
         : c.classList.contains('TradeCenterMaster_statLabel') ? 'label' : (c.className.match(/TradeCenterMaster_v\d+/) || ['?'])[0]));
-    const tables = [...s.q('.TradeCenterMaster_marketPane')[0].all('.TradeCenterMaster_statTable'),
-        ...s.q('.TradeCenterMaster_animalPane')[0].all('.TradeCenterMaster_statTable').filter(t => !t.classList.contains('TradeCenterMaster_t_card'))];
-    assert.deepEqual(tables.map(t => t.className.match(/TradeCenterMaster_t_(\w+)/)[1]), ['stats', 'steps', 'price', 'confidence']);
+    const tables = s.q('.TradeCenterMaster_marketPane')[0].all('.TradeCenterMaster_statTable');
+    assert.deepEqual(tables.map(t => t.className.match(/TradeCenterMaster_t_(\w+)/)[1]), ['stats']);
+    assert.equal(animalPane(s).all('.TradeCenterMaster_statTable').length, 0, 'the Animal pane\'s figures in the game\'s rows');
+    const kinds = row => row.children.map(c => ['Label', 'Value', 'Place'].find(k => c.classList.contains(`TradeCenterMaster_info${k}`)) || '?');
+    const prices = paneRows(s, 'Prices').map(r => kinds(r.row));
+    assert.ok(prices.length >= 5 && prices.every(k => JSON.stringify(k) === JSON.stringify(['Label', 'Value', 'Place'])), 'every price: label, value, In line');
     for (const t of tables) {
         const shapes = t.children.map(shape);
         const n = shapes[0].length - 2;
@@ -445,29 +464,29 @@ test('the numbers tables: label, gap, then each value in its column\'s cell in e
     assert.ok(stats.every(r => r.children[0].tip === r.children[0].textContent), 'every label carries its tooltip');
 });
 
-test('the Animal pane: label and value cells; the game\'s price only when the game gives it (UI list items 66, 69)', () => {
+test('the Animal pane: labels at the left, values bold at the right; the game\'s price, in Prices, only when the game gives it (UI list items 66, 69, 78)', () => {
     const a = data();
-    const b = data();
+    const b = data({ colormorphLabel: '[Wolf_Variation_ColourMorph1]' });
     const s = setup([a, b], { selected: a.context.at(-1) });
     s.ins.open();
-    const pane = () => s.q('.TradeCenterMaster_animalPane')[0];
-    const card = () => pane().all('.TradeCenterMaster_statTable')[0].children;
-    const labels = () => card().map(r => r.children[0].textContent);
-    assert.ok(card().every(r => r.children[0].classList.contains('TradeCenterMaster_statLabel')
-        && r.children.slice(1).every(c => c.classList.contains('TradeCenterMaster_statValue'))), 'labels, then values');
-    assert.ok(labels().includes("Game's price"), 'the animal selected in the game\'s list: its price');
+    const labels = () => paneRows(s).map(r => r.label);
+    assert.ok(paneRows(s).every(r => r.row.children.some(c => c.classList.contains('TradeCenterMaster_infoLabel'))), 'every row its label');
+    assert.ok(animalPane(s).all('.TradeCenterMaster_infoValue').every(v => v.classList.contains('BEAST_strong')), 'values bold');
+    const game = paneRows(s, 'Prices').find(r => r.label === "Game's price");
+    assert.ok(game, 'the animal selected in the game\'s list: its price, in Prices');
+    assert.deepEqual([game.value, game.cc, game.place], ['1,234', true, ''], 'a CC amount, no place in line');
     s.ins.pick({ kind: 'storage', rowKey: b.key });
-    assert.ok(labels().includes('Colour morph'));
+    assert.ok(labels().includes('m:[Wolf_Variation_ColourMorph1]'), 'its colour morph\'s row');
     assert.ok(!labels().includes("Game's price"), 'another animal: no line, not a dash');
     const none = setup([a], { selected: a.context.at(-1), limits: { def: 0 } });
     none.ins.open();
-    assert.ok(!none.texts('.TradeCenterMaster_statCell').includes("Game's price"), 'no price from the game: no line');
+    assert.ok(!paneRows(none).some(r => r.label === "Game's price"), 'no price from the game: no line');
 });
 
 test('the Animal pane\'s card names the gene score "Average genetics", for a storage animal and a market listing (UI list item 77)', () => {
     const s = setup([data()], { book: T12_BOOK });
     s.ins.open();
-    const labels = () => s.q('.TradeCenterMaster_animalPane')[0].all('.TradeCenterMaster_t_card')[0].children.map(r => r.children[0].textContent);
+    const labels = () => animalPane(s).all('.TradeCenterMaster_infoCardLabel').map(l => l.textContent);
     s.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children[0].fire('click');
     assert.equal(s.ins.state().focus.kind, 'storage');
     assert.ok(labels().includes('Average genetics'));
@@ -523,10 +542,7 @@ function fakeEngine() {
     };
 }
 const VERDICT = { quickTradePrice: 356305, quickReleasePrice: 185, trade: true };
-const quickCells = s => {
-    const t = s.texts('.TradeCenterMaster_statCell');
-    return [t[t.indexOf('Quick trade pays') + 1], t[t.indexOf('Quick release pays') + 1]];
-};
+const quickCells = s => [paneValue(s, 'Quick trade pays'), paneValue(s, 'Quick release pays')];
 const storageRows = s => s.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children;
 
 test('choosing a storage animal checks it: "checking…" while it runs, then what Quick trade and Quick release pay (UI list item 76)', () => {
@@ -628,4 +644,165 @@ test('a waiting check goes only for the animal still in the pane, and only while
     s.ins.render();
     assert.equal(engine.runs.length, 1, 'shown again: it goes');
     assert.equal(engine.runs[0].items[0].rowKey, b.key);
+});
+
+// UI list items 78, 79: the Animal pane as the game's animal panel (the owner's approved mock-up)
+const content = s => animalPane(s).all('.TradeCenterMaster_content')[0];
+const iconOf = e => e.style.backgroundImage;
+
+test('the header band: the name, the species in the game\'s italics, the sex badge, over the scrolling body; none without an animal (UI list item 78)', () => {
+    const a = data({ gender: Sex.male });
+    const s = setup([a], { selected: a.context.at(-1), book: T12_BOOK });
+    s.ins.open();
+    const head = () => animalPane(s).children[0];
+    assert.ok(head().classList.contains('TradeCenterMaster_animalHead'), 'the band first');
+    assert.ok(animalPane(s).children[1].classList.contains('TradeCenterMaster_scrollPane'), 'the body under it scrolls');
+    const name = head().all('.TradeCenterMaster_animalName')[0];
+    assert.equal(name.textContent, `n:${a.values.name}`, 'the game\'s text for the name');
+    assert.equal(name.tip, name.textContent, 'its words in a tooltip, as a long one is cut');
+    assert.equal(head().all('.TradeCenterMaster_animalSpeciesText')[0].textContent, 'Warthog');
+    const badge = head().all('.TradeCenterMaster_sex')[0];
+    assert.ok(badge.classList.contains('TradeCenterMaster_male'));
+    assert.equal(iconOf(badge.children[0]), 'url(/img/icons/IconMale.svg)');
+    s.ins.pick({ kind: 'market', listing: CHEAP });
+    assert.equal(head().all('.TradeCenterMaster_animalName')[0].textContent, `n:${CHEAP.name}`, 'a listing\'s too');
+    assert.ok(head().all('.TradeCenterMaster_sex')[0].classList.contains('TradeCenterMaster_female'));
+    s.ins.pick(null);
+    assert.equal(animalPane(s).all('.TradeCenterMaster_animalHead').length, 0, 'no animal: no band');
+    assert.equal(paneRows(s).length, 0);
+});
+
+test('the Timeline: the stage and age in the game\'s words; the bar from the species\' stage ages, the arrow at the age; for a listing from its age when read (UI list item 79)', () => {
+    const a = data({ age: '[AnimalExchange_Animal_Age:Years=(7.46)]' });
+    const aged = { ...entry('silver', 1800, 61), maturity: Maturity.elderly, age: 10.5 };
+    const s = setup([a], { selected: a.context.at(-1), book: [...BOOK, aged] });
+    s.ins.open();
+    const life = () => animalPane(s).all('.TradeCenterMaster_panel')[0];
+    assert.equal(life().all('.TradeCenterMaster_tlRow')[0].all('.TradeCenterMaster_infoText')[0].textContent, 'Adult, 7.4 years old', 'the first panel');
+    const card = () => life().all('.TradeCenterMaster_tl')[0];
+    assert.equal(card().tip, 'Young adult at 2 · Adult at 4 · Elderly at 10 · Lives 11 to 21 years', 'the warthog\'s, from the game\'s data');
+    const arrow = () => card().all('.TradeCenterMaster_tlArrow')[0];
+    assert.equal(arrow().style.left, `${((7.46 / 21) * 100).toFixed(2)}%`, 'its age on the warthog\'s 21 years');
+    assert.ok(arrow().classList.contains('TradeCenterMaster_tl_greenDark'), 'an adult\'s colour');
+    assert.deepEqual(card().all('.TradeCenterMaster_tlMark').map(m => m.style.left), ['0.00%', `${((2 / 21) * 100).toFixed(2)}%`, `${((4 / 21) * 100).toFixed(2)}%`, `${((10 / 21) * 100).toFixed(2)}%`, '100.00%']);
+    assert.equal(card().all('.TradeCenterMaster_tlMark').filter(m => /_tl_/.test(m.className)).length, 3, 'juvenile, young adult and adult reached');
+    s.ins.pick({ kind: 'market', listing: aged });
+    assert.equal(life().all('.TradeCenterMaster_infoText')[0].textContent, 'Elderly, 10.5 years old', 'a listing: the age its refresh read');
+    assert.equal(arrow().style.left, `${((10.5 / 21) * 100).toFixed(2)}%`);
+    s.ins.pick({ kind: 'market', listing: CHEAP });
+    assert.equal(life().all('.TradeCenterMaster_infoText')[0].textContent, 'Adult', 'no age read: the stage alone');
+    assert.equal(card().all('.TradeCenterMaster_tlArrow').length, 0, 'and no arrow');
+    s.ins.setTab('market');
+    const ages = s.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children.map(r => r.all('.TradeCenterMaster_c_age')[0].children.at(-1).textContent);
+    assert.ok(ages.includes('10.5'), 'the Market tab\'s Maturity column has the listing\'s age too');
+    const okapi = data({ species: '[Animal_Okapi]', age: 4 });
+    const unknown = setup([okapi], { selected: okapi.context.at(-1) });
+    unknown.ins.open();
+    const tl = animalPane(unknown).all('.TradeCenterMaster_tl')[0];
+    assert.equal(tl.all('.TradeCenterMaster_tlArrow').length, 0, 'a species the table lacks: the stages in equal parts, no place claimed');
+    assert.equal(tl.tip, undefined, 'and no tooltip');
+    assert.equal(animalPane(unknown).all('.TradeCenterMaster_tlRow')[0].all('.TradeCenterMaster_infoText')[0].textContent, 'Adult, 4.0 years old');
+});
+
+test('the info cards: Genetic Rating with the medal in its own colours, Average genetics with %; the genes as the game\'s pills (UI list item 78)', () => {
+    const a = data({ ...genesOf(1, 0.66, 0.65, 0.32) });
+    const s = setup([a], { selected: a.context.at(-1) });
+    s.ins.open();
+    const cards = animalPane(s).all('.TradeCenterMaster_infoCard');
+    assert.deepEqual(cards.map(c => c.all('.TradeCenterMaster_infoCardLabel')[0].textContent), ['Genetic Rating', 'Average genetics']);
+    assert.deepEqual(cards.map(c => c.all('.TradeCenterMaster_infoCardValue')[0].textContent), ['Silver', '66%']);
+    const [medal, genes] = cards.map(c => c.all('.TradeCenterMaster_infoCardIcon')[0]);
+    assert.equal(iconOf(medal), 'url(/img/icons/Icon_Genetics_Silver.svg)');
+    assert.ok(medal.classList.contains('TradeCenterMaster_ownColours'), 'the medal in its own colours');
+    assert.equal(iconOf(genes), 'url(/img/icons/IconGenetics.svg)');
+    assert.ok(!genes.classList.contains('TradeCenterMaster_ownColours'), 'the genetics icon in the ink');
+    const rows = paneRows(s, 'Genetics').filter(r => r.row.classList.contains('TradeCenterMaster_gene'));
+    assert.deepEqual(rows.map(r => r.label), ['Vitality', 'Longevity', 'Fertility', 'Immunity']);
+    assert.deepEqual(rows.map(r => iconOf(r.row.children[0])), ['IconSize', 'IconLongevity', 'IconFertility', 'IconImmunity'].map(i => `url(/img/icons/${i}.svg)`));
+    const pills = rows.map(r => r.row.all('.TradeCenterMaster_pill')[0]);
+    assert.deepEqual(pills.map(p => p.className.match(/TradeCenterMaster_pill_(\w+)/)[1]), ['good', 'good', 'warn', 'bad'], 'teal from 66, orange 33 to 65, red under 33');
+    assert.deepEqual(pills.map(p => p.all('.TradeCenterMaster_pillValue')[0].textContent), ['100%', '66%', '65%', '32%']);
+    assert.deepEqual(pills.map(p => p.all('.TradeCenterMaster_pillFill')[0].style.width), ['100%', '66%', '65%', '32%']);
+    const none = setup([data({ ratings: 'None', ...genesOf(0.33, 0.5, 0.5, 0.5) })], {});
+    none.ins.open();
+    none.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children[0].fire('click');
+    const [noMedal] = animalPane(none).all('.TradeCenterMaster_infoCardIcon');
+    assert.ok(!noMedal.classList.contains('TradeCenterMaster_ownColours'), 'no medal: the game\'s dash in the ink');
+    assert.equal(paneRows(none, 'Genetics')[0].row.all('.TradeCenterMaster_pill')[0].className.match(/pill_(\w+)/)[1], 'warn', '33 is orange');
+    const exhibit = setup([data({ isExhibit: true })], {});
+    exhibit.ins.open();
+    exhibit.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children[0].fire('click');
+    assert.deepEqual(paneRows(exhibit, 'Genetics').map(r => r.label), ['Longevity', 'Fertility'], 'an exhibit animal: the genes the game shows for it');
+});
+
+test('a storage animal\'s panels: Price steps, Prices with In line, Quick actions, Confidence; Recommended and the default once, in Prices; the comparables and their group once, in Price steps (UI list item 78)', () => {
+    const a = data();
+    const s = setup([a], { selected: a.context.at(-1), verdicts: { [a.key]: VERDICT } });
+    s.ins.open();
+    assert.deepEqual(panelTitles(s), ['Genetics', 'Price steps', 'Prices', 'Quick actions', 'Confidence']);
+    const steps = paneRows(s, 'Price steps');
+    assert.deepEqual(steps.map(r => r.label), ['Comparables', 'Group', 'Median', 'Fitted to genes', '×0.75 – ×1.25', "Game's limits"]);
+    assert.deepEqual(steps.map(r => r.cc), [false, false, true, true, true, true], 'the game\'s CC leaf on CC amounts only');
+    assert.equal(steps[0].value, '6');
+    assert.equal(animalPane(s).all('.TradeCenterMaster_colHead')[0].textContent, 'In line', 'Prices\' column heading');
+    const prices = paneRows(s, 'Prices');
+    assert.deepEqual(prices.map(r => r.label), ['Recommended', 'Suggested', 'Match cheapest', 'Undercut by 5%', 'Default (Recommended −3%)', "Game's price"]);
+    assert.ok(prices.slice(0, 5).every(r => r.cc && /^\d+ of \d+$/.test(r.place)), 'each a CC amount with its place in line');
+    const all = paneRows(s).map(r => r.label);
+    for (const once of ['Recommended', 'Default (Recommended −3%)', 'Comparables', 'Group']) {
+        assert.equal(all.filter(l => l === once).length, 1, `${once} once`);
+    }
+    assert.ok(!all.includes('Match') && !all.some(l => /comparables/.test(l)), 'the confidence\'s count and match not repeated');
+    const quick = paneRows(s, 'Quick actions');
+    assert.deepEqual(quick.map(r => [r.label, r.value, r.cc, r.place]), [['Quick trade pays', '$3,563.05', false, undefined], ['Quick release pays', '185', true, undefined]],
+        'cash keeps its $, CC its leaf; no In line');
+    assert.deepEqual(quick.map(r => iconOf(r.row.children[0])), ['url(/img/icons/IconTrade.svg)', 'url(/img/icons/IconReleaseToWild.svg)']);
+    const conf = paneRows(s, 'Confidence');
+    assert.deepEqual(conf.map(r => [r.label, r.value]), [['Level', 'High'], ['Scaled', 'No'], ['Guessed step', 'No']]);
+    const meter = conf[0].row.children[0];
+    assert.ok(meter.classList.contains('TradeCenterMaster_meter') && meter.classList.contains('TradeCenterMaster_good'), 'the tables\' meter first');
+    assert.equal(meter.all('.TradeCenterMaster_on').length, 3);
+});
+
+test('Quick actions: "checking…" without a leaf while the check runs, then the values (UI list items 76, 78)', () => {
+    const engine = fakeEngine();
+    const a = data();
+    const s = setup([a], { engine });
+    s.ins.open();
+    storageRows(s)[0].fire('click');
+    const quick = () => paneRows(s, 'Quick actions').map(r => [r.value, r.cc]);
+    assert.deepEqual(quick(), [['checking…', false], ['checking…', false]]);
+    s.ins.onState({ req: 'R1', phase: 'done', results: [{ status: 'checked', verdict: VERDICT }] });
+    assert.deepEqual(quick(), [['$3,563.05', false], ['185', true]]);
+});
+
+test('a market listing: the Listing panel with the good readings in the positive colour, then Buy as the game\'s Adopt, its live price at the right (UI list item 78)', async () => {
+    let update;
+    let finish;
+    const s = setup([data()], { book: T12_BOOK, buy: (l, onUpdate) => { update = onUpdate; return new Promise(r => { finish = r; }); } });
+    s.ins.open();
+    s.ins.pick({ kind: 'market', listing: CHEAP });
+    assert.deepEqual(panelTitles(s), ['Genetics', 'Listing'], 'no price panels for a listing');
+    const rows = paneRows(s, 'Listing');
+    assert.deepEqual(rows.map(r => r.label), ['Asking', 'vs curve', 'Recommended', 'Default (Recommended −3%)', 'Margin', 'Bargain']);
+    assert.deepEqual(rows.map(r => r.cc), [true, false, true, true, true, false]);
+    const good = r => r.row.all('.TradeCenterMaster_infoText')[0].classList.contains('BEAST_good');
+    assert.deepEqual(rows.map(good), [false, true, false, false, true, true], 'under the curve, a gain, a bargain: the positive colour');
+    const button = () => s.q('.TradeCenterMaster_buy')[0];
+    assert.equal(content(s).children.at(-1), button(), 'Buy last, under the Listing panel');
+    assert.ok(button().classList.contains('TradeCenterMaster_adopt'), 'the game\'s Adopt');
+    assert.equal(iconOf(button().children[0]), 'url(/img/icons/IconTrade.svg)');
+    assert.equal(button().all('.TradeCenterMaster_buyValue').length, 0, 'no price before the game tells it: never the book\'s');
+    button().fire('click');
+    update({ phase: 'running', results: [{ status: 'working', price: 1000 }] });
+    const value = button().all('.TradeCenterMaster_buyValue')[0];
+    assert.equal(iconOf(value.children[0]), 'url(/img/icons/Icon_ConservationCutout.svg)');
+    assert.equal(value.all('.TradeCenterMaster_valueText')[0].textContent, '1,000', 'the live price at the right');
+    finish({ status: 'bought', price: 1000 });
+    await new Promise(r => setImmediate(r));
+    assert.equal(buyText(button()), 'Bought 1,000');
+    const dear = setup([data()], { book: T12_BOOK });
+    dear.ins.open();
+    dear.ins.pick({ kind: 'market', listing: BOOK[5] });
+    assert.deepEqual(paneRows(dear, 'Listing').map(good), [false, false, false, false, false, false], 'over the curve, a loss, no bargain: plain');
 });

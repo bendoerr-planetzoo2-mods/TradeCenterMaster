@@ -2,7 +2,9 @@
 // headings and cells as the game's trade centre draws the same facts: its checkbox (Tick.css), the sex badge
 // (IconBadge.css genderColors), the age dial, the medal icon, each gene's icon in the heading and its value in the
 // game's traffic light, BEAST's Ledger text weights. deskrows.js cells() gives the values and the look; this file
-// turns them into elements. No game imports, so Node tests it.
+// turns them into elements. Also the game's info panel pieces (UI list items 78, 79): a panel with its heading, the
+// information row, the gene pill, the info card, the life-stage Timeline. No game imports, so Node tests it.
+import { Maturity } from './animal.js';
 
 // a column: its heading (the game's icon, else its word), its width class, the weight of its text
 // (strong: the facts a desk is read by; soft: supporting facts)
@@ -32,6 +34,64 @@ export const CONFIDENCE_WORDS = Object.freeze({ high: 'High', medium: 'Medium', 
 export const MORPH_ICON = 'img/icons/Icon_ColourVariant.svg';
 // a price held to the game's cap: the game's lock before it (UI list item 51)
 export const CAP_ICON = 'img/icons/IconLock.svg';
+// a CC amount: the game's CC leaf before it (AnimalStorageInfoPanel.js listItemInfoIcon)
+export const CC_ICON = 'img/icons/Icon_ConservationCredits.svg';
+// the game's square for a Timeline mark (AnimalLifeTime.css timelineNodeIcon)
+export const TIMELINE_MARK = 'img/icons/Timeline_Square.svg';
+// the Timeline row's icon (GameTypes.js getAnimalAgeData: the same for every stage)
+export const TIMELINE_ICON = 'img/icons/IconJuvenile.svg';
+
+// The game's four life stages in its order, each with its colour (GameTypes.js getAgeColourModifier) and the word its
+// Timeline row says (getAnimalAgeData: a young adult reads Adult, as the game writes it)
+export const LIFE = Object.freeze([
+    Object.freeze({ id: 'juvenile', colour: 'land', words: 'Juvenile' }),
+    Object.freeze({ id: 'youngAdult', colour: 'green', words: 'Adult' }),
+    Object.freeze({ id: 'adult', colour: 'greenDark', words: 'Adult' }),
+    Object.freeze({ id: 'elderly', colour: 'greyDark', words: 'Elderly' }),
+]);
+const LIFE_OF_MATURITY = Object.freeze({
+    [Maturity.infant]: 0, [Maturity.youngAdult]: 1, [Maturity.youngAdultInfertile]: 1, [Maturity.adult]: 2,
+    [Maturity.adultInfertile]: 2, [Maturity.elderly]: 3, [Maturity.elderlyInfertile]: 3,
+});
+const share = v => Math.max(0, Math.min(1, v));
+const years = v => String(Math.round(v * 10) / 10);
+
+// The Timeline (UI list item 79), as the game's AnimalLifeTime draws it without its children: the stages' parts, the
+// fill up to the animal's place, an arrow there, a mark at each stage's start and one at the end. maturity: the row's
+// (its stage, as the game says it); age: years, or null; stages: the species' (species.js lifeStagesOf), or null.
+// With the species' stage ages the bar is in years, from 0 to the species' longest life: the game's own bar ends at
+// the animal's own life, which TCM can't read, so its place here is never further on than the game's. Without them,
+// the four stages in equal parts, filled to the start of the animal's stage, no arrow: no place is claimed. Shares of
+// the bar from 0 to 1: { stage, words, scaled, parts, fill, arrow, marks, tip }
+export function timelineOf(maturity, age, stages) {
+    const now = LIFE_OF_MATURITY[maturity];
+    const stage = now == null ? null : LIFE[now];
+    const y = typeof age === 'number' && Number.isFinite(age) && age >= 0 ? age : null;
+    // the game's row: "Elderly, 7.4 years old", the years rounded down to a tenth (AnimalLife.js)
+    const old = y == null ? null : `${(Math.floor(y * 10) / 10).toFixed(1)} years old`;
+    const words = stage ? (old ? `${stage.words}, ${old}` : stage.words) : (old || '–');
+    const scaled = !!(stages && stages.max > 0);
+    const starts = scaled ? [0, stages.youngAdult, stages.adult, stages.elderly].map(v => share(v / stages.max)) : [0, 0.25, 0.5, 0.75];
+    const parts = LIFE.map((s, i) => ({ stage: s.id, colour: s.colour, from: starts[i], to: i < LIFE.length - 1 ? starts[i + 1] : 1 }));
+    let at = null;
+    if (scaled && y != null) at = share(y / stages.max);
+    else if (now != null) at = starts[now];
+    const fill = at == null ? [] : parts.filter(p => at > p.from).map(p => ({ ...p, to: Math.min(p.to, at), whole: at >= p.to }));
+    // the game hides its bar's end under 2% and at the end (AnimalLifeTime.js barEnd)
+    const arrow = scaled && y != null && stage && at >= 0.02 && at < 1 ? { at, colour: stage.colour } : null;
+    const marks = parts.map((p, i) => ({ at: p.from, colour: p.colour, passed: now != null && i <= now }));
+    marks.push({ at: 1, colour: LIFE[LIFE.length - 1].colour, passed: at === 1 && scaled, last: true });
+    const tip = scaled ? `Young adult at ${years(stages.youngAdult)} · Adult at ${years(stages.adult)} · Elderly at ${years(stages.elderly)} · Lives ${years(stages.min)} to ${years(stages.max)} years` : null;
+    return { stage: stage ? stage.id : null, words, scaled, parts, fill, arrow, marks, tip };
+}
+
+// a gene's pill as the game's Compare Mates draws it (ParentDisplay.js NeedsBarListItem; NeedsBar.css): its colour the
+// traffic light's (deskrows.js geneLevel), a white bar for the value in a dark track, the value with %. pct: 0 to 100,
+// or null; level: 'good', 'warn', 'bad' or null
+export function pillOf(pct, level) {
+    const known = typeof pct === 'number' && Number.isFinite(pct);
+    return { cls: `TradeCenterMaster_pill_${known && level ? level : 'none'}`, width: known ? `${Math.max(0, Math.min(100, pct))}%` : '0%', text: known ? `${pct}%` : '–' };
+}
 
 export function createLook(doc) {
     function el(tag, cls, text) {
@@ -118,7 +178,91 @@ export function createLook(doc) {
         return text(look.weight, c[k]);
     }
 
-    return { el, icon, headCell, tickBox, bodyCell };
+    // ----- the game's info panel pieces (UI list items 78, 79)
+    // a panel as the game's InnerPanel: paper shade 20, rounded, its heading bold at the title size; colHead: a column's
+    // heading at its right ("In line")
+    function panel(title, colHead) {
+        const p = el('div', 'TradeCenterMaster_panel');
+        if (title) {
+            const h = el('div', 'TradeCenterMaster_panelHead');
+            h.appendChild(el('div', 'TradeCenterMaster_panelTitle BEAST_title', title));
+            if (colHead) h.appendChild(el('div', 'TradeCenterMaster_colHead BEAST_text BEAST_strong BEAST_soft', colHead));
+            p.appendChild(h);
+        }
+        return p;
+    }
+
+    // an information row as the game's ListItem: cream, rounded, no outline (an outlined pill means "click me" in the
+    // game); its icon, its label taking the room left, its value bold at the right, a CC amount after the game's CC leaf;
+    // place: the column at its right ("4 of 7"), '' for an empty one, undefined for none. valueCls: the value's colour
+    function infoRow({ icon: src, label, value, cc, place, valueCls, cls }) {
+        const row = el('div', `TradeCenterMaster_infoRow${cls ? ` ${cls}` : ''}`);
+        if (src) row.appendChild(icon(src, 'TradeCenterMaster_infoIcon'));
+        row.appendChild(el('div', 'TradeCenterMaster_infoLabel BEAST_text', label == null ? '' : String(label)));
+        if (value != null) {
+            const v = el('div', 'TradeCenterMaster_infoValue BEAST_text BEAST_strong');
+            if (cc) v.appendChild(icon(CC_ICON, 'TradeCenterMaster_ccIcon'));
+            v.appendChild(el('div', `TradeCenterMaster_infoText${valueCls ? ` ${valueCls}` : ''}`, String(value)));
+            row.appendChild(v);
+        }
+        if (place !== undefined) row.appendChild(el('div', 'TradeCenterMaster_infoPlace BEAST_text BEAST_strong BEAST_soft', place == null ? '' : String(place)));
+        return row;
+    }
+
+    // a gene's row as the game's Compare Mates: its icon and name, then its pill (pillOf)
+    function geneRow(src, label, pct, level) {
+        const row = infoRow({ icon: src, label, cls: 'TradeCenterMaster_gene' });
+        const p = pillOf(pct, level);
+        const pill = el('div', `TradeCenterMaster_pill ${p.cls}`);
+        const track = el('div', 'TradeCenterMaster_pillTrack');
+        const bar = el('div', 'TradeCenterMaster_pillFill');
+        bar.style.width = p.width;
+        track.appendChild(bar);
+        pill.appendChild(track);
+        pill.appendChild(el('div', 'TradeCenterMaster_pillValue BEAST_text BEAST_strong', p.text));
+        row.appendChild(pill);
+        return row;
+    }
+
+    // an info card as the game's AnimalOverviewCard: an icon over its label, the value bold under it. iconCls: the icon's
+    // own colours (a medal) or none for the ink
+    function infoCard(src, label, value, iconCls = '') {
+        const card = el('div', 'TradeCenterMaster_infoCard');
+        if (src) card.appendChild(icon(src, `TradeCenterMaster_infoCardIcon${iconCls ? ` ${iconCls}` : ''}`));
+        card.appendChild(el('div', 'TradeCenterMaster_infoCardLabel BEAST_text', label));
+        card.appendChild(el('div', 'TradeCenterMaster_infoCardValue BEAST_text BEAST_strong', value == null ? '–' : String(value)));
+        return card;
+    }
+
+    // the Timeline's two pieces (AnimalLife.js): the row with the game's icon in its green circle and the words, and the
+    // card with the bar (t: timelineOf). The caller adds the card's tooltip
+    function timeline(t) {
+        const row = infoRow({ label: '', value: t.words, cls: 'TradeCenterMaster_tlRow' });
+        const badge = el('div', 'TradeCenterMaster_tlIcon');
+        badge.appendChild(icon(TIMELINE_ICON));
+        row.insertBefore(badge, row.firstChild);
+        const card = el('div', 'TradeCenterMaster_tl');
+        const bar = el('div', 'TradeCenterMaster_tlBar');
+        const at = (e, from, to) => {
+            e.style.left = `${(from * 100).toFixed(2)}%`;
+            if (to != null) e.style.width = `${((to - from) * 100).toFixed(2)}%`;
+            return e;
+        };
+        // the track, each stage a part with a gap after it but the last; then the fill over it, a gap after each stage
+        // passed whole
+        t.parts.forEach((p, i) => bar.appendChild(at(el('div', `TradeCenterMaster_tlSeg${i === t.parts.length - 1 ? ' TradeCenterMaster_tlLast' : ''}`), p.from, p.to)));
+        for (const f of t.fill) {
+            bar.appendChild(at(el('div', `TradeCenterMaster_tlFill TradeCenterMaster_tl_${f.colour}${f.whole && f.to < 1 ? '' : ' TradeCenterMaster_tlLast'}`), f.from, f.to));
+        }
+        if (t.arrow) bar.appendChild(at(el('div', `TradeCenterMaster_tlArrow TradeCenterMaster_tl_${t.arrow.colour}`), t.arrow.at));
+        for (const m of t.marks) {
+            bar.appendChild(at(icon(TIMELINE_MARK, `TradeCenterMaster_tlMark${m.passed ? ` TradeCenterMaster_tl_${m.colour}` : ''}`), m.at));
+        }
+        card.appendChild(bar);
+        return { row, card };
+    }
+
+    return { el, icon, headCell, tickBox, bodyCell, panel, infoRow, geneRow, infoCard, timeline };
 }
 
 // The game's scrollbar (ScrollBar.js, ScrollPane.js; UI list item 75): a slim track and a thumb at a scrolling box's

@@ -6,7 +6,7 @@
 // One species at a time. On the left the species in the price book with their listings known (the median price and how
 // long ago they were checked in its tooltip), then the species in storage the book hasn't seen. On top the Market pane
 // (freshness and Refresh prices, the chart, the stats table, the premiums, the price ladder, your footprint) and the
-// Animal pane (the card, the price steps, every price with its place in line, the confidence); below, the animal list:
+// Animal pane (the animal, the price steps, every price with its place in line, the confidence); below, the animal list:
 // Storage, My listings, Market.
 // - The book holds CC listings from players only, the player's own never among them (6.2), and only what Refresh prices
 //   read (6.8): a species not refreshed shows no market.
@@ -19,18 +19,21 @@
 // - A storage animal chosen (in the list, or the selected one the page opens on) is checked, as a tick on the Sales Desk
 //   checks it: the engine's check job selects it in the game's list and reads what Quick trade and Quick release pay;
 //   "checking…" meanwhile (UI list item 76).
+// - The Animal pane as the game's animal panel (UI list items 78, 79): its header band, the life-stage Timeline, the
+//   info cards, the gene pills, the price panels (look.js).
 // - Your past sales from the game's trade history wait for a check of its rows in the game (plan deviation 29).
 // - No explanations (spec 1.3): labels, numbers and tooltips.
 // No game imports at the top, so Node tests it.
-import { cells, deskRow } from './deskrows.js';
+import { cells, deskRow, geneOf, GENE_ICONS } from './deskrows.js';
 import { byPlace, moneyText } from './deskactions.js';
 import { ago, ruleOf } from './quicklist.js';
 import { createTips, deskVerdict, printOfRow } from './salesdesk.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
-import { COLUMN_LOOK, createLook, scrollPane } from './look.js';
+import { COLUMN_LOOK, CONFIDENCE_BARS, createLook, MORPH_ICON, scrollPane, timelineOf } from './look.js';
 import { CONFIDENCE_LEVELS } from './deskrows.js';
 import { isListing } from './reprice.js';
-import { speciesId } from './species.js';
+import { lifeStagesOf, speciesId } from './species.js';
+import { countedGenes } from './genes.js';
 import { buildChart } from './chart.js';
 import { recommend, comparables } from './pricing.js';
 import { buyListing } from './buy.js';
@@ -68,11 +71,22 @@ const BUY_WORDS = Object.freeze({ bought: 'Bought', notfound: 'Not found', noans
 const SPENT = Object.freeze(['bought', 'timeout', 'unconfirmed']);
 const SKIP_WORDS = Object.freeze({ adopted: 'Adopted', notallowed: 'Not allowed', noanswer: 'No answer', changed: 'Not found',
     gone: 'Not found', busy: 'Busy', unselectable: 'No answer' });
+// the Animal pane's icons, the game's own: the Average genetics card's (AnimalOverviewCard.js); Buy's, as the game's
+// Adopt (AnimalMarketInfoPanel.js: IconTrade, the CC cutout before the price); Quick trade's and Quick release's, the
+// icons the game's trade options show for each (AnimalStorageInfoPanel.js tradeCompleteIcon)
+const GENETICS_ICON = 'img/icons/IconGenetics.svg';
+const BUY_ICON = 'img/icons/IconTrade.svg';
+const CC_CUTOUT = 'img/icons/Icon_ConservationCutout.svg';
+const QUICK_ICONS = Object.freeze({ trade: 'img/icons/IconTrade.svg', release: 'img/icons/IconReleaseToWild.svg' });
+// the gene rows in the list's order, V L F I, as the approved mock-up (the game's Compare Mates puts Longevity first)
+const GENE_ROWS = Object.freeze([['size', 'Vitality', 'v'], ['longevity', 'Longevity', 'l'], ['fertility', 'Fertility', 'f'], ['immunity', 'Immunity', 'i']]);
+// the price steps that are CC amounts: the game's CC leaf before them
+const CC_STEPS = Object.freeze(['median', 'fitted', 'range', 'limits']);
 
 // a book entry as the desk rows' cells read an animal
 export function listingRow(l) {
     return {
-        key: l.key, species: l.species, age: null, medal: l.medal, price: l.price, confidence: 'none', block: null,
+        key: l.key, species: l.species, age: typeof l.age === 'number' ? l.age : null, medal: l.medal, price: l.price, confidence: 'none', block: null,
         animal: { name: l.name, species: l.species, sex: l.sex, maturity: l.maturity, isShoal: l.isShoal, isExhibit: l.isExhibit,
             medal: l.medal, colourMorph: l.colourMorph, genes: l.genes || {}, score: l.score, price: l.price, isCC: true },
     };
@@ -307,22 +321,21 @@ export function createInsights(env) {
         return r ? r.animal : null;
     }
 
-    // a table of a label column and value columns: the heading's first cell in the label column too, so each heading sits
-    // over its values (UI list item 67); the values bold, right-aligned under right-aligned headings (items 66, 67).
-    // kind names its column widths (tcm.css, TradeCenterMaster_t_<kind>): every column of a numbers table at a fixed
-    // width, an empty gap between the label and the values taking the rest, so every row's values stand in one line at
-    // the pane's right edge, whatever its label (UI list item 71: Gameface never shrinks a flex item below its text, so
+    // a table of a label column and value columns (the Market pane's stats): the heading's first cell in the label column
+    // too, so each heading sits over its values (UI list item 67); the values bold, right-aligned under right-aligned
+    // headings (items 66, 67). kind names its column widths (tcm.css, TradeCenterMaster_t_<kind>): every column at a
+    // fixed width, an empty gap between the label and the values taking the rest, so every row's values stand in one line
+    // at the pane's right edge, whatever its label (UI list item 71: Gameface never shrinks a flex item below its text, so
     // shares of the width followed each row's words). A label too long for its column is cut, its full text in a
-    // tooltip; so is a long value. The card (kind 'card') keeps its label taking the rest, its values their own width
+    // tooltip; so is a long value
     const column = i => (i === 0 ? 'TradeCenterMaster_statLabel' : `TradeCenterMaster_statValue TradeCenterMaster_v${i}`);
     function table(headers, rows, kind) {
         const t = div(`TradeCenterMaster_statTable TradeCenterMaster_t_${kind}`);
-        const gap = kind !== 'card';
         const line = (cls, values, cell) => {
             const row = div(cls);
             values.forEach((v, i) => {
                 row.appendChild(cell(v, i));
-                if (i === 0 && gap) row.appendChild(div('TradeCenterMaster_statGap'));
+                if (i === 0) row.appendChild(div('TradeCenterMaster_statGap'));
             });
             return row;
         };
@@ -402,67 +415,177 @@ export function createInsights(env) {
         return pane;
     }
 
-    // ----- the Animal pane
+    // ----- the Animal pane (UI list items 78, 79), as the game's animal panel: its header band (the name, the species in
+    // italics, the sex badge), then in its scrolling body the game's panels: the Timeline (the life stage, the age and
+    // the animal's place on the stages' bar), the Genetic Rating and Average genetics cards, the genes as Compare Mates
+    // shows them and the colour morph. Then, for a storage animal, Price steps, Prices with their place in line, Quick
+    // actions and Confidence, each figure once: Recommended and the default in Prices, the comparables and their group
+    // in Price steps. For a market listing, the Listing panel and Buy as the game's Adopt. No portrait: the list's row
+    // names the animal
     function animalPane() {
         const pane = div('TradeCenterMaster_pane TradeCenterMaster_animalPane');
-        const { root, content } = scroller('TradeCenterMaster_paneBody', 'animal');
         const animal = focusAnimal();
-        if (animal) {
+        const r = !animal ? null : focus.kind === 'storage' ? focusRow() : listingRow(focus.listing);
+        const c = r ? cells(r, env.names) : null;
+        if (r) pane.appendChild(animalHead(c));
+        const { root, content } = scroller('TradeCenterMaster_paneBody TradeCenterMaster_animalBody', 'animal');
+        if (r) {
             const list = listings();
-            const r = focus.kind === 'storage' ? ofSpecies(deskRows()).find(x => x.key === focus.rowKey) : listingRow(focus.listing);
-            const c = cells(r, env.names);
-            content.appendChild(div('TradeCenterMaster_paneTitle BEAST_title', c.animal));
-            const card = [['Age', c.age], ['Rating', c.rating], ['Average genetics', c.genes], ['V L F I', `${c.v} ${c.l} ${c.f} ${c.i}`], ['Colour morph', c.morph || '–']];
+            content.appendChild(lifePanel(r));
+            const cardsPanel = look.panel();
+            const cards = div('TradeCenterMaster_infoCards');
+            cards.appendChild(look.infoCard(c.look.medal, 'Genetic Rating', c.rating, r.medal && r.medal !== 'none' ? 'TradeCenterMaster_ownColours' : ''));
+            cards.appendChild(look.infoCard(GENETICS_ICON, 'Average genetics', c.genes === '–' ? '–' : `${c.genes}%`));
+            cardsPanel.appendChild(cards);
+            content.appendChild(cardsPanel);
+            content.appendChild(genesPanel(r, c));
             if (focus.kind === 'market') {
-                const b = bargainOf(focus.listing, list, rule(), bargainPct());
-                card.push(['Asking', cc(animal.price)], ['vs curve', pctText(b.vs)], ['Recommended', cc(b.recommended)],
-                    [`Default (${ruleText(rule())})`, cc(b.price)], ['Margin', marginText(b)], ['Bargain', b.bargain ? 'Yes' : 'No']);
+                content.appendChild(listingPanel(focus.listing, list));
+                content.appendChild(buyButton(focus.listing));
             } else {
-                // the game's price only when the game gives it: for the animal selected in its own list (UI list item 69)
-                const slot = r.context[r.context.length - 1];
-                const lim = env.selectedSlot() === slot ? env.limits() : null;
-                if (lim && lim.def > 0) card.push(["Game's price", cc(lim.def)]);
-            }
-            content.appendChild(table(['', ''], card, 'card'));
-            if (focus.kind === 'market') content.appendChild(buyButton(focus.listing));
-            if (focus.kind === 'storage') {
-                const slot = r.context[r.context.length - 1];
-                const lim = env.selectedSlot() === slot ? env.limits() : {};
-                content.appendChild(table(['Price steps', ''], priceSteps(animal, list, rule(), lim || {})
-                    .map(s => [s.label, typeof s.value === 'number' ? cc(s.value) : String(s.value)]), 'steps'));
-                // what the quick actions pay: a check's verdict (this page's, else the Sales Desk's), else the game's own
-                // for the selected animal (S28a); "checking…" while this page checks it (UI list item 76)
-                const v = verdictFor(r) || (lim && (lim.quickTrade != null || lim.quickRelease != null)
-                    ? { quickTradePrice: lim.quickTrade, quickReleasePrice: lim.quickRelease } : null);
-                const quick = v ? { tradeCash: typeof v.quickTradePrice === 'number' ? v.quickTradePrice / 100 : null,
-                    releaseCC: typeof v.quickReleasePrice === 'number' ? v.quickReleasePrice : null } : {};
-                content.appendChild(table(['Price', '', 'In line'], everyPrice(animal, list, {
-                    rule: rule(), undercutPct: env.setting ? env.setting('undercutPct') : 0, limits: lim || {}, quick,
-                }).map(p => [p.label, p.quick && p.price == null && checking(r) ? 'checking…'
-                    : p.cash ? moneyText(p.price != null ? { amount: p.price, cash: true } : null) : cc(p.price),
-                    p.place ? `${p.place} of ${p.of}` : '–']), 'price'));
-                const d = confidenceDrivers(animal, list);
-                content.appendChild(table(['Confidence', ''], [[CONFIDENCE_WORDS[d.level] || 'None', `${d.count} comparables`]]
-                    .concat(d.count ? [['Match', d.closeness], ['Scaled', d.scaled ? 'Yes' : 'No'], ['Guessed step', d.guessed ? 'Yes' : 'No']] : []), 'confidence'));
+                for (const p of storagePanels(r, animal, list)) content.appendChild(p);
             }
         }
         pane.appendChild(root);
         return pane;
     }
 
-    // ----- Buy (6.5)
+    // the header band (InfoPanelContainer.css InfoPanelTopBar): the name, the species in the game's italics, the sex badge
+    function animalHead(c) {
+        const head = div('TradeCenterMaster_animalHead');
+        const name = div('TradeCenterMaster_animalName', c.animal);
+        env.addTip(name, c.animal);
+        head.appendChild(name);
+        const sub = div('TradeCenterMaster_animalSub');
+        const species = div('TradeCenterMaster_animalSpecies');
+        species.appendChild(div('TradeCenterMaster_animalSpeciesText BEAST_text', c.species));
+        sub.appendChild(species);
+        if (c.look.sex) {
+            const badge = div(`TradeCenterMaster_sex TradeCenterMaster_${c.look.sex.cls}`);
+            badge.appendChild(look.icon(c.look.sex.icon));
+            sub.appendChild(badge);
+        }
+        head.appendChild(sub);
+        return head;
+    }
+
+    // the Timeline (UI list item 79; look.js timelineOf): the species' stage ages from the game's data (species.js); a
+    // shoal has no bar, as in the game. Its tooltip gives the stage ages and the species' lifespan
+    function lifePanel(r) {
+        const p = look.panel();
+        const t = timelineOf(r.animal.maturity, r.age, lifeStagesOf(r.species));
+        const { row, card } = look.timeline(t);
+        p.appendChild(row);
+        if (!r.animal.isShoal) {
+            if (t.tip) env.addTip(card, t.tip);
+            p.appendChild(card);
+        }
+        return p;
+    }
+
+    // the genes the game shows for the animal (none for a shoal; Longevity and Fertility for an exhibit animal), each as
+    // a pill in the traffic light's colour; then the colour morph as the game's morph row
+    function genesPanel(r, c) {
+        const p = look.panel('Genetics');
+        const counted = countedGenes(r.animal);
+        for (const [id, label, k] of GENE_ROWS) {
+            if (counted.includes(id)) p.appendChild(look.geneRow(GENE_ICONS[id], label, geneOf(r.animal, id), c.look[k]));
+        }
+        if (c.morph) {
+            const morph = look.infoRow({ icon: MORPH_ICON, label: c.morph, cls: 'TradeCenterMaster_dim' });
+            env.addTip(morph, c.morph);
+            p.appendChild(morph);
+        }
+        return p;
+    }
+
+    // a storage animal's prices: Price steps, Prices with their place in line, Quick actions, Confidence
+    function storagePanels(r, animal, list) {
+        // the game's limits, price and quick prices only for the animal selected in its own list (UI list item 69)
+        const slot = r.context[r.context.length - 1];
+        const lim = (env.selectedSlot() === slot ? env.limits() : null) || {};
+        const steps = look.panel('Price steps');
+        for (const s of priceSteps(animal, list, rule(), lim)) {
+            if (s.key === 'recommended' || s.key === 'default') continue;
+            const money = CC_STEPS.includes(s.key);
+            const text = typeof s.value === 'number' ? (money ? cc(s.value) : String(s.value)) : String(s.value);
+            steps.appendChild(look.infoRow({ label: s.label, value: text, cc: money && text !== '–' }));
+        }
+        // what the quick actions pay: a check's verdict (this page's, else the Sales Desk's), else the game's own for the
+        // selected animal (S28a); "checking…" while this page checks it (UI list item 76)
+        const v = verdictFor(r) || (lim.quickTrade != null || lim.quickRelease != null
+            ? { quickTradePrice: lim.quickTrade, quickReleasePrice: lim.quickRelease } : null);
+        const quick = v ? { tradeCash: typeof v.quickTradePrice === 'number' ? v.quickTradePrice / 100 : null,
+            releaseCC: typeof v.quickReleasePrice === 'number' ? v.quickReleasePrice : null } : {};
+        const all = everyPrice(animal, list, { rule: rule(), undercutPct: env.setting ? env.setting('undercutPct') : 0, limits: lim, quick });
+        const prices = look.panel('Prices', 'In line');
+        for (const p of all.filter(x => !x.quick)) {
+            const text = cc(p.price);
+            prices.appendChild(look.infoRow({ label: p.key === 'default' ? `Default (${ruleText(rule())})` : p.label, value: text,
+                cc: text !== '–', place: p.place ? `${p.place} of ${p.of}` : '' }));
+        }
+        if (lim.def > 0) prices.appendChild(look.infoRow({ label: "Game's price", value: cc(lim.def), cc: true, place: '' }));
+        const actions = look.panel('Quick actions');
+        for (const p of all.filter(x => x.quick)) {
+            const wait = p.price == null && checking(r);
+            const text = wait ? 'checking…' : p.cash ? moneyText(p.price != null ? { amount: p.price, cash: true } : null) : cc(p.price);
+            actions.appendChild(look.infoRow({ icon: QUICK_ICONS[p.quick], label: p.label, value: text, cc: !p.cash && !wait && text !== '–' }));
+        }
+        const d = confidenceDrivers(animal, list);
+        const conf = look.panel('Confidence');
+        const levelRow = look.infoRow({ label: 'Level', value: CONFIDENCE_WORDS[d.level] || 'None' });
+        const meter = div(`TradeCenterMaster_meter TradeCenterMaster_infoMeter${CONFIDENCE_LEVELS[d.level] ? ` TradeCenterMaster_${CONFIDENCE_LEVELS[d.level]}` : ''}`);
+        for (let n = 1; n <= 3; n += 1) meter.appendChild(div(`TradeCenterMaster_bar${n <= (CONFIDENCE_BARS[d.level] || 0) ? ' TradeCenterMaster_on' : ''}`));
+        levelRow.insertBefore(meter, levelRow.firstChild);
+        conf.appendChild(levelRow);
+        if (d.count) {
+            conf.appendChild(look.infoRow({ label: 'Scaled', value: d.scaled ? 'Yes' : 'No' }));
+            conf.appendChild(look.infoRow({ label: 'Guessed step', value: d.guessed ? 'Yes' : 'No' }));
+        }
+        return [steps, prices, actions, conf];
+    }
+
+    // a market listing against the curve (6.4, 6.5): its asking price, against its own Recommended, the default price, the
+    // margin, whether a bargain; a good reading in the game's positive colour
+    function listingPanel(listing, list) {
+        const b = bargainOf(listing, list, rule(), bargainPct());
+        const p = look.panel('Listing');
+        const good = on => (on ? 'BEAST_good' : '');
+        p.appendChild(look.infoRow({ label: 'Asking', value: cc(listing.price), cc: listing.price > 0 }));
+        p.appendChild(look.infoRow({ label: 'vs curve', value: pctText(b.vs), valueCls: good(b.vs != null && b.vs < 0) }));
+        p.appendChild(look.infoRow({ label: 'Recommended', value: cc(b.recommended), cc: b.recommended > 0 }));
+        p.appendChild(look.infoRow({ label: `Default (${ruleText(rule())})`, value: cc(b.price), cc: b.price > 0 }));
+        p.appendChild(look.infoRow({ label: 'Margin', value: marginText(b), cc: b.margin != null, valueCls: good(b.margin > 0) }));
+        p.appendChild(look.infoRow({ label: 'Bargain', value: b.bargain ? 'Yes' : 'No', valueCls: good(b.bargain) }));
+        return p;
+    }
+
+    // ----- Buy (6.5), as the game's Adopt (AnimalMarketInfoPanel.js: rust for a CC listing, its trade icon, the price at
+    // its right): the live price once the game has told it, never the book's; the end of a buy in its words
     function buyButton(listing) {
         const out = outcomes.get(listing.key);
         const mine = buying && buying.key === listing.key;
         const busy = !!buying || (typeof env.running === 'function' && env.running()) || refreshing() || !!(env.market && env.market.busy());
         const done = !!out && SPENT.includes(out.status);
         let label = 'Buy';
-        if (mine) label = buying.price > 0 ? `Buy ${cc(buying.price)}` : 'Buy …';
-        else if (out) {
+        let price = null;
+        if (mine) {
+            if (buying.price > 0) price = buying.price;
+            else label = 'Buy …';
+        } else if (out) {
             const why = out.status === 'skipped' ? (SKIP_WORDS[out.kind] || (out.detail ? env.names.animal(out.detail) : 'Skipped')) : BUY_WORDS[out.status];
-            label = `${why || out.status}${out.status === 'bought' && out.price > 0 ? ` ${cc(out.price)}` : ''}`;
+            label = why || out.status;
+            if (out.status === 'bought' && out.price > 0) price = out.price;
         }
-        const b = div(`BEAST_button TradeCenterMaster_go TradeCenterMaster_buy${busy || done || !env.buy ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`, label);
+        const b = div(`BEAST_button TradeCenterMaster_go TradeCenterMaster_buy TradeCenterMaster_adopt${busy || done || !env.buy ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`);
+        b.appendChild(look.icon(BUY_ICON, 'TradeCenterMaster_goIcon'));
+        b.appendChild(div('TradeCenterMaster_buttonLabel', label));
+        if (price) {
+            const value = div('TradeCenterMaster_buyValue');
+            value.appendChild(look.icon(CC_CUTOUT, 'TradeCenterMaster_valueIcon'));
+            value.appendChild(div('TradeCenterMaster_valueText', cc(price)));
+            b.appendChild(value);
+        }
         if (out && out.detail) env.addTip(b, String(out.detail));
         b.addEventListener('click', () => {
             if (busy || done || !env.buy) return;

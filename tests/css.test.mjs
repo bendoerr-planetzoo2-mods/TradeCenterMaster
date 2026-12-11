@@ -192,17 +192,40 @@ test('Market Insights: a gap between the Market pane\'s title and its note; a ta
     assert.equal(valueOf(`${L} .TradeCenterMaster_statValue`, 'justify-content'), 'flex-end');
 });
 
-test('the Animal pane\'s card: labels at the left, values right-aligned at the pane\'s right edge (UI list item 66)', () => {
-    const A = '.TradeCenterMaster_ledger .TradeCenterMaster_t_card';
-    assert.equal(valueOf(`${A} .TradeCenterMaster_statLabel`, 'flex'), '1', 'the label takes what the values leave');
-    assert.equal(valueOf('.TradeCenterMaster_statCell', 'flex'), '0 0 auto', 'a value at its own width, at the right');
-    assert.ok(rem(`${A} .TradeCenterMaster_statValue`, 'min-width') > 0, 'a value column\'s least width');
-    assert.equal(valueOf('.TradeCenterMaster_ledger .TradeCenterMaster_statValue', 'justify-content'), 'flex-end');
+// UI list item 78: the Animal pane's rows as the game's information rows: the label takes what the value leaves, cut
+// at the row's end if it can't wrap; the value at its own width; the In line column a fixed width at the far right, its
+// heading over it at the same width, so each panel's values stand in one line (as item 71's tables)
+test('the Animal pane\'s rows: the label takes the room left, the value its own width, the In line column fixed under its heading (UI list item 78)', () => {
+    assert.equal(valueOf('.TradeCenterMaster_infoLabel', 'flex'), '1', 'the label takes what the value leaves');
+    assert.equal(valueOf('.TradeCenterMaster_infoLabel', 'overflow'), 'hidden', 'Gameface never shrinks a flex item below its text: cut, not pushed');
+    assert.equal(valueOf('.TradeCenterMaster_infoValue', 'flex-shrink'), '0');
+    assert.equal(valueOf('.TradeCenterMaster_infoValue', 'white-space'), 'nowrap');
+    assert.equal(valueOf('.TradeCenterMaster_infoPlace', 'flex-shrink'), '0');
+    assert.ok(rem('.TradeCenterMaster_infoPlace', 'width') > 0, 'In line at a fixed width');
+    assert.equal(rem('.TradeCenterMaster_colHead', 'width'), rem('.TradeCenterMaster_infoPlace', 'width'), 'its heading as wide');
+    // the heading's right edge over the column's: the panel heading's right padding and the heading's margin against the
+    // row's right padding
+    assert.ok(Math.abs(rem('.TradeCenterMaster_colHead', 'margin-right') + 0.3333333333 - 0.5555555556) < 1e-6, 'the heading over its column');
+    assert.equal(valueOf('.TradeCenterMaster_infoRow', 'background-color'), 'var(--white)', 'cream rows');
+    assert.ok(!rules.some(([sels, body]) => sels.includes('.TradeCenterMaster_infoRow') && /border(-top|-right|-bottom|-left)?-width\s*:\s*(?!0)/.test(body)), 'no outline: an outlined pill means "click me" in the game');
+    assert.equal(valueOf('.TradeCenterMaster_panel', 'background-color'), 'var(--whiteBrown20)', 'the game\'s inner panel');
 });
 
-// UI list item 71: every column of the numbers tables at a fixed width; nothing grows but the empty gap after the label,
-// so every row's values stand in one line whatever its label. Each table fits its pane on the 98rem page
-test('the numbers tables: every column a fixed width, no cell grows, the label cut; each table within its pane (UI list item 71)', () => {
+// UI list item 78: text in the pane never smaller than the rows' (BEAST DESIGN.md, the PZ2QoL Floor Rule): no rule for
+// its pieces sets a size under 1em; the name at the game's page-title size
+test('the Animal pane\'s text: nothing under the rows\' 1em; the name at the page-title size (UI list item 78)', () => {
+    const pieces = /\.TradeCenterMaster_(animal\w*|panel\w*|colHead|info\w*|pill\w*|tl\w*|buyValue|valueText)\b/;
+    const small = rules.filter(([sels, body]) => sels.some(x => pieces.test(x.split(' ').at(-1)))
+        && /(?:^|;)\s*font-size\s*:\s*0?\.\d+em/.test(body)).map(([sels]) => sels.join(', '));
+    assert.deepEqual(small, []);
+    assert.equal(valueOf('.TradeCenterMaster_animalName', 'font-size'), '1.3333333333em');
+    assert.equal(valueOf('.TradeCenterMaster_animalName', 'font-weight'), 'bold');
+});
+
+// UI list item 71: every column of the stats table at a fixed width; nothing grows but the empty gap after the label,
+// so every row's values stand in one line whatever its label. The table fits the Market pane on the 98rem page beside
+// the Animal pane at its fixed width (UI list item 78)
+test('the stats table: every column a fixed width, no cell grows, the label cut; within the Market pane beside the Animal pane (UI list items 71, 78)', () => {
     const L = '.TradeCenterMaster_ledger';
     const cell = '.TradeCenterMaster_statCell';
     assert.equal(valueOf(cell, 'flex'), '0 0 auto', 'a cell never grows nor shrinks');
@@ -211,35 +234,26 @@ test('the numbers tables: every column a fixed width, no cell grows, the label c
     assert.equal(valueOf(cell, 'text-overflow'), 'ellipsis', 'a label too long is cut cleanly');
     assert.equal(valueOf(cell, 'box-sizing'), 'border-box', 'a width includes its padding, so the columns add up');
     assert.equal(valueOf('.TradeCenterMaster_statGap', 'flex'), '1', 'the gap takes the rest');
-    // no rule outside the card lets a stat cell grow
     const statCls = /\.TradeCenterMaster_(statCell|statLabel|statValue|v\d)$/;
-    const grows = rules.filter(([sels, body]) => sels.some(s => statCls.test(s) && !s.includes('_t_card'))
+    const grows = rules.filter(([sels, body]) => sels.some(x => statCls.test(x))
         && /(?:^|;)\s*flex(-grow)?\s*:\s*(?!0)[\d.]/.test(body)).map(([sels]) => sels.join(', '));
     assert.deepEqual(grows, [], 'no flex-grow on a stat cell');
     const room = 98 - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding') - rem(`${L} .TradeCenterMaster_species`, 'width')
         - rem(`${L} .TradeCenterMaster_species`, 'margin-right');
-    // the Animal pane 32% of the panes' row (its content box), its padding round it; the Market pane the rest
+    // the Animal pane at its own width, its padding inside it; the Market pane the rest, its padding round its content
+    const animal = rem(`${L} .TradeCenterMaster_animalPane`, 'width');
+    assert.equal(animal, 26.5, 'the mock-up\'s width');
+    assert.equal(valueOf(`${L} .TradeCenterMaster_animalPane`, 'box-sizing'), 'border-box');
+    assert.equal(valueOf('.TradeCenterMaster_animalPane', 'flex'), '0 0 auto', 'never grown or shrunk');
     const panePad = 2 * rem(`${L} .TradeCenterMaster_pane`, 'padding');
     // the well's padding, wider at the right for the scrollbar (UI list item 75)
     const wellPad = rem(`${L} .TradeCenterMaster_viewport`, 'padding') + rem(`${L}.TradeCenterMaster_insights .TradeCenterMaster_scrollPane > .TradeCenterMaster_viewport`, 'padding-right');
-    assert.equal(lastSet('.TradeCenterMaster_animalPane', 'width').v, '32%');
-    const animal = room * 0.32;
-    const market = room - animal - panePad - rem(`${L} .TradeCenterMaster_animalPane`, 'margin-left') - panePad - wellPad;
-    const panes = { stats: market, steps: animal - wellPad, price: animal - wellPad, confidence: animal - wellPad };
-    const columns = { stats: 8, steps: 1, price: 2, confidence: 1 };
-    for (const [kind, n] of Object.entries(columns)) {
-        const T = `${L} .TradeCenterMaster_t_${kind}`;
-        const label = rem(`${T} .TradeCenterMaster_statLabel`, 'width');
-        assert.ok(label > 0, `${kind}: the label column has its width`);
-        let sum = label;
-        for (let i = 1; i <= n; i += 1) {
-            const w = rem(`${T} .TradeCenterMaster_v${i}`, 'width') ?? rem(`${T} .TradeCenterMaster_statValue`, 'width');
-            assert.ok(w > 0, `${kind}: value column ${i} has its width`);
-            sum += w;
-        }
-        assert.ok(sum <= panes[kind], `${kind}: columns ${sum.toFixed(2)}rem, pane ${panes[kind].toFixed(2)}rem`);
-    }
+    const market = room - animal - rem(`${L} .TradeCenterMaster_animalPane`, 'margin-left') - panePad - wellPad;
+    const T = `${L} .TradeCenterMaster_t_stats`;
+    const sum = rem(`${T} .TradeCenterMaster_statLabel`, 'width') + 8 * rem(`${T} .TradeCenterMaster_statValue`, 'width');
+    assert.ok(sum <= market, `stats: columns ${sum.toFixed(2)}rem, pane ${market.toFixed(2)}rem`);
 });
+
 
 // UI list item 63: the list under the panes a fixed height, about 8 rows, the panes the rest; 40% left 3 rows in a tall box
 // while the panes ran off their foot
