@@ -464,7 +464,7 @@ for _, k in ipairs({ "listed", "moving", "pregnant", "elderly", "juvenile", "gon
 end
 check(count("select") == 0 and count("list") == 0, "none of them selected or listed")
 
--- a check asks the game about a pregnant, elderly or juvenile animal too: the desk's quick actions read its verdict
+-- a check asks the game about a pregnant, infertile elderly or juvenile animal too: the desk's quick actions read its verdict
 -- (S32: skipped, 20 stayed "not checked" and greyed Quick trade for the whole selection)
 boot()
 for i, tOver in ipairs({ { isPregnant = true }, { maturity = 6 }, { maturity = 0 } }) do

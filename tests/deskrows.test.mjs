@@ -44,6 +44,7 @@ test('the State: the row\'s own blocks first, then Check storage\'s verdict', ()
     assert.equal(row({ isPregnant: true }).block, 'pregnant');
     assert.equal(row({ maturity: Maturity.infant }).block, 'juvenile');
     assert.equal(row({ maturity: Maturity.elderlyInfertile }).block, 'elderly');
+    assert.equal(row({ maturity: Maturity.elderly }).block, null, 'a fertile elderly animal can be sold: only infertility blocks an elderly one');
     assert.equal(verdictBlock({ trade: true, quickTrade: true }), null);
     assert.equal(verdictBlock({ trade: false, quickTrade: true }), 'quick');
     assert.equal(verdictBlock({ trade: false, quickRelease: true }), 'quick');
