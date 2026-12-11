@@ -532,7 +532,8 @@ check(has(s, '"status":"listed"'), "an Ok answer is no error")
 boot()
 animal("animal_1")
 animal("animal_2")
-G.tAllowed.animal_2 = { trade = false, why = "[AnimalList_Problem_X]" }
+-- the game always sends the quick flags, false for a refused animal (S31, BEAST#91 2.12)
+G.tAllowed.animal_2 = { trade = false, why = "[AnimalList_Problem_X]", qt = false, qr = false }
 G.sHubType = "offline"
 oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1"), line("animal_2") }))
 run(5)
@@ -541,6 +542,56 @@ check(has(s, '"phase":"done"') and select(2, string.gsub(s, '"status":"checked"'
 check(has(s, '"trade":true') and has(s, '"trade":false') and has(s, '"quickReleaseValue":"10 CC"'), "with what the game allows and pays")
 check(count("list") == 0, "a check never lists")
 check(G.tCalls[#G.tCalls] == "clear", "the selection is cleared at the end")
+
+-- a check takes the game's data at the first report showing the animal selected alone: no settle, no wait
+-- for data like the last animal's (the game changes selection and values in one frame, S31, BEAST#91 3.1)
+boot()
+animal("animal_1")
+animal("animal_2")
+G.tAllowed.animal_2 = G.tAllowed.animal_1
+oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1"), line("animal_2") }))
+local nCheckStart = G.nMs
+for _ = 1, 100 do
+	if has(state(), '"phase":"done"') then
+		break
+	end
+	run(0.05)
+end
+s = state()
+check(select(2, string.gsub(s, '"status":"checked"', "")) == 2 and G.nMs - nCheckStart <= 1000,
+	"two animals with the same values checked within 1 s (took " .. (G.nMs - nCheckStart) .. " ms)")
+
+-- a check waits for the quick flags too: a report with the trade data but not them yet is no verdict (Lilith,
+-- Kitten on #42: a missing flag would read as the game's no)
+boot()
+animal("animal_1")
+G.tAllowed.animal_1.qt, G.tAllowed.animal_1.qr = nil, nil
+oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1") }))
+run(1)
+check(not has(state(), '"status":"checked"'), "the quick flags not in yet: no verdict")
+G.tAllowed.animal_1.qt, G.tAllowed.animal_1.qr = true, false
+run(0.5)
+s = state()
+check(has(s, '"status":"checked"') and has(s, '"quickTrade":true') and has(s, '"quickRelease":false'), "in: checked, with both flags")
+
+-- a clear that never shows empty (the old values outlive it) and a next animal that reads the same: the
+-- same-as-before wait holds, as the list's does (Kitten on #42)
+boot()
+G.nLagMs = 1
+animal("animal_1")
+animal("animal_2")
+G.tAllowed.animal_2 = G.tAllowed.animal_1
+oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1"), line("animal_2") }))
+local nLagStart = G.nMs
+for _ = 1, 100 do
+	if has(state(), '"phase":"done"') then
+		break
+	end
+	run(0.05)
+end
+check(has(state(), '"phase":"done"') and G.nMs - nLagStart >= 1500,
+	"the clear not seen empty, the same values: the second waits 1.5 s (took " .. (G.nMs - nLagStart) .. " ms)")
+G.nLagMs = 0
 
 -----------------------------------------------------------------------
 -- 6. The rules
@@ -791,6 +842,8 @@ for _ = 1, 100 do
 	run(0.05)
 end
 oView.tListeners.TCM_EngineStop()
+-- the game's data for animal_2 not in yet: its selection stays, as a check takes data at once
+G.tAllowed.animal_2 = { trade = nil }
 oView.tListeners.TCM_EngineStart("R2", job("check", { line("animal_2") }))
 run(1)
 local nNewSelect = callAt("select id_animal_2") or 0
