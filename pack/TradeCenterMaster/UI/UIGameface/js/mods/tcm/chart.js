@@ -10,9 +10,10 @@
 // 82): a dot's and a band's colour say the medal; a dot's tooltip is its price and its place across (item 83).
 // The axes (UI list item 74): across from a whole ten to 100, a value every 10; up from 0 to the dearest listing rounded
 // up to a round step, a value at each step, unless a few far-out asks would squash the rest: then they are pinned on the
-// top edge (priceTop, UI list item 85). Inside the box a margin on every side as wide as the ring's radius, so a dot
-// or the ring at an edge is drawn whole: the plot is a layer inset by PAD, and the axes' values sit in boxes inset the
-// same, so each value stands at its step.
+// top edge (priceTop, UI list item 85), each with the game's up caret above it (item 95). Inside the box a margin on
+// every side as wide as the ring's radius, so a dot or the ring at an edge is drawn whole, and at the top room for the
+// caret over a pinned dot: the plot is a layer inset by PAD (PAD_TOP at the top), and the axes' values sit in boxes
+// inset the same, so each value stands at its step.
 // Drawn as plain elements placed by percentages in the plot's layer, so Gameface lays it out at whatever size its pane
 // has. A line is a strip turned to its slope, and the angle needs the plot's shape (its height over its width):
 // fit() measures the plot once the game has laid the page out and turns the lines again; until then the shape last
@@ -32,9 +33,15 @@ export const RING = (DOT * 5) / 3;      // the Animal pane's animal
 export const RING_RIM = DOT / 4;
 // rem inside the box on every side: the ring, the widest mark, whole at an edge
 export const PAD = RING / 2;
+// a pinned dot's caret (UI list item 95), in rem: the game's up caret 12px wide at 1080p over the dot, 2px above it;
+// inside the dot (item 85) it was too small to see, so a pinned dot looked like any dot on the top line. The plot's top
+// margin holds it whole: the dot's upper half, the gap, the caret, and 1px
+export const OVER_CARET = Object.freeze({ width: 0.6666666667, height: 0.4444444444, gap: 0.1111111111 });
+export const PAD_TOP = 0.8888888889;
 export const BOX_HEIGHT = 16;           // rem: the box, the plot and its margins
 export const LINE = 0.1111111111;       // rem: the game's graph lines, 2px at 1080p
-// rem: the plot's width on the 98rem page (16:9), its shape until fit() measures it
+// rem: the plot's width on the 98rem page (16:9), its shape until fit() measures it (its height the box's less PAD_TOP
+// and PAD)
 export const PLOT_WIDTH = 47;
 export const MEDAL_WORDS = Object.freeze({ none: 'None', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' });
 // the axes across in a tooltip: the gene score in the game's words (the Animal pane's Average genetics card)
@@ -241,7 +248,7 @@ export function buildChart(doc, opts) {
     const body = el('TradeCenterMaster_chartBody');
     // the prices in a column left of the box, each after the game's CC leaf, at its step
     const yAxis = el('TradeCenterMaster_axisY');
-    const yTicks = inset(el('TradeCenterMaster_axisTicks'), { top: PAD, bottom: PAD });
+    const yTicks = inset(el('TradeCenterMaster_axisTicks'), { top: PAD_TOP, bottom: PAD });
     for (const t of g.y.ticks) {
         const v = el('TradeCenterMaster_axisTick');
         v.appendChild(look.icon(CC_ICON, 'TradeCenterMaster_ccIcon'));
@@ -255,13 +262,13 @@ export function buildChart(doc, opts) {
     const box = el('TradeCenterMaster_chart');
     // the plot: everything placed in one layer: the bands, the lines of the axes, the typical price's ribbons, its line
     // and points, the animal's line, the dots, the ring
-    const plot = inset(el('TradeCenterMaster_chartLayer TradeCenterMaster_plot'), { top: PAD, bottom: PAD, left: PAD, right: PAD });
+    const plot = inset(el('TradeCenterMaster_chartLayer TradeCenterMaster_plot'), { top: PAD_TOP, bottom: PAD, left: PAD, right: PAD });
     // the medal bands, from the box's top to zero
     for (const b of g.bands) {
         const band = el(`TradeCenterMaster_band TradeCenterMaster_b_${b.medal}`);
         band.style.left = pct(b.left);
         band.style.width = pct(Math.max(0.5, b.width));
-        band.style.top = rem(-PAD);
+        band.style.top = rem(-PAD_TOP);
         plot.appendChild(band);
     }
     // a line at each price step over zero; the axis an L, up the left from the box's top and along zero
@@ -271,7 +278,7 @@ export function buildChart(doc, opts) {
         plot.appendChild(line);
     }
     const axisLeft = el('TradeCenterMaster_axisLeft');
-    axisLeft.style.top = rem(-PAD);
+    axisLeft.style.top = rem(-PAD_TOP);
     plot.appendChild(axisLeft);
     plot.appendChild(el('TradeCenterMaster_axisBottom'));
     // the typical price (UI list item 90): the ribbons over each step's middle half, then the lines, each a strip a dot
@@ -301,7 +308,7 @@ export function buildChart(doc, opts) {
         tip(point, typicalTip(p.step, opts.axis, priceText));
         plot.appendChild(point);
     }
-    let ratio = opts.ratio > 0 ? opts.ratio : (BOX_HEIGHT - 2 * PAD) / PLOT_WIDTH;
+    let ratio = opts.ratio > 0 ? opts.ratio : (BOX_HEIGHT - PAD_TOP - PAD) / PLOT_WIDTH;
     const place = () => {
         for (const { strip, line } of strips) {
             const s = segment(line.from, line.to, ratio);
@@ -318,9 +325,15 @@ export function buildChart(doc, opts) {
         const dot = el(`TradeCenterMaster_point TradeCenterMaster_m_${d.medal}${marked.has(d.listing.key) ? ' TradeCenterMaster_comp' : ''}${d.over ? ' TradeCenterMaster_pointOver' : ''}`);
         dot.style.left = pct(d.left);
         dot.style.top = pct(d.top);
-        // pinned on the top edge: the game's up caret on the dot; its own price in the tooltip
-        if (d.over) dot.appendChild(el('TradeCenterMaster_overCaret'));
-        tip(dot, `${pointTip(priceText(d.listing.price), d.x, opts.axis)}${d.over ? ' · above the chart' : ''}`);
+        // pinned on the top edge: the game's up caret above the dot, in the plot's top margin (UI list item 95); its own
+        // price in the tooltip, on the caret too
+        const text = `${pointTip(priceText(d.listing.price), d.x, opts.axis)}${d.over ? ' · above the chart' : ''}`;
+        if (d.over) {
+            const caret = el('TradeCenterMaster_overCaret');
+            tip(caret, text);
+            dot.appendChild(caret);
+        }
+        tip(dot, text);
         dot.addEventListener('click', () => {
             if (typeof opts.onPick === 'function') opts.onPick(d.listing);
         });

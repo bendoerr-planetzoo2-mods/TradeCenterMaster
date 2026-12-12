@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    BOX_HEIGHT, buildChart, clipLine, layout, MEDAL_WORDS, niceScale, PAD, PLOT_WIDTH, ownTip, pointTip, priceTop, segment, typicalTip,
+    BOX_HEIGHT, buildChart, clipLine, DOT, layout, MEDAL_WORDS, niceScale, OVER_CARET, PAD, PAD_TOP, PLOT_WIDTH, ownTip, pointTip, priceTop, segment, typicalTip,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/chart.js';
 import { AXES } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
 import { node } from './dom.mjs';
@@ -142,7 +142,7 @@ test('a line: a strip between its ends, turned to the plot\'s shape, measured ag
     assert.equal(strips[0].style.transform, `translate(-50%, -50%) rotate(${((Math.atan2(-3.75, 15) * 180) / Math.PI).toFixed(3)}deg)`, 'turned to the measured shape');
     // before any measure: the plot's shape on the 98rem page
     const first = buildChart(doc, { listings: BOOK, axis: 'score', ring: { x: 83, y: 3300, name: 'Xiaofan' }, own: OWN }).el.all('.TradeCenterMaster_s_own')[0];
-    const guess = (BOX_HEIGHT - 2 * PAD) / PLOT_WIDTH;
+    const guess = (BOX_HEIGHT - PAD_TOP - PAD) / PLOT_WIDTH;
     assert.equal(first.style.transform, `translate(-50%, -50%) rotate(${((Math.atan2(-15 * guess, 15) * 180) / Math.PI).toFixed(3)}deg)`);
     assert.equal(buildChart(doc, { listings: BOOK, axis: 'score' }).el.all('.TradeCenterMaster_s_own').length, 0, 'no animal\'s line without one');
 });
@@ -172,7 +172,7 @@ test('no medal names and no key on any axis; the typical price\'s tooltips; the 
     assert.deepEqual(el.all('.TradeCenterMaster_s_own').map(r => tips.get(r)), ['Xiaofan\'s price line from its 4 comparables: +100 CC per point']);
     // the bands in the plot's layer under everything, from the box's top to zero; the ribbons and points under the dots
     const plot = plotOf(el);
-    assert.ok(bands.every(b => b.parentNode === plot && b.style.top === remText(-PAD)));
+    assert.ok(bands.every(b => b.parentNode === plot && b.style.top === remText(-PAD_TOP)), 'from the box\'s top');
     const firstDot = plot.children.indexOf(el.all('.TradeCenterMaster_point')[0]);
     assert.ok(plot.children.indexOf(bands.at(-1)) < plot.children.indexOf(el.all('.TradeCenterMaster_ribbon')[0]), 'the ribbons over the bands');
     assert.ok([...el.all('.TradeCenterMaster_ribbon'), ...el.all('.TradeCenterMaster_typicalPoint')].every(x => plot.children.indexOf(x) < firstDot), 'under the dots');
@@ -226,18 +226,18 @@ test('the axes: no names; the prices each after the CC leaf in a column left of 
     const values = [...yTicks.all('.TradeCenterMaster_axisValue'), ...xTicks.children];
     assert.deepEqual(values.filter(c => !(c.classList.contains('BEAST_text') && c.classList.contains('BEAST_strong'))).map(c => c.textContent), [], 'bold, at the rows\' text size');
     assert.deepEqual(values.filter(c => c.classList.contains('BEAST_soft')).map(c => c.textContent), [], 'full brown');
-    // the plot: the lines, the dots and the ring, inset PAD on every side
+    // the plot: the lines, the dots and the ring, inset PAD on every side, PAD_TOP at the top for a pinned dot's caret
     const plot = box.children[0];
     assert.ok(plot.classList.contains('TradeCenterMaster_chartLayer') && plot.classList.contains('TradeCenterMaster_plot'));
     const r = remText(PAD);
-    assert.deepEqual([plot.style.top, plot.style.right, plot.style.bottom, plot.style.left], [r, r, r, r]);
+    assert.deepEqual([plot.style.top, plot.style.right, plot.style.bottom, plot.style.left], [remText(PAD_TOP), r, r, r]);
     assert.equal(plot.all('.TradeCenterMaster_ring').length, 1);
     assert.deepEqual([yTicks.style.top, yTicks.style.bottom], [plot.style.top, plot.style.bottom], 'the prices at the plot\'s steps');
     assert.deepEqual([xTicks.style.left, xTicks.style.right], [plot.style.left, plot.style.right], 'the values across at the plot\'s steps');
     // the L: up the left from the box's top, along zero; a line at each step over zero
     const left = plot.all('.TradeCenterMaster_axisLeft');
     assert.equal(left.length, 1);
-    assert.equal(left[0].style.top, remText(-PAD), 'from the box\'s top');
+    assert.equal(left[0].style.top, remText(-PAD_TOP), 'from the box\'s top');
     assert.equal(plot.all('.TradeCenterMaster_axisBottom').length, 1, 'along zero');
     assert.deepEqual(plot.all('.TradeCenterMaster_gridLine').map(x => x.style.top), geometry.y.ticks.filter(t => t.value > 0).map(t => `${t.top.toFixed(2)}%`));
 });
@@ -345,8 +345,12 @@ test('a listing over the top pinned on its edge: top 0, marked with the game\'s 
     const pinned = points.filter(p => p.classList.contains('TradeCenterMaster_pointOver'));
     assert.deepEqual(pinned.map(p => points.indexOf(p)), [42, 43]);
     assert.ok(pinned.every(p => p.style.top === '0.00%'));
-    assert.ok(pinned.every(p => p.children.length === 1 && p.children[0].classList.contains('TradeCenterMaster_overCaret')), 'the caret on it');
+    assert.ok(pinned.every(p => p.children.length === 1 && p.children[0].classList.contains('TradeCenterMaster_overCaret')), 'the caret with it');
     assert.deepEqual(pinned.map(p => tips.get(p)), ['10,000 CC · Average genetics 92 · above the chart', '10,000 CC · Average genetics 96 · above the chart']);
+    assert.deepEqual(pinned.map(p => tips.get(p.children[0])), pinned.map(p => tips.get(p)), 'the caret\'s tooltip the dot\'s (UI list item 95)');
+    // the caret above the dot, whole in the plot's top margin (tcm.css places it; tests/css.test.mjs holds the same)
+    assert.ok(PAD_TOP >= DOT / 2 + OVER_CARET.gap + OVER_CARET.height, 'room for the dot\'s upper half, the gap and the caret');
+    assert.ok(OVER_CARET.width >= DOT, 'at least as wide as the dot, so it shows at 1080p');
     const inside = points[41];
     assert.equal(tips.get(inside), '2,800 CC · Average genetics 88');
     assert.equal(inside.children.length, 0, 'no caret inside the chart');

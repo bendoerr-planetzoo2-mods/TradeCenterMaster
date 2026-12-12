@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
 import { COLUMNS as SALES_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { COLUMNS as INSIGHTS_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/insights.js';
-import { BOX_HEIGHT, COMP_RIM, DOT, DOT_RIM, LINE, PAD, RING, RING_RIM } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/chart.js';
+import { BOX_HEIGHT, COMP_RIM, DOT, DOT_RIM, LINE, OVER_CARET, PAD, PAD_TOP, RING, RING_RIM } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/chart.js';
 
 const css = readFileSync(new URL('../pack/TradeCenterMaster/UI/UIGameface/css/mods/tcm.css', import.meta.url), 'utf8');
 const declarations = css.replace(/\/\*[\s\S]*?\*\//g, '').split(/[;{}]/).map(d => d.trim()).filter(d => d.includes(':'));
@@ -199,18 +199,30 @@ test('the chart\'s marks: a dot 10px at 1080p in rem, its rims and the ring in s
     assert.equal(valueOf('.TradeCenterMaster_chart', 'overflow'), 'hidden');
 });
 
-// UI list item 85: a listing over the price axis's top is pinned on the top edge with the game's up caret
-// (ArrowComponent.css arrowDirection_up) in the dot's middle, in the game's arrows' brown; whole inside a comparable's rim
-test('a pinned dot\'s caret: the game\'s up caret in its arrows\' brown, centred and whole inside the dot (UI list item 85)', () => {
+// UI list items 85, 95: a listing over the price axis's top is pinned on the top edge with the game's up caret
+// (ArrowComponent.css arrowDirection_up) in the game's arrows' brown. In the dot's middle it was too small to see; now
+// above the dot, 2px clear of its rim, at least as wide as the dot, whole in the plot's top margin (chart.js PAD_TOP)
+test('a pinned dot\'s caret: the game\'s up caret in its arrows\' brown, above the dot, as wide as it or wider, whole in the plot\'s top margin (UI list items 85, 95)', () => {
     const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
     const caret = '.TradeCenterMaster_ledger .TradeCenterMaster_overCaret';
     assert.equal(valueOf(caret, 'background-image'), 'url(/img/shapes/shapes_caretfillUp.svg)');
     assert.equal(valueOf(caret, 'filter'), 'var(--brown-filter)');
     assert.equal(valueOf(caret, 'position'), 'absolute');
-    assert.deepEqual([valueOf(caret, 'left'), valueOf(caret, 'top')], ['50%', '50%']);
+    assert.equal(valueOf(caret, 'left'), '50%');
     near(parseFloat(valueOf(caret, 'margin-left')), -rem(caret, 'width') / 2, 'centred across');
-    near(parseFloat(valueOf(caret, 'margin-top')), -rem(caret, 'height') / 2, 'centred up');
-    assert.ok(rem(caret, 'width') <= DOT - 2 * COMP_RIM && rem(caret, 'height') <= DOT - 2 * COMP_RIM, 'inside a comparable\'s rim');
+    near(rem(caret, 'width'), OVER_CARET.width, 'chart.js\'s width');
+    near(rem(caret, 'height'), OVER_CARET.height, 'chart.js\'s height');
+    assert.ok(rem(caret, 'width') * 18 >= 10, 'at least 10px wide at 1080p');
+    // its top from the dot's inner edge (inside the rim): the rim, the gap and its height above, so its foot is the gap
+    // over the dot
+    const top = parseFloat(valueOf(caret, 'top'));
+    near(top, -(DOT_RIM + OVER_CARET.gap + OVER_CARET.height), 'above the dot, the gap clear of it');
+    // in the box: the dot's centre PAD_TOP down, its top half a dot above; the caret's top under the box's top even over
+    // a comparable's wider rim
+    for (const rim of [DOT_RIM, COMP_RIM]) {
+        const caretTop = PAD_TOP - DOT / 2 + rim + top;
+        assert.ok(caretTop >= 0, `whole in the margin with a ${rim}rem rim: ${caretTop}`);
+    }
 });
 
 // UI list item 81: drawn as the game's Management graphs (LineChartGraph.js): on the panel with no ground of its own, the
