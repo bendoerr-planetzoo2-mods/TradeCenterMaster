@@ -30,6 +30,8 @@ const LEVEL_CLASS = Object.freeze({ good: 'BEAST_good', warn: 'BEAST_warn', bad:
 export const CONFIDENCE_BARS = Object.freeze({ high: 3, medium: 2, low: 1, none: 0 });
 export const CONFIDENCE_WORDS = Object.freeze({ high: 'High', medium: 'Medium', low: 'Low', none: 'None' });
 export const MORPH_ICON = 'img/icons/Icon_ColourVariant.svg';
+// a price held to the game's cap: the game's lock before it (UI list item 51)
+export const CAP_ICON = 'img/icons/IconLock.svg';
 
 export function createLook(doc) {
     function el(tag, cls, text) {
@@ -105,6 +107,12 @@ export function createLook(doc) {
             const m = el('div', `TradeCenterMaster_meter${L.confidence ? ` TradeCenterMaster_${L.confidence}` : ''}`);
             for (let n = 1; n <= 3; n += 1) m.appendChild(el('div', `TradeCenterMaster_bar${n <= (CONFIDENCE_BARS[level] || 0) ? ' TradeCenterMaster_on' : ''}`));
             cell.appendChild(m);
+            return cell;
+        }
+        if (k === 'price' && L.capped) {
+            cell.className = `${cell.className} BEAST_text${look.weight ? ` ${look.weight}` : ''}`;
+            cell.appendChild(icon(CAP_ICON, 'TradeCenterMaster_capIcon'));
+            cell.appendChild(el('div', '', c.price));
             return cell;
         }
         return text(look.weight, c[k]);
