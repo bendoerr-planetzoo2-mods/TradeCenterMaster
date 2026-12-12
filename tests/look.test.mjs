@@ -132,3 +132,30 @@ test('the Timeline\'s elements: the row\'s icon and words; the track, the fill t
     assert.deepEqual(marks.map(m => m.style.backgroundImage), Array(5).fill('url(/img/icons/Timeline_Square.svg)'));
     assert.equal(marks.filter(m => /TradeCenterMaster_tl_/.test(m.className)).length, 4, 'four lit, the end brown');
 });
+
+// UI list items 91, 92: a row that opens, as the game's ListItem with expanded: the outline, the caret before the icon,
+// down while closed and up while open, the label, the value; open, a body for the rows under it; a click asks the caller
+test('a row that opens: the outline, the caret before the icon, the label and value; a body only while open; a click asks the caller (UI list items 91, 92)', () => {
+    const look = createLook({ createElement: () => node() });
+    let asked = 0;
+    const closed = look.fold({ icon: 'img/icons/IconGenetics.svg', label: 'Average genetics', value: '75%', open: false, onToggle: () => { asked += 1; } });
+    assert.ok(closed.el.classList.contains('TradeCenterMaster_fold') && !closed.el.classList.contains('TradeCenterMaster_open'));
+    assert.equal(closed.body, null);
+    assert.deepEqual(closed.el.children, [closed.row], 'the row only');
+    const [outline, fill] = closed.row.children;
+    assert.ok(outline.classList.contains('TradeCenterMaster_foldOutline'), 'the list item\'s outline: a row to click');
+    assert.deepEqual(fill.children.map(c => c.className), ['TradeCenterMaster_foldCaret', 'BEAST_icon TradeCenterMaster_foldIcon',
+        'TradeCenterMaster_foldLabel BEAST_text', 'TradeCenterMaster_foldValue BEAST_text BEAST_strong']);
+    assert.equal(fill.children[1].style.backgroundImage, 'url(/img/icons/IconGenetics.svg)');
+    assert.equal(fill.children[2].textContent, 'Average genetics');
+    assert.equal(fill.children[3].all('.TradeCenterMaster_foldText')[0].textContent, '75%');
+    closed.row.fire('click');
+    assert.equal(asked, 1, 'the caller keeps the state');
+    const open = look.fold({ label: 'Prices by group', value: [node(), node()], open: true });
+    assert.ok(open.el.classList.contains('TradeCenterMaster_open'));
+    assert.ok(open.row.all('.TradeCenterMaster_foldCaret')[0].classList.contains('TradeCenterMaster_up'), 'the caret up');
+    assert.ok(open.body && open.body.classList.contains('TradeCenterMaster_foldBody'));
+    assert.deepEqual(open.el.children, [open.row, open.body]);
+    assert.equal(open.row.all('.TradeCenterMaster_foldValue')[0].children.length, 2, 'elements as the value');
+    assert.equal(open.row.all('.BEAST_icon').length, 0, 'no icon without one');
+});

@@ -5,9 +5,11 @@
 //
 // One species at a time. On the left the species in the price book with their listings known (the median price and how
 // long ago they were checked in its tooltip), then the species in storage the book hasn't seen. On top the Market pane
-// (freshness and Refresh prices, the chart, the stats table, the premiums, the price ladder, your footprint) and the
-// Animal pane (the animal, the price steps, every price with its place in line, the confidence); below, the animal list:
-// Storage, My listings, Market.
+// (freshness, your listings' count and Refresh prices, the chart, Prices by group, What sells for more) and the Animal
+// pane (the animal, its genetics, the price steps, every price with its place in line, the confidence); below, the
+// animal list: Storage, My listings, Market.
+// - Prices by group and the Animal pane's genetics fold into one row each, as the game's Market filter's Genetics row
+//   (UI list items 91, 92); closed at first, each keeps its state while the page is open, nothing saved.
 // - The book holds CC listings from players only, the player's own never among them (6.2), and only what Refresh prices
 //   read (6.8): a species not refreshed shows no market.
 // - The chart (chart.js) in a tan "Market prices" panel as the Animal pane's, the axis choice and Bargains in its heading
@@ -26,30 +28,29 @@
 // - Your past sales from the game's trade history wait for a check of its rows in the game (plan deviation 29).
 // - No explanations (spec 1.3): labels, numbers and tooltips.
 // No game imports at the top, so Node tests it.
-import { cells, deskRow, geneOf, GENE_ICONS } from './deskrows.js';
+import { cells, deskRow, geneOf, GENE_ICONS, MATURITY_ICONS, MEDAL_ICONS, SEX_LOOK } from './deskrows.js';
 import { byPlace, moneyText } from './deskactions.js';
 import { ago, ruleOf } from './quicklist.js';
 import { createTips, deskVerdict, printOfRow } from './salesdesk.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
-import { COLUMN_LOOK, CONFIDENCE_BARS, createLook, MORPH_ICON, scrollPane, timelineOf } from './look.js';
+import { CC_ICON, COLUMN_LOOK, CONFIDENCE_BARS, createLook, MORPH_ICON, scrollPane, timelineOf } from './look.js';
 import { CONFIDENCE_LEVELS } from './deskrows.js';
 import { isListing } from './reprice.js';
 import { lifeStagesOf, speciesId } from './species.js';
 import { countedGenes } from './genes.js';
+import { Maturity } from './animal.js';
 import { buildChart } from './chart.js';
 import { recommend, comparables } from './pricing.js';
 import { buyListing } from './buy.js';
 import { createDeskParts, createPriceRefresh } from './deskparts.js';
 import {
-    AXES, axisValue, BARGAIN_PCT, bargainOf, cc, CHART_GROUPS, confidenceDrivers, everyPrice, footprint, inGroup, ladder,
-    paneTips, placeTip, premiums, priceLine, priceSteps, ruleText, segments, speciesRows, STAT_TIPS, timesOf,
+    AXES, axisValue, BARGAIN_PCT, bargainOf, cc, CHART_GROUPS, confidenceDrivers, everyPrice, inGroup, morphShort,
+    paneTips, placeTip, priceGroups, priceLine, priceSteps, ruleText, sellsForMore, speciesRows, STAT_TIPS, timesOf,
 } from './marketstats.js';
 
 export const PAGE = 'MarketInsights';
 export const TABS = Object.freeze({ storage: 'Storage', mine: 'My listings', market: 'Market' });
 const WHEEL_PX = 90;
-// a value longer than this many characters may not fit its column: its full text in a tooltip ("$3,563.05" fits)
-const LONG_VALUE = 9;
 const CONFIDENCE_WORDS = { high: 'High', medium: 'Medium', low: 'Low', none: 'None' };
 const OWN_WEIGHT = Object.freeze({ price: 'BEAST_strong', quick: 'BEAST_strong', asking: 'BEAST_strong', vs: 'BEAST_soft', margin: 'BEAST_strong' });
 const pctText = f => (f == null ? '–' : `${f > 0 ? '+' : f < 0 ? '−' : '±'}${Math.abs(Math.round(f * 100))}%`);
@@ -73,9 +74,9 @@ const BUY_WORDS = Object.freeze({ bought: 'Bought', notfound: 'Not found', noans
 const SPENT = Object.freeze(['bought', 'timeout', 'unconfirmed']);
 const SKIP_WORDS = Object.freeze({ adopted: 'Adopted', notallowed: 'Not allowed', noanswer: 'No answer', changed: 'Not found',
     gone: 'Not found', busy: 'Busy', unselectable: 'No answer' });
-// the Animal pane's icons, the game's own: the Average genetics card's (AnimalOverviewCard.js); Buy's, as the game's
-// Adopt (AnimalMarketInfoPanel.js: IconTrade, the CC cutout before the price); Quick trade's and Quick release's, the
-// icons the game's trade options show for each (AnimalStorageInfoPanel.js tradeCompleteIcon)
+// the Animal pane's icons, the game's own: Average genetics' (the Market filter's Genetics row, AnimalOverviewCard.js);
+// Buy's, as the game's Adopt (AnimalMarketInfoPanel.js: IconTrade, the CC cutout before the price); Quick trade's and
+// Quick release's, the icons the game's trade options show for each (AnimalStorageInfoPanel.js tradeCompleteIcon)
 const GENETICS_ICON = 'img/icons/IconGenetics.svg';
 const BUY_ICON = 'img/icons/IconTrade.svg';
 const CC_CUTOUT = 'img/icons/Icon_ConservationCutout.svg';
@@ -110,7 +111,9 @@ export function createInsights(env) {
     let focus = null;               // { kind: 'storage', rowKey } | { kind: 'market', listing }
     let bargainsOnly = false;       // the Bargains filter, on the chart and in the Market tab
     let group = 'all';              // the chart's group (marketstats.js CHART_GROUPS): its dots, typical price and the stats
-    let buying = null;              // the buy going: { key, price } (price: the live one, once the game selected it)
+    // the rows that fold (UI list items 91, 92): open or not while the page is open; closed again each time it opens
+    const folds = { genetics: false, prices: false };
+    let buying = null;             // the buy going: { key, price } (price: the live one, once the game selected it)
     const outcomes = new Map();     // listing key -> its last buy's end (buy.js)
     let rowsSig = '';              // what the page shows of storage, at the last redraw
     const scrolls = { market: 0, animal: 0, list: 0 };
@@ -237,6 +240,7 @@ export function createInsights(env) {
         return bargainCache.rows;
     }
     const flipBargains = () => { bargainsOnly = !bargainsOnly; render(); };
+    const flipFold = k => { folds[k] = !folds[k]; render(); };
     const bargainsChip = () => chip('Bargains', bargainsOnly, flipBargains);
 
     // ----- checks (UI list item 76)
@@ -333,40 +337,106 @@ export function createInsights(env) {
         return r ? r.animal : null;
     }
 
-    // a table of a label column and value columns (the Market pane's stats): the heading's first cell in the label column
-    // too, so each heading sits over its values (UI list item 67); the values bold, right-aligned under right-aligned
-    // headings (items 66, 67). kind names its column widths (tcm.css, TradeCenterMaster_t_<kind>): every column at a
-    // fixed width, an empty gap between the label and the values taking the rest, so every row's values stand in one line
-    // at the pane's right edge, whatever its label (UI list item 71: Gameface never shrinks a flex item below its text, so
-    // shares of the width followed each row's words). A label too long for its column is cut, its full text in a
-    // tooltip; so is a long value
-    const column = i => (i === 0 ? 'TradeCenterMaster_statLabel' : `TradeCenterMaster_statValue TradeCenterMaster_v${i}`);
-    function table(headers, rows, kind, headTips = []) {
-        const t = div(`TradeCenterMaster_statTable TradeCenterMaster_t_${kind}`);
-        const line = (cls, values, cell) => {
-            const row = div(cls);
-            values.forEach((v, i) => {
-                row.appendChild(cell(v, i));
-                if (i === 0) row.appendChild(div('TradeCenterMaster_statGap'));
-            });
-            return row;
-        };
-        if (headers.some(h => h)) {
-            t.appendChild(line('TradeCenterMaster_statRow TradeCenterMaster_head', headers, (h, i) => {
-                const c = div(`TradeCenterMaster_statCell ${column(i)} BEAST_label BEAST_soft`, h == null ? '' : String(h));
-                if (headTips[i]) env.addTip(c, headTips[i]);
-                return c;
-            }));
+    // a group's row's icon, the game's own (UI list items 92, 93): the sex badge; the medal coin in its colours, none the
+    // game's dash in ink; the colour morph's icon, the usual coat the dash; the age dial; Yours the trade icon; All none
+    function groupIcon(r) {
+        const slot = div('TradeCenterMaster_groupIcon');
+        if (r.sex != null && SEX_LOOK[r.sex]) {
+            const badge = div(`TradeCenterMaster_sex TradeCenterMaster_${SEX_LOOK[r.sex].cls}`);
+            badge.appendChild(look.icon(SEX_LOOK[r.sex].icon));
+            slot.appendChild(badge);
+        } else if (r.medal) {
+            slot.appendChild(look.icon(MEDAL_ICONS[r.medal], `TradeCenterMaster_groupMedal${r.medal === 'none' ? '' : ' TradeCenterMaster_ownColours'}`));
+        } else if (r.morph != null) {
+            slot.appendChild(look.icon(r.morph ? MORPH_ICON : MEDAL_ICONS.none, r.morph ? 'TradeCenterMaster_groupMorph' : 'TradeCenterMaster_groupMedal'));
+        } else if (r.stage) {
+            slot.appendChild(look.icon(MATURITY_ICONS[r.stage === 'juvenile' ? Maturity.infant : Maturity.adult], 'TradeCenterMaster_dial'));
+        } else if (r.key === 'yours') {
+            slot.appendChild(look.icon(BUY_ICON));
         }
-        for (const r of rows) {
-            t.appendChild(line('TradeCenterMaster_statRow', r, (v, i) => {
-                const text = v == null ? '–' : String(v);
-                const c = div(`TradeCenterMaster_statCell ${column(i)} BEAST_text ${i === 0 ? 'BEAST_soft' : 'BEAST_strong'}`, text);
-                if (i === 0 ? text !== '' : text.length > LONG_VALUE) env.addTip(c, text);
-                return c;
-            }));
+        return slot;
+    }
+    // a group's row's name: a colour morph's short name, its whole name in a tooltip (UI list item 92)
+    function groupName(r, cls) {
+        const full = r.morph ? env.names.morph(r.morph) : r.label;
+        const name = div(`${cls} BEAST_text`, r.morph ? morphShort(full) : full);
+        if (r.morph) env.addTip(name, full);
+        return name;
+    }
+
+    // Prices by group (UI list item 92), open: the headings over fixed columns, each with its words in a tooltip (item
+    // 89), Median the one in full ink, Genes the game's Genetics icon; then the rows on cream in their groups (All and
+    // Yours, Sex and age, Medal, Colour morph), each group's heading over it. Every value column a fixed width and the
+    // name the rest, cut if it must be, so each column's values stand in one line (item 71). Only Median bold; the names
+    // in full ink; Yours faint while you list none
+    const STAT_HEADS = ['Count', 'Min', 'P25', 'Median', 'Average', 'P75', 'Max', 'Genes'];
+    function groupTable(groups) {
+        const t = div('TradeCenterMaster_groupTable');
+        const head = div('TradeCenterMaster_gtHead');
+        head.appendChild(div('TradeCenterMaster_gtLabel'));
+        STAT_HEADS.forEach((h, i) => {
+            const c = div(`TradeCenterMaster_gtCell BEAST_label${h === 'Median' ? '' : ' BEAST_soft'}`, h === 'Genes' ? null : h);
+            if (h === 'Genes') c.appendChild(look.icon(GENETICS_ICON, 'TradeCenterMaster_gtHeadIcon'));
+            env.addTip(c, STAT_TIPS[i]);
+            head.appendChild(c);
+        });
+        t.appendChild(head);
+        for (const g of groups) {
+            if (g.title) t.appendChild(div('TradeCenterMaster_groupHead BEAST_label BEAST_soft', g.title));
+            for (const r of g.rows) {
+                const none = !r.count;
+                const row = div(`TradeCenterMaster_gtRow${r.key === 'all' ? ' TradeCenterMaster_gtAll' : ''}${none ? ' TradeCenterMaster_dim' : ''}`);
+                const label = div('TradeCenterMaster_gtLabel');
+                label.appendChild(groupIcon(r));
+                label.appendChild(groupName(r, 'TradeCenterMaster_gtName'));
+                row.appendChild(label);
+                const values = [String(r.count || 0), cc(r.min), cc(r.p25), cc(r.median), cc(r.avg), cc(r.p75), cc(r.max),
+                    r.score == null ? '–' : String(Math.round(r.score))];
+                values.forEach((v, i) => row.appendChild(div(`TradeCenterMaster_gtCell BEAST_text${STAT_HEADS[i] === 'Median' ? ' BEAST_strong TradeCenterMaster_gtMedian' : ''}`, v)));
+                t.appendChild(row);
+            }
         }
         return t;
+    }
+
+    // What sells for more (UI list item 93): each group's rows against its base row, the base last with a fainter bar:
+    // the icon, the name, how many are listed, a bar for the median (every bar on one scale), the median after the CC
+    // leaf, then the multiple of the base's median ("4.7× No medal"), "–" when either side has too few listings to say
+    function sellsPanel(groups) {
+        const p = look.panel('What sells for more');
+        p.classList.add('TradeCenterMaster_sells');
+        for (const g of groups) {
+            p.appendChild(div('TradeCenterMaster_groupHead BEAST_label BEAST_soft', g.title));
+            const box = div('TradeCenterMaster_sellGroup');
+            const base = g.rows.find(r => r.base);
+            for (const r of g.rows) {
+                const row = div(`TradeCenterMaster_sellRow${r.base ? ' TradeCenterMaster_sellBase' : ''}`);
+                row.appendChild(groupIcon(r));
+                row.appendChild(groupName(r, 'TradeCenterMaster_sellName'));
+                row.appendChild(div('TradeCenterMaster_sellCount BEAST_text', `${r.count} listed`));
+                const track = div('TradeCenterMaster_sellTrack');
+                const bar = div('TradeCenterMaster_sellBar');
+                bar.style.width = `${(r.share * 100).toFixed(1)}%`;
+                track.appendChild(bar);
+                row.appendChild(track);
+                const median = div('TradeCenterMaster_sellMedian BEAST_text BEAST_strong');
+                if (r.median > 0) median.appendChild(look.icon(CC_ICON, 'TradeCenterMaster_ccIcon'));
+                median.appendChild(div('TradeCenterMaster_valueText', cc(r.median)));
+                row.appendChild(median);
+                const times = div('TradeCenterMaster_sellTimes BEAST_text');
+                if (!r.base) {
+                    const name = r.morph ? morphShort(env.names.morph(r.morph)) : r.label;
+                    times.appendChild(div('TradeCenterMaster_sellFigure BEAST_strong', r.times ? `${r.times}×` : '–'));
+                    times.appendChild(div('TradeCenterMaster_sellOf', base.label));
+                    env.addTip(times, r.times ? `${name}: ${cc(r.median)} CC, ${r.times} times ${base.label}'s ${cc(base.median)} CC.`
+                        : `Too few listings of ${name} or ${base.label} to compare.`);
+                }
+                row.appendChild(times);
+                box.appendChild(row);
+            }
+            p.appendChild(box);
+        }
+        return p;
     }
 
     function marketPane() {
@@ -374,9 +444,12 @@ export function createInsights(env) {
         const list = listings();
         const b = book();
         const at = b && species ? b.refreshedAt(species) : undefined;
+        // your live listings of the species (6.2): their count in the pane's head, their prices as Prices by group's Yours
+        const mine = ofSpecies(deskRows()).filter(isListing).map(r => r.animal);
+        const yours = mine.length ? `${mine.length} yours` : 'none yours';
         const head = div('TradeCenterMaster_paneHead');
         head.appendChild(div('TradeCenterMaster_paneTitle BEAST_title', species ? env.names.species(rawSpecies()) : ''));
-        head.appendChild(div('TradeCenterMaster_paneNote BEAST_text BEAST_soft', at != null ? `${list.length} listings · ${ago(env.now() - at)}` : 'Not refreshed'));
+        head.appendChild(div('TradeCenterMaster_paneNote BEAST_text BEAST_soft', at != null ? `${list.length} listings · ${yours} · ${ago(env.now() - at)}` : `Not refreshed · ${yours}`));
         head.appendChild(div('TradeCenterMaster_grow'));
         head.appendChild(refresher.button(() => (species ? [rawSpecies()] : [])));
         pane.appendChild(head);
@@ -392,7 +465,7 @@ export function createInsights(env) {
             bargains.addEventListener('click', flipBargains);
             head.appendChild(bargains);
             // the group shown (UI list item 90): All, Female adult, Male adult, Elderly, as the game's toggle chips in a row
-            // under the heading; it filters the dots, the typical price and the stats table together
+            // under the heading; it filters the dots, the typical price and Prices by group together
             const groups = div('TradeCenterMaster_chartGroups');
             groups.appendChild(toggle(Object.entries(CHART_GROUPS).map(([k, label]) => chip(label, group === k, () => { group = k; render(); }))));
             panel.appendChild(groups);
@@ -422,45 +495,33 @@ export function createInsights(env) {
                     if (r) plotRatio = r;
                 }, ms);
             }
-            content.appendChild(table(['', 'Count', 'Min', 'P25', 'Median', 'Average', 'P75', 'Max', 'Genes'],
-                segments(shown).map(s => [s.morph ? env.names.morph(s.morph) : s.label, String(s.count), cc(s.min), cc(s.p25), cc(s.median), cc(s.avg), cc(s.p75), cc(s.max),
-                    s.score == null ? '–' : String(Math.round(s.score))]), 'stats', ['', ...STAT_TIPS]));
-            const prem = div('TradeCenterMaster_premiums');
-            for (const p of premiums(list)) {
-                const label = p.morph ? `${env.names.morph(p.morph)} / normal` : p.label;
-                prem.appendChild(div('TradeCenterMaster_premium BEAST_text', `${label} ${p.ratio == null ? '–' : `×${p.ratio.toFixed(2)}`}`));
-            }
-            content.appendChild(prem);
-            const lad = div('TradeCenterMaster_ladder');
-            const steps = ladder(list);
-            const most = Math.max(1, ...steps.map(s => s.count));
-            for (const s of steps) {
-                const row = div('TradeCenterMaster_ladderRow');
-                row.appendChild(div('TradeCenterMaster_ladderLabel BEAST_text', `${cc(s.from)} – ${cc(s.to)}`));
-                const bar = div('TradeCenterMaster_ladderBar');
-                bar.style.width = `${Math.round((s.count / most) * 100)}%`;
-                const track = div('TradeCenterMaster_ladderTrack');
-                track.appendChild(bar);
-                row.appendChild(track);
-                row.appendChild(div('TradeCenterMaster_ladderCount BEAST_text BEAST_soft', `${s.count} · ${s.upTo}`));
-                lad.appendChild(row);
-            }
-            content.appendChild(lad);
+            // Prices by group (UI list item 92): one row, as the Animal pane's genetics, the median of the listings shown
+            // at its right; open, the table. It follows the chart's group, as the dots do (item 90)
+            const byGroup = priceGroups(shown, mine.filter(a => inGroup(a, group)));
+            const all = byGroup[0].rows[0];
+            const tablePanel = look.panel();
+            const value = [div('TradeCenterMaster_foldNote BEAST_soft', 'Median')];
+            if (all.median > 0) value.push(look.icon(CC_ICON, 'TradeCenterMaster_ccIcon'));
+            value.push(div('TradeCenterMaster_foldText', cc(all.median)));
+            const f = look.fold({ icon: CC_ICON, label: 'Prices by group', value, open: folds.prices, onToggle: () => flipFold('prices') });
+            if (f.body) f.body.appendChild(groupTable(byGroup));
+            tablePanel.appendChild(f.el);
+            content.appendChild(tablePanel);
+            // What sells for more (UI list item 93), from all the species' listings
+            const sells = sellsForMore(list);
+            if (sells.length) content.appendChild(sellsPanel(sells));
         }
-        const mine = ofSpecies(deskRows()).filter(isListing).map(r => r.animal.price);
-        const fp = footprint(mine, list);
-        content.appendChild(div('TradeCenterMaster_paneNote BEAST_text BEAST_soft', `Yours: ${fp.mine} listed · ${Math.round(fp.share * 100)}% of the market · median ${cc(fp.median)}`));
         pane.appendChild(root);
         return pane;
     }
 
     // ----- the Animal pane (UI list items 78, 79), as the game's animal panel: its header band (the name, the species in
     // italics, the sex badge), then in its scrolling body the game's panels: the Timeline (the life stage, the age and
-    // the animal's place on the stages' bar), the Genetic Rating and Average genetics cards, the genes as Compare Mates
-    // shows them and the colour morph. Then, for a storage animal, Price steps, Prices with their place in line, Quick
-    // actions and Confidence, each figure once: Recommended and the default in Prices, the comparables and their group
-    // in Price steps. For a market listing, the Listing panel and Buy as the game's Adopt. No portrait: the list's row
-    // names the animal
+    // the animal's place on the stages' bar), its genetics folded into one row (Average genetics with the medal; open,
+    // the genes as Compare Mates shows them and the colour morph; UI list item 91). Then, for a storage animal, Price
+    // steps, Prices with their place in line, Quick actions and Confidence, each figure once: Recommended and the default
+    // in Prices, the comparables and their group in Price steps. For a market listing, the Listing panel and Buy as the
+    // game's Adopt. No portrait: the list's row names the animal
     function animalPane() {
         const pane = div('TradeCenterMaster_pane TradeCenterMaster_animalPane');
         const animal = focusAnimal();
@@ -471,12 +532,6 @@ export function createInsights(env) {
         if (r) {
             const list = listings();
             content.appendChild(lifePanel(r));
-            const cardsPanel = look.panel();
-            const cards = div('TradeCenterMaster_infoCards');
-            cards.appendChild(look.infoCard(c.look.medal, 'Genetic Rating', c.rating, r.medal && r.medal !== 'none' ? 'TradeCenterMaster_ownColours' : ''));
-            cards.appendChild(look.infoCard(GENETICS_ICON, 'Average genetics', c.genes === '–' ? '–' : `${c.genes}%`));
-            cardsPanel.appendChild(cards);
-            content.appendChild(cardsPanel);
             content.appendChild(genesPanel(r, c));
             if (focus.kind === 'market') {
                 content.appendChild(listingPanel(focus.listing, list));
@@ -522,19 +577,33 @@ export function createInsights(env) {
         return p;
     }
 
-    // the genes the game shows for the animal (none for a shoal; Longevity and Fertility for an exhibit animal), each as
-    // a pill in the traffic light's colour; then the colour morph as the game's morph row
+    // the genetics, one row as the game's Market filter's Genetics row (UI list item 91): the caret, the game's Genetics
+    // icon, "Average genetics", then at the right the medal in its own colours (none the game's dash in ink; "Genetic
+    // Rating: Gold" in its tooltip) and the gene score in %. Open, the genes the game shows for the animal (none for a
+    // shoal; Longevity and Fertility for an exhibit animal), each as a pill in the traffic light's colour, then the colour
+    // morph as the game's morph row
     function genesPanel(r, c) {
-        const p = look.panel('Genetics');
-        const counted = countedGenes(r.animal);
-        for (const [id, label, k] of GENE_ROWS) {
-            if (counted.includes(id)) p.appendChild(look.geneRow(GENE_ICONS[id], label, geneOf(r.animal, id), c.look[k]));
+        const p = look.panel();
+        const value = [];
+        if (c.look.medal) {
+            const medal = look.icon(c.look.medal, `TradeCenterMaster_foldMedal${r.medal && r.medal !== 'none' ? ' TradeCenterMaster_ownColours' : ''}`);
+            env.addTip(medal, `Genetic Rating: ${c.rating}`);
+            value.push(medal);
         }
-        if (c.morph) {
-            const morph = look.infoRow({ icon: MORPH_ICON, label: c.morph, cls: 'TradeCenterMaster_dim' });
-            env.addTip(morph, c.morph);
-            p.appendChild(morph);
+        value.push(div('TradeCenterMaster_foldText', c.genes === '–' ? '–' : `${c.genes}%`));
+        const f = look.fold({ icon: GENETICS_ICON, label: 'Average genetics', value, open: folds.genetics, onToggle: () => flipFold('genetics') });
+        if (f.body) {
+            const counted = countedGenes(r.animal);
+            for (const [id, label, k] of GENE_ROWS) {
+                if (counted.includes(id)) f.body.appendChild(look.geneRow(GENE_ICONS[id], label, geneOf(r.animal, id), c.look[k]));
+            }
+            if (c.morph) {
+                const morph = look.infoRow({ icon: MORPH_ICON, label: c.morph, cls: 'TradeCenterMaster_dim' });
+                env.addTip(morph, c.morph);
+                f.body.appendChild(morph);
+            }
         }
+        p.appendChild(f.el);
         return p;
     }
 
@@ -797,6 +866,8 @@ export function createInsights(env) {
     // toolbar: the storage panel's selected animal, else the species shown last, else the book's first)
     function open(target = {}) {
         if (typeof env.hideTip === 'function') env.hideTip();
+        // the folded rows closed again, as the game's filter pop-up opens (UI list items 91, 92)
+        Object.keys(folds).forEach(k => { folds[k] = false; });
         const slot = target.slot || env.selectedSlot();
         const row = slot ? deskRows().find(r => r.context[r.context.length - 1] === slot) : null;
         if (row) {
@@ -823,7 +894,7 @@ export function createInsights(env) {
             if (env.page.isShown()) render();
         },
         refreshPrices,
-        state: () => ({ species, axis, group, tab, focus, refreshing: refreshing(), bargainsOnly, buying, outcomes, check, wanted, verdicts: new Map(verdicts) }),
+        state: () => ({ species, axis, group, tab, focus, folds: { ...folds }, refreshing: refreshing(), bargainsOnly, buying, outcomes, check, wanted, verdicts: new Map(verdicts) }),
         setAxis(a) {
             if (AXES[a]) {
                 axis = a;

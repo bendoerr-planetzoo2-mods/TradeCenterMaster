@@ -256,10 +256,10 @@ test('the chart drawn as the game\'s graphs: no ground, a 16rem box, the game\'s
     assert.ok(rem('.TradeCenterMaster_switch.TradeCenterMaster_on .TradeCenterMaster_switchThumb', 'left') > rem('.TradeCenterMaster_switchThumb', 'left'), 'on: at the right');
 });
 
-test('Market Insights: a gap between the Market pane\'s title and its note; a table\'s values right-aligned (UI list items 61, 67)', () => {
+test('Market Insights: a gap between the Market pane\'s title and its note; a table\'s values right-aligned (UI list items 61, 67, 92)', () => {
     const L = '.TradeCenterMaster_ledger';
     assert.ok(rem(`${L} .TradeCenterMaster_paneHead > .TradeCenterMaster_paneTitle`, 'margin-right') > 0, 'the title keeps a right margin');
-    assert.equal(valueOf(`${L} .TradeCenterMaster_statValue`, 'justify-content'), 'flex-end');
+    assert.equal(valueOf('.TradeCenterMaster_gtCell', 'justify-content'), 'flex-end');
 });
 
 // UI list item 78: the Animal pane's rows as the game's information rows: the label takes what the value leaves, cut
@@ -308,36 +308,87 @@ test('the Animal pane\'s text: nothing under the rows\' 1em; the name at the pag
     assert.equal(valueOf('.TradeCenterMaster_animalName', 'font-weight'), 'bold');
 });
 
-// UI list item 71: every column of the stats table at a fixed width; nothing grows but the empty gap after the label,
-// so every row's values stand in one line whatever its label. The table fits the Market pane on the 98rem page beside
-// the Animal pane at its fixed width (UI list item 78)
-test('the stats table: every column a fixed width, no cell grows, the label cut; within the Market pane beside the Animal pane (UI list items 71, 78)', () => {
+// UI list items 71, 92: Prices by group, every value column at a fixed width; nothing grows but the name, which is cut
+// (Gameface never shrinks a flex item below its text: flex 1 and overflow hidden), so every row's values stand in one
+// line whatever its name. The table, and What sells for more's fixed columns, fit the Market pane on the 98rem page
+// beside the Animal pane at its fixed width (UI list item 78)
+const MARKET_ROOM = () => {
     const L = '.TradeCenterMaster_ledger';
-    const cell = '.TradeCenterMaster_statCell';
-    assert.equal(valueOf(cell, 'flex'), '0 0 auto', 'a cell never grows nor shrinks');
-    assert.equal(valueOf(cell, 'overflow'), 'hidden');
-    assert.equal(valueOf(cell, 'white-space'), 'nowrap');
-    assert.equal(valueOf(cell, 'text-overflow'), 'ellipsis', 'a label too long is cut cleanly');
-    assert.equal(valueOf(cell, 'box-sizing'), 'border-box', 'a width includes its padding, so the columns add up');
-    assert.equal(valueOf('.TradeCenterMaster_statGap', 'flex'), '1', 'the gap takes the rest');
-    const statCls = /\.TradeCenterMaster_(statCell|statLabel|statValue|v\d)$/;
-    const grows = rules.filter(([sels, body]) => sels.some(x => statCls.test(x))
-        && /(?:^|;)\s*flex(-grow)?\s*:\s*(?!0)[\d.]/.test(body)).map(([sels]) => sels.join(', '));
-    assert.deepEqual(grows, [], 'no flex-grow on a stat cell');
     const room = 98 - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding') - rem(`${L} .TradeCenterMaster_species`, 'width')
         - rem(`${L} .TradeCenterMaster_species`, 'margin-right');
     // the Animal pane at its own width, its padding inside it; the Market pane the rest, its padding round its content
     const animal = rem(`${L} .TradeCenterMaster_animalPane`, 'width');
-    assert.equal(animal, 26.5, 'the mock-up\'s width');
-    assert.equal(valueOf(`${L} .TradeCenterMaster_animalPane`, 'box-sizing'), 'border-box');
-    assert.equal(valueOf('.TradeCenterMaster_animalPane', 'flex'), '0 0 auto', 'never grown or shrunk');
     const panePad = 2 * rem(`${L} .TradeCenterMaster_pane`, 'padding');
     // the well's padding, wider at the right for the scrollbar (UI list item 75)
     const wellPad = rem(`${L} .TradeCenterMaster_viewport`, 'padding') + rem(`${L}.TradeCenterMaster_insights .TradeCenterMaster_scrollPane > .TradeCenterMaster_viewport`, 'padding-right');
-    const market = room - animal - rem(`${L} .TradeCenterMaster_animalPane`, 'margin-left') - panePad - wellPad;
-    const T = `${L} .TradeCenterMaster_t_stats`;
-    const sum = rem(`${T} .TradeCenterMaster_statLabel`, 'width') + 8 * rem(`${T} .TradeCenterMaster_statValue`, 'width');
-    assert.ok(sum <= market, `stats: columns ${sum.toFixed(2)}rem, pane ${market.toFixed(2)}rem`);
+    return room - animal - rem(`${L} .TradeCenterMaster_animalPane`, 'margin-left') - panePad - wellPad
+        - 2 * rem('.TradeCenterMaster_panel', 'padding');
+};
+test('Prices by group: every value column a fixed width, only the name grows and is cut; within the Market pane beside the Animal pane (UI list items 71, 78, 92)', () => {
+    const L = '.TradeCenterMaster_ledger';
+    const cell = '.TradeCenterMaster_gtCell';
+    assert.equal(valueOf(cell, 'flex'), '0 0 auto', 'a value never grows nor shrinks');
+    assert.equal(valueOf(cell, 'overflow'), 'hidden');
+    assert.equal(valueOf(cell, 'white-space'), 'nowrap');
+    assert.equal(valueOf(cell, 'box-sizing'), 'border-box', 'a width includes its padding, so the columns add up');
+    for (const name of ['.TradeCenterMaster_gtLabel', '.TradeCenterMaster_gtName']) {
+        assert.equal(valueOf(name, 'flex'), '1', `${name}: the rest`);
+        assert.equal(valueOf(name, 'overflow'), 'hidden', `${name}: cut, not pushed`);
+    }
+    assert.equal(valueOf('.TradeCenterMaster_gtName', 'text-overflow'), 'ellipsis');
+    const grows = rules.filter(([sels, body]) => sels.some(x => /\.TradeCenterMaster_gtCell$/.test(x))
+        && /(?:^|;)\s*flex(-grow)?\s*:\s*(?!0)[\d.]/.test(body)).map(([sels]) => sels.join(', '));
+    assert.deepEqual(grows, [], 'no flex-grow on a value');
+    assert.equal(valueOf('.TradeCenterMaster_animalPane', 'flex'), '0 0 auto', 'the Animal pane never grown or shrunk');
+    assert.equal(rem(`${L} .TradeCenterMaster_animalPane`, 'width'), 26.5, 'the mock-up\'s width');
+    // the table: the fold's indent, the rows' side padding, the icon and at least 9rem for a name, 8 columns
+    const indent = 0.5555555556;
+    const rowPad = 2 * 0.5555555556;
+    const icon = rem('.TradeCenterMaster_groupIcon', 'width') + rem('.TradeCenterMaster_groupIcon', 'margin-right');
+    const table = indent + rowPad + icon + 9 + 8 * rem(cell, 'width');
+    assert.ok(table <= MARKET_ROOM(), `Prices by group ${table.toFixed(2)}rem, room ${MARKET_ROOM().toFixed(2)}rem`);
+    assert.equal(rem(cell, 'width'), 4.4, 'the mock-up\'s columns');
+});
+
+// UI list item 93: What sells for more, its fixed columns and at least 10rem of bar fit the Market pane
+test('What sells for more: the name, count, median and multiple at fixed widths, the bar the rest; within the Market pane (UI list item 93)', () => {
+    const fixed = ['sellName', 'sellCount', 'sellMedian', 'sellTimes'].map(k => rem(`.TradeCenterMaster_${k}`, 'width'));
+    assert.deepEqual(fixed, [9.4, 5.4, 5.2, 9.6], 'the mock-up\'s widths');
+    for (const k of ['sellName', 'sellCount', 'sellMedian', 'sellTimes']) assert.equal(valueOf(`.TradeCenterMaster_${k}`, 'flex-shrink'), '0', k);
+    assert.equal(valueOf('.TradeCenterMaster_sellTrack', 'flex'), '1', 'the bar takes the rest');
+    assert.equal(valueOf('.TradeCenterMaster_sellBar', 'background-color'), 'var(--brown)');
+    assert.equal(valueOf('.TradeCenterMaster_sellBase .TradeCenterMaster_sellBar', 'background-color'), 'rgba(var(--brown-triplet), 0.45)', 'the base\'s fainter');
+    const row = rem('.TradeCenterMaster_sellGroup', 'padding-left') + 0.5555555556 + 0.6666666667
+        + rem('.TradeCenterMaster_groupIcon', 'width') + rem('.TradeCenterMaster_groupIcon', 'margin-right') + fixed.reduce((a, b) => a + b, 0) + 10;
+    assert.ok(row <= MARKET_ROOM(), `What sells for more ${row.toFixed(2)}rem, room ${MARKET_ROOM().toFixed(2)}rem`);
+});
+
+// UI list items 91, 92: the row that opens, as the game's ListItem with expanded: its outline (ButtonOutline.css
+// listItem), the caret images ArrowComponent.css uses, 1.5556rem in brown, Rose Pink on hover, the rows under it
+// indented as the filter's sub-rows; no text in it, the table or What sells for more set under the rows' 1em
+test('the row that opens: the game\'s list item outline, its caret images down and up, Rose Pink on hover, the rows under it indented (UI list items 91, 92)', () => {
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
+    const outline = '.TradeCenterMaster_foldOutline';
+    for (const side of ['top', 'right', 'bottom', 'left']) assert.equal(valueOf(outline, `border-${side}-color`), 'var(--outlineLight)', `${side}: Outline Light`);
+    near(rem(outline, 'border-top-width'), 0.1111111111, 'the outline 2px');
+    near(rem(outline, 'border-bottom-width'), 0.2222222222, 'its foot 4px');
+    assert.equal(valueOf(outline, 'opacity'), '0.9');
+    assert.equal(valueOf(outline, 'pointer-events'), 'none');
+    assert.equal(valueOf('.TradeCenterMaster_foldRow:hover', 'background-color'), 'var(--pink)');
+    assert.equal(valueOf('.TradeCenterMaster_foldFill', 'background-color'), 'var(--white)', 'the cream fill inside the pink');
+    const caret = '.TradeCenterMaster_foldCaret';
+    assert.equal(valueOf(caret, 'background-image'), 'url(/img/shapes/shapes_caretfill.svg)', 'down while closed');
+    assert.equal(valueOf(`${caret}.TradeCenterMaster_up`, 'background-image'), 'url(/img/shapes/shapes_caretfillUp.svg)', 'up while open');
+    assert.equal(valueOf(caret, 'filter'), 'var(--brown-filter)');
+    near(rem(caret, 'width'), 1.5555555556, 'ArrowComponent\'s size');
+    assert.equal(valueOf('.TradeCenterMaster_foldBody', 'padding'), '0.4444444444rem 0 0 0.5555555556rem', 'indented as the filter\'s sub-rows');
+    assert.equal(valueOf('.TradeCenterMaster_foldLabel', 'flex'), '1');
+    assert.equal(valueOf('.TradeCenterMaster_foldValue', 'flex-shrink'), '0');
+    assert.equal(valueOf('.TradeCenterMaster_foldMedal.TradeCenterMaster_ownColours', 'filter'), 'none', 'the medal in its own colours');
+    const pieces = /\.TradeCenterMaster_(fold\w*|gt\w*|group\w*|sell\w*)\b/;
+    const small = rules.filter(([sels, body]) => sels.some(x => pieces.test(x.split(' ').at(-1)))
+        && /(?:^|;)\s*font-size\s*:/.test(body)).map(([sels]) => sels.join(', '));
+    assert.deepEqual(small, [], 'no size of their own: the rows\' text, the headings BEAST\'s Label');
 });
 
 

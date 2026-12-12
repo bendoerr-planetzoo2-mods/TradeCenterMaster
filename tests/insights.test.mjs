@@ -47,7 +47,7 @@ function setup(rows, over = {}) {
         page,
         data: () => rows,
         book: () => book,
-        names: { animal: s => `n:${s}`, species: s => (String(s).includes('Warthog') ? 'Warthog' : 'Cheetah'), morph: s => `m:${s}` },
+        names: { animal: s => `n:${s}`, species: s => (String(s).includes('Warthog') ? 'Warthog' : 'Cheetah'), morph: over.morph || (s => `m:${s}`) },
         market: {
             refresh: async sp => { refreshed.push(sp); return over.refresh ? over.refresh(sp) : { complete: true, listings: 6 }; },
             busy: () => !!over.busy,
@@ -90,6 +90,13 @@ function paneRows(s, panel) {
 const paneValue = (s, label) => (paneRows(s).find(r => r.label === label) || {}).value;
 // Buy as the game's Adopt: its words, then the price at its right, read as one line
 const buyText = b => [b.all('.TradeCenterMaster_buttonLabel')[0].textContent, ...b.all('.TradeCenterMaster_valueText').map(v => v.textContent)].join(' ');
+// a folded row (UI list items 91, 92) by its label, and a click on it
+const foldOf = (s, label) => s.q('.TradeCenterMaster_fold').find(f => f.all('.TradeCenterMaster_foldLabel')[0].textContent === label);
+const flip = (s, label) => foldOf(s, label).all('.TradeCenterMaster_foldRow')[0].fire('click');
+// Prices by group's rows, open: { name, cells, row }
+const groupRows = s => s.q('.TradeCenterMaster_gtRow').map(row => ({
+    name: row.all('.TradeCenterMaster_gtName')[0].textContent, cells: row.all('.TradeCenterMaster_gtCell').map(c => c.textContent), row,
+}));
 
 test('opens on the storage panel\'s selected animal: its species, the chart, the stats, the Animal pane', () => {
     const a = data();
@@ -103,7 +110,8 @@ test('opens on the storage panel\'s selected animal: its species, the chart, the
         'the median and the age in its tooltip');
     assert.equal(s.q('.TradeCenterMaster_point').length, 6);
     assert.equal(s.q('.TradeCenterMaster_ring').length, 1);
-    assert.ok(s.texts('.TradeCenterMaster_statCell').includes('Female adult'));
+    flip(s, 'Prices by group');
+    assert.ok(s.texts('.TradeCenterMaster_gtName').includes('Female adult'));
     assert.equal(paneValue(s, "Game's price"), '1,234', 'the selected animal: the game\'s price');
     assert.ok(paneRows(s).some(r => r.label === 'Default (Recommended −3%)'));
     assert.equal(paneValue(s, 'Quick trade pays'), '$3,563.05');
@@ -167,9 +175,9 @@ test('S28a: colour morphs in the game’s words; the quick prices from the game 
     const morphs = [...BOOK, entry('silver', 3000, 61), entry('silver', 3200, 62)].map((e, i) => (i >= 6 ? { ...e, colourMorph: '[Wolf_Variation_ColourMorph1]' } : e));
     const s = setup([a], { selected: a.context.at(-1), book: morphs, limits: { quickTrade: 73944, quickRelease: 48 } });
     s.ins.open();
-    const cellsText = s.texts('.TradeCenterMaster_statCell');
-    assert.ok(cellsText.includes('m:[Wolf_Variation_ColourMorph1]'), 'the stats row');
-    assert.ok(s.texts('.TradeCenterMaster_premium').some(t => t.startsWith('m:[Wolf_Variation_ColourMorph1] / normal')), 'the premium');
+    flip(s, 'Prices by group');
+    assert.ok(s.texts('.TradeCenterMaster_gtName').includes('m:[Wolf_Variation_ColourMorph1]'), 'its row in Prices by group');
+    assert.ok(s.texts('.TradeCenterMaster_sellName').includes('m:[Wolf_Variation_ColourMorph1]'), 'and in What sells for more');
     assert.equal(paneValue(s, 'Quick trade pays'), '$739.44', 'no Check storage yet: the game’s own, in hundredths');
     assert.equal(paneValue(s, 'Quick release pays'), '48');
 });
@@ -266,7 +274,7 @@ test('the chart in a tan "Market prices" panel, the axis choice and Bargains as 
     s.ins.open();
     const market = s.q('.TradeCenterMaster_marketPane')[0];
     const panels = market.all('.TradeCenterMaster_panel');
-    assert.equal(panels.length, 1);
+    assert.equal(panels.length, 2, 'the chart\'s, then Prices by group\'s (one medal and one sex: nothing sells for more)');
     const [head, groups, chart] = panels[0].children;
     assert.ok(head.classList.contains('TradeCenterMaster_panelHead') && head.classList.contains('TradeCenterMaster_chartHead'));
     assert.ok(groups.classList.contains('TradeCenterMaster_chartGroups'), 'the groups\' row under the heading (UI list item 90)');
@@ -479,7 +487,7 @@ test('the Market pane: its title, its note, the desks\' Refresh prices for the s
     const s = setup([data()], { refresh: () => new Promise(r => { finish = r; }) });
     s.ins.open();
     const head = () => s.q('.TradeCenterMaster_marketPane')[0].all('.TradeCenterMaster_paneHead')[0];
-    assert.deepEqual(head().children.slice(0, 2).map(c => c.textContent), ['Warthog', '6 listings · 1 min ago']);
+    assert.deepEqual(head().children.slice(0, 2).map(c => c.textContent), ['Warthog', '6 listings · none yours · 1 min ago']);
     assert.ok(head().children[0].classList.contains('TradeCenterMaster_paneTitle') && head().children[1].classList.contains('TradeCenterMaster_paneNote'));
     assert.equal(head().all('.TradeCenterMaster_icon').length, 0, 'not the bare round icon');
     const button = () => head().all('.TradeCenterMaster_refreshPrices')[0];
@@ -507,53 +515,117 @@ test('the Market pane: its title, its note, the desks\' Refresh prices for the s
     assert.deepEqual(busy.refreshed, []);
 });
 
-test('the stats table: the heading\'s first cell in the label column, so each heading sits over its values; the values right-aligned and bold (UI list item 67)', () => {
-    const s = setup([data()]);
+// UI list item 92: Prices by group, one row closed at first, the median of the listings shown at its right; open, the
+// table in groups: the headings over fixed columns (each with its words in a tooltip), only Median bold, a colour
+// morph's short name with its whole name in a tooltip, Yours faint while none is yours. Every row the same cells in the
+// same order, so the fixed widths (tcm.css) line the values up (item 71)
+const KING = '[Springbok_Variation_ColourMorph5]';
+const MORPH_BOOK = [...BOOK, entry('silver', 3000, 61), entry('silver', 3200, 62)].map((e, i) => (i >= 6 ? { ...e, colourMorph: KING } : e));
+// the game's words for the colour morph: its short name, then its coat
+const morphNames = s => (s === KING ? 'King springbok: White pied coat' : `m:${s}`);
+test('Prices by group: one row with the median, closed at first; open, the table in its groups, only Median bold (UI list items 71, 92)', () => {
+    const a = data();
+    const listed = data({ auctionTimerSeconds: 3600, auctionPrice: 2400 });
+    const s = setup([a, listed], { selected: a.context.at(-1), book: MORPH_BOOK, morph: morphNames });
     s.ins.open();
-    const stats = s.q('.TradeCenterMaster_marketPane')[0].all('.TradeCenterMaster_statTable')[0];
-    const [head, ...body] = stats.children;
-    assert.ok(head.classList.contains('TradeCenterMaster_head'));
-    assert.equal(head.children.length, body[0].children.length);
-    const col = (row, i) => ['TradeCenterMaster_statLabel', 'TradeCenterMaster_statValue'].filter(c => row.children[i].classList.contains(c));
-    const values = row => row.children.filter(c => c.classList.contains('TradeCenterMaster_statCell')).slice(1);
-    for (const row of [head, ...body]) {
-        assert.deepEqual(col(row, 0), ['TradeCenterMaster_statLabel'], 'the label column, heading too');
-        assert.equal(values(row).length, 8);
-        for (const c of values(row)) assert.ok(c.classList.contains('TradeCenterMaster_statValue'));
+    const fold = () => foldOf(s, 'Prices by group');
+    assert.ok(fold(), 'its row');
+    assert.equal(iconOf(fold().all('.TradeCenterMaster_foldIcon')[0]), 'url(/img/icons/Icon_ConservationCredits.svg)');
+    const value = fold().all('.TradeCenterMaster_foldValue')[0];
+    assert.equal(value.all('.TradeCenterMaster_foldNote')[0].textContent, 'Median');
+    assert.equal(value.all('.TradeCenterMaster_foldText')[0].textContent, '1,850', 'the median of the 8 listings shown');
+    assert.equal(s.q('.TradeCenterMaster_gtRow').length, 0, 'closed at first');
+    assert.ok(!fold().all('.TradeCenterMaster_foldCaret')[0].classList.contains('TradeCenterMaster_up'), 'the caret down');
+    flip(s, 'Prices by group');
+    assert.equal(s.ins.state().folds.prices, true);
+    assert.ok(fold().all('.TradeCenterMaster_foldCaret')[0].classList.contains('TradeCenterMaster_up'), 'open: the caret up');
+    const head = s.q('.TradeCenterMaster_gtHead')[0];
+    const heads = head.all('.TradeCenterMaster_gtCell');
+    assert.deepEqual(heads.map(c => c.textContent), ['Count', 'Min', 'P25', 'Median', 'Average', 'P75', 'Max', '']);
+    assert.equal(iconOf(heads[7].children[0]), 'url(/img/icons/IconGenetics.svg)', 'Genes as the game\'s Genetics icon');
+    assert.deepEqual(heads.map(c => c.classList.contains('BEAST_soft')), [true, true, true, false, true, true, true, true], 'Median\'s heading in full ink');
+    // the groups: All and Yours, then each group's heading over its rows
+    const titles = s.q('.TradeCenterMaster_groupTable')[0].children.filter(c => c.classList.contains('TradeCenterMaster_groupHead')).map(c => c.textContent);
+    assert.deepEqual(titles, ['Sex and age', 'Medal', 'Colour morph']);
+    const rows = groupRows(s);
+    assert.deepEqual(rows.map(r => r.name), ['All', 'Yours', 'Female adult', 'Silver', 'King springbok']);
+    assert.ok(rows.every(r => r.cells.length === 8), 'every row the same columns');
+    assert.deepEqual(rows[1].cells.slice(0, 4), ['1', '2,400', '2,400', '2,400'], 'Yours: your listing of the species');
+    assert.ok(!rows[1].row.classList.contains('TradeCenterMaster_dim'));
+    for (const r of rows) {
+        const bold = r.row.all('.TradeCenterMaster_gtCell').map(c => c.classList.contains('BEAST_strong'));
+        assert.deepEqual(bold, [false, false, false, true, false, false, false, false], `${r.name}: only Median bold`);
+        assert.ok(!r.row.all('.TradeCenterMaster_gtName')[0].classList.contains('BEAST_soft'), `${r.name}: its name in full ink`);
     }
-    assert.deepEqual(values(head).map(c => c.textContent).slice(0, 2), ['Count', 'Min']);
-    assert.ok(body.every(r => values(r).every(c => c.classList.contains('BEAST_strong'))), 'values bold');
+    assert.ok(rows[0].row.classList.contains('TradeCenterMaster_gtAll'), 'All\'s name bold (tcm.css)');
+    const morph = rows[4].row.all('.TradeCenterMaster_gtName')[0];
+    assert.equal(morph.tip, 'King springbok: White pied coat', 'the whole name in its tooltip');
+    // the icons: none for All, the trade icon for Yours, the sex badge, the medal coin in its colours, the morph's
+    const icons = rows.map(r => r.row.all('.TradeCenterMaster_groupIcon')[0]);
+    assert.equal(icons[0].children.length, 0);
+    assert.equal(iconOf(icons[1].children[0]), 'url(/img/icons/IconTrade.svg)');
+    assert.ok(icons[2].children[0].classList.contains('TradeCenterMaster_female'));
+    assert.equal(iconOf(icons[3].children[0]), 'url(/img/icons/Icon_Genetics_Silver.svg)');
+    assert.ok(icons[3].children[0].classList.contains('TradeCenterMaster_ownColours'));
+    assert.equal(iconOf(icons[4].children[0]), 'url(/img/icons/Icon_ColourVariant.svg)');
+    // none yours: Yours faint, its figures dashes
+    const none = setup([data()], { book: MORPH_BOOK, morph: morphNames });
+    none.ins.open();
+    flip(none, 'Prices by group');
+    const yours = groupRows(none)[1];
+    assert.ok(yours.row.classList.contains('TradeCenterMaster_dim'));
+    assert.deepEqual(yours.cells, ['0', '–', '–', '–', '–', '–', '–', '–']);
+    assert.equal(animalPane(s).all('.TradeCenterMaster_groupTable').length, 0, 'the Animal pane\'s figures in the game\'s rows');
 });
 
-// UI list item 71: the numbers in one straight line down the stats table. Every row the same cells in the same order:
-// the label, one empty gap, then the value columns, each with its column's class, so the fixed widths (tcm.css) line
-// them up; the label's full words in its tooltip, as a long label is cut. The Animal pane's numbers line up the same
-// way in its panels (UI list item 78): each priced row the label, the value, then the In line and × Release columns
-test('the stats table: label, gap, then each value in its column\'s cell in every row; the label\'s words in its tooltip; the Animal pane\'s prices before the In line and × Release columns (UI list items 71, 78, 88)', () => {
-    const a = data();
-    const morphs = [...BOOK, entry('silver', 3000, 61), entry('silver', 3200, 62)].map((e, i) => (i >= 6 ? { ...e, colourMorph: '[White_fur_coat_with_grey_mottling]' } : e));
-    const s = setup([a], { selected: a.context.at(-1), book: morphs });
+// UI list item 93: What sells for more, each group against one base row, in place of the premiums' line and the price
+// histogram, which are gone; your listings' count in the pane's head
+test('What sells for more: each group against its base row, a bar each on one scale, the multiple of the base\'s median; no premiums\' line, no histogram (UI list item 93)', () => {
+    const males = [0, 1, 2].map(i => relist(entry('silver', 1000 + 50 * i, 60 + i), { sex: Sex.male }));
+    const s = setup([data()], { book: [...MORPH_BOOK, ...males], morph: morphNames });
     s.ins.open();
-    const shape = row => row.children.map(c => (c.classList.contains('TradeCenterMaster_statGap') ? 'gap'
-        : c.classList.contains('TradeCenterMaster_statLabel') ? 'label' : (c.className.match(/TradeCenterMaster_v\d+/) || ['?'])[0]));
-    const tables = s.q('.TradeCenterMaster_marketPane')[0].all('.TradeCenterMaster_statTable');
-    assert.deepEqual(tables.map(t => t.className.match(/TradeCenterMaster_t_(\w+)/)[1]), ['stats']);
-    assert.equal(animalPane(s).all('.TradeCenterMaster_statTable').length, 0, 'the Animal pane\'s figures in the game\'s rows');
-    const kinds = row => row.children.map(c => ['Label', 'Value', 'Place', 'Times'].find(k => c.classList.contains(`TradeCenterMaster_info${k}`)) || '?');
-    const prices = paneRows(s, 'Prices').map(r => kinds(r.row));
-    assert.ok(prices.length >= 5 && prices.every(k => JSON.stringify(k) === JSON.stringify(['Label', 'Value', 'Place', 'Times'])),
-        'every price: label, value, In line, × Release');
-    for (const t of tables) {
-        const shapes = t.children.map(shape);
-        const n = shapes[0].length - 2;
-        assert.deepEqual(shapes[0], ['label', 'gap', ...Array.from({ length: n }, (_, i) => `TradeCenterMaster_v${i + 1}`)]);
-        assert.ok(shapes.every(x => JSON.stringify(x) === JSON.stringify(shapes[0])), `${t.className}: every row the same columns`);
+    const panel = s.q('.TradeCenterMaster_sells')[0];
+    assert.equal(panel.all('.TradeCenterMaster_panelTitle')[0].textContent, 'What sells for more');
+    assert.deepEqual(panel.children.filter(c => c.classList.contains('TradeCenterMaster_groupHead')).map(c => c.textContent), ['Colour morph', 'Sex']);
+    const rows = panel.all('.TradeCenterMaster_sellRow').map(r => ({
+        name: r.all('.TradeCenterMaster_sellName')[0].textContent, count: r.all('.TradeCenterMaster_sellCount')[0].textContent,
+        median: r.all('.TradeCenterMaster_valueText')[0].textContent, bar: r.all('.TradeCenterMaster_sellBar')[0].style.width,
+        times: r.all('.TradeCenterMaster_sellTimes')[0], base: r.classList.contains('TradeCenterMaster_sellBase'), r,
+    }));
+    assert.deepEqual(rows.map(r => [r.name, r.count, r.median, r.base]), [
+        ['King springbok', '2 listed', '3,100', false], ['Normal coat', '9 listed', '1,600', true],
+        ['Female', '8 listed', '1,850', false], ['Male', '3 listed', '1,050', true],
+    ]);
+    assert.deepEqual(rows.map(r => r.bar), ['100.0%', `${((1600 / 3100) * 100).toFixed(1)}%`, `${((1850 / 3100) * 100).toFixed(1)}%`, `${((1050 / 3100) * 100).toFixed(1)}%`], 'one scale');
+    const text = r => r.times.children.map(c => c.textContent).join(' ');
+    assert.deepEqual(rows.map(text), ['1.9× Normal coat', '', '1.8× Male', ''], 'the base has none');
+    assert.ok(rows[0].times.all('.TradeCenterMaster_sellFigure')[0].classList.contains('BEAST_strong'), 'the figure bold');
+    assert.equal(rows[0].times.tip, 'King springbok: 3,100 CC, 1.9 times Normal coat\'s 1,600 CC.');
+    assert.equal(rows[0].r.all('.TradeCenterMaster_sellName')[0].tip, 'King springbok: White pied coat');
+    assert.ok(rows[0].r.all('.TradeCenterMaster_sellMedian')[0].classList.contains('BEAST_strong'), 'the median bold');
+    assert.ok(!rows[0].r.all('.TradeCenterMaster_sellCount')[0].classList.contains('BEAST_soft'), 'the count in full ink');
+    assert.equal(iconOf(rows[1].r.all('.TradeCenterMaster_groupIcon')[0].children[0]), 'url(/img/icons/Icon_Trend_Neutral.svg)', 'the usual coat: the game\'s dash');
+    assert.ok(rows[3].r.all('.TradeCenterMaster_groupIcon')[0].children[0].classList.contains('TradeCenterMaster_male'));
+    for (const gone of ['.TradeCenterMaster_premium', '.TradeCenterMaster_premiums', '.TradeCenterMaster_ladder', '.TradeCenterMaster_ladderRow']) {
+        assert.equal(s.q(gone).length, 0, `${gone}: gone`);
     }
-    const stats = tables[0].children.slice(1);
-    const morphRow = stats.find(r => r.children[0].textContent === 'm:[White_fur_coat_with_grey_mottling]');
-    assert.ok(morphRow, 'the colour morph\'s row');
-    assert.equal(morphRow.children[0].tip, 'm:[White_fur_coat_with_grey_mottling]', 'its full words in the label\'s tooltip');
-    assert.ok(stats.every(r => r.children[0].tip === r.children[0].textContent), 'every label carries its tooltip');
+    assert.ok(!s.texts('.TradeCenterMaster_paneNote').some(t => t.startsWith('Yours:')), 'no footprint line');
+    // too few on one side: "–", its tooltip says so
+    const one = setup([data()], { book: [...MORPH_BOOK.slice(0, 7), ...males], morph: morphNames });
+    one.ins.open();
+    const king = one.q('.TradeCenterMaster_sellRow')[0];
+    assert.equal(king.all('.TradeCenterMaster_sellFigure')[0].textContent, '–');
+    assert.equal(king.all('.TradeCenterMaster_sellTimes')[0].tip, 'Too few listings of King springbok or Normal coat to compare.');
+});
+
+test('the Market pane\'s head: your live listings of the species counted, "none yours" without (UI list item 93)', () => {
+    const listed = [data({ auctionTimerSeconds: 3600, auctionPrice: 2400 }), data({ auctionTimerSeconds: 3600, auctionPrice: 2600 })];
+    const s = setup([data(), ...listed]);
+    s.ins.open();
+    assert.equal(s.q('.TradeCenterMaster_paneNote')[0].textContent, '6 listings · 2 yours · 1 min ago');
+    const fresh = setup([data()], { emptyBook: true });
+    fresh.ins.open();
+    assert.equal(fresh.q('.TradeCenterMaster_paneNote')[0].textContent, 'Not refreshed · none yours');
 });
 
 test('the Animal pane: labels at the left, values bold at the right; the game\'s price, in Prices, only when the game gives it (UI list items 66, 69, 78)', () => {
@@ -568,23 +640,23 @@ test('the Animal pane: labels at the left, values bold at the right; the game\'s
     assert.ok(game, 'the animal selected in the game\'s list: its price, in Prices');
     assert.deepEqual([game.value, game.cc, game.place], ['1,234', true, ''], 'a CC amount, no place in line');
     s.ins.pick({ kind: 'storage', rowKey: b.key });
-    assert.ok(labels().includes('m:[Wolf_Variation_ColourMorph1]'), 'its colour morph\'s row');
+    flip(s, 'Average genetics');
+    assert.ok(labels().includes('m:[Wolf_Variation_ColourMorph1]'), 'its colour morph\'s row, the genetics open');
     assert.ok(!labels().includes("Game's price"), 'another animal: no line, not a dash');
     const none = setup([a], { selected: a.context.at(-1), limits: { def: 0 } });
     none.ins.open();
     assert.ok(!paneRows(none).some(r => r.label === "Game's price"), 'no price from the game: no line');
 });
 
-test('the Animal pane\'s card names the gene score "Average genetics", for a storage animal and a market listing (UI list item 77)', () => {
+test('the Animal pane names the gene score "Average genetics", for a storage animal and a market listing (UI list items 77, 91)', () => {
     const s = setup([data()], { book: T12_BOOK });
     s.ins.open();
-    const labels = () => animalPane(s).all('.TradeCenterMaster_infoCardLabel').map(l => l.textContent);
+    const labels = () => animalPane(s).all('.TradeCenterMaster_foldLabel').map(l => l.textContent);
     s.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children[0].fire('click');
     assert.equal(s.ins.state().focus.kind, 'storage');
-    assert.ok(labels().includes('Average genetics'));
-    assert.ok(!labels().includes('Genes'));
+    assert.deepEqual(labels(), ['Average genetics']);
     s.ins.pick({ kind: 'market', listing: CHEAP });
-    assert.ok(labels().includes('Average genetics'), 'a market listing\'s card too');
+    assert.deepEqual(labels(), ['Average genetics'], 'a market listing\'s too');
 });
 
 // UI list item 75: the Market pane, the Animal pane and the list each scroll in a box with the game's scrollbar, its
@@ -796,42 +868,75 @@ test('the Timeline: the stage and age in the game\'s words; the bar from the spe
     assert.equal(animalPane(unknown).all('.TradeCenterMaster_tlRow')[0].all('.TradeCenterMaster_infoText')[0].textContent, 'Adult, 4.0 years old');
 });
 
-test('the info cards: Genetic Rating with the medal in its own colours, Average genetics with %; the genes as the game\'s pills (UI list item 78)', () => {
-    const a = data({ ...genesOf(1, 0.66, 0.65, 0.32) });
-    const s = setup([a], { selected: a.context.at(-1) });
+// UI list item 91: the genetics fold into one row as the game's Market filter's Genetics row: the caret, the Genetics
+// icon, "Average genetics", the medal in its own colours and the gene score at the right; closed at first, a click opens
+// the genes as the game's pills and the colour morph; the Genetic Rating and Average genetics cards gone. The row keeps
+// its state while the page is open, through other animals; the page opened again starts closed
+test('the genetics: one row, Average genetics with the medal and %, closed at first; open, the genes as the game\'s pills; no cards (UI list item 91)', () => {
+    const a = data({ ...genesOf(1, 0.66, 0.65, 0.32), colormorphLabel: '[Wolf_Variation_ColourMorph1]' });
+    const s = setup([a, data()], { selected: a.context.at(-1) });
     s.ins.open();
-    const cards = animalPane(s).all('.TradeCenterMaster_infoCard');
-    assert.deepEqual(cards.map(c => c.all('.TradeCenterMaster_infoCardLabel')[0].textContent), ['Genetic Rating', 'Average genetics']);
-    assert.deepEqual(cards.map(c => c.all('.TradeCenterMaster_infoCardValue')[0].textContent), ['Silver', '66%']);
-    const [medal, genes] = cards.map(c => c.all('.TradeCenterMaster_infoCardIcon')[0]);
+    assert.equal(animalPane(s).all('.TradeCenterMaster_infoCard').length + animalPane(s).all('.TradeCenterMaster_infoCards').length, 0, 'no cards');
+    const fold = () => foldOf(s, 'Average genetics');
+    const row = fold().all('.TradeCenterMaster_foldFill')[0];
+    assert.deepEqual(row.children.map(c => c.className.split(' ')[0]), ['TradeCenterMaster_foldCaret', 'BEAST_icon', 'TradeCenterMaster_foldLabel', 'TradeCenterMaster_foldValue'],
+        'the caret before the icon, as the game\'s');
+    assert.equal(iconOf(row.children[1]), 'url(/img/icons/IconGenetics.svg)');
+    const [medal, pct] = row.children[3].children;
     assert.equal(iconOf(medal), 'url(/img/icons/Icon_Genetics_Silver.svg)');
     assert.ok(medal.classList.contains('TradeCenterMaster_ownColours'), 'the medal in its own colours');
-    assert.equal(iconOf(genes), 'url(/img/icons/IconGenetics.svg)');
-    assert.ok(!genes.classList.contains('TradeCenterMaster_ownColours'), 'the genetics icon in the ink');
-    const rows = paneRows(s, 'Genetics').filter(r => r.row.classList.contains('TradeCenterMaster_gene'));
-    assert.deepEqual(rows.map(r => r.label), ['Vitality', 'Longevity', 'Fertility', 'Immunity']);
-    assert.deepEqual(rows.map(r => iconOf(r.row.children[0])), ['IconSize', 'IconLongevity', 'IconFertility', 'IconImmunity'].map(i => `url(/img/icons/${i}.svg)`));
-    const pills = rows.map(r => r.row.all('.TradeCenterMaster_pill')[0]);
+    assert.equal(medal.tip, 'Genetic Rating: Silver');
+    assert.equal(pct.textContent, '66%');
+    assert.ok(row.children[3].classList.contains('BEAST_strong'), 'bold');
+    assert.equal(fold().all('.TradeCenterMaster_foldOutline').length, 1, 'the list item\'s outline: a row to click');
+    assert.equal(paneRows(s).filter(r => r.row.classList.contains('TradeCenterMaster_gene')).length, 0, 'closed at first');
+    assert.equal(s.ins.state().folds.genetics, false);
+    flip(s, 'Average genetics');
+    assert.equal(s.ins.state().folds.genetics, true);
+    assert.ok(fold().all('.TradeCenterMaster_foldCaret')[0].classList.contains('TradeCenterMaster_up'), 'open: the caret up');
+    const body = fold().all('.TradeCenterMaster_foldBody')[0];
+    const genes = body.children.filter(r => r.classList.contains('TradeCenterMaster_gene'));
+    assert.deepEqual(genes.map(r => r.all('.TradeCenterMaster_infoLabel')[0].textContent), ['Vitality', 'Longevity', 'Fertility', 'Immunity']);
+    assert.deepEqual(genes.map(r => iconOf(r.children[0])), ['IconSize', 'IconLongevity', 'IconFertility', 'IconImmunity'].map(i => `url(/img/icons/${i}.svg)`));
+    const pills = genes.map(r => r.all('.TradeCenterMaster_pill')[0]);
     assert.deepEqual(pills.map(p => p.className.match(/TradeCenterMaster_pill_(\w+)/)[1]), ['good', 'good', 'warn', 'bad'], 'teal from 66, orange 33 to 65, red under 33');
     assert.deepEqual(pills.map(p => p.all('.TradeCenterMaster_pillValue')[0].textContent), ['100%', '66%', '65%', '32%']);
     assert.deepEqual(pills.map(p => p.all('.TradeCenterMaster_pillFill')[0].style.width), ['100%', '66%', '65%', '32%']);
+    const morph = body.children.at(-1);
+    assert.ok(morph.classList.contains('TradeCenterMaster_dim'), 'then the colour morph\'s row');
+    assert.equal(morph.all('.TradeCenterMaster_infoLabel')[0].textContent, 'm:[Wolf_Variation_ColourMorph1]');
+    // kept open through another animal and a market listing, while the page is open
+    s.ins.pick({ kind: 'storage', rowKey: s.ins.state().focus.rowKey === a.key ? data().key : a.key });
+    s.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children[1].fire('click');
+    assert.ok(foldOf(s, 'Average genetics').all('.TradeCenterMaster_foldBody').length === 1, 'another animal: still open');
+    s.ins.pick({ kind: 'market', listing: BOOK[0] });
+    assert.ok(foldOf(s, 'Average genetics').all('.TradeCenterMaster_foldBody').length === 1, 'a listing: still open');
+    // the page opened again: closed, as the game's filter pop-up
+    s.ins.open();
+    assert.equal(s.ins.state().folds.genetics, false);
+    assert.equal(foldOf(s, 'Average genetics').all('.TradeCenterMaster_foldBody').length, 0);
+    // no medal: the game's dash in the ink; an exhibit animal: the genes the game shows for it
     const none = setup([data({ ratings: 'None', ...genesOf(0.33, 0.5, 0.5, 0.5) })], {});
     none.ins.open();
     none.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children[0].fire('click');
-    const [noMedal] = animalPane(none).all('.TradeCenterMaster_infoCardIcon');
+    const noMedal = foldOf(none, 'Average genetics').all('.TradeCenterMaster_foldValue')[0].children[0];
+    assert.equal(iconOf(noMedal), 'url(/img/icons/Icon_Trend_Neutral.svg)');
     assert.ok(!noMedal.classList.contains('TradeCenterMaster_ownColours'), 'no medal: the game\'s dash in the ink');
-    assert.equal(paneRows(none, 'Genetics')[0].row.all('.TradeCenterMaster_pill')[0].className.match(/pill_(\w+)/)[1], 'warn', '33 is orange');
+    assert.equal(noMedal.tip, 'Genetic Rating: None');
+    flip(none, 'Average genetics');
+    assert.equal(paneRows(none).find(r => r.row.classList.contains('TradeCenterMaster_gene')).row.all('.TradeCenterMaster_pill')[0].className.match(/pill_(\w+)/)[1], 'warn', '33 is orange');
     const exhibit = setup([data({ isExhibit: true })], {});
     exhibit.ins.open();
     exhibit.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children[0].fire('click');
-    assert.deepEqual(paneRows(exhibit, 'Genetics').map(r => r.label), ['Longevity', 'Fertility'], 'an exhibit animal: the genes the game shows for it');
+    flip(exhibit, 'Average genetics');
+    assert.deepEqual(paneRows(exhibit).filter(r => r.row.classList.contains('TradeCenterMaster_gene')).map(r => r.label), ['Longevity', 'Fertility'], 'an exhibit animal: the genes the game shows for it');
 });
 
 test('a storage animal\'s panels: Price steps, Prices with In line, Quick actions, Confidence; Recommended and the default once, in Prices; the comparables and their group once, in Price steps (UI list item 78)', () => {
     const a = data();
     const s = setup([a], { selected: a.context.at(-1), verdicts: { [a.key]: VERDICT } });
     s.ins.open();
-    assert.deepEqual(panelTitles(s), ['Genetics', 'Price steps', 'Prices', 'Quick actions', 'Confidence']);
+    assert.deepEqual(panelTitles(s), ['Price steps', 'Prices', 'Quick actions', 'Confidence'], 'the genetics a row, no title (UI list item 91)');
     const steps = paneRows(s, 'Price steps');
     assert.deepEqual(steps.map(r => r.label), ['Comparables', 'Group', 'Median', 'Fitted to genes', 'Allowed range', "Game's limits"]);
     assert.deepEqual(steps.map(r => r.cc), [false, false, true, true, true, true], 'the game\'s CC leaf on CC amounts only');
@@ -936,10 +1041,11 @@ test('the Animal pane\'s tooltips on each row\'s label, and on the value where i
     assert.equal(tipOf('Confidence', 'Level', 'Value'), tipOf('Confidence', 'Level'), 'on the value too');
     assert.equal(tipOf('Confidence', 'Scaled', 'Value'), `${name}'s own medal and colour morph had enough listings.`);
     assert.equal(tipOf('Confidence', 'Guessed step', 'Value'), 'Nothing was guessed.');
-    const head = s.q('.TradeCenterMaster_statTable')[0].children[0];
-    assert.deepEqual(head.children.filter(c => c.tip).map(c => [c.textContent, c.tip]), [
+    flip(s, 'Prices by group');
+    const head = s.q('.TradeCenterMaster_gtHead')[0];
+    assert.deepEqual(head.children.filter(c => c.tip).map(c => [c.textContent || 'Genetics icon', c.tip]), [
         ['Count', 'Listings'], ['Min', 'Cheapest'], ['P25', 'A quarter are cheaper'], ['Median', 'Half are cheaper'], ['Average', 'Average price'],
-        ['P75', 'Three quarters are cheaper'], ['Max', 'Dearest'], ['Genes', 'Average genetics'],
+        ['P75', 'Three quarters are cheaper'], ['Max', 'Dearest'], ['Genetics icon', 'Average genetics'],
     ]);
 });
 
@@ -955,7 +1061,8 @@ test('the chart\'s groups: All, Female adult, Male adult, Elderly under the head
     const s = setup([data()], { book: [...BOOK, ...males, ...old] });
     s.ins.open();
     const chips = () => s.q('.TradeCenterMaster_chartGroups')[0].all('.TradeCenterMaster_pick');
-    const allCount = () => s.q('.TradeCenterMaster_statTable')[0].children[1].children[2].textContent;
+    flip(s, 'Prices by group');
+    const allCount = () => groupRows(s)[0].cells[0];
     const ribbonTips = () => s.q('.TradeCenterMaster_ribbon').map(r => r.tip);
     assert.deepEqual(chips().map(c => c.textContent), ['All', 'Female adult', 'Male adult', 'Elderly']);
     assert.deepEqual(chips().map(c => c.classList.contains('BEAST_on')), [true, false, false, false], 'All at first');
@@ -966,7 +1073,7 @@ test('the chart\'s groups: All, Female adult, Male adult, Elderly under the head
     assert.equal(s.ins.state().group, 'maleAdult');
     assert.deepEqual(chips().map(c => c.classList.contains('BEAST_on')), [false, false, true, false]);
     assert.equal(s.q('.TradeCenterMaster_point').length, 4, 'the dots: the male adults');
-    assert.equal(allCount(), '4', 'the stats table too');
+    assert.equal(allCount(), '4', 'Prices by group too, still open');
     assert.ok(ribbonTips().length > 0 && ribbonTips().every(t => / · 4 listings$/.test(t)), 'the typical price too');
     chips()[3].fire('click');
     assert.equal(s.q('.TradeCenterMaster_point').length, 2, 'the elderly');
@@ -1005,7 +1112,7 @@ test('a market listing: the Listing panel with the good readings in the positive
     const s = setup([data()], { book: T12_BOOK, buy: (l, onUpdate) => { update = onUpdate; return new Promise(r => { finish = r; }); } });
     s.ins.open();
     s.ins.pick({ kind: 'market', listing: CHEAP });
-    assert.deepEqual(panelTitles(s), ['Genetics', 'Listing'], 'no price panels for a listing');
+    assert.deepEqual(panelTitles(s), ['Listing'], 'no price panels for a listing');
     const rows = paneRows(s, 'Listing');
     assert.deepEqual(rows.map(r => r.label), ['Asking', 'vs curve', 'Recommended', 'Default (Recommended −3%)', 'Margin', 'Bargain']);
     assert.deepEqual(rows.map(r => r.cc), [true, false, true, true, true, false]);

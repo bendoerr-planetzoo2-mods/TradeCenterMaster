@@ -3,7 +3,8 @@
 // (IconBadge.css genderColors), the age dial, the medal icon, each gene's icon in the heading and its value in the
 // game's traffic light, BEAST's Ledger text weights. deskrows.js cells() gives the values and the look; this file
 // turns them into elements. Also the game's info panel pieces (UI list items 78, 79): a panel with its heading, the
-// information row, the gene pill, the info card, the life-stage Timeline. No game imports, so Node tests it.
+// information row, the gene pill, the life-stage Timeline, the row that opens (items 91, 92). No game imports, so Node
+// tests it.
 import { Maturity } from './animal.js';
 
 // a column: its heading (the game's icon, else its word), its width class, the weight of its text
@@ -243,16 +244,6 @@ export function createLook(doc) {
         return row;
     }
 
-    // an info card as the game's AnimalOverviewCard: an icon over its label, the value bold under it. iconCls: the icon's
-    // own colours (a medal) or none for the ink
-    function infoCard(src, label, value, iconCls = '') {
-        const card = el('div', 'TradeCenterMaster_infoCard');
-        if (src) card.appendChild(icon(src, `TradeCenterMaster_infoCardIcon${iconCls ? ` ${iconCls}` : ''}`));
-        card.appendChild(el('div', 'TradeCenterMaster_infoCardLabel BEAST_text', label));
-        card.appendChild(el('div', 'TradeCenterMaster_infoCardValue BEAST_text BEAST_strong', value == null ? '–' : String(value)));
-        return card;
-    }
-
     // the Timeline's two pieces (AnimalLife.js): the row with the game's icon in its green circle and the words, and the
     // card with the bar (t: timelineOf). The caller adds the card's tooltip
     function timeline(t) {
@@ -281,7 +272,37 @@ export function createLook(doc) {
         return { row, card };
     }
 
-    return { el, icon, headCell, tickBox, bodyCell, toggleSwitch, panel, infoRow, geneRow, infoCard, timeline };
+    // a row that opens (UI list items 91, 92), as the game's ListItem with expanded (ListItem.js; the Market filter's
+    // Genetics row, SpeciesHabitatFilterModal.js): a cream pill with the list item's outline, the outline that says
+    // "click me" (ButtonOutline.css listItem), Rose Pink at its edge on hover; inside it the caret (ArrowComponent:
+    // shapes_caretfill.svg, down while closed, up while open) before the icon, the label, the value bold at the right.
+    // value: text, or elements to put there. Open, the rows under it go in body, indented as the filter's sub-rows. The
+    // caller keeps the state and redraws on the click (onToggle). { el, row, body }: body null while closed
+    function fold({ icon: src, label, value, open, onToggle }) {
+        const root = el('div', `TradeCenterMaster_fold${open ? ' TradeCenterMaster_open' : ''}`);
+        const row = el('div', 'TradeCenterMaster_foldRow');
+        row.appendChild(el('div', 'TradeCenterMaster_foldOutline'));
+        const fill = el('div', 'TradeCenterMaster_foldFill');
+        fill.appendChild(el('div', `TradeCenterMaster_foldCaret${open ? ' TradeCenterMaster_up' : ''}`));
+        if (src) fill.appendChild(icon(src, 'TradeCenterMaster_foldIcon'));
+        fill.appendChild(el('div', 'TradeCenterMaster_foldLabel BEAST_text', label == null ? '' : String(label)));
+        if (value != null) {
+            const v = el('div', 'TradeCenterMaster_foldValue BEAST_text BEAST_strong');
+            if (Array.isArray(value)) value.forEach(n => v.appendChild(n));
+            else v.appendChild(el('div', 'TradeCenterMaster_foldText', String(value)));
+            fill.appendChild(v);
+        }
+        row.appendChild(fill);
+        row.addEventListener('click', () => {
+            if (typeof onToggle === 'function') onToggle();
+        });
+        root.appendChild(row);
+        const body = open ? el('div', 'TradeCenterMaster_foldBody') : null;
+        if (body) root.appendChild(body);
+        return { el: root, row, body };
+    }
+
+    return { el, icon, headCell, tickBox, bodyCell, toggleSwitch, panel, infoRow, geneRow, timeline, fold };
 }
 
 // The game's scrollbar (ScrollBar.js, ScrollPane.js; UI list item 75): a slim track and a thumb at a scrolling box's
