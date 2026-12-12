@@ -75,7 +75,7 @@ export function axisValue(l, axis) {
 // the species' shown (the chart's group); mine: the player's own live listings of it, as { price, score }. First All and
 // Yours (title null), then Sex and age, Medal and Colour morph, each row with what its icon needs (sex, medal, morph); a
 // group without listings is left out. Colour morph shows when a morph is listed: each morph, then Normal coat (the
-// species' usual coat, morph ''), the base What sells for more sets the morphs against (S33i: it was missing here).
+// species' usual coat, morph ''), the base What lists for more sets the morphs against (S33i: it was missing here).
 // [{ title, rows: [{ key, label, ...statsOf, sex?, medal?, morph? }] }]
 export function priceGroups(listings, mine = []) {
     const list = priced(listings);
@@ -130,15 +130,15 @@ export function morphShort(name) {
     return at > 0 ? s.slice(0, at) : s;
 }
 
-// What sells for more (6.2, UI list item 93): each group's rows against one base row, the base last: Medal (Gold,
+// What lists for more (6.2, UI list item 93): each group's rows against one base row, the base last: Medal (Gold,
 // Silver, Bronze) against No medal; Colour morph (each, dearest first) against the species' usual coat, Normal coat;
 // Sex: Female against Male; Age: Juvenile against Adult, only when juveniles are listed. Each row its count and median;
 // share: its median over the dearest median of all the rows (the bars share one scale); times: its median as a multiple
-// of the base's ("4.7", "14"; timesOf), only when both have SELLS_MIN listings or more, so one far-out ask makes no
+// of the base's ("4.7", "14"; timesOf), only when both have LISTS_MIN listings or more, so one far-out ask makes no
 // ratio, else null. A group shows when two of its rows have listings. [{ title, rows: [{ key, label, count, median,
 // share, times, base, medal?, morph?, sex?, stage? }] }]
-export const SELLS_MIN = 2;
-export function sellsForMore(listings) {
+export const LISTS_MIN = 2;
+export function listsForMore(listings) {
     const list = priced(listings);
     const usual = usualMorph(list);
     const row = (key, label, g, extra = {}) => ({ key, label, count: g.length, median: median(g.map(l => l.price)), ...extra });
@@ -164,7 +164,7 @@ export function sellsForMore(listings) {
         title: g.title,
         rows: [...g.rows.filter(r => r.count), g.base].map(r => ({
             ...r, base: r === g.base, share: top > 0 && r.median > 0 ? r.median / top : 0,
-            times: r !== g.base && r.count >= SELLS_MIN && g.base.count >= SELLS_MIN ? timesOf(r.median, g.base.median) : null,
+            times: r !== g.base && r.count >= LISTS_MIN && g.base.count >= LISTS_MIN ? timesOf(r.median, g.base.median) : null,
         })),
     }));
 }

@@ -2215,27 +2215,27 @@
     height: 1.2222222222rem;
 }
 
-/* UI list item 93: What sells for more (insights.js sellsPanel): each group's heading, then its rows on cream,
+/* UI list item 93: What lists for more (insights.js listsPanel): each group's heading, then its rows on cream,
    indented: the icon, the name (9.4rem with the gap after it, cut if it must be), "100 listed" in full ink (5.4rem), a bar for the median
    taking the rest (every bar on one scale, the base's fainter), the median after the CC leaf (5.2rem, bold), then the
    multiple of the base's median, the figure bold (9.6rem) */
-.TradeCenterMaster_sellGroup, .TradeCenterMaster_sellRow, .TradeCenterMaster_sellName, .TradeCenterMaster_sellCount,
-.TradeCenterMaster_sellTrack, .TradeCenterMaster_sellBar, .TradeCenterMaster_sellMedian, .TradeCenterMaster_sellTimes,
-.TradeCenterMaster_sellFigure, .TradeCenterMaster_sellOf {
+.TradeCenterMaster_moreGroup, .TradeCenterMaster_moreRow, .TradeCenterMaster_moreName, .TradeCenterMaster_moreCount,
+.TradeCenterMaster_moreTrack, .TradeCenterMaster_moreBar, .TradeCenterMaster_moreMedian, .TradeCenterMaster_moreTimes,
+.TradeCenterMaster_moreFigure, .TradeCenterMaster_moreOf {
     display: flex;
 }
-.TradeCenterMaster_sells > .TradeCenterMaster_groupHead {
+.TradeCenterMaster_more > .TradeCenterMaster_groupHead {
     padding-top: 0.5555555556rem;
 }
-.TradeCenterMaster_sells > .TradeCenterMaster_sellGroup {
+.TradeCenterMaster_more > .TradeCenterMaster_moreGroup {
     margin-top: 0;
 }
-.TradeCenterMaster_sellGroup {
+.TradeCenterMaster_moreGroup {
     flex-direction: column;
     flex-shrink: 0;
     padding-left: 0.5555555556rem;
 }
-.TradeCenterMaster_sellRow {
+.TradeCenterMaster_moreRow {
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
@@ -2244,12 +2244,12 @@
     border-radius: 0.6666666667rem;
     background-color: var(--white);
 }
-.TradeCenterMaster_sellRow + .TradeCenterMaster_sellRow {
+.TradeCenterMaster_moreRow + .TradeCenterMaster_moreRow {
     margin-top: 0.1666666667rem;
 }
 /* S33i: 192px at 1080p, room for insights.js's 27 characters (fitName) with a wide letter or two; the game draws no "…"
    for text-overflow, so the name is cut in insights.js */
-.TradeCenterMaster_sellName {
+.TradeCenterMaster_moreName {
     flex-shrink: 0;
     width: 10.6666666667rem;
     margin-right: 0.5555555556rem;
@@ -2257,12 +2257,12 @@
     white-space: nowrap;
     text-overflow: ellipsis;
 }
-.TradeCenterMaster_sellCount {
+.TradeCenterMaster_moreCount {
     flex-shrink: 0;
     width: 5.4rem;
     white-space: nowrap;
 }
-.TradeCenterMaster_sellTrack {
+.TradeCenterMaster_moreTrack {
     position: relative;
     flex: 1;
     height: 0.5555555556rem;
@@ -2270,7 +2270,7 @@
     background-color: rgba(var(--brown-triplet), 0.14);
     overflow: hidden;
 }
-.TradeCenterMaster_sellBar {
+.TradeCenterMaster_moreBar {
     position: absolute;
     left: 0;
     top: 0;
@@ -2278,10 +2278,10 @@
     border-radius: 0.2777777778rem;
     background-color: var(--brown);
 }
-.TradeCenterMaster_sellBase .TradeCenterMaster_sellBar {
+.TradeCenterMaster_moreBase .TradeCenterMaster_moreBar {
     background-color: rgba(var(--brown-triplet), 0.45);
 }
-.TradeCenterMaster_sellMedian {
+.TradeCenterMaster_moreMedian {
     flex-direction: row;
     align-items: center;
     justify-content: flex-end;
@@ -2289,7 +2289,7 @@
     width: 5.2rem;
     white-space: nowrap;
 }
-.TradeCenterMaster_sellTimes {
+.TradeCenterMaster_moreTimes {
     flex-direction: row;
     align-items: center;
     justify-content: flex-end;
@@ -2298,6 +2298,6 @@
     overflow: hidden;
     white-space: nowrap;
 }
-.TradeCenterMaster_sellFigure {
+.TradeCenterMaster_moreFigure {
     margin-right: 0.2777777778rem;
 }

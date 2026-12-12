@@ -5,7 +5,7 @@
 //
 // One species at a time. On the left the species in the price book with their listings known (the median price and how
 // long ago they were checked in its tooltip), then the species in storage the book hasn't seen. On top the Market pane
-// (freshness, your listings' count and Refresh prices, the chart, Prices by group, What sells for more) and the Animal
+// (freshness, your listings' count and Refresh prices, the chart, Prices by group, What lists for more) and the Animal
 // pane (the animal, its genetics, the price steps, every price with its place in line, the confidence); below, the
 // animal list: Storage, My listings, Market.
 // - Prices by group and the Animal pane's genetics fold into one row each, as the game's Market filter's Genetics row
@@ -45,7 +45,7 @@ import { buyListing } from './buy.js';
 import { createDeskParts, createPriceRefresh } from './deskparts.js';
 import {
     AXES, axisValue, BARGAIN_PCT, bargainOf, cc, CHART_GROUPS, confidenceDrivers, everyPrice, fitName, inGroup,
-    morphShort, paneTips, placeTip, priceGroups, priceLine, priceSteps, ruleText, sellsForMore, speciesRows, STAT_TIPS,
+    listsForMore, morphShort, paneTips, placeTip, priceGroups, priceLine, priceSteps, ruleText, speciesRows, STAT_TIPS,
     timesOf,
 } from './marketstats.js';
 
@@ -361,7 +361,7 @@ export function createInsights(env) {
     }
     // a group's row's name: a colour morph's short name, its whole name in a tooltip (UI list item 92), cut with "…" to
     // its column's characters (fitName; S33i: the game draws no "…" itself). Prices by group's name column is wider
-    const NAME_FIT = { TradeCenterMaster_gtName: 40, TradeCenterMaster_sellName: 27 };
+    const NAME_FIT = { TradeCenterMaster_gtName: 40, TradeCenterMaster_moreName: 27 };
     function groupName(r, cls) {
         const full = r.morph ? env.names.morph(r.morph) : r.label;
         const name = div(`${cls} BEAST_text`, fitName(r.morph ? morphShort(full) : full, NAME_FIT[cls]));
@@ -404,35 +404,35 @@ export function createInsights(env) {
         return t;
     }
 
-    // What sells for more (UI list item 93): each group's rows against its base row, the base last with a fainter bar:
+    // What lists for more (UI list item 93): each group's rows against its base row, the base last with a fainter bar:
     // the icon, the name, how many are listed, a bar for the median (every bar on one scale), the median after the CC
     // leaf, then the multiple of the base's median ("4.7× No medal"), "–" when either side has too few listings to say
-    function sellsPanel(groups) {
-        const p = look.panel('What sells for more');
-        p.classList.add('TradeCenterMaster_sells');
+    function listsPanel(groups) {
+        const p = look.panel('What lists for more');
+        p.classList.add('TradeCenterMaster_more');
         for (const g of groups) {
             p.appendChild(div('TradeCenterMaster_groupHead BEAST_label BEAST_soft', g.title));
-            const box = div('TradeCenterMaster_sellGroup');
+            const box = div('TradeCenterMaster_moreGroup');
             const base = g.rows.find(r => r.base);
             for (const r of g.rows) {
-                const row = div(`TradeCenterMaster_sellRow${r.base ? ' TradeCenterMaster_sellBase' : ''}`);
+                const row = div(`TradeCenterMaster_moreRow${r.base ? ' TradeCenterMaster_moreBase' : ''}`);
                 row.appendChild(groupIcon(r));
-                row.appendChild(groupName(r, 'TradeCenterMaster_sellName'));
-                row.appendChild(div('TradeCenterMaster_sellCount BEAST_text', `${r.count} listed`));
-                const track = div('TradeCenterMaster_sellTrack');
-                const bar = div('TradeCenterMaster_sellBar');
+                row.appendChild(groupName(r, 'TradeCenterMaster_moreName'));
+                row.appendChild(div('TradeCenterMaster_moreCount BEAST_text', `${r.count} listed`));
+                const track = div('TradeCenterMaster_moreTrack');
+                const bar = div('TradeCenterMaster_moreBar');
                 bar.style.width = `${(r.share * 100).toFixed(1)}%`;
                 track.appendChild(bar);
                 row.appendChild(track);
-                const median = div('TradeCenterMaster_sellMedian BEAST_text BEAST_strong');
+                const median = div('TradeCenterMaster_moreMedian BEAST_text BEAST_strong');
                 if (r.median > 0) median.appendChild(look.icon(CC_ICON, 'TradeCenterMaster_ccIcon'));
                 median.appendChild(div('TradeCenterMaster_valueText', cc(r.median)));
                 row.appendChild(median);
-                const times = div('TradeCenterMaster_sellTimes BEAST_text');
+                const times = div('TradeCenterMaster_moreTimes BEAST_text');
                 if (!r.base) {
                     const name = r.morph ? morphShort(env.names.morph(r.morph)) : r.label;
-                    times.appendChild(div('TradeCenterMaster_sellFigure BEAST_strong', r.times ? `${r.times}×` : '–'));
-                    times.appendChild(div('TradeCenterMaster_sellOf', base.label));
+                    times.appendChild(div('TradeCenterMaster_moreFigure BEAST_strong', r.times ? `${r.times}×` : '–'));
+                    times.appendChild(div('TradeCenterMaster_moreOf', base.label));
                     env.addTip(times, r.times ? `${name}: ${cc(r.median)} CC, ${r.times} times ${base.label}'s ${cc(base.median)} CC.`
                         : `Too few listings of ${name} or ${base.label} to compare.`);
                 }
@@ -512,9 +512,9 @@ export function createInsights(env) {
             if (f.body) f.body.appendChild(groupTable(byGroup));
             tablePanel.appendChild(f.el);
             content.appendChild(tablePanel);
-            // What sells for more (UI list item 93), from all the species' listings
-            const sells = sellsForMore(list);
-            if (sells.length) content.appendChild(sellsPanel(sells));
+            // What lists for more (UI list item 93), from all the species' listings
+            const more = listsForMore(list);
+            if (more.length) content.appendChild(listsPanel(more));
         }
         pane.appendChild(root);
         return pane;

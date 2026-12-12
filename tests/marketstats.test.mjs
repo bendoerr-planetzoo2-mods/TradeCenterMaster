@@ -1,12 +1,12 @@
 // Market Insights' numbers (marketstats.js; spec 6.2-6.4; release 1 plan T11) on a fixed book whose answers can be
-// worked out by hand: Prices by group, What sells for more, the typical price, the price steps, every price and its
+// worked out by hand: Prices by group, What lists for more, the typical price, the price steps, every price and its
 // place in line, the confidence, a listing against the curve, the species column.
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     axisValue, BARGAIN_PCT, bargainOf, CHART_GROUPS, LISTING_CAP, confidenceDrivers, everyPrice, fitName, inGroup, MEDAL_EDGES,
-    BAND_MIN, medalScore, morphShort, priceGroups, priceLine, sellsForMore, SELLS_MIN, STEP_MIN, STEPS_MAX, typicalPrices,
+    BAND_MIN, medalScore, morphShort, priceGroups, priceLine, listsForMore, LISTS_MIN, STEP_MIN, STEPS_MAX, typicalPrices,
     paneTips, placeOf, placeTip, priceSteps, quantile, ruleText, speciesRows, STAT_TIPS, statsOf, timesOf, vsCurve,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
 import { comparables, priceBy, recommend } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
@@ -58,7 +58,7 @@ test('Prices by group: All and Yours, then Sex and age, Medal and Colour morph i
     const coats = [...BOOK, { ...GOLD[0], key: 'm1', colourMorph: '[King_Morph]', price: 9000 }, { ...GOLD[1], key: 'm2', colourMorph: '[King_Morph]', price: 8000 }];
     const morph = priceGroups(coats).find(g => g.title === 'Colour morph');
     assert.deepEqual(morph.rows.map(r => [r.label, r.morph, r.count, r.median]), [['[King_Morph]', '[King_Morph]', 2, 8500], ['Normal coat', '', 16, 1850]],
-        'then Normal coat, the usual coat, the base What sells for more sets the morphs against (S33i)');
+        'then Normal coat, the usual coat, the base What lists for more sets the morphs against (S33i)');
     assert.deepEqual(priceGroups([]).map(g => g.rows.map(r => r.count)), [[0, 0]], 'no listings: All and Yours only');
 });
 
@@ -69,9 +69,9 @@ test('a colour morph\'s short name: before the colon of the game\'s "<name>: <co
     assert.equal(morphShort(null), '');
 });
 
-// S33i: the game draws no "…" for text-overflow, so What sells for more's long morph names stopped mid-letter
+// S33i: the game draws no "…" for text-overflow, so What lists for more's long morph names stopped mid-letter
 test('a name cut to its column: at a word with "…" where that leaves two thirds of it, else mid-word; short names whole (S33i)', () => {
-    // Grey Wolf's morphs at What sells for more's 27 characters
+    // Grey Wolf's morphs at What lists for more's 27 characters
     assert.equal(fitName('White fur coat with black mottling', 27), 'White fur coat with black…');
     assert.equal(fitName('Red-brown fur coat with black mottling', 27), 'Red-brown fur coat with…');
     assert.equal(fitName('Red fur coat with grey mottling', 27), 'Red fur coat with grey…');
@@ -85,13 +85,13 @@ test('a name cut to its column: at a word with "…" where that leaves two third
     assert.equal(fitName('No limit given', undefined), 'No limit given');
 });
 
-// UI list item 93: What sells for more, each group against one base row: no step-by-step medals (Gold at 0.33 times
+// UI list item 93: What lists for more, each group against one base row: no step-by-step medals (Gold at 0.33 times
 // Silver came from 4 Silver listings near 9,000), no ratio from fewer than 2 listings on either side
-test('What sells for more: each medal against No medal, each colour morph against the usual coat, Female against Male; the bars on one scale (UI list item 93)', () => {
+test('What lists for more: each medal against No medal, each colour morph against the usual coat, Female against Male; the bars on one scale (UI list item 93)', () => {
     const none = [0, 1, 2].map(i => ({ ...entry('none', Sex.male, 600 + 50 * i, 50), key: `n${i}` }));
     const coats = [{ ...GOLD[0], key: 'k1', colourMorph: '[King_Morph]', price: 9000 }, { ...GOLD[1], key: 'k2', colourMorph: '[King_Morph]', price: 8000 },
         { ...SILVER[0], key: 's1', colourMorph: '[Spotless_Morph]', price: 1000 }];
-    const groups = sellsForMore([...BOOK, ...none, ...coats]);
+    const groups = listsForMore([...BOOK, ...none, ...coats]);
     assert.deepEqual(groups.map(g => g.title), ['Medal', 'Colour morph', 'Sex'], 'no juveniles listed: no Age group');
     const medal = groups[0].rows;
     assert.deepEqual(medal.map(r => [r.label, r.count, r.median, r.base]), [
@@ -103,25 +103,25 @@ test('What sells for more: each medal against No medal, each colour morph agains
     assert.deepEqual(morph.map(r => [r.label, r.count, r.median, r.base]), [
         ['[King_Morph]', 2, 8500, false], ['[Spotless_Morph]', 1, 1000, false], ['Normal coat', 19, 1700, true],
     ], 'the dearest morph first, the usual coat the base');
-    assert.deepEqual(morph.map(r => r.times), ['5.0', null, null], `one listing: no ratio (SELLS_MIN ${SELLS_MIN})`);
+    assert.deepEqual(morph.map(r => r.times), ['5.0', null, null], `one listing: no ratio (LISTS_MIN ${LISTS_MIN})`);
     const sex = groups[2].rows;
     assert.deepEqual(sex.map(r => [r.label, r.sex, r.count, r.base]), [['Female', Sex.female, 15, false], ['Male', Sex.male, 7, true]]);
     // the bars: each median over the dearest of all the rows, King's 8,500
     const shares = groups.flatMap(g => g.rows.map(r => r.share));
     assert.equal(Math.max(...shares), 1);
     assert.equal(medal[3].share, 650 / 8500);
-    assert.equal(SELLS_MIN, 2);
+    assert.equal(LISTS_MIN, 2);
 });
 
-test('What sells for more: a group shows when two of its rows have listings; juveniles against adults only when listed; no base, no ratio (UI list item 93)', () => {
+test('What lists for more: a group shows when two of its rows have listings; juveniles against adults only when listed; no base, no ratio (UI list item 93)', () => {
     // females of one medal: nothing to compare
-    assert.deepEqual(sellsForMore(SILVER), []);
+    assert.deepEqual(listsForMore(SILVER), []);
     // Gold and Silver but no No medal: the base row stays, empty, and no ratio
-    const medal = sellsForMore([...GOLD, ...SILVER]).find(g => g.title === 'Medal');
+    const medal = listsForMore([...GOLD, ...SILVER]).find(g => g.title === 'Medal');
     assert.deepEqual(medal.rows.map(r => [r.label, r.count, r.times]), [['Gold', 6, null], ['Silver', 6, null], ['No medal', 0, null]]);
     assert.equal(medal.rows[2].share, 0, 'an empty base: no bar');
     const young = [0, 1].map(i => ({ ...entry('gold', Sex.female, 500 + 100 * i, 80), key: `j${i}`, maturity: Maturity.infant }));
-    const age = sellsForMore([...BOOK, ...young]).find(g => g.title === 'Age');
+    const age = listsForMore([...BOOK, ...young]).find(g => g.title === 'Age');
     assert.deepEqual(age.rows.map(r => [r.label, r.stage, r.count, r.base]), [['Juvenile', 'juvenile', 2, false], ['Adult', 'adult', 16, true]]);
     assert.equal(age.rows[0].times, timesOf(550, 1850));
 });
@@ -404,7 +404,7 @@ test('the species column', () => {
 test("place in line counts the comparables' own asking prices, not their scaled ones (Old Man on #28); a ratio needs 2 of each (Lilith on #28)", () => {
     assert.deepEqual(placeOf(1600, { list: [{ price: 3000, rawPrice: 1000 }, { price: 1700 }] }), { place: 2, of: 3 });
     const none = [0, 1].map(i => ({ ...entry('none', Sex.female, 500, 50), key: `x${i}` }));
-    const medal = sellsForMore([GOLD[0], ...SILVER, ...none]).find(g => g.title === 'Medal');
+    const medal = listsForMore([GOLD[0], ...SILVER, ...none]).find(g => g.title === 'Medal');
     assert.equal(medal.rows.find(r => r.label === 'Gold').times, null, 'one Gold listing: no ratio');
     assert.equal(medal.rows.find(r => r.label === 'Silver').times, timesOf(1750, 500));
 });

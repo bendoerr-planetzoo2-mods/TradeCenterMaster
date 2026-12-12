@@ -178,8 +178,8 @@ test('S28a: colour morphs in the game’s words; the quick prices from the game 
     s.ins.open();
     flip(s, 'Prices by group');
     assert.ok(s.texts('.TradeCenterMaster_gtName').includes('m:[Wolf_Variation_ColourMorph1]'), 'its row in Prices by group');
-    // What sells for more's name column is narrower: the name cut to it with "…" (S33i: the game draws none itself)
-    assert.ok(s.texts('.TradeCenterMaster_sellName').includes(fitName('m:[Wolf_Variation_ColourMorph1]', 27)), 'and in What sells for more, cut to its column');
+    // What lists for more's name column is narrower: the name cut to it with "…" (S33i: the game draws none itself)
+    assert.ok(s.texts('.TradeCenterMaster_moreName').includes(fitName('m:[Wolf_Variation_ColourMorph1]', 27)), 'and in What lists for more, cut to its column');
     assert.ok(fitName('m:[Wolf_Variation_ColourMorph1]', 27).endsWith('…'));
     assert.equal(paneValue(s, 'Quick trade pays'), '$739.44', 'no Check storage yet: the game’s own, in hundredths');
     assert.equal(paneValue(s, 'Quick release pays'), '48');
@@ -277,7 +277,7 @@ test('the chart in a tan "Market prices" panel, the axis choice and Bargains as 
     s.ins.open();
     const market = s.q('.TradeCenterMaster_marketPane')[0];
     const panels = market.all('.TradeCenterMaster_panel');
-    assert.equal(panels.length, 2, 'the chart\'s, then Prices by group\'s (one medal and one sex: nothing sells for more)');
+    assert.equal(panels.length, 2, 'the chart\'s, then Prices by group\'s (one medal and one sex: nothing lists for more)');
     const [head, groups, chart] = panels[0].children;
     assert.ok(head.classList.contains('TradeCenterMaster_panelHead') && head.classList.contains('TradeCenterMaster_chartHead'));
     assert.ok(groups.classList.contains('TradeCenterMaster_chartGroups'), 'the groups\' row under the heading (UI list item 90)');
@@ -551,7 +551,7 @@ test('Prices by group: one row with the median, closed at first; open, the table
     const titles = s.q('.TradeCenterMaster_groupTable')[0].children.filter(c => c.classList.contains('TradeCenterMaster_groupHead')).map(c => c.textContent);
     assert.deepEqual(titles, ['Sex and age', 'Medal', 'Colour morph']);
     const rows = groupRows(s);
-    assert.deepEqual(rows.map(r => r.name), ['All', 'Yours', 'Female adult', 'Silver', 'King springbok', 'Normal coat'], 'Normal coat last, What sells for more\'s base (S33i)');
+    assert.deepEqual(rows.map(r => r.name), ['All', 'Yours', 'Female adult', 'Silver', 'King springbok', 'Normal coat'], 'Normal coat last, What lists for more\'s base (S33i)');
     assert.ok(rows.every(r => r.cells.length === 8), 'every row the same columns');
     assert.deepEqual(rows[1].cells.slice(0, 4), ['1', '2,400', '2,400', '2,400'], 'Yours: your listing of the species');
     assert.ok(!rows[1].row.classList.contains('TradeCenterMaster_dim'));
@@ -581,19 +581,19 @@ test('Prices by group: one row with the median, closed at first; open, the table
     assert.equal(animalPane(s).all('.TradeCenterMaster_groupTable').length, 0, 'the Animal pane\'s figures in the game\'s rows');
 });
 
-// UI list item 93: What sells for more, each group against one base row, in place of the premiums' line and the price
+// UI list item 93: What lists for more, each group against one base row, in place of the premiums' line and the price
 // histogram, which are gone; your listings' count in the pane's head
-test('What sells for more: each group against its base row, a bar each on one scale, the multiple of the base\'s median; no premiums\' line, no histogram (UI list item 93)', () => {
+test('What lists for more: each group against its base row, a bar each on one scale, the multiple of the base\'s median; no premiums\' line, no histogram (UI list item 93)', () => {
     const males = [0, 1, 2].map(i => relist(entry('silver', 1000 + 50 * i, 60 + i), { sex: Sex.male }));
     const s = setup([data()], { book: [...MORPH_BOOK, ...males], morph: morphNames });
     s.ins.open();
-    const panel = s.q('.TradeCenterMaster_sells')[0];
-    assert.equal(panel.all('.TradeCenterMaster_panelTitle')[0].textContent, 'What sells for more');
+    const panel = s.q('.TradeCenterMaster_more')[0];
+    assert.equal(panel.all('.TradeCenterMaster_panelTitle')[0].textContent, 'What lists for more');
     assert.deepEqual(panel.children.filter(c => c.classList.contains('TradeCenterMaster_groupHead')).map(c => c.textContent), ['Colour morph', 'Sex']);
-    const rows = panel.all('.TradeCenterMaster_sellRow').map(r => ({
-        name: r.all('.TradeCenterMaster_sellName')[0].textContent, count: r.all('.TradeCenterMaster_sellCount')[0].textContent,
-        median: r.all('.TradeCenterMaster_valueText')[0].textContent, bar: r.all('.TradeCenterMaster_sellBar')[0].style.width,
-        times: r.all('.TradeCenterMaster_sellTimes')[0], base: r.classList.contains('TradeCenterMaster_sellBase'), r,
+    const rows = panel.all('.TradeCenterMaster_moreRow').map(r => ({
+        name: r.all('.TradeCenterMaster_moreName')[0].textContent, count: r.all('.TradeCenterMaster_moreCount')[0].textContent,
+        median: r.all('.TradeCenterMaster_valueText')[0].textContent, bar: r.all('.TradeCenterMaster_moreBar')[0].style.width,
+        times: r.all('.TradeCenterMaster_moreTimes')[0], base: r.classList.contains('TradeCenterMaster_moreBase'), r,
     }));
     assert.deepEqual(rows.map(r => [r.name, r.count, r.median, r.base]), [
         ['King springbok', '2 listed', '3,100', false], ['Normal coat', '9 listed', '1,600', true],
@@ -602,11 +602,11 @@ test('What sells for more: each group against its base row, a bar each on one sc
     assert.deepEqual(rows.map(r => r.bar), ['100.0%', `${((1600 / 3100) * 100).toFixed(1)}%`, `${((1850 / 3100) * 100).toFixed(1)}%`, `${((1050 / 3100) * 100).toFixed(1)}%`], 'one scale');
     const text = r => r.times.children.map(c => c.textContent).join(' ');
     assert.deepEqual(rows.map(text), ['1.9× Normal coat', '', '1.8× Male', ''], 'the base has none');
-    assert.ok(rows[0].times.all('.TradeCenterMaster_sellFigure')[0].classList.contains('BEAST_strong'), 'the figure bold');
+    assert.ok(rows[0].times.all('.TradeCenterMaster_moreFigure')[0].classList.contains('BEAST_strong'), 'the figure bold');
     assert.equal(rows[0].times.tip, 'King springbok: 3,100 CC, 1.9 times Normal coat\'s 1,600 CC.');
-    assert.equal(rows[0].r.all('.TradeCenterMaster_sellName')[0].tip, 'King springbok: White pied coat');
-    assert.ok(rows[0].r.all('.TradeCenterMaster_sellMedian')[0].classList.contains('BEAST_strong'), 'the median bold');
-    assert.ok(!rows[0].r.all('.TradeCenterMaster_sellCount')[0].classList.contains('BEAST_soft'), 'the count in full ink');
+    assert.equal(rows[0].r.all('.TradeCenterMaster_moreName')[0].tip, 'King springbok: White pied coat');
+    assert.ok(rows[0].r.all('.TradeCenterMaster_moreMedian')[0].classList.contains('BEAST_strong'), 'the median bold');
+    assert.ok(!rows[0].r.all('.TradeCenterMaster_moreCount')[0].classList.contains('BEAST_soft'), 'the count in full ink');
     assert.equal(iconOf(rows[1].r.all('.TradeCenterMaster_groupIcon')[0].children[0]), 'url(/img/icons/Icon_Trend_Neutral.svg)', 'the usual coat: the game\'s dash');
     assert.ok(rows[3].r.all('.TradeCenterMaster_groupIcon')[0].children[0].classList.contains('TradeCenterMaster_male'));
     for (const gone of ['.TradeCenterMaster_premium', '.TradeCenterMaster_premiums', '.TradeCenterMaster_ladder', '.TradeCenterMaster_ladderRow']) {
@@ -616,9 +616,9 @@ test('What sells for more: each group against its base row, a bar each on one sc
     // too few on one side: "–", its tooltip says so
     const one = setup([data()], { book: [...MORPH_BOOK.slice(0, 7), ...males], morph: morphNames });
     one.ins.open();
-    const king = one.q('.TradeCenterMaster_sellRow')[0];
-    assert.equal(king.all('.TradeCenterMaster_sellFigure')[0].textContent, '–');
-    assert.equal(king.all('.TradeCenterMaster_sellTimes')[0].tip, 'Too few listings of King springbok or Normal coat to compare.');
+    const king = one.q('.TradeCenterMaster_moreRow')[0];
+    assert.equal(king.all('.TradeCenterMaster_moreFigure')[0].textContent, '–');
+    assert.equal(king.all('.TradeCenterMaster_moreTimes')[0].tip, 'Too few listings of King springbok or Normal coat to compare.');
 });
 
 test('the Market pane\'s head: your live listings of the species counted, "none yours" without (UI list item 93)', () => {
