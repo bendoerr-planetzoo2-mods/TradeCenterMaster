@@ -5,8 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    axisValue, BARGAIN_PCT, bargainOf, LISTING_CAP, confidenceDrivers, everyPrice, footprint, ladder, medalLines, placeOf, premiums, priceSteps, quantile, ruleText,
-    segments, speciesRows, statsOf, vsCurve,
+    axisValue, BARGAIN_PCT, bargainOf, LISTING_CAP, confidenceDrivers, everyPrice, footprint, ladder, MEDAL_EDGES, medalLines, medalScore,
+    placeOf, premiums, priceSteps, quantile, ruleText, segments, speciesRows, statsOf, vsCurve,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
 import { comparables, priceBy, recommend } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
@@ -15,8 +15,10 @@ import { createPriceBook, listingKey } from '../pack/TradeCenterMaster/UI/UIGame
 let n = 0;
 function entry(medal, sex, price, score) {
     n += 1;
+    // its four genes all at its score, so its medal score (marketstats.js medalScore) is its score
+    const g = score / 100;
     const e = { species: 'Warthog_Common', name: `W${n}`, sex, maturity: Maturity.adult, isShoal: false, isExhibit: false,
-        medal, colourMorph: undefined, genes: { size: score / 100, longevity: 0.5, fertility: 0.5, immunity: 0.5 }, score, price };
+        medal, colourMorph: undefined, genes: { size: g, longevity: g, fertility: g, immunity: g }, score, price };
     // the key a refresh gives it (pricebook.js readListing: a CC listing)
     return { key: listingKey({ ...e, isCC: true }), ...e };
 }
@@ -70,6 +72,39 @@ test('the median lines: slope in CC a point per medal; none under 4 points to fi
     assert.deepEqual(lines.bronze.band, { lo: 40, hi: 43 });
     assert.equal(axisValue(GOLD[0], 'size'), 80, 'Vitality shown as the game shows it');
     assert.equal(axisValue({ genes: {} }, 'longevity'), null);
+});
+
+// UI list item 86: the game's medal rule, the same for every species (the band survey: 389 Market listings, 57 species,
+// none breaking it; the game's files)
+const genes = (v, lo, f, i) => ({ size: v / 12, longevity: lo / 12, fertility: f / 6, immunity: i / 6 });
+test('the medal score: each gene rounded to a whole percent, the four averaged, against the game\'s edges; null without all four (UI list item 86)', () => {
+    assert.deepEqual(MEDAL_EDGES, { bronze: 66.6, silver: 70.9, gold: 73.0 });
+    assert.equal(medalScore(genes(8, 8, 4, 4)), 67, '8/12 = 66.67% counts as 67');
+    // one exact average, 70.83%, two medals: how each gene rounds decides (the survey's narrow Silver)
+    assert.equal(medalScore(genes(6, 8, 5, 5)), 70.75, 'Bronze');
+    assert.equal(medalScore(genes(8, 8, 4, 5)), 71, 'Silver');
+    assert.equal(medalScore({ size: 1, longevity: 1, fertility: 1, immunity: 1 }), 100);
+    assert.equal(medalScore({ size: 0.8, longevity: 0.8, fertility: 0.8 }), null, 'no Immunity');
+    assert.equal(medalScore({ size: 0.8, longevity: 0.8, fertility: 0.8, immunity: NaN }), null);
+    assert.equal(medalScore({ size: 0.8, longevity: 0.8, fertility: 0.8, immunity: '0.8' }), null);
+    assert.equal(medalScore(null), null);
+    assert.equal(medalScore(undefined), null);
+    // an exhibit animal: Longevity and Fertility averaged, not rounded (the game's code)
+    assert.ok(Math.abs(medalScore({ longevity: 9 / 12, fertility: 4 / 6 }, true) - 70.8333333333) < 1e-9);
+    assert.equal(medalScore({ size: 0.5, longevity: 0.75 }, true), null, 'no Fertility');
+});
+
+test('axisValue on the gene score: the medal score, so a dot sits in its own medal\'s band; else the gene score (UI list item 86)', () => {
+    const bronze = { score: 71, genes: genes(6, 8, 5, 5) };
+    assert.equal(axisValue(bronze, 'score'), 70.75, 'the gene score\'s 71 is past Silver\'s 70.9; the medal score keeps it in Bronze');
+    assert.equal(axisValue(bronze, 'size'), 50, 'a gene as before');
+    assert.equal(axisValue({ score: 64, genes: { size: 0.6, longevity: 0.7 } }, 'score'), 64, 'a gene missing: its gene score');
+    assert.equal(axisValue({ score: 64 }, 'score'), 64);
+    assert.equal(axisValue({ genes: {} }, 'score'), null);
+    assert.equal(axisValue({ isShoal: true, score: null, genes: { size: 0, longevity: 0, fertility: 0, immunity: 0 } }, 'score'), null,
+        'a shoal has no gene score: off the chart');
+    const exhibit = { isExhibit: true, score: 71, genes: { size: 0.9, longevity: 9 / 12, fertility: 4 / 6, immunity: 0.9 } };
+    assert.ok(Math.abs(axisValue(exhibit, 'score') - 70.8333333333) < 1e-9, 'an exhibit animal by its own rule');
 });
 
 test('the price steps, in 3.9\'s order, then the default\'s', () => {

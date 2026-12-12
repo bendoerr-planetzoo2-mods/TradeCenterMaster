@@ -13,8 +13,10 @@ import { node } from './dom.mjs';
 let n = 0;
 function entry(medal, price, score) {
     n += 1;
+    // its four genes all at its score, so its medal score (marketstats.js medalScore) is its score
+    const g = score / 100;
     const e = { species: '[Animal_Warthog_Common]', name: `W${n}`, sex: Sex.female, maturity: Maturity.adult, isShoal: false,
-        isExhibit: false, medal, colourMorph: undefined, genes: { size: score / 100, longevity: 0.5, fertility: 0.5, immunity: 0.5 }, score, price };
+        isExhibit: false, medal, colourMorph: undefined, genes: { size: g, longevity: g, fertility: g, immunity: g }, score, price };
     return { key: listingKey({ ...e, isCC: true }), ...e };
 }
 const BOOK = [0, 1, 2, 3, 4, 5].map(i => entry('silver', 1500 + 100 * i, 60 + i));
@@ -293,6 +295,21 @@ test('the ring\'s tooltip: the Animal pane\'s animal, its price, its place acros
     const s = setup([a], { selected: a.context.at(-1) });
     s.ins.open();
     assert.match(s.q('.TradeCenterMaster_ring')[0].tip, /^n:A\d+ · [\d,]+ CC · Average genetics \d+$/);
+});
+
+// UI list item 86: the ring is placed across as the dots are, at the medal score on the gene score, so a market
+// listing in the Animal pane is ringed on its own dot. This one's gene score is 71, its medal score 70.75 (Bronze)
+test('the ring across at the medal score, as the dots: a listing in the Animal pane ringed on its own dot (UI list item 86)', () => {
+    const e = { ...entry('bronze', 1750, 71), genes: { size: 6 / 12, longevity: 8 / 12, fertility: 5 / 6, immunity: 5 / 6 } };
+    const odd = { ...e, key: listingKey({ ...e, isCC: true }) };
+    const s = setup([data()], { book: [...BOOK, odd] });
+    s.ins.open();
+    s.ins.pick({ kind: 'market', listing: odd });
+    const dot = s.q('.TradeCenterMaster_point').find(p => /^1,750 CC/.test(p.tip));
+    const ring = s.q('.TradeCenterMaster_ring')[0];
+    assert.ok(dot && ring);
+    assert.equal(ring.style.left, dot.style.left);
+    assert.equal(ring.style.top, dot.style.top);
 });
 
 // UI list item 81: the median lines are turned to the plot's shape once the game has laid the page out, as the

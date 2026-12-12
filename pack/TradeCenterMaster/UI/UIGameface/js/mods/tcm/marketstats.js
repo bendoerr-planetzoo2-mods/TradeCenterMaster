@@ -39,9 +39,34 @@ export function statsOf(list) {
     };
 }
 
-// a listing's axis value, 0 to 100: the gene score, or a gene shown as the game shows it; null when unknown
+// The game's medal rule, the same for every species (the band survey, 389 Market listings, and the game's files): each
+// gene rounded to a whole percent, the four averaged; Gold from 73.0, Silver from 70.9, Bronze from 66.6. An exhibit
+// animal's is its Longevity and Fertility averaged, not rounded, against the same edges (the game's code; no exhibit
+// animal was in the survey)
+export const MEDAL_EDGES = Object.freeze({ bronze: 66.6, silver: 70.9, gold: 73.0 });
+const RULE_GENES = ['size', 'longevity', 'fertility', 'immunity'];
+const EXHIBIT_GENES = ['longevity', 'fertility'];
+// an animal's medal score, 0 to 100: its four genes each rounded to a whole percent, averaged; an exhibit animal's
+// Longevity and Fertility averaged. Null without every gene the rule takes
+export function medalScore(genes, exhibit = false) {
+    if (!genes) return null;
+    let sum = 0;
+    for (const id of exhibit ? EXHIBIT_GENES : RULE_GENES) {
+        const g = genes[id];
+        if (typeof g !== 'number' || !Number.isFinite(g)) return null;
+        sum += exhibit ? g * 100 : Math.round(g * 100);
+    }
+    return sum / (exhibit ? EXHIBIT_GENES : RULE_GENES).length;
+}
+
+// a listing's axis value, 0 to 100: on the gene score its medal score, so each dot sits in its own medal's band, else
+// the gene score (a shoal has none); a gene as the game shows it; null when unknown
 export function axisValue(l, axis) {
-    if (axis === 'score') return typeof l.score === 'number' ? l.score : null;
+    if (axis === 'score') {
+        const m = l.isShoal ? null : medalScore(l.genes, !!l.isExhibit);
+        if (m != null) return m;
+        return typeof l.score === 'number' ? l.score : null;
+    }
     const g = l.genes ? l.genes[axis] : undefined;
     return typeof g === 'number' && Number.isFinite(g) ? Math.round(g * 100) : null;
 }

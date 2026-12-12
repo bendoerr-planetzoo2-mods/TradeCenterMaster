@@ -199,6 +199,20 @@ test('the chart\'s marks: a dot 10px at 1080p in rem, its rims and the ring in s
     assert.equal(valueOf('.TradeCenterMaster_chart', 'overflow'), 'hidden');
 });
 
+// UI list item 85: a listing over the price axis's top is pinned on the top edge with the game's up caret
+// (ArrowComponent.css arrowDirection_up) in the dot's middle, in the game's arrows' brown; whole inside a comparable's rim
+test('a pinned dot\'s caret: the game\'s up caret in its arrows\' brown, centred and whole inside the dot (UI list item 85)', () => {
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
+    const caret = '.TradeCenterMaster_ledger .TradeCenterMaster_overCaret';
+    assert.equal(valueOf(caret, 'background-image'), 'url(/img/shapes/shapes_caretfillUp.svg)');
+    assert.equal(valueOf(caret, 'filter'), 'var(--brown-filter)');
+    assert.equal(valueOf(caret, 'position'), 'absolute');
+    assert.deepEqual([valueOf(caret, 'left'), valueOf(caret, 'top')], ['50%', '50%']);
+    near(parseFloat(valueOf(caret, 'margin-left')), -rem(caret, 'width') / 2, 'centred across');
+    near(parseFloat(valueOf(caret, 'margin-top')), -rem(caret, 'height') / 2, 'centred up');
+    assert.ok(rem(caret, 'width') <= DOT - 2 * COMP_RIM && rem(caret, 'height') <= DOT - 2 * COMP_RIM, 'inside a comparable\'s rim');
+});
+
 // UI list item 81: drawn as the game's Management graphs (LineChartGraph.js): on the panel with no ground of its own, the
 // box 16rem high; an L of axis lines and a line at each price step, black at 20%, 2px; the median lines 2px in each
 // medal's dark colour (Shared.css), round at the ends; the medal bands toned as the mock-up; Bargains as the game's

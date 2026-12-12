@@ -41,8 +41,8 @@ import { recommend, comparables } from './pricing.js';
 import { buyListing } from './buy.js';
 import { createDeskParts, createPriceRefresh } from './deskparts.js';
 import {
-    AXES, BARGAIN_PCT, bargainOf, cc, confidenceDrivers, everyPrice, footprint, ladder, premiums, priceSteps, ruleText,
-    segments, speciesRows,
+    AXES, axisValue, BARGAIN_PCT, bargainOf, cc, confidenceDrivers, everyPrice, footprint, ladder, premiums, priceSteps,
+    ruleText, segments, speciesRows,
 } from './marketstats.js';
 
 export const PAGE = 'MarketInsights';
@@ -390,7 +390,8 @@ export function createInsights(env) {
             const animal = focusAnimal();
             const comps = animal ? comparables(animal, list).list : [];
             const ringY = animal ? (focus.kind === 'market' ? animal.price : recommend(animal, list, limitsFor(focusRow())).price) : 0;
-            const ringX = animal ? (axis === 'score' ? animal.score : Math.round(((animal.genes || {})[axis] ?? NaN) * 100)) : null;
+            // the ring across as the dots are placed (on the gene score the medal score), so a listing's ring is on its dot
+            const ringX = animal ? axisValue(animal, axis) : null;
             const chart = buildChart(doc, {
                 listings: list, axis,
                 ring: animal && Number.isFinite(ringX) ? { x: ringX, y: ringY, name: env.names.animal(animal.name) } : null,

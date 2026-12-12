@@ -2,12 +2,14 @@
 // Management graphs draw theirs (LineChartGraph.js, build 27123509) on the tan "Market prices" panel insights.js puts it
 // in: an L of axis lines on the left and along zero, a line at each price step, black at 20%, 2px; the values bold, each
 // price after the game's CC leaf; no axis names. Every listing a dot in its medal's colour with the cream rim of the
-// game's medal coins; a solid median line per medal in the medal's dark colour; on the gene score the medal bands shaded,
-// touching; the Animal pane's animal ringed and its comparables rimmed in brown; a click on a dot hands its listing to the
-// page. No medal names and no key (UI list item 82): a dot's and a band's colour say the medal. A medal's slope in CC a
-// point is the tooltip of its band and of its line; a dot's tooltip is its price and its place across (item 83).
+// game's medal coins; a solid median line per medal in the medal's dark colour; on the gene score the medal bands shaded
+// at the game's fixed edges (marketstats.js MEDAL_EDGES, UI list item 86), each dot at its medal score; the Animal pane's
+// animal ringed and its comparables rimmed in brown; a click on a dot hands its listing to the page. No medal names and
+// no key (UI list item 82): a dot's and a band's colour say the medal. A medal's slope in CC a point is the tooltip of
+// its band and of its line; a dot's tooltip is its price and its place across (item 83).
 // The axes (UI list item 74): across from a whole ten to 100, a value every 10; up from 0 to the dearest listing rounded
-// up to a round step, a value at each step. Inside the box a margin on every side as wide as the ring's radius, so a dot
+// up to a round step, a value at each step, unless a few far-out asks would squash the rest: then they are pinned on the
+// top edge (priceTop, UI list item 85). Inside the box a margin on every side as wide as the ring's radius, so a dot
 // or the ring at an edge is drawn whole: the plot is a layer inset by PAD, and the axes' values sit in boxes inset the
 // same, so each value stands at its step.
 // Drawn as plain elements placed by percentages in the plot's layer, so Gameface lays it out at whatever size its pane
@@ -16,7 +18,7 @@
 // measured, else the plot's on the 98rem page. layout() and segment() are the arithmetic, Node tests them.
 import { medalOf } from './animal.js';
 import { CC_ICON, createLook } from './look.js';
-import { AXES, axisValue, cc, medalLines } from './marketstats.js';
+import { AXES, axisValue, cc, MEDAL_EDGES, medalLines } from './marketstats.js';
 
 export const X_STEP = 10;          // a value across every 10 points; the axis ends at 100
 export const Y_STEPS = 5;          // at most this many steps up the price axis
@@ -54,6 +56,23 @@ export function niceScale(max, most = Y_STEPS) {
         }
         mag *= 10;
     }
+}
+
+// The price axis's top (UI list item 85, "Cap and pin them"): a few far-out asks (two wolves at 10,000 among listings
+// under 3,000) mustn't squash the rest into the chart's foot. The top is the round value over CAP_SHARE of the listings
+// (and the ring, always in view), used only when the dearest is over CAP_SLACK times that top; a listing over it is
+// pinned on the top edge, marked, its own price in its tooltip. Under 20 listings 95% of them is all of them, so
+// nothing is pinned. { hi, step, capped }
+export const CAP_SHARE = 0.95;
+export const CAP_SLACK = 1.25;
+export function priceTop(prices, ringY = 0) {
+    const s = (prices || []).filter(v => v > 0).sort((a, b) => a - b);
+    const ring = ringY > 0 ? ringY : 0;
+    if (!s.length) return { ...niceScale(ring), capped: false };
+    const max = s[s.length - 1];
+    const cap = niceScale(Math.max(s[Math.max(0, Math.ceil(CAP_SHARE * s.length) - 1)], ring));
+    if (max > cap.hi * CAP_SLACK) return { ...cap, capped: true };
+    return { ...niceScale(Math.max(max, ring)), capped: false };
 }
 
 // a medal's slope, the tooltip of its band and its line: "Bronze: +353 CC per gene point", or "Silver: too few listings"
@@ -101,8 +120,9 @@ export function segment(from, to, ratio) {
 
 // The chart's geometry, in percentages of the plot: { x: { lo, hi, ticks }, y: { hi, step, ticks }, dots, lines, bands,
 // ring }. listings: the species' book entries; axis: 'score' | 'size' | 'longevity'; ring: { x, y } in axis and CC, or
-// null. lines: the medals with a fitted median line, cut to the price axis; bands: on the gene score, every medal with a
-// listing, its slope for the tooltip
+// null. dots: over: true for one pinned on the top edge. lines: the medals with a fitted median line, cut to the price
+// axis; bands: on the gene score, the four medals at the game's edges inside the plot, each with its slope for the
+// tooltip or null
 export function layout(listings, axis, ring = null) {
     const pts = (listings || []).filter(l => l && l.price > 0).map(l => ({ listing: l, x: axisValue(l, axis), y: l.price }))
         .filter(p => p.x != null);
@@ -111,8 +131,9 @@ export function layout(listings, axis, ring = null) {
     // across: from the whole ten at or under the least value to 100, always (UI list item 74)
     const hi = 100;
     const lo = xs.length ? Math.max(0, Math.min(hi - X_STEP, Math.floor(Math.min(...xs) / X_STEP) * X_STEP)) : 0;
-    // up: from 0 to the dearest listing (or the ring) rounded up to a round step: no listing is cut off (item 74)
-    const y = niceScale(ys.length ? Math.max(...ys) : 0);
+    // up: from 0 to a round top over the listings and the ring (item 74); far-out asks over it are pinned on the top
+    // edge (priceTop)
+    const y = priceTop(pts.map(p => p.y), ring && ring.y > 0 ? ring.y : 0);
     const left = x => ((x - lo) / (hi - lo)) * 100;
     const top = v => (1 - v / y.hi) * 100;
     const fits = medalLines(listings, axis);
@@ -120,14 +141,16 @@ export function layout(listings, axis, ring = null) {
         const c = clipLine({ left: left(m.from.x), top: top(m.from.y) }, { left: left(m.to.x), top: top(m.to.y) });
         return c ? { medal: m.medal, slope: m.slope, from: c.from, to: c.to } : null;
     }).filter(Boolean);
-    // the medal bands touch, with no gap where there is no listing (owner on S33f): the first from the plot's left edge,
-    // each to where the next medal's listings start, the last to 100
-    const order = axis === 'score' ? [...fits].sort((a, b) => a.band.lo - b.band.lo) : [];
-    const bands = order.map((m, i) => {
-        const from = i === 0 ? lo : m.band.lo;
-        const to = i === order.length - 1 ? hi : Math.max(from, order[i + 1].band.lo);
-        return { medal: m.medal, slope: m.slope, left: left(from), width: left(to) - left(from) };
-    });
+    // the medal bands at the game's fixed edges, the same for every species, drawn whether or not a medal has a listing
+    // (UI list item 86): None from the plot's left edge, Gold to 100; a band left of the plot isn't drawn
+    const slopes = new Map(fits.map(m => [m.medal, m.slope]));
+    const edges = [['none', lo, MEDAL_EDGES.bronze], ['bronze', MEDAL_EDGES.bronze, MEDAL_EDGES.silver],
+        ['silver', MEDAL_EDGES.silver, MEDAL_EDGES.gold], ['gold', MEDAL_EDGES.gold, hi]];
+    const bands = axis !== 'score' ? [] : edges
+        .map(([medal, a, b]) => [medal, Math.max(lo, a), Math.min(hi, b)])
+        .filter(([, a, b]) => b > a)
+        .map(([medal, a, b]) => ({ medal, slope: slopes.has(medal) ? slopes.get(medal) : null, left: left(a),
+            width: left(b) - left(a) }));
     const xTicks = [];
     for (let v = lo; v <= hi; v += X_STEP) xTicks.push({ value: v, left: left(v) });
     const yTicks = [];
@@ -135,7 +158,8 @@ export function layout(listings, axis, ring = null) {
     return {
         x: { lo, hi, ticks: xTicks },
         y: { hi: y.hi, step: y.step, ticks: yTicks },
-        dots: pts.map(p => ({ listing: p.listing, medal: medalOf(p.listing) || 'none', x: p.x, left: left(p.x), top: top(p.y) })),
+        dots: pts.map(p => ({ listing: p.listing, medal: medalOf(p.listing) || 'none', x: p.x, left: left(p.x),
+            top: p.y > y.hi ? 0 : top(p.y), over: p.y > y.hi })),
         lines,
         bands,
         ring: ring && ring.x != null && ring.y > 0 ? { x: ring.x, y: ring.y, left: left(ring.x), top: top(ring.y) } : null,
@@ -224,10 +248,12 @@ export function buildChart(doc, opts) {
     const marked = opts.highlight || new Set();
     for (const d of g.dots) {
         if (opts.only && !opts.only.has(d.listing.key)) continue;
-        const dot = el(`TradeCenterMaster_point TradeCenterMaster_m_${d.medal}${marked.has(d.listing.key) ? ' TradeCenterMaster_comp' : ''}`);
+        const dot = el(`TradeCenterMaster_point TradeCenterMaster_m_${d.medal}${marked.has(d.listing.key) ? ' TradeCenterMaster_comp' : ''}${d.over ? ' TradeCenterMaster_pointOver' : ''}`);
         dot.style.left = pct(d.left);
         dot.style.top = pct(d.top);
-        tip(dot, pointTip(priceText(d.listing.price), d.x, opts.axis));
+        // pinned on the top edge: the game's up caret on the dot; its own price in the tooltip
+        if (d.over) dot.appendChild(el('TradeCenterMaster_overCaret'));
+        tip(dot, `${pointTip(priceText(d.listing.price), d.x, opts.axis)}${d.over ? ' · above the chart' : ''}`);
         dot.addEventListener('click', () => {
             if (typeof opts.onPick === 'function') opts.onPick(d.listing);
         });

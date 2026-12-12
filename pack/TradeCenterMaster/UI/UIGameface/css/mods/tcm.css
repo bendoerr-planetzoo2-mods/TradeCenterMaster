@@ -2015,3 +2015,20 @@
 .TradeCenterMaster_adopt:hover .TradeCenterMaster_valueIcon {
     filter: var(--brown-filter);
 }
+
+/* a listing over the price axis's top, pinned on the top edge (chart.js priceTop, UI list item 85): the game's up caret
+   (ArrowComponent.css arrowDirection_up) in the dot's middle, in its arrows' brown */
+.TradeCenterMaster_ledger .TradeCenterMaster_overCaret {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0.3333333333rem;
+    height: 0.2222222222rem;
+    margin-left: -0.1666666667rem;
+    margin-top: -0.1111111111rem;
+    background-image: url(/img/shapes/shapes_caretfillUp.svg);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    filter: var(--brown-filter);
+}
