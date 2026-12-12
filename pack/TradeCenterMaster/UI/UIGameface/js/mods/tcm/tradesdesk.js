@@ -25,7 +25,7 @@ import { hoursOf, ruleOf } from './quicklist.js';
 import { createTips, printOfRow, typingIn } from './salesdesk.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { COLUMN_LOOK, CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
-import { createDeskParts, createPriceRefresh, ICON_CC, LEVEL_TEXT, WHEEL_ROWS } from './deskparts.js';
+import { createDeskParts, createPriceRefresh, ICON_CC, LEVEL_TEXT, NO_ENGINE, WHEEL_ROWS } from './deskparts.js';
 import {
     assess, BACK_CHECK_MS, BACK_WAIT_MS, filterRows, foundAgain, FORMULA, isListing, newPrice, planReprice, relistJob, RULES,
     SETTLE_MS, SHOW, sortRows, spanText, speciesCounts, TABS, unlistJob, VERDICTS, vsText,
@@ -329,7 +329,8 @@ export function createTradesDesk(env) {
         strip.appendChild(parts.pricing(pricingModel));
         const plan = planOf(chosen);
         const rest = [plan.same ? `${plan.same} unchanged` : '', plan.noPrice ? `${plan.noPrice} with no price` : ''].filter(Boolean).join(', ');
-        const busy = run ? 'Wait for the run going to end' : marketBusy() ? 'Wait for Refresh prices to end' : '';
+        const busy = !env.engine ? NO_ENGINE : run ? 'Wait for the run going to end'
+            : marketBusy() ? 'Wait for Refresh prices to end' : '';
         const repriceReason = !chosen.length ? 'Nothing selected' : !plan.ready.length ? `Nothing to reprice: ${rest}` : busy;
         const reprice = parts.actionButton('reprice', ACTION_ICONS.reprice, TABS.reprice,
             plan.ready.length ? { text: `${groups(plan.before)} → ${groups(plan.after)}`, icon: ICON_CC } : '', repriceReason, () => go('reprice'));

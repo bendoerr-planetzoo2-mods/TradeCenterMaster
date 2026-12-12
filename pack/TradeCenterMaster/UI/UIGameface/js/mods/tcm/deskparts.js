@@ -16,6 +16,9 @@ import { CAP_ICON, wheelRows } from './look.js';
 export const ICON_REFRESH_PRICES = 'img/icons/Icon_Info.svg';
 export const ICON_TICK = 'img/icons/Icon_Tick.svg';
 export const SEARCH_MS = 250;
+// a desk's action buttons greyed, with this reason, while TCM's engine bridge (engine.js tcmEngine) hasn't started: a
+// press would do nothing and say nothing (Kitten on #51)
+export const NO_ENGINE = 'Trade Center Master\'s engine hasn\'t started';
 // the value chips' CC icon, the game's ButtonWithValue's (AnimalStorageInfoPanel.js:320-321)
 export const ICON_CC = 'img/icons/Icon_ConservationCutout.svg';
 // Market Pricing's $ (the owner's mock-up: "Icon $"), its caret as the game's expand buttons (Button.js)

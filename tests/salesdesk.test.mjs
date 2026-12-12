@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkItems, COLUMNS, createSalesDesk, printOfRow, typingIn, REDRAW_MS, SEARCH_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
+import { NO_ENGINE } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js';
 import { genesOf } from './rows.mjs';
 import { node } from './dom.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
@@ -39,7 +40,8 @@ function setup(list, opts = {}) {
         data: () => list,
         priceFor: a => ({ price: a.name === 'A1' ? 1500 : 0, confidence: a.name === 'A1' ? 'high' : 'none', count: a.name === 'A1' ? 8 : 0 }),
         names: { animal: s => `n:${s}`, species: s => (s === '[Animal_Cheetah]' ? 'Cheetah' : 'Warthog'), morph: s => s },
-        engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}`, items }; }, stop: () => runs.push({ mode: "stop" }) },
+        engine: 'engine' in opts ? opts.engine
+            : { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}`, items }; }, stop: () => runs.push({ mode: "stop" }) },
         printOf: opts.printOf || (r => `print-${r.values.name}`),
         report: (lvl, t) => reports.push(t),
         addTip: (e, text) => { if (opts.tips) opts.tips.set(e, text); },
@@ -363,6 +365,19 @@ test('List on market lists at once at the panel\'s price, with the settings\' Du
     assert.equal(s.q('.TradeCenterMaster_progress')[0].textContent, '1 listed, 1 refused');
     assert.deepEqual(s.desk.state().ticked, [list[2].key], 'the run\'s selections go; the pregnant one stays selected');
     settings = { priceRule: 'recommended', recommendedPct: -3, duration: 'longest', ifRefused: 'leave' };
+});
+// Kitten on #51: with no engine the desks' buttons looked live and a press did nothing, without a word
+test('no engine yet: List on market and the quick actions greyed, saying why; a press does nothing', () => {
+    const tips = new Map();
+    const s = setup([data({ name: 'A1' })], { tips, engine: null });
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
+    for (const mode of ['list', 'quicktrade', 'release', 'rehome']) {
+        const b = s.q(`.TradeCenterMaster_go_${mode}`)[0];
+        assert.ok(off(b), `${mode} greyed`);
+        assert.equal(tips.get(b), NO_ENGINE, `${mode} says why`);
+        b.fire('click');
+    }
+    assert.deepEqual(s.runs, []);
 });
 test('Market Pricing: its menu has the five rules; the pill under it follows the rule; the cards and List on market follow both (UI list item 46)', () => {
     const tips = new Map();

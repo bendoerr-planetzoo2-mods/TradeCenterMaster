@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTradesDesk, COLUMNS, ACTION_ICONS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
-import { SEARCH_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js';
+import { NO_ENGINE, SEARCH_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js';
 import { printOfRow } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 import { genesOf } from './rows.mjs';
@@ -45,7 +45,8 @@ function setup(list, settings = {}, over = {}) {
         data: () => list,
         book: () => ({ forSpecies: sp => (sp === 'Warthog_Common' ? BOOK : []), refreshedAt: () => undefined }),
         names: { animal: s => `n:${s}`, species: s => (s === 'Warthog_Common' ? 'Warthog' : 'Cheetah'), morph: s => s },
-        engine: { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}`, items }; }, stop: () => stops.push(1), listedHours: over.listedHours, forgetListed: over.forgetListed },
+        engine: 'engine' in over ? over.engine
+            : { run: (mode, items) => { runs.push({ mode, items }); return { req: `R${runs.length}`, items }; }, stop: () => stops.push(1), listedHours: over.listedHours, forgetListed: over.forgetListed },
         market: over.market || { refresh: async sp => { refreshed.push(sp); return { complete: true }; }, busy: () => false },
         printOf: printOfRow,
         setting: key => settings[key],
@@ -112,6 +113,19 @@ test('Reprice: off, a wait, then on again at the new price, found by its row key
     s.desk.onState({ req: 'R2', phase: 'done', results: [{ key: 'animal_500', status: 'listed' }] });
     assert.equal(s.q('.TradeCenterMaster_progress')[0].textContent, '1 listed');
     assert.deepEqual(s.desk.state().ticked, [b.key], 'the repriced one unticked');
+});
+
+// Kitten on #51: with no engine both buttons looked live and a press did nothing, without a word
+test('no engine yet: Reprice and Unlist greyed, saying why; a press does nothing', () => {
+    const tips = new Map();
+    const s = setup([data({ auctionPrice: 1500 })], { priceRule: 'fixed', fixedPrice: 2000 }, { tips, engine: null });
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
+    for (const mode of ['reprice', 'unlist']) {
+        assert.ok(off(s.go(mode)), `${mode} greyed`);
+        assert.equal(tips.get(s.go(mode)), NO_ENGINE, `${mode} says why`);
+        s.go(mode).fire('click');
+    }
+    assert.deepEqual(s.runs, []);
 });
 
 test('a new price of 0 never takes a listing off; Tick all shown leaves it', () => {

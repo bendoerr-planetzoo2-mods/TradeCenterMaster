@@ -30,7 +30,7 @@ import { printOfValues } from './engine.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
 import { createRange, dragging as sliderDragging, letGo } from './slider.js';
-import { createDeskParts, createPriceRefresh, ICON_CC, ICON_TICK, LEVEL_TEXT, WHEEL_ROWS } from './deskparts.js';
+import { createDeskParts, createPriceRefresh, ICON_CC, ICON_TICK, LEVEL_TEXT, NO_ENGINE, WHEEL_ROWS } from './deskparts.js';
 
 // the parts this desk shares with the Trades Desk (deskparts.js), as this desk named them
 export { ICON_CC, ICON_EXPAND, ICON_PRICING, ICON_REFRESH_PRICES, ICON_TICK, SEARCH_MS, WHEEL_ROWS } from './deskparts.js';
@@ -457,7 +457,8 @@ export function createSalesDesk(env) {
         const sheet = quickSheet(rowsFor, mode, nameOf);
         const plural = n => `${n} animal${n > 1 ? 's' : ''}`;
         let reason = '';
-        if (!rowsFor.length) reason = 'Nothing selected that the game takes for this';
+        if (!env.engine) reason = NO_ENGINE;
+        else if (!rowsFor.length) reason = 'Nothing selected that the game takes for this';
         else if (waiting) reason = `Waiting for ${plural(waiting)} to be checked`;
         else if (unchecked) reason = `${plural(unchecked)} not checked: Check storage, or deselect and select again`;
         else if (run) reason = 'Wait for the run going to end';
@@ -492,7 +493,7 @@ export function createSalesDesk(env) {
         strip.appendChild(parts.pricing(pricingModel));
         const job = listJob(all, listPriceOf, opts.hours, slotOf, () => 'x');
         const listN = all.filter(r => eligible(r, 'list')).length;
-        const listReason = !listN ? 'Nothing selected that the market takes'
+        const listReason = !env.engine ? NO_ENGINE : !listN ? 'Nothing selected that the market takes'
             : !job.items.length ? 'No price for them at this setting'
                 : run ? (run.auto ? 'Waiting for the selected animals\' checks (Stop ends them)' : 'Wait for the run going to end')
                     : marketBusy() ? 'Wait for Refresh prices to end' : '';
