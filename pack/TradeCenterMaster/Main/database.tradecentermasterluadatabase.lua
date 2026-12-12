@@ -78,6 +78,9 @@ local BEASTEntry = {
 				{ key = "ifRefused", type = "choice", options = { "leave", "quicktrade", "release" }, default = "leave", help = "If refused" },
 				-- Bargains (spec 6.5): at least this many percent under the listing's own Recommended
 				{ key = "bargainPct", type = "number", default = 30, min = 1, max = 90, help = "Bargain: % under Recommended" },
+				-- Deep Market Refresh (owner): Refresh prices reads a species four times, each filtered to a Fertility
+				-- range, so past the Market's 120 listings; off at first (market.js FERTILITY_RANGES)
+				{ key = "deepRefresh", type = "boolean", default = false, help = "Deep Market Refresh" },
 			},
 			onPage = function(oView, sWhere)
 				if sWhere == "hub" then

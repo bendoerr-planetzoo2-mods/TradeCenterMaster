@@ -64,6 +64,7 @@ local function reset()
 	G.bEngineRun = false
 	local h = {
 		AnimalMarketDisplay_Market = 1, AnimalMarketDisplay_None = 0, MarketFilterType_Currency = 7,
+		MarketFilterType_FertilityMin = 11, MarketFilterType_FertilityMax = 12,
 		MarketUIGetSortFilterSettings = function() call("get settings"); return G.tSaved end,
 		MarketUISetSortFilterSettings = function(t) call("set settings " .. tostring(t and t.sort)) end,
 		MarketUISetDisplayType = function(n) call("display " .. n) end,
@@ -482,6 +483,38 @@ G.bPending = false
 run(0.5)
 oView.tListeners.TCM_PeekPage("P2", 1)
 check(Peek.Shown() == false and has("page 1"), "paging: not shown until the page is answered")
+
+-----------------------------------------------------------------------
+-- Deep Market Refresh: a Fertility range, as the game's Fertility slider sends it
+-----------------------------------------------------------------------
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false, 56, 75)
+check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; filter 11=56; filter 12=75; sort TimeSortID false; sort TimeSortID false; apply; request",
+	"Start with a Fertility range: the game's Fertility min and max after the currency, before the sort and the request")
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+check(lastCalls(4) == "filter 11=0; filter 12=100; set settings price; display 0",
+	"the end: the Fertility range cleared before the player's settings come back, so the Market never opens filtered to it")
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false, "", "")
+check(not has("filter 11=0") and has("filter 7=0") and select(2, last()) == "loading", "\"\" for both: no range, as before")
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+check(not has("filter 11=0") and not has("filter 12=100"), "no range set: none cleared at the end")
+for _, t in ipairs({ { 80, 20 }, { -1, 50 }, { 0, 101 }, { 1.5, 50 }, { "x", 50 }, { 56, "" } }) do
+	boot()
+	oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false, t[1], t[2])
+	local _, sSt, sWhy = last()
+	check(sSt == "failed" and sWhy == "a Fertility range that isn't 0 to 100" and #G.tCalls == 0,
+		"a range " .. tostring(t[1]) .. "-" .. tostring(t[2]) .. ": refused, the Market untouched")
+end
+boot()
+api.planetHub.MarketFilterType_FertilityMax = nil
+oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false, 0, 55)
+check(select(2, last()) == "failed" and select(3, last()) == "the game lacks the Market's Fertility filter" and #G.tCalls == 0,
+	"a game without the Fertility filter: refused, the Market untouched")
 
 print(nFailed == 0 and ("all passed (" .. nPassed .. ")") or (nFailed .. " failed, " .. nPassed .. " passed"))
 os.exit(nFailed == 0 and 0 or 1)

@@ -328,7 +328,7 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
 export function createPriceRefresh(o) {
     const { env, parts, look } = o;
     const { el } = parts;
-    let R = null;       // { species, done (the species now, its index), page, pages, listings, results, stop }
+    let R = null;       // { species, done (the species now, its index), page, pages, listings, part, parts, range, results, stop }
     // a refresh paging the Market, this desk's or another's: no run starts meanwhile (Kitten on #39)
     const busy = () => !!R || !!(env.market && typeof env.market.busy === 'function' && env.market.busy());
 
@@ -365,27 +365,30 @@ export function createPriceRefresh(o) {
 
     async function start(species) {
         if (R || !o.idle() || !env.market || !species.length) return;
-        R = { species, done: 0, page: 0, pages: 0, listings: 0, results: [], stop: false };
+        R = { species, done: 0, page: 0, pages: 0, listings: 0, part: 0, parts: 0, range: null, results: [], stop: false };
         o.render();
         const failed = [];
         for (let i = 0; i < species.length && !R.stop; i += 1) {
             if (i > 0) await new Promise(res => env.setTimeout(res, REFRESH_GAP_MS));
             if (R.stop) break;
-            Object.assign(R, { done: i, page: 0, pages: 0, listings: 0 });
+            Object.assign(R, { done: i, page: 0, pages: 0, listings: 0, part: 0, parts: 0, range: null });
             if (!o.typing()) o.render();
             let r;
             try {
                 r = await env.market.refresh(species[i], p => {
                     if (!R || !p) return;
-                    Object.assign(R, { page: p.page, pages: p.pages, listings: p.listings });
+                    // Deep Market Refresh: the read going, of four, and its Fertility range
+                    Object.assign(R, { page: p.page, pages: p.pages, listings: p.listings, part: p.part || 0, parts: p.parts || 0, range: p.range || null });
                     if (!o.typing()) o.renderPanel();
                 });
             } catch (e) {
                 r = { complete: false, reason: String((e && e.message) || e) };
             }
             const ok = !!(r && r.complete);
-            R.results.push({ species: species[i], ok, listings: ok ? Number(r.listings) || 0 : 0, reason: ok ? '' : (r && r.reason) || 'failed' });
-            if (!ok) failed.push(`${env.names.species(species[i])}: ${(r && r.reason) || 'failed'}`);
+            // a Deep Market Refresh read not whole names its Fertility range
+            const why = ok ? '' : `${(r && r.reason) || 'failed'}${r && r.range ? ` (Fertility ${r.range[0]}–${r.range[1]})` : ''}`;
+            R.results.push({ species: species[i], ok, listings: ok ? Number(r.listings) || 0 : 0, reason: why });
+            if (!ok) failed.push(`${env.names.species(species[i])}: ${why}`);
         }
         const stopped = R.stop && R.results.length < species.length ? R.results.length : null;
         R = null;
@@ -420,6 +423,8 @@ export function createPriceRefresh(o) {
         p.appendChild(parts.heading('Refreshing prices'));
         p.appendChild(line(name(R.species[R.done]), R.pages ? `page ${R.page} of ${R.pages}` : 'starting', 'BEAST_strong'));
         p.appendChild(bar(R.pages ? R.page / R.pages : 0));
+        // Deep Market Refresh: which of the four Fertility reads
+        if (R.parts && R.range) p.appendChild(line(`Fertility ${R.range[0]}–${R.range[1]}`, `read ${R.part} of ${R.parts}`));
         p.appendChild(line('Species', `${R.done + 1} of ${n}`));
         p.appendChild(bar(R.done / n));
         const list = el('div', 'TradeCenterMaster_refreshList');

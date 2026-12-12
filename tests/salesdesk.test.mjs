@@ -731,6 +731,37 @@ test('while Refresh prices runs the panel shows its progress; Stop ends it after
     assert.equal(s.desk.state().lastResult, 'Refresh stopped after 1 of 2 species');
 });
 
+// Deep Market Refresh (owner): the panel names the read going, of four, and its Fertility range; a read not whole is
+// named in the species' "not refreshed" tooltip
+test('Deep Market Refresh in the panel: the Fertility read going, of four; a read not whole named in the tooltip', async () => {
+    const tips = new Map();
+    let progress = null;
+    let release = null;
+    const s = setup([data(), data({ species: '[Animal_Warthog]' })], {
+        tips,
+        market: {
+            refresh: (sp, onProgress) => {
+                progress = onProgress;
+                return new Promise(res => { release = res; });
+            },
+            busy: () => false,
+        },
+    });
+    s.q('.TradeCenterMaster_refreshPrices')[0].fire('click');
+    const lines = () => s.q('.TradeCenterMaster_refreshLine').map(l => [l.all('.TradeCenterMaster_refreshName')[0].textContent, l.all('.TradeCenterMaster_refreshValue')[0].textContent]);
+    progress({ page: 3, pages: 10, listings: 41, part: 2, parts: 4, range: [56, 75] });
+    assert.deepEqual(lines()[0], ['Cheetah', 'page 3 of 10']);
+    assert.deepEqual(lines()[1], ['Fertility 56–75', 'read 2 of 4']);
+    assert.deepEqual(lines()[2], ['Species', '1 of 2']);
+    assert.deepEqual(lines().at(-2), ['Cheetah', '41 so far'], 'the listings of every read so far');
+    release({ complete: false, reason: 'nocount', part: 2, range: [56, 75] });
+    for (let i = 0; i < 10; i += 1) await new Promise(res => setImmediate(res));
+    progress({ page: 1, pages: 2, listings: 0 });
+    assert.ok(!lines().some(l => l[0].startsWith('Fertility')), 'a plain read: no Fertility line');
+    const failed = s.q('.TradeCenterMaster_refreshLine').find(l => l.all('.TradeCenterMaster_refreshValue')[0].textContent === 'not refreshed');
+    assert.equal(tips.get(failed), 'nocount (Fertility 56–75)');
+});
+
 test('a price over the game\'s cap shows the cap with the lock; a card lists at it, in red; the pricing sits in the actions\' strip (UI list items 48, 51, 52)', () => {
     const tips = new Map();
     const list = [data({ name: 'A1' })];
