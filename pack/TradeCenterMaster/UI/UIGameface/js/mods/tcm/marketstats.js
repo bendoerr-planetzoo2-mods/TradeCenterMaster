@@ -152,16 +152,18 @@ export function sellsForMore(listings) {
     }));
 }
 
-// The chart's typical price (6.3, UI list item 90): for the whole market shown, the median asking price and the middle
-// half (P25 to P75) along the axis. On the gene score in each medal's band (MEDAL_EDGES, x the medal score), so a medal's
-// jump shows: a band whose listings span more than STEP_SPAN points is cut into about STEP_WIDTH-point steps; on a gene,
-// a step per gene value (genes come in twelfths). A step with fewer than STEP_MIN listings joins its nearer neighbour in
-// its band; a band with fewer than STEP_MIN in all is one faint mark (faint: true). [{ band, faint, from, to, x, count,
-// median, p25, p75 }]: band the medal ('none' .. 'gold') or null on a gene, from and to the step's listings' least and
-// greatest value across, x their median, in band order then across
-export const STEP_MIN = 4;
-export const STEP_SPAN = 8;
-export const STEP_WIDTH = 5;
+// The chart's typical price (6.3, UI list items 90, 96): for the whole market shown, the median asking price and the
+// middle half (P25 to P75) along the axis. On the gene score in each medal's band (MEDAL_EDGES, x the medal score), so a
+// medal's jump shows; on a gene one band across. A band's listings, in order across, are cut by count into steps of
+// STEP_MIN or more, at most STEPS_MAX to a band, listings at one value never split (the cut moves past them; a step
+// left thin joins its nearer neighbour). A band with fewer than BAND_MIN in all is one faint mark (faint: true).
+// Steps about 5 points wide with 4 or more listings zigzagged: medians of 10 to 20 asks wander more than the market
+// rises (S33h's Grey Wolf Gold, 900 → 1,450 → 700 → 1,950 across 75-95). [{ band, faint, from, to, x, count, median,
+// p25, p75 }]: band the medal ('none' .. 'gold') or null on a gene, from and to the step's listings' least and greatest
+// value across, x their median, in band order then across
+export const BAND_MIN = 4;
+export const STEP_MIN = 16;
+export const STEPS_MAX = 3;
 const BAND_OF = x => (x >= MEDAL_EDGES.gold ? 'gold' : x >= MEDAL_EDGES.silver ? 'silver' : x >= MEDAL_EDGES.bronze ? 'bronze' : 'none');
 function stepOf(pts, band, faint = false) {
     const prices = pts.map(p => p.price).sort((a, b) => a - b);
@@ -186,6 +188,21 @@ function mergeThin(groups) {
         g.splice(Math.max(i, j), 1);
     }
 }
+// a band's points, in order across, cut by count into equal steps of STEP_MIN or more, at most STEPS_MAX; a cut inside a
+// run of one value moves past it
+function byCount(list) {
+    const n = list.length;
+    const k = Math.max(1, Math.min(STEPS_MAX, Math.floor(n / STEP_MIN)));
+    const groups = [];
+    let start = 0;
+    for (let i = 1; i <= k && start < n; i += 1) {
+        let end = i === k ? n : Math.round((n * i) / k);
+        while (end < n && end > start && list[end].x === list[end - 1].x) end += 1;
+        groups.push(list.slice(start, end));
+        start = end;
+    }
+    return mergeThin(groups);
+}
 export function typicalPrices(listings, axis) {
     const pts = priced(listings).map(l => ({ x: axisValue(l, axis), price: l.price })).filter(p => p.x != null)
         .sort((a, b) => a.x - b.x);
@@ -193,23 +210,11 @@ export function typicalPrices(listings, axis) {
     const out = [];
     for (const [band, list] of bands) {
         if (!list.length) continue;
-        if (list.length < STEP_MIN) {
+        if (list.length < BAND_MIN) {
             out.push(stepOf(list, band, true));
             continue;
         }
-        const lo = list[0].x;
-        const span = list[list.length - 1].x - lo;
-        let groups;
-        if (axis !== 'score') {
-            groups = [...new Set(list.map(p => p.x))].map(x => list.filter(p => p.x === x));
-        } else if (span > STEP_SPAN) {
-            const k = Math.round(span / STEP_WIDTH);
-            const w = span / k;
-            groups = Array.from({ length: k }, (_, i) => list.filter(p => Math.min(k - 1, Math.floor((p.x - lo) / w)) === i));
-        } else {
-            groups = [list];
-        }
-        for (const g of mergeThin(groups)) out.push(stepOf(g, band));
+        for (const g of byCount(list)) out.push(stepOf(g, band));
     }
     return out;
 }

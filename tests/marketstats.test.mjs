@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     axisValue, BARGAIN_PCT, bargainOf, CHART_GROUPS, LISTING_CAP, confidenceDrivers, everyPrice, inGroup, MEDAL_EDGES,
-    medalScore, morphShort, priceGroups, priceLine, sellsForMore, SELLS_MIN, typicalPrices,
+    BAND_MIN, medalScore, morphShort, priceGroups, priceLine, sellsForMore, SELLS_MIN, STEP_MIN, STEPS_MAX, typicalPrices,
     paneTips, placeOf, placeTip, priceSteps, quantile, ruleText, speciesRows, STAT_TIPS, statsOf, timesOf, vsCurve,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
 import { comparables, priceBy, recommend } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
@@ -109,35 +109,72 @@ test('What sells for more: a group shows when two of its rows have listings; juv
     assert.equal(age.rows[0].times, timesOf(550, 1850));
 });
 
-// UI list item 90: the chart's typical price, by medal band on the gene score (x the medal score); a band over 8 points
-// wide cut into about 5-point steps; a step under 4 listings joins its nearer neighbour; a band under 4 one faint mark
+// UI list items 90, 96: the chart's typical price, by medal band on the gene score (x the medal score). A band's listings,
+// in order across, cut by count into steps of 16 or more, at most 3 to a band, a run of one value never split; a band
+// under 4 one faint mark. Steps about 5 points wide of 4 or more zigzagged (S33h)
 const at = (medal, x, price, over = {}) => ({ ...entry(medal, Sex.female, price, x), ...over });
 const pick = s => [s.band, s.faint, s.from, s.to, s.x, s.count, s.median, s.p25, s.p75];
-test('the typical price: each medal band\'s median and middle half, in about 5-point steps across a wide band (UI list item 90)', () => {
-    // None's band holds the silver (60-65) and bronze (40-43) fixtures by their medal score: 25 points wide, so cut, the
-    // empty steps between dropped; Gold's 80-85 one step
+// a listing whose medal score is x, in quarters: its four genes whole percents adding to 4x
+const scored = (x, price) => {
+    const base = Math.floor(x);
+    const up = Math.round((x - base) * 4);
+    const g = [0, 1, 2, 3].map(i => (base + (i < up ? 1 : 0)) / 100);
+    return { ...entry('gold', Sex.female, price, x), genes: { size: g[0], longevity: g[1], fertility: g[2], immunity: g[3] } };
+};
+test('the typical price: each medal band\'s median and middle half; under 32 listings one step (UI list items 90, 96)', () => {
+    assert.deepEqual([BAND_MIN, STEP_MIN, STEPS_MAX], [4, 16, 3]);
+    // None's band holds the silver (60-65) and bronze (40-43) fixtures by their medal score: 10 listings, one step;
+    // Gold's 80-85 one step
     assert.deepEqual(typicalPrices(BOOK, 'score').map(pick), [
-        ['none', false, 40, 43, 41.5, 4, 950, 875, 1025],
-        ['none', false, 60, 65, 62.5, 6, 1750, 1625, 1875],
+        ['none', false, 40, 65, 60.5, 10, 1550, 1025, 1775],
         ['gold', false, 80, 85, 82.5, 6, 3250, 3125, 3375],
     ]);
     assert.deepEqual(typicalPrices(GOLD.slice(0, 3), 'score').map(pick), [['gold', true, 80, 82, 81, 3, 3100, 3050, 3150]], 'under 4: a faint mark');
-    // 73-76, then 80, 80, 82 (3) beside 84-88 (3): the first thin step joins its nearer neighbour, 2 points away, not 4
-    const gold = [73, 74, 75, 76, 80, 80, 82, 84, 86, 88].map((x, i) => at('gold', x, 3000 + 100 * i));
-    assert.deepEqual(typicalPrices(gold, 'score').map(s => [s.from, s.to, s.count]), [[73, 76, 4], [80, 88, 6]]);
-    // one far listing in a wide band joins the rest
-    assert.deepEqual(typicalPrices([73, 74, 75, 76, 90].map((x, i) => at('gold', x, 3000 + 100 * i)), 'score').map(s => [s.from, s.to, s.count]), [[73, 90, 5]]);
     // the bands by the medal score, not the listing's medal: 70.75 is Bronze's, 71 Silver's
     const edge = [{ ...at('bronze', 71, 1000), genes: genes(6, 8, 5, 5) }, { ...at('silver', 71, 2000), genes: genes(8, 8, 4, 5) }];
     assert.deepEqual(typicalPrices(edge, 'score').map(s => [s.band, s.faint]), [['bronze', true], ['silver', true]]);
     assert.deepEqual(typicalPrices([], 'score'), []);
+    // 31 across Gold: one step; 32: two of 16
+    const ramp = n => Array.from({ length: n }, (_, i) => scored(73 + i * 0.25, 1000 + 10 * i));
+    assert.deepEqual(typicalPrices(ramp(31), 'score').map(s => s.count), [31]);
+    assert.deepEqual(typicalPrices(ramp(32), 'score').map(s => [s.from, s.to, s.count]), [[73, 76.75, 16], [77, 80.75, 16]]);
+    // 48: three of 16; 100: still three, by count
+    assert.deepEqual(typicalPrices(ramp(48), 'score').map(s => s.count), [16, 16, 16]);
+    assert.deepEqual(typicalPrices(ramp(100), 'score').map(s => s.count), [33, 34, 33], 'at most 3 to a band');
 });
 
-test('the typical price on a gene: a step per gene value, thin ones joining the nearer; one line, no bands (UI list item 90)', () => {
-    // Vitality 7/12 (58) five times, 8/12 (67) twice, 9/12 (75) four times: 67 joins 75, 8 points away rather than 9
+test('the typical price: a cut never splits listings at one value; a step left thin joins its neighbour (UI list item 96)', () => {
+    // 10 at 74, 20 at 75, 2 at 80: the cut at 16 moves past the run of 75 to 30, which leaves 2: they join it
+    const list = [...Array(10).fill(74), ...Array(20).fill(75), 80, 80].map((x, i) => at('gold', x, 1000 + 10 * i));
+    assert.deepEqual(typicalPrices(list, 'score').map(s => [s.from, s.to, s.count]), [[74, 80, 32]]);
+    // 16 at 74 then 16 at 75: the cut falls between them
+    const two = [...Array(16).fill(74), ...Array(16).fill(75)].map((x, i) => at('gold', x, 1000 + 10 * i));
+    assert.deepEqual(typicalPrices(two, 'score').map(s => [s.from, s.to, s.count]), [[74, 74, 16], [75, 75, 16]]);
+});
+
+// S33h's Grey Wolf Gold, read off the owner's screenshot (63 listings under the axis top: medal score, price): its 5-point
+// steps read 890, 1,470, 800, 1,925 across 73-98; by count they rise and never turn back
+const S33H_GOLD = [[73, 290], [73, 400], [73, 510], [73, 650], [73, 1490], [73, 1950], [73, 2060], [73, 2780], [73.25, 900], [74.75, 500],
+    [74.75, 950], [75, 300], [75, 690], [75, 880], [75, 3080], [75.25, 1000], [77, 610], [77, 750], [77, 3080], [77.25, 460], [77.25, 950],
+    [77.25, 1450], [78.75, 1930], [79, 950], [79, 3000], [79.25, 260], [79.25, 750], [79.25, 1490], [79.25, 2000], [79.25, 2120], [79.25, 3500],
+    [81, 680], [81.25, 790], [81.25, 900], [81.25, 1470], [81.5, 960], [81.5, 1920], [83.25, 340], [83.25, 660], [83.25, 900], [83.25, 2160],
+    [83.5, 550], [83.75, 290], [85.5, 400], [85.5, 700], [85.5, 1500], [85.5, 2060], [85.5, 2160], [87.25, 2710], [87.5, 300], [87.5, 460],
+    [87.5, 2000], [87.5, 2130], [89.5, 2000], [89.75, 300], [89.75, 440], [89.75, 950], [89.75, 1860], [91.5, 500], [91.75, 2160],
+    [93.75, 1990], [93.75, 2900], [98, 2000]];
+test('the typical price on S33h\'s Grey Wolf Gold: three steps by count that rise, not four that zigzag (UI list item 96)', () => {
+    const steps = typicalPrices(S33H_GOLD.map(([x, p]) => scored(x, p)), 'score');
+    assert.deepEqual(steps.map(s => [s.from, s.to, s.count, s.median]), [[73, 77.25, 22, 890], [78.75, 83.5, 20, 955], [83.75, 98, 21, 1860]]);
+    const medians = steps.map(s => s.median);
+    assert.ok(medians.every((m, i) => i === 0 || m >= medians[i - 1]), 'never down and up again');
+    assert.ok(steps.every(s => s.p25 < s.median && s.median <= s.p75), 'each step its middle half (the ribbon)');
+});
+
+test('the typical price on a gene: one band across, cut by count, a gene value never split (UI list items 90, 96)', () => {
     const v = (x, n, p) => Array.from({ length: n }, (_, i) => ({ ...entry('gold', Sex.female, p + 10 * i, 80), genes: { size: x / 12, longevity: 0.5 } }));
-    const list = [...v(7, 5, 1000), ...v(8, 2, 2000), ...v(9, 4, 3000)];
-    assert.deepEqual(typicalPrices(list, 'size').map(s => [s.band, s.faint, s.from, s.to, s.x, s.count]), [[null, false, 58, 58, 58, 5], [null, false, 67, 75, 75, 6]]);
+    // Vitality 7/12 (58) five times, 8/12 (67) twice, 9/12 (75) four times: 11 listings, one step
+    assert.deepEqual(typicalPrices([...v(7, 5, 1000), ...v(8, 2, 2000), ...v(9, 4, 3000)], 'size').map(s => [s.band, s.faint, s.from, s.to, s.count]), [[null, false, 58, 75, 11]]);
+    // 58 twenty times, 67 twenty times: two steps, cut between the values
+    assert.deepEqual(typicalPrices([...v(7, 20, 1000), ...v(8, 20, 2000)], 'size').map(s => [s.band, s.from, s.to, s.count]), [[null, 58, 58, 20], [null, 67, 67, 20]]);
     assert.deepEqual(typicalPrices(v(7, 3, 1000), 'size').map(s => [s.band, s.faint, s.count]), [[null, true, 3]], 'under 4 in all: a faint mark');
 });
 
