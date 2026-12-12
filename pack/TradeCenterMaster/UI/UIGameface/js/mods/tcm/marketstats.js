@@ -175,6 +175,21 @@ export function placeOf(price, comps) {
     return { place: ladderPrices.filter(p => p < price).length + 1, of: ladderPrices.length + 1 };
 }
 
+// a place in line in words, the In line value's tooltip (UI list item 87): "3 of the 6 listings are cheaper." for 4 of 7
+// (the place counts the price itself, so 6 listings)
+export function placeTip(place, of) {
+    const n = of - 1;
+    return place > 1 ? `${place - 1} of the ${n} listings ${place === 2 ? 'is' : 'are'} cheaper.` : `None of the ${n} listings are cheaper.`;
+}
+
+// a price as a multiple of what Quick release pays (UI list item 88): one decimal under 10 ("4.5"), whole from 10
+// ("48", "1,200"); null without both above 0
+export function timesOf(price, release) {
+    if (!(price > 0) || !(release > 0)) return null;
+    const r = Math.round((price / release) * 10) / 10;
+    return r < 10 ? r.toFixed(1) : cc(Math.round(price / release));
+}
+
 // The price steps (6.4), as numbers in 3.9's order, then the default's: [{ key, label, value }] with value a number or
 // text; key names the step (count, group, scaled, median, fitted, range, limits, recommended, default). rule: the default
 // price rule (5.2); limits: the game's for this animal when known

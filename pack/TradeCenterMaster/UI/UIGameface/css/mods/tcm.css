@@ -1680,7 +1680,7 @@
 /* a panel (InnerPanel): paper shade 20, rounded, its pieces a small step apart; its heading bold at the title size */
 .TradeCenterMaster_panel, .TradeCenterMaster_panelHead, .TradeCenterMaster_panelTitle, .TradeCenterMaster_colHead,
 .TradeCenterMaster_infoRow, .TradeCenterMaster_infoLabel, .TradeCenterMaster_infoValue, .TradeCenterMaster_infoText,
-.TradeCenterMaster_infoPlace, .TradeCenterMaster_infoCards, .TradeCenterMaster_infoCard, .TradeCenterMaster_infoCardLabel,
+.TradeCenterMaster_infoPlace, .TradeCenterMaster_infoTimes, .TradeCenterMaster_infoCards, .TradeCenterMaster_infoCard, .TradeCenterMaster_infoCardLabel,
 .TradeCenterMaster_infoCardValue, .TradeCenterMaster_pill, .TradeCenterMaster_pillTrack, .TradeCenterMaster_pillFill,
 .TradeCenterMaster_pillValue, .TradeCenterMaster_tl, .TradeCenterMaster_tlBar, .TradeCenterMaster_tlSeg, .TradeCenterMaster_tlFill,
 .TradeCenterMaster_tlArrow, .TradeCenterMaster_tlIcon, .TradeCenterMaster_buyValue, .TradeCenterMaster_valueText {
@@ -1820,6 +1820,21 @@
     justify-content: flex-end;
     width: 3.6rem;
     white-space: nowrap;
+}
+/* × Release (UI list item 88): each price as a multiple of what Quick release pays, a fixed width right of In line, so
+   both columns stand in line down the panel; its heading as wide over it. A heading before the last has no margin, so
+   In line's stands over its column */
+.TradeCenterMaster_infoTimes {
+    flex-shrink: 0;
+    justify-content: flex-end;
+    width: 4.2rem;
+    white-space: nowrap;
+}
+.TradeCenterMaster_colHead.TradeCenterMaster_colTimes {
+    width: 4.2rem;
+}
+.TradeCenterMaster_colHead.TradeCenterMaster_colInner {
+    margin-right: 0;
 }
 /* the confidence meter before its level, as in the tables */
 .TradeCenterMaster_infoMeter {

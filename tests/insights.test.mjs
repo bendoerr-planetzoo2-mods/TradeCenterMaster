@@ -525,8 +525,8 @@ test('the stats table: the heading\'s first cell in the label column, so each he
 // UI list item 71: the numbers in one straight line down the stats table. Every row the same cells in the same order:
 // the label, one empty gap, then the value columns, each with its column's class, so the fixed widths (tcm.css) line
 // them up; the label's full words in its tooltip, as a long label is cut. The Animal pane's numbers line up the same
-// way in its panels (UI list item 78): each priced row the label, the value, then the In line column
-test('the stats table: label, gap, then each value in its column\'s cell in every row; the label\'s words in its tooltip; the Animal pane\'s prices before one In line column (UI list items 71, 78)', () => {
+// way in its panels (UI list item 78): each priced row the label, the value, then the In line and × Release columns
+test('the stats table: label, gap, then each value in its column\'s cell in every row; the label\'s words in its tooltip; the Animal pane\'s prices before the In line and × Release columns (UI list items 71, 78, 88)', () => {
     const a = data();
     const morphs = [...BOOK, entry('silver', 3000, 61), entry('silver', 3200, 62)].map((e, i) => (i >= 6 ? { ...e, colourMorph: '[White_fur_coat_with_grey_mottling]' } : e));
     const s = setup([a], { selected: a.context.at(-1), book: morphs });
@@ -536,9 +536,10 @@ test('the stats table: label, gap, then each value in its column\'s cell in ever
     const tables = s.q('.TradeCenterMaster_marketPane')[0].all('.TradeCenterMaster_statTable');
     assert.deepEqual(tables.map(t => t.className.match(/TradeCenterMaster_t_(\w+)/)[1]), ['stats']);
     assert.equal(animalPane(s).all('.TradeCenterMaster_statTable').length, 0, 'the Animal pane\'s figures in the game\'s rows');
-    const kinds = row => row.children.map(c => ['Label', 'Value', 'Place'].find(k => c.classList.contains(`TradeCenterMaster_info${k}`)) || '?');
+    const kinds = row => row.children.map(c => ['Label', 'Value', 'Place', 'Times'].find(k => c.classList.contains(`TradeCenterMaster_info${k}`)) || '?');
     const prices = paneRows(s, 'Prices').map(r => kinds(r.row));
-    assert.ok(prices.length >= 5 && prices.every(k => JSON.stringify(k) === JSON.stringify(['Label', 'Value', 'Place'])), 'every price: label, value, In line');
+    assert.ok(prices.length >= 5 && prices.every(k => JSON.stringify(k) === JSON.stringify(['Label', 'Value', 'Place', 'Times'])),
+        'every price: label, value, In line, × Release');
     for (const t of tables) {
         const shapes = t.children.map(shape);
         const n = shapes[0].length - 2;
@@ -862,6 +863,48 @@ test('Quick actions: "checking…" without a leaf while the check runs, then the
     assert.deepEqual(quick(), [['checking…', false], ['checking…', false]]);
     s.ins.onState({ req: 'R1', phase: 'done', results: [{ status: 'checked', verdict: VERDICT }] });
     assert.deepEqual(quick(), [['$3,563.05', false], ['185', true]]);
+});
+
+// UI list items 87, 88: Prices' In line and × Release, each heading and each value with its tooltip in words; × Release
+// "–" until what Quick release pays is known, or when it pays nothing. The Quick actions panel has neither column
+const pricesPanel = s => animalPane(s).all('.TradeCenterMaster_panel').find(p => (p.all('.TradeCenterMaster_panelTitle')[0] || {}).textContent === 'Prices');
+const cellOfRow = (r, k) => r.row.all(`.TradeCenterMaster_info${k}`)[0];
+test('Prices: In line and × Release, each heading and value with a tooltip in words; × Release "–" until Quick release is known (UI list items 87, 88)', () => {
+    const a = data();
+    const s = setup([a], { selected: a.context.at(-1), verdicts: { [a.key]: VERDICT } });
+    s.ins.open();
+    const heads = pricesPanel(s).all('.TradeCenterMaster_colHead');
+    assert.deepEqual(heads.map(h => h.textContent), ['In line', '× Release']);
+    assert.ok(heads[0].classList.contains('TradeCenterMaster_colInner') && !heads[1].classList.contains('TradeCenterMaster_colInner'), 'the last heading keeps the margin');
+    assert.ok(heads[1].classList.contains('TradeCenterMaster_colTimes'));
+    assert.equal(heads[0].tip, 'Where each price would sit among the 6 listings it\'s priced from, cheapest first.');
+    assert.equal(heads[1].tip, `Each price as a multiple of what Quick release pays for n:${a.values.name} (185 CC).`);
+    const rows = paneRows(s, 'Prices');
+    const of = label => rows.find(r => r.label === label);
+    // Match cheapest, 1,500: the cheapest; 1,500 / 185 = 8.1. The game's price, 1,234: 6.7 times
+    assert.equal(of('Match cheapest').place, '1 of 7');
+    assert.equal(cellOfRow(of('Match cheapest'), 'Place').tip, 'None of the 6 listings are cheaper.');
+    assert.equal(cellOfRow(of('Match cheapest'), 'Times').textContent, '8.1×');
+    assert.equal(cellOfRow(of('Match cheapest'), 'Times').tip, '1,500 CC is 8.1 times what Quick release pays (185 CC).');
+    assert.equal(cellOfRow(of("Game's price"), 'Times').textContent, '6.7×');
+    assert.equal(cellOfRow(of("Game's price"), 'Place').tip, undefined, 'the game\'s price has no place: no tooltip');
+    for (const r of rows.filter(x => x.place)) {
+        const [k, n] = r.place.split(' of ').map(Number);
+        assert.equal(cellOfRow(r, 'Place').tip, k > 1 ? `${k - 1} of the ${n - 1} listings ${k === 2 ? 'is' : 'are'} cheaper.` : `None of the ${n - 1} listings are cheaper.`, r.label);
+        assert.match(cellOfRow(r, 'Times').textContent, /^\d+(\.\d)?×$/, `${r.label}: a multiple`);
+    }
+    assert.ok(paneRows(s, 'Quick actions').every(r => !cellOfRow(r, 'Times') && !cellOfRow(r, 'Place')), 'the quick actions: neither column');
+    // not yet known: every multiple "–", no value tooltips
+    const b = data();
+    const u = setup([b], { selected: b.context.at(-1) });
+    u.ins.open();
+    assert.ok(paneRows(u, 'Prices').every(r => cellOfRow(r, 'Times').textContent === '–' && cellOfRow(r, 'Times').tip === undefined));
+    assert.equal(pricesPanel(u).all('.TradeCenterMaster_colTimes')[0].tip, `Each price as a multiple of what Quick release pays for n:${b.values.name}, once that is known.`);
+    // Quick release pays nothing: "–"
+    const c = data();
+    const z = setup([c], { selected: c.context.at(-1), verdicts: { [c.key]: { ...VERDICT, quickReleasePrice: 0 } } });
+    z.ins.open();
+    assert.ok(paneRows(z, 'Prices').every(r => cellOfRow(r, 'Times').textContent === '–'));
 });
 
 test('a market listing: the Listing panel with the good readings in the positive colour, then Buy as the game\'s Adopt, its live price at the right (UI list item 78)', async () => {

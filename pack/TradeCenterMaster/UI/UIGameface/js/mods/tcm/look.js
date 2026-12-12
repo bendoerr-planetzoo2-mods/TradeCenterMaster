@@ -191,14 +191,19 @@ export function createLook(doc) {
     }
 
     // ----- the game's info panel pieces (UI list items 78, 79)
-    // a panel as the game's InnerPanel: paper shade 20, rounded, its heading bold at the title size; colHead: a column's
-    // heading at its right ("In line")
-    function panel(title, colHead) {
+    // a panel as the game's InnerPanel: paper shade 20, rounded, its heading bold at the title size; colHeads: the
+    // headings of the columns at its right, in order ("In line", { text: '× Release', cls: 'TradeCenterMaster_colTimes' })
+    function panel(title, ...colHeads) {
         const p = el('div', 'TradeCenterMaster_panel');
         if (title) {
             const h = el('div', 'TradeCenterMaster_panelHead');
             h.appendChild(el('div', 'TradeCenterMaster_panelTitle BEAST_title', title));
-            if (colHead) h.appendChild(el('div', 'TradeCenterMaster_colHead BEAST_text BEAST_strong BEAST_soft', colHead));
+            const heads = colHeads.filter(Boolean).map(c => (typeof c === 'string' ? { text: c } : c));
+            heads.forEach((c, i) => {
+                // a heading before the last has no margin of its own, so each stands over its column
+                const cls = `${c.cls ? ` ${c.cls}` : ''}${i < heads.length - 1 ? ' TradeCenterMaster_colInner' : ''}`;
+                h.appendChild(el('div', `TradeCenterMaster_colHead BEAST_text BEAST_strong BEAST_soft${cls}`, c.text));
+            });
             p.appendChild(h);
         }
         return p;
@@ -206,8 +211,9 @@ export function createLook(doc) {
 
     // an information row as the game's ListItem: cream, rounded, no outline (an outlined pill means "click me" in the
     // game); its icon, its label taking the room left, its value bold at the right, a CC amount after the game's CC leaf;
-    // place: the column at its right ("4 of 7"), '' for an empty one, undefined for none. valueCls: the value's colour
-    function infoRow({ icon: src, label, value, cc, place, valueCls, cls }) {
+    // place: the column at its right ("4 of 7"), '' for an empty one, undefined for none; times: the column after it
+    // ("48×", UI list item 88), the same. valueCls: the value's colour
+    function infoRow({ icon: src, label, value, cc, place, times, valueCls, cls }) {
         const row = el('div', `TradeCenterMaster_infoRow${cls ? ` ${cls}` : ''}`);
         if (src) row.appendChild(icon(src, 'TradeCenterMaster_infoIcon'));
         row.appendChild(el('div', 'TradeCenterMaster_infoLabel BEAST_text', label == null ? '' : String(label)));
@@ -218,6 +224,7 @@ export function createLook(doc) {
             row.appendChild(v);
         }
         if (place !== undefined) row.appendChild(el('div', 'TradeCenterMaster_infoPlace BEAST_text BEAST_strong BEAST_soft', place == null ? '' : String(place)));
+        if (times !== undefined) row.appendChild(el('div', 'TradeCenterMaster_infoTimes BEAST_text BEAST_strong BEAST_soft', times == null ? '' : String(times)));
         return row;
     }
 

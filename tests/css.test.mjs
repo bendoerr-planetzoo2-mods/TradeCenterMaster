@@ -271,6 +271,22 @@ test('the Animal pane\'s rows: the label takes the room left, the value its own 
     assert.equal(valueOf('.TradeCenterMaster_panel', 'background-color'), 'var(--whiteBrown20)', 'the game\'s inner panel');
 });
 
+// UI list item 88: × Release a fixed width right of In line, its heading as wide over it; In line's heading, no longer
+// the last, without its margin, so each heading stands over its column. The two leave the label and the value room in
+// the 26.5rem pane (Gameface never shrinks a flex item below its content)
+test('× Release: a fixed column right of In line, each heading over its column; room left for the label and the value (UI list item 88)', () => {
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
+    assert.equal(valueOf('.TradeCenterMaster_infoTimes', 'flex-shrink'), '0');
+    assert.equal(valueOf('.TradeCenterMaster_infoTimes', 'justify-content'), 'flex-end');
+    assert.equal(rem('.TradeCenterMaster_colHead.TradeCenterMaster_colTimes', 'width'), rem('.TradeCenterMaster_infoTimes', 'width'), 'its heading as wide');
+    near(rem('.TradeCenterMaster_colHead.TradeCenterMaster_colInner', 'margin-right'), 0, 'In line\'s heading right against × Release\'s');
+    const L = '.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_animalPane .TradeCenterMaster_viewport';
+    const row = rem('.TradeCenterMaster_ledger .TradeCenterMaster_animalPane', 'width') - rem(L, 'padding-left') - rem(L, 'padding-right')
+        - 2 * 0.4444444444 - 2 * 0.5555555556;
+    const room = row - rem('.TradeCenterMaster_infoPlace', 'width') - rem('.TradeCenterMaster_infoTimes', 'width');
+    assert.ok(room >= 14, `${room.toFixed(2)}rem for "Default (Recommended −3%)" and its price`);
+});
+
 // UI list item 78: text in the pane never smaller than the rows' (BEAST DESIGN.md, the PZ2QoL Floor Rule): no rule for
 // its pieces sets a size under 1em; the name at the game's page-title size
 test('the Animal pane\'s text: nothing under the rows\' 1em; the name at the page-title size (UI list item 78)', () => {

@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     axisValue, BARGAIN_PCT, bargainOf, LISTING_CAP, confidenceDrivers, everyPrice, footprint, ladder, MEDAL_EDGES, medalLines, medalScore,
-    placeOf, premiums, priceSteps, quantile, ruleText, segments, speciesRows, statsOf, vsCurve,
+    placeOf, placeTip, premiums, priceSteps, quantile, ruleText, segments, speciesRows, statsOf, timesOf, vsCurve,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
 import { comparables, priceBy, recommend } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
@@ -134,6 +134,22 @@ test('every price with the place in line it takes; the quick prices from Check s
     ]);
     assert.deepEqual(rows.map(r => r.key), ['recommended', 'suggested', 'cheapest', 'undercut', 'default', 'quickTrade', 'quickRelease']);
     assert.deepEqual(placeOf(1600, { list: [{ price: 1500 }, { price: 1600 }, { price: 1700 }] }), { place: 2, of: 4 });
+});
+
+// UI list items 87, 88: a place in line in words; a price as a multiple of what Quick release pays
+test('a place in line in words; a price as times what Quick release pays, one decimal under 10 (UI list items 87, 88)', () => {
+    assert.equal(placeTip(4, 7), '3 of the 6 listings are cheaper.', 'the place counts the price itself');
+    assert.equal(placeTip(2, 7), '1 of the 6 listings is cheaper.');
+    assert.equal(placeTip(1, 7), 'None of the 6 listings are cheaper.');
+    assert.equal(timesOf(2300, 48), '48', '47.9: whole from 10');
+    assert.equal(timesOf(216, 48), '4.5');
+    assert.equal(timesOf(480, 48), '10');
+    assert.equal(timesOf(478, 48), '10', '9.96 rounds to 10.0: whole');
+    assert.equal(timesOf(100, 48), '2.1');
+    assert.equal(timesOf(57600, 48), '1,200');
+    assert.equal(timesOf(2300, 0), null, 'Quick release pays nothing: no multiple');
+    assert.equal(timesOf(2300, null), null, 'not known yet');
+    assert.equal(timesOf(0, 48), null);
 });
 
 test('the confidence and its drivers', () => {

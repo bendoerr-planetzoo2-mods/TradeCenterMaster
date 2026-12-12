@@ -41,8 +41,8 @@ import { recommend, comparables } from './pricing.js';
 import { buyListing } from './buy.js';
 import { createDeskParts, createPriceRefresh } from './deskparts.js';
 import {
-    AXES, axisValue, BARGAIN_PCT, bargainOf, cc, confidenceDrivers, everyPrice, footprint, ladder, premiums, priceSteps,
-    ruleText, segments, speciesRows,
+    AXES, axisValue, BARGAIN_PCT, bargainOf, cc, confidenceDrivers, everyPrice, footprint, ladder, placeTip, premiums,
+    priceSteps, ruleText, segments, speciesRows, timesOf,
 } from './marketstats.js';
 
 export const PAGE = 'MarketInsights';
@@ -545,13 +545,28 @@ export function createInsights(env) {
         const quick = v ? { tradeCash: typeof v.quickTradePrice === 'number' ? v.quickTradePrice / 100 : null,
             releaseCC: typeof v.quickReleasePrice === 'number' ? v.quickReleasePrice : null } : {};
         const all = everyPrice(animal, list, { rule: rule(), undercutPct: env.setting ? env.setting('undercutPct') : 0, limits: lim, quick });
-        const prices = look.panel('Prices', 'In line');
-        for (const p of all.filter(x => !x.quick)) {
-            const text = cc(p.price);
-            prices.appendChild(look.infoRow({ label: p.key === 'default' ? `Default (${ruleText(rule())})` : p.label, value: text,
-                cc: text !== '–', place: p.place ? `${p.place} of ${p.of}` : '' }));
-        }
-        if (lim.def > 0) prices.appendChild(look.infoRow({ label: "Game's price", value: cc(lim.def), cc: true, place: '' }));
+        // each price's place among the comparables (UI list item 87), then as a multiple of what Quick release pays, "–"
+        // until that is known (item 88); each heading and value with its tooltip in words
+        const name = env.names.animal(animal.name);
+        const release = quick.releaseCC > 0 ? quick.releaseCC : null;
+        const comps = all.find(p => p.of > 0);
+        const prices = look.panel('Prices', 'In line', { text: '× Release', cls: 'TradeCenterMaster_colTimes' });
+        env.addTip(prices.querySelector('.TradeCenterMaster_colHead'), comps
+            ? `Where each price would sit among the ${comps.of - 1} listings it's priced from, cheapest first.`
+            : 'Where each price would sit among the listings it\'s priced from, cheapest first.');
+        env.addTip(prices.querySelector('.TradeCenterMaster_colTimes'), release
+            ? `Each price as a multiple of what Quick release pays for ${name} (${cc(release)} CC).`
+            : `Each price as a multiple of what Quick release pays for ${name}, once that is known.`);
+        const priceRow = (label, price, place, of) => {
+            const text = cc(price);
+            const times = timesOf(price, release);
+            const row = look.infoRow({ label, value: text, cc: text !== '–', place: place ? `${place} of ${of}` : '', times: times ? `${times}×` : '–' });
+            if (place) env.addTip(row.querySelector('.TradeCenterMaster_infoPlace'), placeTip(place, of));
+            if (times) env.addTip(row.querySelector('.TradeCenterMaster_infoTimes'), `${text} CC is ${times} times what Quick release pays (${cc(release)} CC).`);
+            prices.appendChild(row);
+        };
+        for (const p of all.filter(x => !x.quick)) priceRow(p.key === 'default' ? `Default (${ruleText(rule())})` : p.label, p.price, p.place, p.of);
+        if (lim.def > 0) priceRow("Game's price", lim.def, null, null);
         const actions = look.panel('Quick actions');
         for (const p of all.filter(x => x.quick)) {
             const wait = p.price == null && checking(r);
