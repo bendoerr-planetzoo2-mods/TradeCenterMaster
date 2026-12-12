@@ -41,8 +41,8 @@ import { recommend, comparables } from './pricing.js';
 import { buyListing } from './buy.js';
 import { createDeskParts, createPriceRefresh } from './deskparts.js';
 import {
-    AXES, axisValue, BARGAIN_PCT, bargainOf, cc, confidenceDrivers, everyPrice, footprint, ladder, placeTip, premiums,
-    priceSteps, ruleText, segments, speciesRows, timesOf,
+    AXES, axisValue, BARGAIN_PCT, bargainOf, cc, confidenceDrivers, everyPrice, footprint, ladder, paneTips, placeTip, premiums,
+    priceSteps, ruleText, segments, speciesRows, STAT_TIPS, timesOf,
 } from './marketstats.js';
 
 export const PAGE = 'MarketInsights';
@@ -340,7 +340,7 @@ export function createInsights(env) {
     // shares of the width followed each row's words). A label too long for its column is cut, its full text in a
     // tooltip; so is a long value
     const column = i => (i === 0 ? 'TradeCenterMaster_statLabel' : `TradeCenterMaster_statValue TradeCenterMaster_v${i}`);
-    function table(headers, rows, kind) {
+    function table(headers, rows, kind, headTips = []) {
         const t = div(`TradeCenterMaster_statTable TradeCenterMaster_t_${kind}`);
         const line = (cls, values, cell) => {
             const row = div(cls);
@@ -351,8 +351,11 @@ export function createInsights(env) {
             return row;
         };
         if (headers.some(h => h)) {
-            t.appendChild(line('TradeCenterMaster_statRow TradeCenterMaster_head', headers,
-                (h, i) => div(`TradeCenterMaster_statCell ${column(i)} BEAST_label BEAST_soft`, h == null ? '' : String(h))));
+            t.appendChild(line('TradeCenterMaster_statRow TradeCenterMaster_head', headers, (h, i) => {
+                const c = div(`TradeCenterMaster_statCell ${column(i)} BEAST_label BEAST_soft`, h == null ? '' : String(h));
+                if (headTips[i]) env.addTip(c, headTips[i]);
+                return c;
+            }));
         }
         for (const r of rows) {
             t.appendChild(line('TradeCenterMaster_statRow', r, (v, i) => {
@@ -412,7 +415,7 @@ export function createInsights(env) {
             }
             content.appendChild(table(['', 'Count', 'Min', 'P25', 'Median', 'Average', 'P75', 'Max', 'Genes'],
                 segments(list).map(s => [s.morph ? env.names.morph(s.morph) : s.label, String(s.count), cc(s.min), cc(s.p25), cc(s.median), cc(s.avg), cc(s.p75), cc(s.max),
-                    s.score == null ? '–' : String(Math.round(s.score))]), 'stats'));
+                    s.score == null ? '–' : String(Math.round(s.score))]), 'stats', ['', ...STAT_TIPS]));
             const prem = div('TradeCenterMaster_premiums');
             for (const p of premiums(list)) {
                 const label = p.morph ? `${env.names.morph(p.morph)} / normal` : p.label;
@@ -531,12 +534,23 @@ export function createInsights(env) {
         // the game's limits, price and quick prices only for the animal selected in its own list (UI list item 69)
         const slot = r.context[r.context.length - 1];
         const lim = (env.selectedSlot() === slot ? env.limits() : null) || {};
+        const name = env.names.animal(animal.name);
+        const undercutPct = env.setting ? env.setting('undercutPct') : 0;
+        // each row's tooltip, one sentence about this animal with its own numbers (UI list item 89): on its label, and on
+        // its value where the value is a word (Scaled, Level, Guessed step)
+        const tips = paneTips(animal, list, { rule: rule(), limits: lim, undercutPct, name, species: env.names.species(animal.species) });
+        const tipped = (row, text, value = false) => {
+            if (!text) return row;
+            env.addTip(row.querySelector('.TradeCenterMaster_infoLabel'), text);
+            if (value) env.addTip(row.querySelector('.TradeCenterMaster_infoValue'), text);
+            return row;
+        };
         const steps = look.panel('Price steps');
         for (const s of priceSteps(animal, list, rule(), lim)) {
             if (s.key === 'recommended' || s.key === 'default') continue;
             const money = CC_STEPS.includes(s.key);
             const text = typeof s.value === 'number' ? (money ? cc(s.value) : String(s.value)) : String(s.value);
-            steps.appendChild(look.infoRow({ label: s.label, value: text, cc: money && text !== '–' }));
+            steps.appendChild(tipped(look.infoRow({ label: s.label, value: text, cc: money && text !== '–' }), tips[s.key], s.key === 'scaled'));
         }
         // what the quick actions pay: a check's verdict (this page's, else the Sales Desk's), else the game's own for the
         // selected animal (S28a); "checking…" while this page checks it (UI list item 76)
@@ -544,10 +558,9 @@ export function createInsights(env) {
             ? { quickTradePrice: lim.quickTrade, quickReleasePrice: lim.quickRelease } : null);
         const quick = v ? { tradeCash: typeof v.quickTradePrice === 'number' ? v.quickTradePrice / 100 : null,
             releaseCC: typeof v.quickReleasePrice === 'number' ? v.quickReleasePrice : null } : {};
-        const all = everyPrice(animal, list, { rule: rule(), undercutPct: env.setting ? env.setting('undercutPct') : 0, limits: lim, quick });
+        const all = everyPrice(animal, list, { rule: rule(), undercutPct, limits: lim, quick });
         // each price's place among the comparables (UI list item 87), then as a multiple of what Quick release pays, "–"
         // until that is known (item 88); each heading and value with its tooltip in words
-        const name = env.names.animal(animal.name);
         const release = quick.releaseCC > 0 ? quick.releaseCC : null;
         const comps = all.find(p => p.of > 0);
         const prices = look.panel('Prices', 'In line', { text: '× Release', cls: 'TradeCenterMaster_colTimes' });
@@ -557,21 +570,21 @@ export function createInsights(env) {
         env.addTip(prices.querySelector('.TradeCenterMaster_colTimes'), release
             ? `Each price as a multiple of what Quick release pays for ${name} (${cc(release)} CC).`
             : `Each price as a multiple of what Quick release pays for ${name}, once that is known.`);
-        const priceRow = (label, price, place, of) => {
+        const priceRow = (label, price, place, of, tip) => {
             const text = cc(price);
             const times = timesOf(price, release);
             const row = look.infoRow({ label, value: text, cc: text !== '–', place: place ? `${place} of ${of}` : '', times: times ? `${times}×` : '–' });
             if (place) env.addTip(row.querySelector('.TradeCenterMaster_infoPlace'), placeTip(place, of));
             if (times) env.addTip(row.querySelector('.TradeCenterMaster_infoTimes'), `${text} CC is ${times} times what Quick release pays (${cc(release)} CC).`);
-            prices.appendChild(row);
+            prices.appendChild(tipped(row, tip));
         };
-        for (const p of all.filter(x => !x.quick)) priceRow(p.key === 'default' ? `Default (${ruleText(rule())})` : p.label, p.price, p.place, p.of);
+        for (const p of all.filter(x => !x.quick)) priceRow(p.key === 'default' ? `Default (${ruleText(rule())})` : p.label, p.price, p.place, p.of, tips[p.key]);
         if (lim.def > 0) priceRow("Game's price", lim.def, null, null);
         const actions = look.panel('Quick actions');
         for (const p of all.filter(x => x.quick)) {
             const wait = p.price == null && checking(r);
             const text = wait ? 'checking…' : p.cash ? moneyText(p.price != null ? { amount: p.price, cash: true } : null) : cc(p.price);
-            actions.appendChild(look.infoRow({ icon: QUICK_ICONS[p.quick], label: p.label, value: text, cc: !p.cash && !wait && text !== '–' }));
+            actions.appendChild(tipped(look.infoRow({ icon: QUICK_ICONS[p.quick], label: p.label, value: text, cc: !p.cash && !wait && text !== '–' }), tips[p.key]));
         }
         const d = confidenceDrivers(animal, list);
         const conf = look.panel('Confidence');
@@ -579,10 +592,10 @@ export function createInsights(env) {
         const meter = div(`TradeCenterMaster_meter TradeCenterMaster_infoMeter${CONFIDENCE_LEVELS[d.level] ? ` TradeCenterMaster_${CONFIDENCE_LEVELS[d.level]}` : ''}`);
         for (let n = 1; n <= 3; n += 1) meter.appendChild(div(`TradeCenterMaster_bar${n <= (CONFIDENCE_BARS[d.level] || 0) ? ' TradeCenterMaster_on' : ''}`));
         levelRow.insertBefore(meter, levelRow.firstChild);
-        conf.appendChild(levelRow);
+        conf.appendChild(tipped(levelRow, tips.level, true));
         if (d.count) {
-            conf.appendChild(look.infoRow({ label: 'Scaled', value: d.scaled ? 'Yes' : 'No' }));
-            conf.appendChild(look.infoRow({ label: 'Guessed step', value: d.guessed ? 'Yes' : 'No' }));
+            conf.appendChild(tipped(look.infoRow({ label: 'Scaled', value: d.scaled ? 'Yes' : 'No' }), tips.confScaled, true));
+            conf.appendChild(tipped(look.infoRow({ label: 'Guessed step', value: d.guessed ? 'Yes' : 'No' }), tips.guessed, true));
         }
         return [steps, prices, actions, conf];
     }

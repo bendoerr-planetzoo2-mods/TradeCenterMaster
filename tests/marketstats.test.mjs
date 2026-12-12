@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     axisValue, BARGAIN_PCT, bargainOf, LISTING_CAP, confidenceDrivers, everyPrice, footprint, ladder, MEDAL_EDGES, medalLines, medalScore,
-    placeOf, placeTip, premiums, priceSteps, quantile, ruleText, segments, speciesRows, statsOf, timesOf, vsCurve,
+    paneTips, placeOf, placeTip, premiums, priceSteps, quantile, ruleText, segments, speciesRows, STAT_TIPS, statsOf, timesOf, vsCurve,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
 import { comparables, priceBy, recommend } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
@@ -111,10 +111,10 @@ test('the price steps, in 3.9\'s order, then the default\'s', () => {
     const steps = priceSteps(ANIMAL, BOOK, { kind: 'recommended', pct: -3 });
     assert.deepEqual(steps.map(s => [s.label, s.value]), [
         ['Comparables', 6], ['Group', 'Same sex and age'], ['Median', 1750], ['Fitted to genes', 1700],
-        ['×0.75 – ×1.25', '1,125 – 2,500'], ['Recommended', 1700], ['Default (Recommended −3%)', 1650],
+        ['Allowed range', '1,125 – 2,500'], ['Recommended', 1700], ['Default (Recommended −3%)', 1650],
     ]);
     const held = priceSteps(ANIMAL, BOOK, { kind: 'recommended', pct: -3 }, { min: 100, max: 1600 });
-    assert.deepEqual(held.slice(4, 7).map(s => [s.label, s.value]), [['×0.75 – ×1.25', '1,125 – 2,500'], ["Game's limits", '100 – 1,600'], ['Recommended', 1600]],
+    assert.deepEqual(held.slice(4, 7).map(s => [s.label, s.value]), [['Allowed range', '1,125 – 2,500'], ["Game's limits", '100 – 1,600'], ['Recommended', 1600]],
         'the selected animal: the game’s limits, which hold Recommended (S28a)');
     assert.deepEqual(priceSteps(ANIMAL, [], { kind: 'recommended', pct: -3 }).map(s => [s.label, s.value]), [['Comparables', 0], ['Recommended', 0]],
         'none: nothing else holds a figure (S28a)');
@@ -150,6 +150,87 @@ test('a place in line in words; a price as times what Quick release pays, one de
     assert.equal(timesOf(2300, 0), null, 'Quick release pays nothing: no multiple');
     assert.equal(timesOf(2300, null), null, 'not known yet');
     assert.equal(timesOf(0, 48), null);
+});
+
+// UI list item 89: the Animal pane's tooltips, one short sentence about this animal with its own numbers, filled in
+// from what priced it. The groups as pricing.js comparables builds them
+const TIPS = { rule: { kind: 'recommended', pct: -3 }, undercutPct: 5, name: 'Ayo', species: 'Warthog' };
+const other = (medal, sex, maturity, price, score, over = {}) => {
+    const e = { ...entry(medal, sex, price, score), maturity, ...over };
+    return { ...e, key: listingKey({ ...e, isCC: true }) };
+};
+test('the tooltips: Ayo\'s own numbers in each Price steps, Prices, Quick actions and Confidence row (UI list item 89)', () => {
+    const t = paneTips(ANIMAL, BOOK, TIPS);
+    assert.equal(t.count, '6 Warthog listings were used to price Ayo.');
+    assert.equal(t.group, '6 Silver female adult listings were enough.');
+    assert.equal(t.scaled, '');
+    assert.equal(t.median, 'Half of the 6 are listed below 1,750 CC.');
+    assert.equal(t.fitted, 'A Warthog with 62% genetics is listed for about 1,700 CC.');
+    assert.equal(t.range, 'Recommended stays between 1,125 CC and 2,500 CC: 75% of the cheapest listing and 125% of the dearest.');
+    assert.equal(t.limits, '', 'the game\'s limits not known');
+    assert.equal(t.recommended, 'The fitted price, rounded and kept inside the allowed range.');
+    assert.equal(t.suggested, '2% under the cheapest listing, kept within 15% of Recommended.');
+    assert.equal(t.cheapest, 'The same as the cheapest listing.');
+    assert.equal(t.undercut, '5% under the cheapest listing.');
+    assert.equal(t.default, 'What List on market uses: Recommended −3%, your default in settings.');
+    assert.equal(t.quickTrade, 'The game buys Ayo for this at once.');
+    assert.equal(t.quickRelease, 'The game gives you this in CC at once for releasing Ayo.');
+    assert.equal(t.level, '6 or more listings close to Ayo: a good price.');
+    assert.equal(t.confScaled, 'Ayo\'s own medal and colour morph had enough listings.');
+    assert.equal(t.guessed, 'Nothing was guessed.');
+    const held = paneTips(ANIMAL, BOOK, { ...TIPS, limits: { min: 100, max: 1600 } });
+    assert.equal(held.limits, 'The game won\'t let you list Ayo below 100 CC or above 1,600 CC.');
+    assert.equal(held.recommended, 'The fitted price, rounded and kept inside the allowed range and the game\'s limits.');
+    // too few
+    const few = paneTips(ANIMAL, SILVER.slice(0, 3), TIPS);
+    assert.equal(few.count, 'Fewer than 6 Warthog listings like Ayo, so there\'s no price.');
+    assert.equal(few.level, 'Fewer than 6 listings, so there\'s no price.');
+});
+
+test('the Group tooltip says which listings were used, as comparables picks them: same sex and age, same age, the whole species (UI list item 89)', () => {
+    // a Silver male adult: no Silver males, six Silver adults (High)
+    const male = paneTips({ ...ANIMAL, sex: Sex.male }, BOOK, TIPS);
+    assert.equal(male.group, 'Fewer than 6 Silver male adult listings, so all Silver adult Warthog listings were used.');
+    assert.equal(male.level, '6 or more listings close to Ayo: a good price.');
+    // a Silver juvenile: no Silver juveniles, the six Silver of the species (Medium)
+    const young = paneTips({ ...ANIMAL, maturity: Maturity.infant }, BOOK, TIPS);
+    assert.equal(young.group, 'Fewer than 6 Silver juvenile listings, so all Silver Warthog listings were used.');
+    assert.equal(young.level, 'Only the whole species, or adjusted prices: a rough guide.');
+    // medals unknown: no female adults, six female juveniles
+    const unrated = [0, 1, 2, 3, 4, 5].map(i => other(undefined, Sex.female, Maturity.infant, 500 + 10 * i, 50 + i));
+    assert.equal(paneTips({ ...ANIMAL, medal: undefined }, unrated, TIPS).group, 'Fewer than 6 female adult listings, so all female Warthog listings were used.');
+});
+
+test('the Scaled and Guessed step tooltips name what was adjusted or guessed for this animal (UI list item 89)', () => {
+    // a Bronze male adult: four Bronze, so the adults' other medals scaled to Bronze from the book's own ratio
+    const bronze = paneTips({ ...ANIMAL, sex: Sex.male, medal: 'Bronze', score: 42 }, BOOK, TIPS);
+    assert.equal(bronze.group, 'Fewer than 6 Bronze Warthog listings, so adult listings of other medals were added.');
+    assert.equal(bronze.scaled, 'Fewer than 6 Bronze Warthog listings, so other medals\' prices were adjusted to Bronze level.');
+    assert.equal(bronze.confScaled, bronze.scaled, 'Confidence\'s Scaled says the same');
+    assert.equal(bronze.guessed, 'Nothing was guessed.');
+    // a Bronze among Gold only: the book can't compare them, so the standard ratio
+    const guess = paneTips({ ...ANIMAL, medal: 'Bronze' }, GOLD, TIPS);
+    assert.equal(guess.guessed, 'No listings to compare two medals, so a standard ratio was used.');
+    assert.equal(guess.level, 'Part of it is a guess: check the Market yourself.');
+    // a colour morph among normal listings only: priced up by the standard morph ratio
+    const white = paneTips({ ...ANIMAL, colourMorph: 'White' }, SILVER, TIPS);
+    assert.equal(white.scaled, 'Fewer than 6 listings share Ayo\'s colour morph, so normal ones were priced up to match.');
+    assert.equal(white.guessed, 'No listings to compare colour morphs with normal ones, so a colour morph was taken as 2× a normal price.');
+    // six of another morph
+    const black = SILVER.map(l => ({ ...l, colourMorph: 'Black' }));
+    assert.equal(paneTips({ ...ANIMAL, colourMorph: 'White' }, [...black, ...GOLD], TIPS).scaled,
+        'Fewer than 6 listings share Ayo\'s colour morph, so other colour morphs were used.');
+});
+
+test('the Fitted to genes tooltip: the price for this animal\'s genetics, or why the median stands in (UI list item 89)', () => {
+    // genetics 60 and 61 only: no pair 3 apart, no trend
+    const close = [0, 1, 2, 3, 4, 5].map(i => entry('silver', Sex.female, 1500 + 100 * i, 60 + (i % 2)));
+    assert.equal(paneTips(ANIMAL, close, TIPS).fitted, 'The listings\' genetics are too alike for a trend, so the median was moved about 1% per gene point.');
+    assert.equal(paneTips({ ...ANIMAL, score: null }, BOOK, TIPS).fitted, 'Ayo has no genetics to fit, so the median is used.');
+});
+
+test('the stats table\'s headings in words (UI list item 89)', () => {
+    assert.deepEqual(STAT_TIPS, ['Listings', 'Cheapest', 'A quarter are cheaper', 'Half are cheaper', 'Average price', 'Three quarters are cheaper', 'Dearest', 'Average genetics']);
 });
 
 test('the confidence and its drivers', () => {

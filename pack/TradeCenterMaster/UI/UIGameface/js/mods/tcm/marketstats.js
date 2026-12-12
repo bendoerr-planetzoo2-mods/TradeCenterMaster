@@ -3,7 +3,7 @@
 // book entries (pricebook.js readListing): CC listings from players only, the player's own never among them (6.2).
 // No game imports, so Node tests it.
 import { medalOf, MEDALS, Sex, stageOf } from './animal.js';
-import { comparables, fitToScore, median, morphOf, priceBy, recommend, suggested, usualMorph } from './pricing.js';
+import { comparables, fitToScore, median, MIN_COMPARABLES, morphOf, priceBy, recommend, suggested, usualMorph } from './pricing.js';
 
 export const AXES = Object.freeze({ score: 'Gene score', size: 'Vitality', longevity: 'Longevity' });
 const MEDAL_WORDS = Object.freeze({ none: 'No medal', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' });
@@ -206,7 +206,7 @@ export function priceSteps(animal, listings, rule, limits = {}) {
     steps.push({ key: 'median', label: 'Median', value: s.median });
     if (rec.price > 0) {
         steps.push({ key: 'fitted', label: s.method === 'fit' ? 'Fitted to genes' : s.method === 'median, gene-adjusted' ? 'Gene-adjusted' : 'Median used', value: s.fitted });
-        steps.push({ key: 'range', label: '×0.75 – ×1.25', value: `${cc(s.lowest * 0.75)} – ${cc(s.highest * 1.25)}` });
+        steps.push({ key: 'range', label: 'Allowed range', value: `${cc(s.lowest * 0.75)} – ${cc(s.highest * 1.25)}` });
         // the game's limits for this animal, when it gives them (the selected animal only)
         if (limits.min > 0 || limits.max > 0) steps.push({ key: 'limits', label: "Game's limits", value: `${cc(limits.min)} – ${cc(limits.max)}` });
         steps.push({ key: 'recommended', label: 'Recommended', value: rec.price });
@@ -262,6 +262,84 @@ export function confidenceDrivers(animal, listings) {
         guessed: !!(rec.comps && rec.comps.guessed),
     };
 }
+
+// The Animal pane's tooltips (UI list item 89): one short sentence about this animal with its own numbers, by the row's
+// key: count, group, scaled, median, fitted, range, limits (Price steps); recommended, suggested, cheapest, undercut,
+// default, quickTrade, quickRelease (Prices, Quick actions); level, confScaled, guessed (Confidence). The comparables'
+// groups as pricing.js comparables builds them. opts: { rule, limits, undercutPct, name, species }: the default price
+// rule, the game's limits when known, Undercut by's %, the animal's and its species' names in the game's words
+const SEX_LOWER = Object.freeze({ [Sex.male]: 'male', [Sex.female]: 'female' });
+const MEDAL_ADJ = Object.freeze({ none: 'no-medal', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' });
+const words = (...w) => w.filter(Boolean).join(' ');
+export function paneTips(animal, listings, opts = {}) {
+    const name = opts.name || 'this animal';
+    const species = opts.species || '';
+    const limits = opts.limits || {};
+    const rec = recommend(animal, listings, limits);
+    const s = rec.steps;
+    const n = s.count;
+    const medal = MEDAL_ADJ[medalOf(animal)] || '';
+    const sex = SEX_LOWER[animal.sex] || '';
+    const age = stageOf(animal.maturity);
+    let group = '';
+    if (s.medalMode === 'scaled') {
+        const kept = [words(sex, age), age, ''][s.tier - 1];
+        group = `Fewer than 6 ${words(medal, species)} listings, so ${words(kept, 'listings')} of other medals were added.`;
+    } else if (s.tier === 1) {
+        group = `${n} ${words(s.medalMode === 'same' ? medal : '', sex, age)} listings were enough.`;
+    } else if (s.medalMode === 'same') {
+        group = s.tier === 2 ? `Fewer than 6 ${words(medal, sex, age)} listings, so all ${words(medal, age, species)} listings were used.`
+            : `Fewer than 6 ${words(medal, age)} listings, so all ${words(medal, species)} listings were used.`;
+    } else {
+        // medals unknown: the same sex and age, then the same sex, then the species
+        group = s.tier === 2 ? `Fewer than 6 ${words(sex, age)} listings, so all ${words(sex, species)} listings were used.`
+            : `Fewer than 6 ${words(sex, species)} listings, so all ${words(species)} listings were used.`;
+    }
+    const scaled = [
+        s.medalMode === 'scaled' ? `Fewer than 6 ${words(medal, species)} listings, so other medals' prices were adjusted to ${medal} level.` : '',
+        s.morphMode === 'scaled' ? `Fewer than 6 listings share ${name}'s colour morph, so normal ones were priced up to match.` : '',
+        s.morphMode === 'any morph' ? `Fewer than 6 listings share ${name}'s colour morph, so other colour morphs were used.` : '',
+    ].filter(Boolean).join(' ');
+    const fitted = s.method === 'fit' ? `A ${species} with ${Math.round(animal.score)}% genetics is listed for about ${cc(s.fitted)} CC.`
+        : s.method === 'median, gene-adjusted' ? 'The listings\' genetics are too alike for a trend, so the median was moved about 1% per gene point.'
+            : animal.score == null ? `${name} has no genetics to fit, so the median is used.` : 'The listings have no genetics to fit, so the median is used.';
+    const medalGuess = s.medalMode === 'scaled';
+    const morphGuess = s.morphMode === 'scaled';
+    const guessed = !(rec.comps && rec.comps.guessed) ? 'Nothing was guessed.'
+        : medalGuess && !morphGuess ? 'No listings to compare two medals, so a standard ratio was used.'
+            : morphGuess && !medalGuess ? 'No listings to compare colour morphs with normal ones, so a colour morph was taken as 2× a normal price.'
+                : 'No listings to compare two medals, or colour morphs with normal ones, so standard ratios were used.';
+    const level = {
+        high: `6 or more listings close to ${name}: a good price.`,
+        medium: 'Only the whole species, or adjusted prices: a rough guide.',
+        low: 'Part of it is a guess: check the Market yourself.',
+        none: 'Fewer than 6 listings, so there\'s no price.',
+    }[rec.confidence] || '';
+    const pct = Number(opts.undercutPct) || 0;
+    return {
+        count: n >= MIN_COMPARABLES ? `${n} ${words(species)} listings were used to price ${name}.` : `Fewer than 6 ${words(species)} listings like ${name}, so there's no price.`,
+        group,
+        scaled,
+        median: s.median > 0 ? `Half of the ${n} are listed below ${cc(s.median)} CC.` : '',
+        fitted,
+        range: s.lowest > 0 ? `Recommended stays between ${cc(s.lowest * 0.75)} CC and ${cc(s.highest * 1.25)} CC: 75% of the cheapest listing and 125% of the dearest.` : '',
+        limits: limits.min > 0 || limits.max > 0 ? `The game won't let you list ${name} below ${cc(limits.min)} CC or above ${cc(limits.max)} CC.` : '',
+        recommended: `The fitted price, rounded and kept inside the allowed range${limits.min > 0 || limits.max > 0 ? ' and the game\'s limits' : ''}.`,
+        suggested: '2% under the cheapest listing, kept within 15% of Recommended.',
+        cheapest: 'The same as the cheapest listing.',
+        undercut: `${pct}% under the cheapest listing.`,
+        default: opts.rule ? `What List on market uses: ${ruleText(opts.rule)}, your default in settings.` : '',
+        quickTrade: `The game buys ${name} for this at once.`,
+        quickRelease: `The game gives you this in CC at once for releasing ${name}.`,
+        level,
+        confScaled: scaled || `${name}'s own medal and colour morph had enough listings.`,
+        guessed,
+    };
+}
+
+// the stats table's headings in words (UI list item 89), in its column order after the label
+export const STAT_TIPS = Object.freeze(['Listings', 'Cheapest', 'A quarter are cheaper', 'Half are cheaper', 'Average price',
+    'Three quarters are cheaper', 'Dearest', 'Average genetics']);
 
 // A market listing against the curve (6.4): its asking price over its own Recommended, the listing itself left out of
 // its comparables (comparables leaves out a listing whose key is the animal's; a book entry is a CC listing, which its

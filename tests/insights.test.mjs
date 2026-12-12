@@ -830,7 +830,7 @@ test('a storage animal\'s panels: Price steps, Prices with In line, Quick action
     s.ins.open();
     assert.deepEqual(panelTitles(s), ['Genetics', 'Price steps', 'Prices', 'Quick actions', 'Confidence']);
     const steps = paneRows(s, 'Price steps');
-    assert.deepEqual(steps.map(r => r.label), ['Comparables', 'Group', 'Median', 'Fitted to genes', '×0.75 – ×1.25', "Game's limits"]);
+    assert.deepEqual(steps.map(r => r.label), ['Comparables', 'Group', 'Median', 'Fitted to genes', 'Allowed range', "Game's limits"]);
     assert.deepEqual(steps.map(r => r.cc), [false, false, true, true, true, true], 'the game\'s CC leaf on CC amounts only');
     assert.equal(steps[0].value, '6');
     assert.equal(animalPane(s).all('.TradeCenterMaster_colHead')[0].textContent, 'In line', 'Prices\' column heading');
@@ -905,6 +905,39 @@ test('Prices: In line and × Release, each heading and value with a tooltip in w
     const z = setup([c], { selected: c.context.at(-1), verdicts: { [c.key]: { ...VERDICT, quickReleasePrice: 0 } } });
     z.ins.open();
     assert.ok(paneRows(z, 'Prices').every(r => cellOfRow(r, 'Times').textContent === '–'));
+});
+
+// UI list item 89: each row's tooltip on its label, and on its value where the value is a word (Scaled, Level, Guessed
+// step); "×0.75 – ×1.25" is now "Allowed range"; the stats table's headings each with theirs
+test('the Animal pane\'s tooltips on each row\'s label, and on the value where it is a word; the stats headings\' (UI list item 89)', () => {
+    const a = data();
+    const s = setup([a], { selected: a.context.at(-1), verdicts: { [a.key]: VERDICT } });
+    s.ins.open();
+    const name = `n:${a.values.name}`;
+    const tipOf = (panel, label, cls = 'Label') => paneRows(s, panel).find(x => x.label === label).row.all(`.TradeCenterMaster_info${cls}`)[0].tip;
+    assert.equal(tipOf('Price steps', 'Comparables'), `6 Warthog listings were used to price ${name}.`);
+    assert.equal(tipOf('Price steps', 'Group'), '6 Silver female adult listings were enough.');
+    assert.match(tipOf('Price steps', 'Median'), /^Half of the 6 are listed below [\d,]+ CC\.$/);
+    assert.match(tipOf('Price steps', 'Fitted to genes'), /^A Warthog with 53% genetics is listed for about [\d,]+ CC\.$/);
+    assert.match(tipOf('Price steps', 'Allowed range'), /^Recommended stays between [\d,]+ CC and [\d,]+ CC: 75% of the cheapest listing and 125% of the dearest\.$/);
+    assert.equal(tipOf('Price steps', "Game's limits"), `The game won't let you list ${name} below 100 CC or above 10,000 CC.`);
+    assert.equal(tipOf('Prices', 'Recommended'), 'The fitted price, rounded and kept inside the allowed range and the game\'s limits.');
+    assert.equal(tipOf('Prices', 'Suggested'), '2% under the cheapest listing, kept within 15% of Recommended.');
+    assert.equal(tipOf('Prices', 'Match cheapest'), 'The same as the cheapest listing.');
+    assert.equal(tipOf('Prices', 'Undercut by 5%'), '5% under the cheapest listing.');
+    assert.equal(tipOf('Prices', 'Default (Recommended −3%)'), 'What List on market uses: Recommended −3%, your default in settings.');
+    assert.equal(tipOf('Prices', 'Recommended', 'Value'), undefined, 'a price\'s value has none: its place and multiple have theirs');
+    assert.equal(tipOf('Quick actions', 'Quick trade pays'), `The game buys ${name} for this at once.`);
+    assert.equal(tipOf('Quick actions', 'Quick release pays'), `The game gives you this in CC at once for releasing ${name}.`);
+    assert.equal(tipOf('Confidence', 'Level'), `6 or more listings close to ${name}: a good price.`);
+    assert.equal(tipOf('Confidence', 'Level', 'Value'), tipOf('Confidence', 'Level'), 'on the value too');
+    assert.equal(tipOf('Confidence', 'Scaled', 'Value'), `${name}'s own medal and colour morph had enough listings.`);
+    assert.equal(tipOf('Confidence', 'Guessed step', 'Value'), 'Nothing was guessed.');
+    const head = s.q('.TradeCenterMaster_statTable')[0].children[0];
+    assert.deepEqual(head.children.filter(c => c.tip).map(c => [c.textContent, c.tip]), [
+        ['Count', 'Listings'], ['Min', 'Cheapest'], ['P25', 'A quarter are cheaper'], ['Median', 'Half are cheaper'], ['Average', 'Average price'],
+        ['P75', 'Three quarters are cheaper'], ['Max', 'Dearest'], ['Genes', 'Average genetics'],
+    ]);
 });
 
 test('a market listing: the Listing panel with the good readings in the positive colour, then Buy as the game\'s Adopt, its live price at the right (UI list item 78)', async () => {
