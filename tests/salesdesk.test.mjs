@@ -45,6 +45,7 @@ function setup(list, opts = {}) {
         printOf: opts.printOf || (r => `print-${r.values.name}`),
         report: (lvl, t) => reports.push(t),
         addTip: (e, text) => { if (opts.tips) opts.tips.set(e, text); },
+        hideTip: opts.hideTip,
         setTimeout: opts.setTimeout || (fn => fn()),
         typing: () => typingNow,
         listPrice: (rule, a) => (rule.kind === 'fixed' ? rule.price : a.name === 'A1' ? 1500 : 0),
@@ -768,4 +769,18 @@ test('the Price column follows Market Pricing, held to each cap with the lock; a
     assert.equal(s.rows()[0].all('.TradeCenterMaster_bad').length, 1, 'the capped row\'s bars in red');
     assert.equal(s.rows()[0].all('.TradeCenterMaster_bad')[0].all('.TradeCenterMaster_on').length, 1, 'one bar (UI list item 60)');
     assert.equal(s.rows()[1].all('.TradeCenterMaster_bad').length, 0, 'not where the price is under the cap');
+});
+
+// UI list item 94: a tooltip shown goes when the table scrolls: its element moves away under it and never gets its
+// mouseleave
+test('a wheel over the table takes down a tooltip shown (UI list item 94)', () => {
+    let hidden = 0;
+    const s = setup([data(), data(), data()], { hideTip: () => { hidden += 1; } });
+    const vp = s.q('.TradeCenterMaster_content')[0].parentNode;
+    vp.getBoundingClientRect = () => ({ height: 10 });
+    vp.scrollHeight = 500;
+    const before = hidden;
+    vp.fire('wheel', { deltaY: 1 });
+    assert.equal(hidden, before + 1);
+    assert.ok(vp.scrollTop > 0, 'and it scrolls');
 });

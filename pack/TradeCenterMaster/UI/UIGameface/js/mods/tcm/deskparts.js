@@ -187,7 +187,7 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         const list = el('div', 'TradeCenterMaster_cardList');
         for (const c of cards) list.appendChild(c);
         vp.appendChild(list);
-        wheelRows(vp, WHEEL_ROWS, onScroll);
+        wheelRows(vp, WHEEL_ROWS, onScroll, { hide: env.hideTip });
         env.setTimeout(() => { vp.scrollTop = top(); }, 0);
         return vp;
     }

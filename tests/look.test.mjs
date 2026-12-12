@@ -3,7 +3,7 @@
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLook, createScrollBar, pillOf, scrollPane, THUMB_MIN, thumbOf, timelineOf } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/look.js';
+import { createLook, createScrollBar, pillOf, scrollPane, THUMB_MIN, thumbOf, timelineOf, wheelRows } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/look.js';
 import { Maturity } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 import { node } from './dom.mjs';
 
@@ -158,4 +158,25 @@ test('a row that opens: the outline, the caret before the icon, the label and va
     assert.deepEqual(open.el.children, [open.row, open.body]);
     assert.equal(open.row.all('.TradeCenterMaster_foldValue')[0].children.length, 2, 'elements as the value');
     assert.equal(open.row.all('.BEAST_icon').length, 0, 'no icon without one');
+});
+
+// UI list item 94: the desks' wheel takes down a tooltip shown, as its element moves away under it
+test('the wheel: whole rows at a time, the place kept; a tooltip shown taken down (UI list item 94)', () => {
+    const vp = node();
+    const row = node();
+    row.getBoundingClientRect = () => ({ height: 20 });
+    const content = node();
+    content.appendChild(row);
+    vp.appendChild(content);
+    vp.getBoundingClientRect = () => ({ height: 100 });
+    vp.scrollHeight = 400;
+    const kept = [];
+    let hidden = 0;
+    wheelRows(vp, 3, top => kept.push(top), { hide: () => { hidden += 1; } });
+    vp.fire('wheel', { deltaY: 1 });
+    assert.deepEqual(kept, [60], 'three rows of 20px');
+    assert.equal(hidden, 1);
+    const bare = node();
+    wheelRows(bare, 3, () => {});
+    assert.doesNotThrow(() => bare.fire('wheel', { deltaY: 1 }), 'no tooltips to hide');
 });

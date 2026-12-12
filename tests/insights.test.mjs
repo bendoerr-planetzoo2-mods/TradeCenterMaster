@@ -659,6 +659,23 @@ test('the Animal pane names the gene score "Average genetics", for a storage ani
     assert.deepEqual(labels(), ['Average genetics'], 'a market listing\'s too');
 });
 
+// UI list item 94: a tooltip shown goes when its pane scrolls (the colour morph's stayed while the Animal pane scrolled
+// to Prices), and when a redraw takes its element away (a fold opened)
+test('a wheel over the Market pane, the Animal pane or the list takes down a tooltip shown; so does a redraw (UI list item 94)', () => {
+    const a = data();
+    const s = setup([a, data()], { selected: a.context.at(-1) });
+    s.ins.open();
+    for (const box of ['.TradeCenterMaster_marketPane', '.TradeCenterMaster_animalPane', '.TradeCenterMaster_insBottom']) {
+        const vp = s.q(box)[0].all('.TradeCenterMaster_viewport')[0];
+        const before = s.hidden.n;
+        vp.fire('wheel', { deltaY: 1 });
+        assert.equal(s.hidden.n, before + 1, `${box}: hidden as it scrolls`);
+    }
+    const before = s.hidden.n;
+    flip(s, 'Average genetics');
+    assert.ok(s.hidden.n > before, 'a redraw too');
+});
+
 // UI list item 75: the Market pane, the Animal pane and the list each scroll in a box with the game's scrollbar, its
 // thumb following the wheel
 test('the panes and the list each scroll with the game\'s scrollbar beside them, the thumb following the wheel (UI list item 75)', () => {

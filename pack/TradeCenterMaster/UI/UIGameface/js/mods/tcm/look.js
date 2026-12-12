@@ -352,11 +352,13 @@ export function scrollPane(doc, vp) {
 }
 
 // a viewport's wheel: whole rows at a time, measured from a row (rem-sized, so its pixels follow the player's screen
-// and UI scale), as the game's ScrollPane scrolls by script. onScroll(top) keeps the place for the next redraw
-export function wheelRows(vp, rows, onScroll, fallbackPx = 30) {
+// and UI scale), as the game's ScrollPane scrolls by script. onScroll(top) keeps the place for the next redraw; hide()
+// takes down a tooltip shown, as its element moves away under it and never gets its mouseleave (UI list item 94)
+export function wheelRows(vp, rows, onScroll, { fallbackPx = 30, hide } = {}) {
     vp.addEventListener('wheel', e => {
         e.preventDefault();
         e.stopPropagation();
+        if (typeof hide === 'function') hide();
         const first = vp.firstChild && vp.firstChild.firstChild;
         const h = first && first.getBoundingClientRect ? first.getBoundingClientRect().height : 0;
         const step = (e.deltaY > 0 ? 1 : -1) * rows * (h > 0 ? h : fallbackPx);

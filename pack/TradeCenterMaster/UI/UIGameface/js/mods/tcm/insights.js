@@ -163,7 +163,8 @@ export function createInsights(env) {
 
     // a box whose content scrolls by the wheel (Gameface scrolls an overflow: hidden box by scrollTop), with the game's
     // scrollbar at its right edge while its content is taller than it (look.js; UI list item 75). root takes the box's
-    // place in the pane
+    // place in the pane. A tooltip shown goes when the box scrolls: its element moves away under it and never gets its
+    // mouseleave, so the colour morph's stayed while the Animal pane scrolled to Prices (UI list item 94)
     function scroller(cls, which) {
         const vp = div(`TradeCenterMaster_viewport ${cls}`);
         const content = div('TradeCenterMaster_content');
@@ -172,6 +173,7 @@ export function createInsights(env) {
         vp.addEventListener('wheel', e => {
             e.preventDefault();
             e.stopPropagation();
+            if (typeof env.hideTip === 'function') env.hideTip();
             const r = vp.getBoundingClientRect ? vp.getBoundingClientRect() : { height: 0 };
             const max = Math.max(0, (vp.scrollHeight || 0) - r.height);
             vp.scrollTop = Math.max(0, Math.min(max, (vp.scrollTop || 0) + (e.deltaY > 0 ? WHEEL_PX : -WHEEL_PX)));
