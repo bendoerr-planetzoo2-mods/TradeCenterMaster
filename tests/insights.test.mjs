@@ -267,9 +267,10 @@ test('the chart in a tan "Market prices" panel, the axis choice and Bargains as 
     const market = s.q('.TradeCenterMaster_marketPane')[0];
     const panels = market.all('.TradeCenterMaster_panel');
     assert.equal(panels.length, 1);
-    const [head, chart] = panels[0].children;
+    const [head, groups, chart] = panels[0].children;
     assert.ok(head.classList.contains('TradeCenterMaster_panelHead') && head.classList.contains('TradeCenterMaster_chartHead'));
-    assert.ok(chart.classList.contains('TradeCenterMaster_chartWrap') && chart.all('.TradeCenterMaster_chart').length === 1, 'the chart under its heading');
+    assert.ok(groups.classList.contains('TradeCenterMaster_chartGroups'), 'the groups\' row under the heading (UI list item 90)');
+    assert.ok(chart.classList.contains('TradeCenterMaster_chartWrap') && chart.all('.TradeCenterMaster_chart').length === 1, 'the chart under them');
     const [title, axes, bargains] = head.children;
     assert.equal(head.children.length, 3);
     assert.ok(title.classList.contains('TradeCenterMaster_panelTitle') && title.classList.contains('BEAST_title'));
@@ -314,11 +315,13 @@ test('the ring across at the medal score, as the dots: a listing in the Animal p
 
 // UI list item 81: the median lines are turned to the plot's shape once the game has laid the page out, as the
 // scrolling boxes measure their bars; the next redraw starts from the shape measured
-test('the median lines turned to the plot\'s shape as the game lays the page out; the next redraw starts from it (UI list item 81)', () => {
+test('the lines turned to the plot\'s shape as the game lays the page out; the next redraw starts from it (UI list item 81)', () => {
     const later = [];
-    const s = setup([data()], { setTimeout: (fn, ms) => later.push({ fn, ms }) });
+    const a = data();
+    const s = setup([a], { selected: a.context.at(-1), setTimeout: (fn, ms) => later.push({ fn, ms }) });
     s.ins.open();
-    const turn = () => s.q('.TradeCenterMaster_medianLine')[0].style.transform;
+    // the animal's own price line, rising 100 CC a point
+    const turn = () => s.q('.TradeCenterMaster_s_own')[0].style.transform;
     const before = turn();
     s.q('.TradeCenterMaster_plot')[0].getBoundingClientRect = () => ({ width: 800, height: 100 });
     const runs = later.splice(0);
@@ -938,6 +941,62 @@ test('the Animal pane\'s tooltips on each row\'s label, and on the value where i
         ['Count', 'Listings'], ['Min', 'Cheapest'], ['P25', 'A quarter are cheaper'], ['Median', 'Half are cheaper'], ['Average', 'Average price'],
         ['P75', 'Three quarters are cheaper'], ['Max', 'Dearest'], ['Genes', 'Average genetics'],
     ]);
+});
+
+// UI list item 90: the chart's groups as the game's toggle chips under its heading, filtering the dots, the typical price
+// and the stats table together; the Animal pane's animal's own price line
+const relist = (e, over) => {
+    const x = { ...e, ...over };
+    return { ...x, key: listingKey({ ...x, isCC: true }) };
+};
+test('the chart\'s groups: All, Female adult, Male adult, Elderly under the heading; one filters the dots, the typical price and the stats table together (UI list item 90)', () => {
+    const males = [0, 1, 2, 3].map(i => relist(entry('silver', 1200 + 50 * i, 60 + i), { sex: Sex.male }));
+    const old = [0, 1].map(i => relist(entry('silver', 800 + 50 * i, 61 + i), { maturity: Maturity.elderly }));
+    const s = setup([data()], { book: [...BOOK, ...males, ...old] });
+    s.ins.open();
+    const chips = () => s.q('.TradeCenterMaster_chartGroups')[0].all('.TradeCenterMaster_pick');
+    const allCount = () => s.q('.TradeCenterMaster_statTable')[0].children[1].children[2].textContent;
+    const ribbonTips = () => s.q('.TradeCenterMaster_ribbon').map(r => r.tip);
+    assert.deepEqual(chips().map(c => c.textContent), ['All', 'Female adult', 'Male adult', 'Elderly']);
+    assert.deepEqual(chips().map(c => c.classList.contains('BEAST_on')), [true, false, false, false], 'All at first');
+    assert.equal(s.ins.state().group, 'all');
+    assert.equal(s.q('.TradeCenterMaster_point').length, 12);
+    assert.equal(allCount(), '12');
+    chips()[2].fire('click');
+    assert.equal(s.ins.state().group, 'maleAdult');
+    assert.deepEqual(chips().map(c => c.classList.contains('BEAST_on')), [false, false, true, false]);
+    assert.equal(s.q('.TradeCenterMaster_point').length, 4, 'the dots: the male adults');
+    assert.equal(allCount(), '4', 'the stats table too');
+    assert.ok(ribbonTips().length > 0 && ribbonTips().every(t => / · 4 listings$/.test(t)), 'the typical price too');
+    chips()[3].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_point').length, 2, 'the elderly');
+    assert.deepEqual(ribbonTips(), [], 'two listings: no ribbon');
+    assert.deepEqual(s.q('.TradeCenterMaster_s_faint').map(x => x.tip), ['Typical 825 CC · Average genetics 61–62 · 2 listings'], 'a faint mark');
+    chips()[0].fire('click');
+    assert.equal(s.q('.TradeCenterMaster_point').length, 12, 'All again');
+});
+
+test('the Animal pane\'s animal\'s own price line, in pink, from Recommended\'s comparables, its tooltip; none without a fit (UI list item 90)', () => {
+    const a = data();
+    const s = setup([a], { selected: a.context.at(-1) });
+    s.ins.open();
+    const own = () => s.q('.TradeCenterMaster_s_own');
+    assert.equal(own().length, 1);
+    assert.equal(own()[0].tip, `n:${a.values.name}'s price line from its 6 comparables: +100 CC per point`);
+    assert.ok(own()[0].children[0].classList.contains('TradeCenterMaster_l_own'));
+    // on Vitality: the comparables' Vitality
+    s.q('.TradeCenterMaster_chartHead')[0].children[1].children[1].fire('click');
+    assert.equal(s.ins.state().axis, 'size');
+    assert.equal(own().length, 1);
+    // a market listing picked: its own line too
+    s.ins.pick({ kind: 'market', listing: BOOK[2] });
+    assert.equal(s.q('.TradeCenterMaster_ring').length, 1);
+    // three listings: no fit, no line; the ring stays
+    const b = data();
+    const t = setup([b], { selected: b.context.at(-1), book: BOOK.slice(0, 3) });
+    t.ins.open();
+    assert.equal(t.q('.TradeCenterMaster_s_own').length, 0);
+    assert.equal(t.q('.TradeCenterMaster_point').length, 3);
 });
 
 test('a market listing: the Listing panel with the good readings in the positive colour, then Buy as the game\'s Adopt, its live price at the right (UI list item 78)', async () => {

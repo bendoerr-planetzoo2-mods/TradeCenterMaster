@@ -41,8 +41,8 @@ import { recommend, comparables } from './pricing.js';
 import { buyListing } from './buy.js';
 import { createDeskParts, createPriceRefresh } from './deskparts.js';
 import {
-    AXES, axisValue, BARGAIN_PCT, bargainOf, cc, confidenceDrivers, everyPrice, footprint, ladder, paneTips, placeTip, premiums,
-    priceSteps, ruleText, segments, speciesRows, STAT_TIPS, timesOf,
+    AXES, axisValue, BARGAIN_PCT, bargainOf, cc, CHART_GROUPS, confidenceDrivers, everyPrice, footprint, inGroup, ladder,
+    paneTips, placeTip, premiums, priceLine, priceSteps, ruleText, segments, speciesRows, STAT_TIPS, timesOf,
 } from './marketstats.js';
 
 export const PAGE = 'MarketInsights';
@@ -109,6 +109,7 @@ export function createInsights(env) {
     let tab = 'storage';
     let focus = null;               // { kind: 'storage', rowKey } | { kind: 'market', listing }
     let bargainsOnly = false;       // the Bargains filter, on the chart and in the Market tab
+    let group = 'all';              // the chart's group (marketstats.js CHART_GROUPS): its dots, typical price and the stats
     let buying = null;              // the buy going: { key, price } (price: the live one, once the game selected it)
     const outcomes = new Map();     // listing key -> its last buy's end (buy.js)
     let rowsSig = '';              // what the page shows of storage, at the last redraw
@@ -390,14 +391,22 @@ export function createInsights(env) {
             const bargains = look.toggleSwitch('Bargains', bargainsOnly);
             bargains.addEventListener('click', flipBargains);
             head.appendChild(bargains);
+            // the group shown (UI list item 90): All, Female adult, Male adult, Elderly, as the game's toggle chips in a row
+            // under the heading; it filters the dots, the typical price and the stats table together
+            const groups = div('TradeCenterMaster_chartGroups');
+            groups.appendChild(toggle(Object.entries(CHART_GROUPS).map(([k, label]) => chip(label, group === k, () => { group = k; render(); }))));
+            panel.appendChild(groups);
+            const shown = list.filter(l => inGroup(l, group));
             const animal = focusAnimal();
             const comps = animal ? comparables(animal, list).list : [];
             const ringY = animal ? (focus.kind === 'market' ? animal.price : recommend(animal, list, limitsFor(focusRow())).price) : 0;
             // the ring across as the dots are placed (on the gene score the medal score), so a listing's ring is on its dot
             const ringX = animal ? axisValue(animal, axis) : null;
             const chart = buildChart(doc, {
-                listings: list, axis,
+                listings: shown, axis,
                 ring: animal && Number.isFinite(ringX) ? { x: ringX, y: ringY, name: env.names.animal(animal.name) } : null,
+                // its own price line, from Recommended's comparables (UI list item 90)
+                own: animal && Number.isFinite(ringX) ? priceLine(animal, list, axis) : null,
                 highlight: new Set(comps.map(c => c.key)),
                 only: bargainsOnly ? new Set(marketRows(list).filter(x => x.b.bargain).map(x => x.l.key)) : null,
                 onPick: l => { focus = { kind: 'market', listing: l }; render(); },
@@ -405,7 +414,7 @@ export function createInsights(env) {
             });
             panel.appendChild(chart.el);
             content.appendChild(panel);
-            // the median lines turned to the plot's shape once the game has laid the page out, as the scrolling boxes
+            // the lines turned to the plot's shape once the game has laid the page out, as the scrolling boxes
             // measure their bars; the shape kept, so the next redraw starts right
             for (const ms of LAYOUT_RECHECK_MS) {
                 env.setTimeout(() => {
@@ -414,7 +423,7 @@ export function createInsights(env) {
                 }, ms);
             }
             content.appendChild(table(['', 'Count', 'Min', 'P25', 'Median', 'Average', 'P75', 'Max', 'Genes'],
-                segments(list).map(s => [s.morph ? env.names.morph(s.morph) : s.label, String(s.count), cc(s.min), cc(s.p25), cc(s.median), cc(s.avg), cc(s.p75), cc(s.max),
+                segments(shown).map(s => [s.morph ? env.names.morph(s.morph) : s.label, String(s.count), cc(s.min), cc(s.p25), cc(s.median), cc(s.avg), cc(s.p75), cc(s.max),
                     s.score == null ? '–' : String(Math.round(s.score))]), 'stats', ['', ...STAT_TIPS]));
             const prem = div('TradeCenterMaster_premiums');
             for (const p of premiums(list)) {
@@ -814,7 +823,7 @@ export function createInsights(env) {
             if (env.page.isShown()) render();
         },
         refreshPrices,
-        state: () => ({ species, axis, tab, focus, refreshing: refreshing(), bargainsOnly, buying, outcomes, check, wanted, verdicts: new Map(verdicts) }),
+        state: () => ({ species, axis, group, tab, focus, refreshing: refreshing(), bargainsOnly, buying, outcomes, check, wanted, verdicts: new Map(verdicts) }),
         setAxis(a) {
             if (AXES[a]) {
                 axis = a;

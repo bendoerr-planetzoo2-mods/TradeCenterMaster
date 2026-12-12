@@ -5,7 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    axisValue, BARGAIN_PCT, bargainOf, LISTING_CAP, confidenceDrivers, everyPrice, footprint, ladder, MEDAL_EDGES, medalLines, medalScore,
+    axisValue, BARGAIN_PCT, bargainOf, CHART_GROUPS, LISTING_CAP, confidenceDrivers, everyPrice, footprint, inGroup, ladder, MEDAL_EDGES,
+    medalScore, priceLine, typicalPrices,
     paneTips, placeOf, placeTip, premiums, priceSteps, quantile, ruleText, segments, speciesRows, STAT_TIPS, statsOf, timesOf, vsCurve,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
 import { comparables, priceBy, recommend } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
@@ -63,13 +64,58 @@ test('the ladder: equal steps from the cheapest to the dearest, each count and t
     assert.deepEqual(ladder([GOLD[0]], 4).map(b => b.count), [1], 'one price: one bin');
 });
 
-test('the median lines: slope in CC a point per medal; none under 4 points to fit', () => {
-    const lines = Object.fromEntries(medalLines(BOOK, 'score').map(l => [l.medal, l]));
-    assert.equal(lines.gold.slope, 100);
-    assert.deepEqual(lines.gold.from, { x: 80, y: 3000 });
-    assert.deepEqual(lines.gold.to, { x: 85, y: 3500 });
-    assert.equal(lines.bronze.slope, null, 'four points but one pair 3 apart');
-    assert.deepEqual(lines.bronze.band, { lo: 40, hi: 43 });
+// UI list item 90: the chart's typical price, by medal band on the gene score (x the medal score); a band over 8 points
+// wide cut into about 5-point steps; a step under 4 listings joins its nearer neighbour; a band under 4 one faint mark
+const at = (medal, x, price, over = {}) => ({ ...entry(medal, Sex.female, price, x), ...over });
+const pick = s => [s.band, s.faint, s.from, s.to, s.x, s.count, s.median, s.p25, s.p75];
+test('the typical price: each medal band\'s median and middle half, in about 5-point steps across a wide band (UI list item 90)', () => {
+    // None's band holds the silver (60-65) and bronze (40-43) fixtures by their medal score: 25 points wide, so cut, the
+    // empty steps between dropped; Gold's 80-85 one step
+    assert.deepEqual(typicalPrices(BOOK, 'score').map(pick), [
+        ['none', false, 40, 43, 41.5, 4, 950, 875, 1025],
+        ['none', false, 60, 65, 62.5, 6, 1750, 1625, 1875],
+        ['gold', false, 80, 85, 82.5, 6, 3250, 3125, 3375],
+    ]);
+    assert.deepEqual(typicalPrices(GOLD.slice(0, 3), 'score').map(pick), [['gold', true, 80, 82, 81, 3, 3100, 3050, 3150]], 'under 4: a faint mark');
+    // 73-76, then 80, 80, 82 (3) beside 84-88 (3): the first thin step joins its nearer neighbour, 2 points away, not 4
+    const gold = [73, 74, 75, 76, 80, 80, 82, 84, 86, 88].map((x, i) => at('gold', x, 3000 + 100 * i));
+    assert.deepEqual(typicalPrices(gold, 'score').map(s => [s.from, s.to, s.count]), [[73, 76, 4], [80, 88, 6]]);
+    // one far listing in a wide band joins the rest
+    assert.deepEqual(typicalPrices([73, 74, 75, 76, 90].map((x, i) => at('gold', x, 3000 + 100 * i)), 'score').map(s => [s.from, s.to, s.count]), [[73, 90, 5]]);
+    // the bands by the medal score, not the listing's medal: 70.75 is Bronze's, 71 Silver's
+    const edge = [{ ...at('bronze', 71, 1000), genes: genes(6, 8, 5, 5) }, { ...at('silver', 71, 2000), genes: genes(8, 8, 4, 5) }];
+    assert.deepEqual(typicalPrices(edge, 'score').map(s => [s.band, s.faint]), [['bronze', true], ['silver', true]]);
+    assert.deepEqual(typicalPrices([], 'score'), []);
+});
+
+test('the typical price on a gene: a step per gene value, thin ones joining the nearer; one line, no bands (UI list item 90)', () => {
+    // Vitality 7/12 (58) five times, 8/12 (67) twice, 9/12 (75) four times: 67 joins 75, 8 points away rather than 9
+    const v = (x, n, p) => Array.from({ length: n }, (_, i) => ({ ...entry('gold', Sex.female, p + 10 * i, 80), genes: { size: x / 12, longevity: 0.5 } }));
+    const list = [...v(7, 5, 1000), ...v(8, 2, 2000), ...v(9, 4, 3000)];
+    assert.deepEqual(typicalPrices(list, 'size').map(s => [s.band, s.faint, s.from, s.to, s.x, s.count]), [[null, false, 58, 58, 58, 5], [null, false, 67, 75, 75, 6]]);
+    assert.deepEqual(typicalPrices(v(7, 3, 1000), 'size').map(s => [s.band, s.faint, s.count]), [[null, true, 3]], 'under 4 in all: a faint mark');
+});
+
+test('the chart\'s groups: All, Female adult, Male adult, Elderly, by sex and age as the stats table\'s rows (UI list item 90)', () => {
+    assert.deepEqual(Object.values(CHART_GROUPS), ['All', 'Female adult', 'Male adult', 'Elderly']);
+    const f = { sex: Sex.female, maturity: Maturity.adult };
+    const m = { sex: Sex.male, maturity: Maturity.youngAdult };
+    const old = { sex: Sex.male, maturity: Maturity.elderly };
+    const young = { sex: Sex.female, maturity: Maturity.infant };
+    const which = l => Object.keys(CHART_GROUPS).filter(k => inGroup(l, k));
+    assert.deepEqual(which(f), ['all', 'femaleAdult']);
+    assert.deepEqual(which(m), ['all', 'maleAdult'], 'a young adult is an adult');
+    assert.deepEqual(which(old), ['all', 'elderly']);
+    assert.deepEqual(which(young), ['all'], 'a juvenile only under All');
+});
+
+test('the animal\'s own price line: Recommended\'s fit on its comparables, from the least of their values and its own to the greatest (UI list item 90)', () => {
+    // Ayo's comparables: the six Silver female adults, 60-65, 100 CC a point
+    assert.deepEqual(priceLine(ANIMAL, BOOK, 'score'), { slope: 100, count: 6, from: { x: 60, y: 1500 }, to: { x: 65, y: 2000 } });
+    assert.deepEqual(priceLine({ ...ANIMAL, score: 70 }, BOOK, 'score').to, { x: 70, y: 2500 }, 'out to the animal');
+    assert.deepEqual(priceLine(ANIMAL, BOOK, 'size'), { slope: 100, count: 6, from: { x: 60, y: 1500 }, to: { x: 65, y: 2000 } }, 'on Vitality, its comparables\' Vitality');
+    assert.equal(priceLine(ANIMAL, SILVER.slice(0, 3), 'score'), null, 'under 4 comparables: no fit, no line');
+    assert.equal(priceLine(ANIMAL, SILVER.map(l => ({ ...l, genes: {} })), 'longevity'), null, 'no values on that axis: no line');
     assert.equal(axisValue(GOLD[0], 'size'), 80, 'Vitality shown as the game shows it');
     assert.equal(axisValue({ genes: {} }, 'longevity'), null);
 });

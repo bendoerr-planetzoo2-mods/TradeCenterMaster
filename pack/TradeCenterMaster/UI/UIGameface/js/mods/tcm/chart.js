@@ -1,24 +1,25 @@
-// Trade Center Master: Market Insights' chart (spec 6.3; release 1 plan T11; UI list items 81-84), drawn as the game's
+// Trade Center Master: Market Insights' chart (spec 6.3; release 1 plan T11; UI list items 81-86, 90), drawn as the game's
 // Management graphs draw theirs (LineChartGraph.js, build 27123509) on the tan "Market prices" panel insights.js puts it
 // in: an L of axis lines on the left and along zero, a line at each price step, black at 20%, 2px; the values bold, each
 // price after the game's CC leaf; no axis names. Every listing a dot in its medal's colour with the cream rim of the
-// game's medal coins; a solid median line per medal in the medal's dark colour; on the gene score the medal bands shaded
-// at the game's fixed edges (marketstats.js MEDAL_EDGES, UI list item 86), each dot at its medal score; the Animal pane's
-// animal ringed and its comparables rimmed in brown; a click on a dot hands its listing to the page. No medal names and
-// no key (UI list item 82): a dot's and a band's colour say the medal. A medal's slope in CC a point is the tooltip of
-// its band and of its line; a dot's tooltip is its price and its place across (item 83).
+// game's medal coins; on the gene score the medal bands shaded at the game's fixed edges (marketstats.js MEDAL_EDGES, UI
+// list item 86), each dot at its medal score. The whole market's typical price (UI list item 90): a soft ribbon over the
+// middle half of the prices and a line through the median, in each medal's band on the gene score (its jump shows), a
+// faint mark for a band too thin for them; the Animal pane's animal ringed, its comparables rimmed in brown and its own
+// price line in the ring's pink. A click on a dot hands its listing to the page. No medal names and no key (UI list item
+// 82): a dot's and a band's colour say the medal; a dot's tooltip is its price and its place across (item 83).
 // The axes (UI list item 74): across from a whole ten to 100, a value every 10; up from 0 to the dearest listing rounded
 // up to a round step, a value at each step, unless a few far-out asks would squash the rest: then they are pinned on the
 // top edge (priceTop, UI list item 85). Inside the box a margin on every side as wide as the ring's radius, so a dot
 // or the ring at an edge is drawn whole: the plot is a layer inset by PAD, and the axes' values sit in boxes inset the
 // same, so each value stands at its step.
 // Drawn as plain elements placed by percentages in the plot's layer, so Gameface lays it out at whatever size its pane
-// has. A median line is a strip turned to its slope, and the angle needs the plot's shape (its height over its width):
+// has. A line is a strip turned to its slope, and the angle needs the plot's shape (its height over its width):
 // fit() measures the plot once the game has laid the page out and turns the lines again; until then the shape last
 // measured, else the plot's on the 98rem page. layout() and segment() are the arithmetic, Node tests them.
 import { medalOf } from './animal.js';
 import { CC_ICON, createLook } from './look.js';
-import { AXES, axisValue, cc, MEDAL_EDGES, medalLines } from './marketstats.js';
+import { AXES, axisValue, cc, MEDAL_EDGES, typicalPrices } from './marketstats.js';
 
 export const X_STEP = 10;          // a value across every 10 points; the axis ends at 100
 export const Y_STEPS = 5;          // at most this many steps up the price axis
@@ -75,13 +76,22 @@ export function priceTop(prices, ringY = 0) {
     return { ...niceScale(Math.max(max, ring)), capped: false };
 }
 
-// a medal's slope, the tooltip of its band and its line: "Bronze: +353 CC per gene point", or "Silver: too few listings"
-export function slopeTip(medal, slope, axis = 'score') {
-    const name = MEDAL_WORDS[medal] || medal;
-    if (slope == null || !Number.isFinite(slope)) return `${name}: too few listings`;
-    const n = Math.round(Math.abs(slope));
-    const per = axis === 'score' ? 'gene' : AXES[axis] || axis;
-    return `${name}: ${slope < 0 && n ? '−' : '+'}${n ? cc(n) : '0'} CC per ${per} point`;
+// a typical-price step's tooltip (UI list item 90), short and concrete: "Typical 1,300 CC (half between 900 and 2,400) ·
+// Average genetics 85–90 · 14 listings"; a faint mark's without the half, as it has too few for one
+export function typicalTip(step, axis, priceText = v => cc(v)) {
+    const a = Math.round(step.from);
+    const b = Math.round(step.to);
+    const half = step.faint ? '' : ` (half between ${priceText(step.p25)} and ${priceText(step.p75)})`;
+    const across = `${X_WORDS[axis] || AXES[axis] || axis} ${a === b ? a : `${a}–${b}`}`;
+    return `Typical ${priceText(step.median)} CC${half} · ${across} · ${step.count} listing${step.count === 1 ? '' : 's'}`;
+}
+
+// the Animal pane's animal's own price line's tooltip (UI list item 90): "Xiaofan's price line from its 6 comparables:
+// +353 CC per point"
+export function ownTip(name, line) {
+    const n = Math.round(Math.abs(line.slope));
+    const slope = `${line.slope < 0 && n ? '−' : '+'}${n ? cc(n) : '0'}`;
+    return `${name}'s price line from its ${line.count} comparables: ${slope} CC per point`;
 }
 
 // a dot's tooltip, its price and its place across (UI list item 83): "2,450 CC · Average genetics 85"; the ring's has
@@ -110,7 +120,7 @@ export function clipLine(a, b) {
     return { from: at(t0), to: at(t1) };
 }
 
-// A median line as a strip: centred between its ends, its length as a share of the plot's width, turned by its angle.
+// A line as a strip: centred between its ends, its length as a share of the plot's width, turned by its angle.
 // from and to in the plot's percentages; ratio the plot's height over its width. { left, top, width, angle }
 export function segment(from, to, ratio) {
     const dx = to.left - from.left;
@@ -118,16 +128,19 @@ export function segment(from, to, ratio) {
     return { left: (from.left + to.left) / 2, top: (from.top + to.top) / 2, width: Math.hypot(dx, dy), angle: (Math.atan2(dy, dx) * 180) / Math.PI };
 }
 
-// The chart's geometry, in percentages of the plot: { x: { lo, hi, ticks }, y: { hi, step, ticks }, dots, lines, bands,
-// ring }. listings: the species' book entries; axis: 'score' | 'size' | 'longevity'; ring: { x, y } in axis and CC, or
-// null. dots: over: true for one pinned on the top edge. lines: the medals with a fitted median line, cut to the price
-// axis; bands: on the gene score, the four medals at the game's edges inside the plot, each with its slope for the
-// tooltip or null
-export function layout(listings, axis, ring = null) {
+// The chart's geometry, in percentages of the plot: { x: { lo, hi, ticks }, y: { hi, step, ticks }, dots, bands,
+// ribbons, points, lines, ring }. listings: the listings shown; axis: 'score' | 'size' | 'longevity'; ring: { x, y } in
+// axis and CC, or null; own: the Animal pane's animal's price line (marketstats.js priceLine), or null. dots: over: true
+// for one pinned on the top edge. bands: on the gene score, the four medals at the game's edges inside the plot.
+// ribbons, points: the typical price's steps (marketstats.js typicalPrices), each ribbon over its step's middle half,
+// touching the next in its band, each point at its step's median; lines: { kind: 'typical' | 'faint' | 'own', from,
+// to, step?, own? }, cut to the price axis: the typical line across each band's ribbon through its points, a faint
+// band's flat mark, the animal's line. The typical price leaves out listings pinned over the top
+const MIN_SPAN = 1;         // points across: a step or a mark whose listings share one value is drawn this wide
+export function layout(listings, axis, ring = null, own = null) {
     const pts = (listings || []).filter(l => l && l.price > 0).map(l => ({ listing: l, x: axisValue(l, axis), y: l.price }))
         .filter(p => p.x != null);
-    const xs = pts.map(p => p.x).concat(ring && ring.x != null ? [ring.x] : []);
-    const ys = pts.map(p => p.y).concat(ring && ring.y > 0 ? [ring.y] : []);
+    const xs = pts.map(p => p.x).concat(ring && ring.x != null ? [ring.x] : [], own ? [own.from.x, own.to.x] : []);
     // across: from the whole ten at or under the least value to 100, always (UI list item 74)
     const hi = 100;
     const lo = xs.length ? Math.max(0, Math.min(hi - X_STEP, Math.floor(Math.min(...xs) / X_STEP) * X_STEP)) : 0;
@@ -136,21 +149,54 @@ export function layout(listings, axis, ring = null) {
     const y = priceTop(pts.map(p => p.y), ring && ring.y > 0 ? ring.y : 0);
     const left = x => ((x - lo) / (hi - lo)) * 100;
     const top = v => (1 - v / y.hi) * 100;
-    const fits = medalLines(listings, axis);
-    const lines = fits.filter(m => m.from && m.to).map(m => {
-        const c = clipLine({ left: left(m.from.x), top: top(m.from.y) }, { left: left(m.to.x), top: top(m.to.y) });
-        return c ? { medal: m.medal, slope: m.slope, from: c.from, to: c.to } : null;
-    }).filter(Boolean);
+    const at = (x, v) => ({ left: left(x), top: top(v) });
+    const lines = [];
+    const cut = (kind, a, b, extra = {}) => {
+        const c = clipLine(a, b);
+        if (c) lines.push({ kind, from: c.from, to: c.to, ...extra });
+    };
+    // the typical price: each band's steps, a ribbon each from the middle between it and the next, the line across them
+    // through each step's median. Far-out asks pinned over the top are left out, as the cap leaves them out of the axis:
+    // two at 10,000 among a few made a step's median run off the chart
+    const ribbons = [];
+    const points = [];
+    const steps = typicalPrices(pts.filter(p => p.y <= y.hi).map(p => p.listing), axis);
+    const widen = (a, b) => {
+        if (b - a >= MIN_SPAN) return [a, b];
+        const m = Math.min(hi - MIN_SPAN / 2, Math.max(lo + MIN_SPAN / 2, (a + b) / 2));
+        return [m - MIN_SPAN / 2, m + MIN_SPAN / 2];
+    };
+    for (const band of [...new Set(steps.map(s => s.band))]) {
+        const mine = steps.filter(s => s.band === band);
+        if (mine[0].faint) {
+            const [a, b] = widen(mine[0].from, mine[0].to);
+            cut('faint', at(a, mine[0].median), at(b, mine[0].median), { step: mine[0] });
+            continue;
+        }
+        const spans = mine.map((s, i) => widen(i === 0 ? s.from : (mine[i - 1].to + s.from) / 2,
+            i === mine.length - 1 ? s.to : (s.to + mine[i + 1].from) / 2));
+        mine.forEach((s, i) => {
+            const t = Math.max(0, top(s.p75));
+            const b = Math.min(100, top(s.p25));
+            const [x0, x1] = spans[i].map(left);
+            if (b > t) ribbons.push({ step: s, left: x0, width: x1 - x0, top: t, height: b - t });
+            if (top(s.median) >= 0) points.push({ step: s, ...at(s.x, s.median) });
+        });
+        const path = [at(spans[0][0], mine[0].median), ...mine.map(s => at(s.x, s.median)),
+            at(spans[mine.length - 1][1], mine[mine.length - 1].median)];
+        for (let i = 1; i < path.length; i += 1) {
+            if (path[i].left !== path[i - 1].left || path[i].top !== path[i - 1].top) cut('typical', path[i - 1], path[i]);
+        }
+    }
+    if (own) cut('own', at(own.from.x, own.from.y), at(own.to.x, own.to.y), { own });
     // the medal bands at the game's fixed edges, the same for every species, drawn whether or not a medal has a listing
     // (UI list item 86): None from the plot's left edge, Gold to 100; a band left of the plot isn't drawn
-    const slopes = new Map(fits.map(m => [m.medal, m.slope]));
     const edges = [['none', lo, MEDAL_EDGES.bronze], ['bronze', MEDAL_EDGES.bronze, MEDAL_EDGES.silver],
         ['silver', MEDAL_EDGES.silver, MEDAL_EDGES.gold], ['gold', MEDAL_EDGES.gold, hi]];
     const bands = axis !== 'score' ? [] : edges
         .map(([medal, a, b]) => [medal, Math.max(lo, a), Math.min(hi, b)])
         .filter(([, a, b]) => b > a)
-        .map(([medal, a, b]) => ({ medal, slope: slopes.has(medal) ? slopes.get(medal) : null, left: left(a),
-            width: left(b) - left(a) }));
+        .map(([medal, a, b]) => ({ medal, left: left(a), width: left(b) - left(a) }));
     const xTicks = [];
     for (let v = lo; v <= hi; v += X_STEP) xTicks.push({ value: v, left: left(v) });
     const yTicks = [];
@@ -160,19 +206,21 @@ export function layout(listings, axis, ring = null) {
         y: { hi: y.hi, step: y.step, ticks: yTicks },
         dots: pts.map(p => ({ listing: p.listing, medal: medalOf(p.listing) || 'none', x: p.x, left: left(p.x),
             top: p.y > y.hi ? 0 : top(p.y), over: p.y > y.hi })),
-        lines,
         bands,
+        ribbons,
+        points,
+        lines,
         ring: ring && ring.x != null && ring.y > 0 ? { x: ring.x, y: ring.y, left: left(ring.x), top: top(ring.y) } : null,
     };
 }
 
-// The chart element. opts: { listings, axis, ring: { x, y, name }, highlight: Set of listing keys, only: Set of listing
-// keys (the Bargains filter: only their dots; the bands and lines stay the whole market's), onPick(listing),
-// addTip(el, text), priceText(n), ratio: the plot's height over its width as last measured }. { el, geometry, fit }:
-// fit() measures the plot, turns the median lines to its shape and returns the shape, or null before the game has laid
-// it out
+// The chart element. opts: { listings, axis, ring: { x, y, name }, own: the ring's animal's price line or null,
+// highlight: Set of listing keys, only: Set of listing keys (the Bargains filter: only their dots; the bands and the
+// typical price stay the whole market's shown), onPick(listing), addTip(el, text), priceText(n), ratio: the plot's
+// height over its width as last measured }. { el, geometry, fit }: fit() measures the plot, turns the lines to its shape
+// and returns the shape, or null before the game has laid it out
 export function buildChart(doc, opts) {
-    const g = layout(opts.listings, opts.axis, opts.ring);
+    const g = layout(opts.listings, opts.axis, opts.ring, opts.own);
     const look = createLook(doc);
     const el = (cls, text) => {
         const e = doc.createElement('div');
@@ -205,7 +253,8 @@ export function buildChart(doc, opts) {
     body.appendChild(yAxis);
 
     const box = el('TradeCenterMaster_chart');
-    // the plot: everything placed in one layer, so the bands under the dots still take the mouse for their tooltips
+    // the plot: everything placed in one layer: the bands, the lines of the axes, the typical price's ribbons, its line
+    // and points, the animal's line, the dots, the ring
     const plot = inset(el('TradeCenterMaster_chartLayer TradeCenterMaster_plot'), { top: PAD, bottom: PAD, left: PAD, right: PAD });
     // the medal bands, from the box's top to zero
     for (const b of g.bands) {
@@ -213,7 +262,6 @@ export function buildChart(doc, opts) {
         band.style.left = pct(b.left);
         band.style.width = pct(Math.max(0.5, b.width));
         band.style.top = rem(-PAD);
-        tip(band, slopeTip(b.medal, b.slope, opts.axis));
         plot.appendChild(band);
     }
     // a line at each price step over zero; the axis an L, up the left from the box's top and along zero
@@ -226,14 +274,33 @@ export function buildChart(doc, opts) {
     axisLeft.style.top = rem(-PAD);
     plot.appendChild(axisLeft);
     plot.appendChild(el('TradeCenterMaster_axisBottom'));
-    // the median lines: a strip a dot tall that takes the mouse, the line drawn through its middle
-    const strips = g.lines.map(line => {
-        const strip = el('TradeCenterMaster_medianLine');
-        strip.appendChild(el(`TradeCenterMaster_medianBar TradeCenterMaster_d_${line.medal}`));
-        tip(strip, slopeTip(line.medal, line.slope, opts.axis));
+    // the typical price (UI list item 90): the ribbons over each step's middle half, then the lines, each a strip a dot
+    // tall with the line drawn through its middle (the typical line's lets the mouse through to the ribbons and points;
+    // a faint mark and the animal's line take it for their tooltips), then the points at each step's median
+    for (const r of g.ribbons) {
+        const ribbon = el('TradeCenterMaster_ribbon');
+        ribbon.style.left = pct(r.left);
+        ribbon.style.width = pct(r.width);
+        ribbon.style.top = pct(r.top);
+        ribbon.style.height = pct(r.height);
+        tip(ribbon, typicalTip(r.step, opts.axis, priceText));
+        plot.appendChild(ribbon);
+    }
+    const strips = [...g.lines].sort((a, b) => (a.kind === 'own') - (b.kind === 'own')).map(line => {
+        const strip = el(`TradeCenterMaster_medianLine TradeCenterMaster_s_${line.kind}`);
+        strip.appendChild(el(`TradeCenterMaster_medianBar TradeCenterMaster_l_${line.kind}`));
+        if (line.kind === 'faint') tip(strip, typicalTip(line.step, opts.axis, priceText));
+        if (line.kind === 'own') tip(strip, ownTip(opts.ring && opts.ring.name ? opts.ring.name : 'This animal', line.own));
         plot.appendChild(strip);
         return { strip, line };
     });
+    for (const p of g.points) {
+        const point = el('TradeCenterMaster_typicalPoint');
+        point.style.left = pct(p.left);
+        point.style.top = pct(p.top);
+        tip(point, typicalTip(p.step, opts.axis, priceText));
+        plot.appendChild(point);
+    }
     let ratio = opts.ratio > 0 ? opts.ratio : (BOX_HEIGHT - 2 * PAD) / PLOT_WIDTH;
     const place = () => {
         for (const { strip, line } of strips) {

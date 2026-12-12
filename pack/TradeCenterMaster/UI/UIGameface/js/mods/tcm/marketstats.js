@@ -147,25 +147,92 @@ export function ladder(listings, bins = 10) {
     return out;
 }
 
-// The chart's lines (6.3): for each medal with 4 or more listings, the median line of price against the axis (the
-// same robust fit Recommended uses) between its lowest and highest axis value, and its slope in CC a point.
-// [{ medal, slope, from: { x, y }, to: { x, y }, band: { lo, hi } }]
-export function medalLines(listings, axis) {
+// The chart's typical price (6.3, UI list item 90): for the whole market shown, the median asking price and the middle
+// half (P25 to P75) along the axis. On the gene score in each medal's band (MEDAL_EDGES, x the medal score), so a medal's
+// jump shows: a band whose listings span more than STEP_SPAN points is cut into about STEP_WIDTH-point steps; on a gene,
+// a step per gene value (genes come in twelfths). A step with fewer than STEP_MIN listings joins its nearer neighbour in
+// its band; a band with fewer than STEP_MIN in all is one faint mark (faint: true). [{ band, faint, from, to, x, count,
+// median, p25, p75 }]: band the medal ('none' .. 'gold') or null on a gene, from and to the step's listings' least and
+// greatest value across, x their median, in band order then across
+export const STEP_MIN = 4;
+export const STEP_SPAN = 8;
+export const STEP_WIDTH = 5;
+const BAND_OF = x => (x >= MEDAL_EDGES.gold ? 'gold' : x >= MEDAL_EDGES.silver ? 'silver' : x >= MEDAL_EDGES.bronze ? 'bronze' : 'none');
+function stepOf(pts, band, faint = false) {
+    const prices = pts.map(p => p.price).sort((a, b) => a - b);
+    const xs = pts.map(p => p.x);
+    return { band, faint, from: Math.min(...xs), to: Math.max(...xs), x: median(xs), count: pts.length,
+        median: median(prices), p25: quantile(prices, 0.25), p75: quantile(prices, 0.75) };
+}
+// steps in order across, each a list of points: the thinnest under STEP_MIN joins the neighbour nearer across, until
+// none is thin or one is left
+function mergeThin(groups) {
+    const g = groups.filter(x => x.length);
+    for (;;) {
+        const thin = g.filter(x => x.length < STEP_MIN);
+        if (!thin.length || g.length < 2) return g;
+        const i = g.indexOf(thin.reduce((a, b) => (b.length < a.length ? b : a)));
+        const lo = Math.min(...g[i].map(p => p.x));
+        const hi = Math.max(...g[i].map(p => p.x));
+        const gapL = i > 0 ? lo - Math.max(...g[i - 1].map(p => p.x)) : Infinity;
+        const gapR = i < g.length - 1 ? Math.min(...g[i + 1].map(p => p.x)) - hi : Infinity;
+        const j = gapL <= gapR ? i - 1 : i + 1;
+        g[Math.min(i, j)] = [...g[Math.min(i, j)], ...g[Math.max(i, j)]];
+        g.splice(Math.max(i, j), 1);
+    }
+}
+export function typicalPrices(listings, axis) {
+    const pts = priced(listings).map(l => ({ x: axisValue(l, axis), price: l.price })).filter(p => p.x != null)
+        .sort((a, b) => a.x - b.x);
+    const bands = axis === 'score' ? MEDALS.map(m => [m, pts.filter(p => BAND_OF(p.x) === m)]) : [[null, pts]];
     const out = [];
-    for (const m of MEDALS) {
-        const pts = priced(listings).filter(l => medalOf(l) === m).map(l => ({ score: axisValue(l, axis), price: l.price }))
-            .filter(p => p.score != null);
-        if (!pts.length) continue;
-        const xs = pts.map(p => p.score);
-        const lo = Math.min(...xs);
-        const hi = Math.max(...xs);
-        const fit = pts.length >= 4 ? fitToScore(pts) : null;
-        out.push({
-            medal: m, band: { lo, hi }, slope: fit ? fit.slope : null,
-            from: fit ? { x: lo, y: fit.at(lo) } : null, to: fit ? { x: hi, y: fit.at(hi) } : null,
-        });
+    for (const [band, list] of bands) {
+        if (!list.length) continue;
+        if (list.length < STEP_MIN) {
+            out.push(stepOf(list, band, true));
+            continue;
+        }
+        const lo = list[0].x;
+        const span = list[list.length - 1].x - lo;
+        let groups;
+        if (axis !== 'score') {
+            groups = [...new Set(list.map(p => p.x))].map(x => list.filter(p => p.x === x));
+        } else if (span > STEP_SPAN) {
+            const k = Math.round(span / STEP_WIDTH);
+            const w = span / k;
+            groups = Array.from({ length: k }, (_, i) => list.filter(p => Math.min(k - 1, Math.floor((p.x - lo) / w)) === i));
+        } else {
+            groups = [list];
+        }
+        for (const g of mergeThin(groups)) out.push(stepOf(g, band));
     }
     return out;
+}
+
+// The chart's groups (UI list item 90): the listings shown, by sex and age as the stats table's rows. key -> label
+export const CHART_GROUPS = Object.freeze({ all: 'All', femaleAdult: 'Female adult', maleAdult: 'Male adult', elderly: 'Elderly' });
+export function inGroup(l, group) {
+    const stage = stageOf(l.maturity);
+    if (group === 'femaleAdult') return l.sex === Sex.female && stage === 'adult';
+    if (group === 'maleAdult') return l.sex === Sex.male && stage === 'adult';
+    if (group === 'elderly') return stage === 'elderly';
+    return true;
+}
+
+// The Animal pane's animal's own price line (UI list item 90): the fit Recommended uses (pricing.js fitToScore, the
+// Theil-Sen median line) on its comparables, across the axis shown, from the least to the greatest of their values and
+// the animal's own. { slope, count, from: { x, y }, to: { x, y } }, or null without a fit (fewer than 4 comparables with
+// a value across, or 3 pairs 3 points apart)
+export function priceLine(animal, listings, axis) {
+    const pts = comparables(animal, listings).list.map(l => ({ score: axisValue(l, axis), price: l.price }))
+        .filter(p => p.score != null && p.price > 0);
+    const fit = fitToScore(pts);
+    if (!fit) return null;
+    const own = axisValue(animal, axis);
+    const xs = pts.map(p => p.score).concat(own != null ? [own] : []);
+    const lo = Math.min(...xs);
+    const hi = Math.max(...xs);
+    return { slope: fit.slope, count: pts.length, from: { x: lo, y: fit.at(lo) }, to: { x: hi, y: fit.at(hi) } };
 }
 
 // where a price stands among the comparables' asking prices, as the Market lists them: { place, of } with 1 the cheapest.

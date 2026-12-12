@@ -182,7 +182,8 @@
 .TradeCenterMaster_chart { position: relative; height: 16rem; flex: 1; overflow: hidden; }
 .TradeCenterMaster_chartLayer { display: flex; position: absolute; }
 .TradeCenterMaster_point, .TradeCenterMaster_band, .TradeCenterMaster_ring, .TradeCenterMaster_gridLine,
-.TradeCenterMaster_axisLeft, .TradeCenterMaster_axisBottom, .TradeCenterMaster_medianLine, .TradeCenterMaster_medianBar {
+.TradeCenterMaster_axisLeft, .TradeCenterMaster_axisBottom, .TradeCenterMaster_medianLine, .TradeCenterMaster_medianBar,
+.TradeCenterMaster_ribbon, .TradeCenterMaster_typicalPoint {
     display: flex;
     position: absolute;
 }
@@ -204,15 +205,22 @@
 .TradeCenterMaster_gridLine { left: 0; right: 0; height: 0.1111111111rem; margin-top: -0.0555555556rem; }
 .TradeCenterMaster_axisBottom { left: 0; right: 0; top: 100%; height: 0.1111111111rem; margin-top: -0.0555555556rem; }
 .TradeCenterMaster_axisLeft { left: 0; bottom: 0; width: 0.1111111111rem; margin-left: -0.0555555556rem; }
-/* a median line (LineChartGraph.js drawLayer: 2px, round ends) in its medal's dark colour (Shared.css): a strip a dot
-   tall that takes the mouse for its tooltip, placed and turned by chart.js, the line through its middle and past each
-   end by half its width, as a round cap */
+/* the chart's lines (LineChartGraph.js drawLayer: 2px, round ends): a strip a dot tall, placed and turned by chart.js,
+   the line through its middle and past each end by half its width, as a round cap. The typical price's line in the
+   panel's brown, letting the mouse through to its ribbons and points; a band too thin for one its faint mark; the Animal
+   pane's animal's price line in the ring's pink (UI list item 90) */
 .TradeCenterMaster_medianLine { height: 0.5555555556rem; }
 .TradeCenterMaster_medianBar { left: -0.0555555556rem; right: -0.0555555556rem; top: 50%; height: 0.1111111111rem; margin-top: -0.0555555556rem; border-radius: 0.0555555556rem; }
-.TradeCenterMaster_d_none { background-color: var(--greyDark); }
-.TradeCenterMaster_d_bronze { background-color: var(--bronzeDark); }
-.TradeCenterMaster_d_silver { background-color: var(--silverDark); }
-.TradeCenterMaster_d_gold { background-color: var(--goldDark); }
+.TradeCenterMaster_medianLine.TradeCenterMaster_s_typical { pointer-events: none; }
+.TradeCenterMaster_l_typical { background-color: var(--brown); }
+.TradeCenterMaster_l_faint { background-color: rgba(var(--brown-triplet), 0.4); }
+.TradeCenterMaster_l_own { background-color: var(--pink); }
+/* the typical price's middle half, a soft brown ribbon under the dots; a point at each step's median, smaller than a
+   dot, in the line's brown, its tooltip the step's prices */
+.TradeCenterMaster_ribbon { background-color: rgba(var(--brown-triplet), 0.15); }
+.TradeCenterMaster_typicalPoint { width: 0.3333333333rem; height: 0.3333333333rem; margin-left: -0.1666666667rem; margin-top: -0.1666666667rem; border-radius: 0.1666666667rem; background-color: var(--brown); }
+/* the chart's groups (UI list item 90): a row of the game's toggle chips under the panel's heading */
+.TradeCenterMaster_chartGroups { display: flex; flex-direction: row; flex-shrink: 0; padding: 0 0.3333333333rem 0.2777777778rem 0.3333333333rem; }
 /* the axes' values (LineChartGraph.css: bold), full brown, sized by BEAST_text on the elements that hold them (chart.js),
    none here; each price after the game's CC leaf. The prices in the column left of the box, each at its step; under the
    box a line for the values across, a gutter as wide as the price column first, then a box as wide as the chart's. The

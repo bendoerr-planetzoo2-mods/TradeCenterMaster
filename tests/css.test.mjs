@@ -217,7 +217,7 @@ test('a pinned dot\'s caret: the game\'s up caret in its arrows\' brown, centred
 // box 16rem high; an L of axis lines and a line at each price step, black at 20%, 2px; the median lines 2px in each
 // medal's dark colour (Shared.css), round at the ends; the medal bands toned as the mock-up; Bargains as the game's
 // on/off toggle (ToggleButton.css)
-test('the chart drawn as the game\'s graphs: no ground, a 16rem box, the game\'s lines, the medals\' dark lines, toned bands, the game\'s toggle (UI list item 81)', () => {
+test('the chart drawn as the game\'s graphs: no ground, a 16rem box, the game\'s lines, the typical price and the animal\'s line, toned bands, the game\'s toggle (UI list items 81, 90)', () => {
     const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
     assert.equal(rem('.TradeCenterMaster_chart', 'height'), BOX_HEIGHT);
     assert.equal(BOX_HEIGHT, 16);
@@ -233,8 +233,18 @@ test('the chart drawn as the game\'s graphs: no ground, a 16rem box, the game\'s
     near(rem('.TradeCenterMaster_axisLeft', 'width'), LINE, 'the axis up the left 2px');
     near(rem('.TradeCenterMaster_medianBar', 'border-radius'), LINE / 2, 'round ends');
     near(LINE * 18, 2, 'the game\'s 2px at 1080p');
-    const dark = { none: 'greyDark', bronze: 'bronzeDark', silver: 'silverDark', gold: 'goldDark' };
-    for (const [m, v] of Object.entries(dark)) assert.equal(valueOf(`.TradeCenterMaster_d_${m}`, 'background-color'), `var(--${v})`, `${m}'s line`);
+    // the typical price in the panel's brown, its ribbon brown at 15%, a faint mark at 40%; the animal's line in the
+    // ring's pink (UI list item 90); no medal lines
+    assert.equal(valueOf('.TradeCenterMaster_l_typical', 'background-color'), 'var(--brown)');
+    assert.equal(valueOf('.TradeCenterMaster_l_faint', 'background-color'), 'rgba(var(--brown-triplet), 0.4)');
+    assert.equal(valueOf('.TradeCenterMaster_l_own', 'background-color'), 'var(--pink)');
+    assert.equal(valueOf('.TradeCenterMaster_ledger .TradeCenterMaster_ring', 'border-top-color'), 'var(--pink)', 'the ring\'s pink');
+    assert.equal(valueOf('.TradeCenterMaster_ribbon', 'background-color'), 'rgba(var(--brown-triplet), 0.15)');
+    assert.equal(valueOf('.TradeCenterMaster_medianLine.TradeCenterMaster_s_typical', 'pointer-events'), 'none', 'the mouse through to the ribbons and points');
+    assert.equal(valueOf('.TradeCenterMaster_typicalPoint', 'background-color'), 'var(--brown)');
+    near(rem('.TradeCenterMaster_typicalPoint', 'width'), DOT * 0.6, 'a point smaller than a dot');
+    near(parseFloat(valueOf('.TradeCenterMaster_typicalPoint', 'margin-left')), -DOT * 0.3, 'centred on its value');
+    assert.deepEqual(rules.filter(([sels]) => sels.some(s => /TradeCenterMaster_d_(none|bronze|silver|gold)/.test(s))).map(([s]) => s.join(', ')), [], 'no medal lines');
     const tone = { none: 'rgba(var(--white-triplet), 0.38)', bronze: 'rgba(var(--bronze-triplet), 0.4)', silver: 'rgba(var(--silver-triplet), 0.35)', gold: 'rgba(var(--gold-triplet), 0.2)' };
     for (const [m, v] of Object.entries(tone)) assert.equal(valueOf(`.TradeCenterMaster_b_${m}`, 'background-color'), v, `${m}'s band`);
     assert.equal(valueOf('.TradeCenterMaster_panelHead.TradeCenterMaster_chartHead', 'align-items'), 'center', 'the controls centred in the heading row');
