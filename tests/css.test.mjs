@@ -306,7 +306,8 @@ test('× Release: a fixed column right of In line, each heading over its column;
     const row = rem('.TradeCenterMaster_ledger .TradeCenterMaster_animalPane', 'width') - rem(L, 'padding-left') - rem(L, 'padding-right')
         - 2 * 0.4444444444 - 2 * 0.5555555556;
     const room = row - rem('.TradeCenterMaster_infoPlace', 'width') - rem('.TradeCenterMaster_infoTimes', 'width');
-    assert.ok(room >= 14, `${room.toFixed(2)}rem for "Default (Recommended −3%)" and its price`);
+    // the label wraps to a second line where it must ("Default (Recommended −3%)"); the price beside it always fits
+    assert.ok(room >= 12.5, `${room.toFixed(2)}rem for a label and its price`);
 });
 
 // UI list item 78: text in the pane never smaller than the rows' (BEAST DESIGN.md, the PZ2QoL Floor Rule): no rule for

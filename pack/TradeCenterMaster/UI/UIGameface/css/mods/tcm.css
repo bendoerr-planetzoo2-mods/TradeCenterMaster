@@ -1801,11 +1801,11 @@
 .TradeCenterMaster_infoTimes {
     flex-shrink: 0;
     justify-content: flex-end;
-    width: 4.2rem;
+    width: 5rem;
     white-space: nowrap;
 }
 .TradeCenterMaster_colHead.TradeCenterMaster_colTimes {
-    width: 4.2rem;
+    width: 5rem;
 }
 .TradeCenterMaster_colHead.TradeCenterMaster_colInner {
     margin-right: 0;
