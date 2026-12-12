@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
     geneLevel, isCommonMorph,
     activeCount, ageYears, beyondBest, cells, deskRow, filterRows, FILTERS, normalize, reset, sortRows,
-    speciesCounts, STATE_WORDS, tickable, verdictBlock, problemOf,
+    speciesCounts, STATE_WORDS, tickable, verdictBlock, problemOf, capOf, floorOf, heldToCap,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskrows.js';
 import { genesOf } from './rows.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
@@ -172,7 +172,7 @@ test('cells: names through the game\'s text, the age rounded down, V L F I as th
     });
     assert.deepEqual(look, {
         sex: { icon: 'img/icons/IconFemale.svg', cls: 'female' }, age: 'img/icons/Icon_AgeDial_Adult.svg',
-        medal: 'img/icons/Icon_Genetics_Gold.svg', v: 'good', l: 'warn', f: 'bad', i: 'good', confidence: 'warn', commonMorph: false,
+        medal: 'img/icons/Icon_Genetics_Gold.svg', v: 'good', l: 'warn', f: 'bad', i: 'good', confidence: 'warn', capped: false, commonMorph: false,
     }, 'the game\'s icons, and its traffic light on each gene');
     const exhibit = cells(row({ isExhibit: true, ...genesOf(0.9, 0.4, 0.6, 0.9) }));
     assert.deepEqual([exhibit.v, exhibit.l, exhibit.f, exhibit.i, exhibit.genes], ['–', '40', '60', '–', '50']);
@@ -201,4 +201,34 @@ test('Past the best: a blocked animal takes no kept place, so the best sellable 
     ];
     assert.deepEqual(filterRows(rows, { keepBest: 1 }).map(r => r.animal.name), ['Weak'],
         'Good is the best sellable female and is kept; the pregnant one never counts');
+});
+
+test('the game\'s cap: from a check\'s verdict; a price over it is shown held to it, marked capped (UI list item 51)', () => {
+    assert.equal(capOf({ priceMax: 4100 }), 4100);
+    assert.equal(capOf({ priceMax: 0 }), null, 'no cap');
+    assert.equal(capOf(null), null, 'not checked');
+    assert.equal(heldToCap(6700, 4100), 4100);
+    assert.equal(heldToCap(3000, 4100), 3000);
+    assert.equal(heldToCap(6700, null), 6700);
+    // as the engine's priceFor: rounded, raised to the least (up), lowered to the cap (down)
+    assert.equal(heldToCap(500, 4100, 800), 800, 'raised to the least');
+    assert.equal(heldToCap(799.2, null, 799.1), 800, 'the least rounded up');
+    assert.equal(heldToCap(4100.7, 4100.5), 4100, 'the cap rounded down');
+    assert.equal(heldToCap(1499.6, null), 1500, 'rounded');
+    assert.equal(heldToCap(0, 4100, 800), 0, 'no price stays none');
+    assert.equal(floorOf({ priceMin: 800 }), 800);
+    assert.equal(floorOf({ priceMin: 0 }), null);
+    assert.equal(floorOf(null), null);
+    const d = data();
+    const over = deskRow(d, { verdicts: new Map([[d.key, { trade: true, priceMax: 4100 }]]), price: () => ({ price: 6700, confidence: 'high', count: 9 }) });
+    assert.equal(over.cap, 4100);
+    const c = cells(over);
+    assert.equal(c.price, '4,100', 'the price the market would take');
+    assert.equal(c.look.capped, true);
+    const under = deskRow(d, { verdicts: new Map([[d.key, { trade: true, priceMax: 10000 }]]), price: () => ({ price: 6700, confidence: 'high', count: 9 }) });
+    assert.equal(cells(under).price, '6,700');
+    assert.equal(cells(under).look.capped, false);
+    const low = deskRow(d, { verdicts: new Map([[d.key, { trade: true, priceMin: 800, priceMax: 10000 }]]), price: () => ({ price: 500, confidence: 'high', count: 9 }) });
+    assert.equal(low.floor, 800);
+    assert.equal(cells(low).price, '800', 'a price under the game\'s least shows the least (Lilith on #50)');
 });
