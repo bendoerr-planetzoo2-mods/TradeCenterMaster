@@ -88,7 +88,9 @@ end
 
 local oView = {
 	tListeners = {},
+	tArgs = {},
 	AddEventListener = function(self, sName, nArgs, fn, arg)
+		self.tArgs[sName] = nArgs
 		self.tListeners[sName] = function(...) fn(arg, ...) end
 	end,
 	TriggerEventAtNextAdvance = function(self, sName, a, b, c)
@@ -397,7 +399,7 @@ local n2 = 0
 for _ in pairs(oView.tListeners) do
 	n2 = n2 + 1
 end
-check(n == 3 and n2 == 3, "three listeners, attached once per view")
+check(n == 4 and n2 == 4, "four listeners (Range added for Deep Market Refresh), attached once per view")
 
 -----------------------------------------------------------------------
 -- 10. The engine waits while a refresh goes (one server request at a time)
@@ -485,34 +487,59 @@ oView.tListeners.TCM_PeekPage("P2", 1)
 check(Peek.Shown() == false and has("page 1"), "paging: not shown until the page is answered")
 
 -----------------------------------------------------------------------
--- Deep Market Refresh: a Fertility range, as the game's Fertility slider sends it
+-- Deep Market Refresh: a Fertility range, as the game's Fertility slider sends it, named in its own event just
+-- before the read's Start (S34: a Start of 7 arguments never reached Lua; the game's own events take at most 5)
 -----------------------------------------------------------------------
 boot()
-oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false, 56, 75)
+for sName, n in pairs(oView.tArgs) do
+	check(n <= 5, sName .. " takes " .. tostring(n) .. " arguments: at most 5, as the game's own events")
+end
+check(oView.tArgs.TCM_PeekRange == 3 and oView.tArgs.TCM_PeekStart == 5, "Range takes 3 (request, min, max); Start keeps its 5")
+oView.tListeners.TCM_PeekRange("P1", 56, 75)
+oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false)
 check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; filter 11=56; filter 12=75; sort TimeSortID false; sort TimeSortID false; apply; request",
-	"Start with a Fertility range: the game's Fertility min and max after the currency, before the sort and the request")
+	"a range named, then Start: the game's Fertility min and max after the currency, before the sort and the request")
+check(select(3, last()) == "sorted;F56-75", "loading says the sort and the range set")
 G.bPending = false
 run(0.3)
 oView.tListeners.TCM_PeekRelease("P1")
 check(lastCalls(4) == "filter 11=0; filter 12=100; set settings price; display 0",
 	"the end: the Fertility range cleared before the player's settings come back, so the Market never opens filtered to it")
 boot()
-oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false, "", "")
-check(not has("filter 11=0") and has("filter 7=0") and select(2, last()) == "loading", "\"\" for both: no range, as before")
+oView.tListeners.TCM_PeekRange("P1", 56.0, 75.0)
+oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false)
+check(has("filter 11=56") and select(3, last()) == "sorted;F56-75", "a range sent as floats: whole numbers to the game and in the answer")
+boot()
+oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false)
+check(not has("filter 11=0") and has("filter 7=0") and select(3, last()) == "sorted", "no range named: none set, as before")
 G.bPending = false
 run(0.3)
 oView.tListeners.TCM_PeekRelease("P1")
 check(not has("filter 11=0") and not has("filter 12=100"), "no range set: none cleared at the end")
+boot()
+oView.tListeners.TCM_PeekRange("P0", 0, 55)
+oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false)
+check(not has("filter 11=0") and select(3, last()) == "sorted", "a range named for another request: not this one's")
+G.nMs = G.nMs + 3000
+G.bPending = false
+run(0.3)
+oView.tListeners.TCM_PeekRelease("P1")
+run(0.1)
+G.nMs = G.nMs + 3000
+oView.tListeners.TCM_PeekStart("P2", 77, "TimeSortID", "", false)
+check(select(3, last()) == "sorted", "and a range is used once: the next Start has none")
 for _, t in ipairs({ { 80, 20 }, { -1, 50 }, { 0, 101 }, { 1.5, 50 }, { "x", 50 }, { 56, "" } }) do
 	boot()
-	oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false, t[1], t[2])
+	oView.tListeners.TCM_PeekRange("P1", t[1], t[2])
+	oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false)
 	local _, sSt, sWhy = last()
 	check(sSt == "failed" and sWhy == "a Fertility range that isn't 0 to 100" and #G.tCalls == 0,
 		"a range " .. tostring(t[1]) .. "-" .. tostring(t[2]) .. ": refused, the Market untouched")
 end
 boot()
 api.planetHub.MarketFilterType_FertilityMax = nil
-oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false, 0, 55)
+oView.tListeners.TCM_PeekRange("P1", 0, 55)
+oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID", "", false)
 check(select(2, last()) == "failed" and select(3, last()) == "the game lacks the Market's Fertility filter" and #G.tCalls == 0,
 	"a game without the Fertility filter: refused, the Market untouched")
 

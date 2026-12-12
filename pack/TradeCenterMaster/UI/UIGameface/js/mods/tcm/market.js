@@ -11,9 +11,14 @@
 import { createPriceBook, readListing } from './pricebook.js';
 import { speciesId } from './species.js';
 
+// range: a read's Fertility range, sent just before its Start (Deep Market Refresh). Not in the Start: a Start of 7
+// arguments never reached Lua and every refresh went unanswered (S34); the game's own events take at most 5
 export const EVENTS = Object.freeze({
-    start: 'TCM_PeekStart', page: 'TCM_PeekPage', release: 'TCM_PeekRelease', state: 'TCM_PeekState',
+    start: 'TCM_PeekStart', page: 'TCM_PeekPage', release: 'TCM_PeekRelease', state: 'TCM_PeekState', range: 'TCM_PeekRange',
 });
+// Lua's loading detail: "sorted" when it made the sort calls, then ";F<min>-<max>" for a Fertility range it set
+const madeSort = detail => String(detail || '').split(';')[0] === 'sorted';
+const setRange = (detail, range) => String(detail || '').split(';').includes(`F${range[0]}-${range[1]}`);
 export const MARKET_DATA = Object.freeze(['hubAnimalsData', 'animalMarketData']);
 export const MARKET_LIST = Object.freeze(['hubAnimalsData', 'animalMarketData', 'list']);
 export const SPECIES_LIST = Object.freeze(['hubAnimalsData', 'species']);
@@ -165,12 +170,14 @@ export function createMarket(env) {
             const before = playerSort();
             const beforeId = before && typeof before.id === 'string' && /^\w+$/.test(before.id) ? before.id : '';
             let reply = answer(req, ['loading', 'ready', 'busy', 'failed'], ANSWER_MS);
-            env.engine.trigger(EVENTS.start, req, uid, sort, beforeId, !!(before && before.isUp === true),
-                range ? range[0] : '', range ? range[1] : '');
+            if (range) env.engine.trigger(EVENTS.range, req, range[0], range[1]);
+            env.engine.trigger(EVENTS.start, req, uid, sort, beforeId, !!(before && before.isUp === true));
             started = true;
             let r = await reply;
-            // Lua says whether it made the sort calls (tcm.marketpeek.lua: loading "sorted")
-            const sorted = r.state === 'loading' && r.detail === 'sorted';
+            // Lua says whether it made the sort calls (tcm.marketpeek.lua: loading "sorted"), and the range it set
+            const sorted = r.state === 'loading' && madeSort(r.detail);
+            // a range asked for and not set: the read would be the whole Market, not the range (never kept)
+            if (range && r.state === 'loading' && !setRange(r.detail, range)) return { complete: false, reason: 'norange', detail: r.detail, pages: 0 };
             if (r.state === 'loading') r = await answer(req, ['ready', 'failed', 'busy'], LOAD_MS);
             if (r.state !== 'ready') {
                 luaDone = r.state !== 'timeout';
@@ -363,10 +370,11 @@ export function createMarket(env) {
             const before = playerSort();
             const beforeId = before && typeof before.id === 'string' && /^\w+$/.test(before.id) ? before.id : '';
             let reply = answer(req, ['loading', 'ready', 'busy', 'failed'], ANSWER_MS);
-            env.engine.trigger(EVENTS.start, req, uid, sort, beforeId, !!(before && before.isUp === true),
-                range ? range[0] : '', range ? range[1] : '');
+            if (range) env.engine.trigger(EVENTS.range, req, range[0], range[1]);
+            env.engine.trigger(EVENTS.start, req, uid, sort, beforeId, !!(before && before.isUp === true));
             started = true;
             let r = await reply;
+            if (range && r.state === 'loading' && !setRange(r.detail, range)) return { found: false, reason: 'norange' };
             if (r.state === 'loading') r = await answer(req, ['ready', 'failed', 'busy'], LOAD_MS);
             if (r.state !== 'ready') {
                 luaDone = r.state !== 'timeout';
