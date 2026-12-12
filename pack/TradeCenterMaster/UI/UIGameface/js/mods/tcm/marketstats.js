@@ -475,8 +475,38 @@ export function bargainOf(listing, listings, rule, pct = BARGAIN_PCT) {
 export function speciesRows(book) {
     return book.species().map(sp => {
         const list = priced(book.forSpecies(sp));
-        return { species: sp, count: list.length, median: median(list.map(l => l.price)), at: book.refreshedAt(sp) };
+        // icon: the portrait's file name a listing of it gave (UI list item 99), raw: a listing's species as the game names it
+        const withIcon = list.find(l => typeof l.icon === 'string' && l.icon);
+        return { species: sp, count: list.length, median: median(list.map(l => l.price)), at: book.refreshedAt(sp),
+            icon: withIcon ? withIcon.icon : undefined, raw: list.length ? list[0].species : undefined };
     }).sort((a, b) => b.count - a.count || String(a.species).localeCompare(String(b.species)));
+}
+
+// Market Insights' species list (UI list item 99): every species the game lists, the ones in Animal Storage first,
+// each group A to Z by its name. all: [{ id, raw }], the Market's species list (market.js speciesAll); stored: Map
+// id -> { raw, count, icon }, Animal Storage's animals by species; known: speciesRows(book); nameOf(raw) -> its name.
+// A species in storage or the book but not in the game's list is shown too. Each row { species, raw, stored, count,
+// median, at, icon } (count, median, at: the listings known, as speciesRows; icon: the portrait's file name when a
+// row of it gave one). { stored: [row], rest: [row] }
+export function speciesList(all, stored, known, nameOf) {
+    const byId = new Map();
+    const add = (id, raw) => {
+        if (id && !byId.has(id)) byId.set(id, raw);
+    };
+    for (const s of all || []) add(s.id, s.raw);
+    for (const [id, s] of stored || []) add(id, s.raw);
+    const facts = new Map((known || []).map(k => [k.species, k]));
+    for (const k of known || []) add(k.species, k.raw || k.species);
+    const name = raw => String(nameOf(raw) || '');
+    const rows = [...byId].map(([id, raw]) => {
+        const st = stored && stored.get(id);
+        const k = facts.get(id);
+        return {
+            species: id, raw, name: name(raw), stored: st ? st.count : 0, icon: (st && st.icon) || (k && k.icon) || undefined,
+            count: k ? k.count : 0, median: k ? k.median : null, at: k ? k.at : undefined,
+        };
+    }).sort((a, b) => a.name.localeCompare(b.name) || (a.species < b.species ? -1 : a.species > b.species ? 1 : 0));
+    return { stored: rows.filter(r => r.stored > 0), rest: rows.filter(r => !(r.stored > 0)) };
 }
 
 // A price as the panes show it: "3,450", or "–"

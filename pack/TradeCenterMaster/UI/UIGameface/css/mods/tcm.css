@@ -2301,3 +2301,143 @@
 .TradeCenterMaster_moreFigure {
     margin-right: 0.2777777778rem;
 }
+
+/* UI list item 99: Market Insights' species list, every species as the game's Zoopedia lists them, 15rem wide (87 of
+   136 names cut with "…", the whole name in the tooltip), the 2rem taken from the Market pane. Species Search on top
+   (the desks' search field, the column's width), then the list's well with the game's scrollbar. A row is the
+   Zoopedia's (AnimalListButton.css: ListItem animalListButton hasIcon boldLabel truncateLabel): 3.5556rem, a white
+   pill with a white rim, Rose Pink at the rim on hover, Rose Pink filled when chosen; the small portrait
+   (AnimalPortrait.css small, 3.5556rem: StickerContainer.css's white disc and inner shape in the land green, the
+   species' picture over them) at the pill's left end; the name bold, "N in storage" under it slanted (the game's
+   sub-label), the listings known at the right */
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_species.TradeCenterMaster_spList {
+    width: 15rem;
+    flex-direction: column;
+    overflow: hidden;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_spList .TradeCenterMaster_searchField {
+    width: auto;
+    margin-bottom: 0.5555555556rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_spList .TradeCenterMaster_scrollPane {
+    flex: 1;
+    min-height: 0;
+}
+.TradeCenterMaster_spHead {
+    padding-left: 0.2777777778rem;
+}
+.TradeCenterMaster_spRow {
+    position: relative;
+    flex-shrink: 0;
+    height: 3.5555555556rem;
+    margin-bottom: 0.2777777778rem;
+    cursor: pointer;
+}
+.TradeCenterMaster_spPill {
+    position: absolute;
+    left: 0.4444444444rem;
+    right: 0;
+    top: 0.2222222222rem;
+    bottom: 0.2222222222rem;
+    border-radius: 5.5rem;
+    border-width: 0.1111111111rem;
+    border-style: solid;
+    border-top-color: var(--white);
+    border-right-color: var(--white);
+    border-bottom-color: var(--white);
+    border-left-color: var(--white);
+    background-color: var(--white);
+}
+.TradeCenterMaster_spRow:hover .TradeCenterMaster_spPill {
+    border-top-color: var(--pink);
+    border-right-color: var(--pink);
+    border-bottom-color: var(--pink);
+    border-left-color: var(--pink);
+}
+.TradeCenterMaster_spRow.TradeCenterMaster_on .TradeCenterMaster_spPill {
+    background-color: var(--pink);
+    border-top-color: var(--white);
+    border-right-color: var(--white);
+    border-bottom-color: var(--white);
+    border-left-color: var(--white);
+}
+.TradeCenterMaster_spPortrait {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 3.5555555556rem;
+    height: 3.5555555556rem;
+}
+.TradeCenterMaster_spSticker {
+    position: absolute;
+    left: 0.2222222222rem;
+    right: 0.2222222222rem;
+    top: 0.2222222222rem;
+    bottom: 0.2222222222rem;
+    border-radius: 100%;
+    background-color: var(--white);
+}
+.TradeCenterMaster_spShape {
+    position: absolute;
+    left: 0.1666666667rem;
+    right: 0.1666666667rem;
+    top: 0.1666666667rem;
+    bottom: 0.1666666667rem;
+    background-image: url(/img/shapes/shapes_StickerInner.svg);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    filter: var(--land-filter);
+}
+.TradeCenterMaster_spArt {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+.TradeCenterMaster_spInner {
+    position: absolute;
+    left: 3.8888888889rem;
+    right: 0.8333333333rem;
+    top: 0;
+    bottom: 0;
+    flex-direction: row;
+    align-items: center;
+}
+.TradeCenterMaster_spText {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;
+}
+.TradeCenterMaster_spName {
+    font-weight: bold;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.TradeCenterMaster_spSub {
+    white-space: nowrap;
+    overflow: hidden;
+    transform: skewX(-10deg);
+    color: rgba(var(--brown-triplet), 0.72);
+}
+.TradeCenterMaster_spInner .TradeCenterMaster_speciesCount {
+    flex-shrink: 0;
+    margin-left: 0.2777777778rem;
+    font-weight: bold;
+}
+.TradeCenterMaster_spInner .TradeCenterMaster_spNever {
+    color: rgba(var(--brown-triplet), 0.45);
+}
+.TradeCenterMaster_spRow.TradeCenterMaster_on .TradeCenterMaster_spName,
+.TradeCenterMaster_spRow.TradeCenterMaster_on .TradeCenterMaster_spSub,
+.TradeCenterMaster_spRow.TradeCenterMaster_on .TradeCenterMaster_speciesCount {
+    color: var(--white);
+}
+.TradeCenterMaster_spNone {
+    padding: 0.5555555556rem;
+}

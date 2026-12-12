@@ -426,6 +426,20 @@ export function createMarket(env) {
         find,
         // a refresh or a find going: the Market is TCM's
         busy: () => going !== null,
+        // every species the game lists (its Market's species list, the one the species filter takes): [{ id, raw }],
+        // once each (Market Insights' species list, UI list item 99)
+        speciesAll() {
+            const seen = new Set();
+            const out = [];
+            for (const ctx of env.children(SPECIES_LIST)) {
+                const raw = env.read(ctx, 'speciesName');
+                const id = speciesId(raw);
+                if (typeof raw !== 'string' || !id || seen.has(id)) continue;
+                seen.add(id);
+                out.push({ id, raw });
+            }
+            return out;
+        },
         book: () => book,
     };
 }

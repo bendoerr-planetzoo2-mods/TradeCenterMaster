@@ -45,8 +45,8 @@ import { buyListing } from './buy.js';
 import { createDeskParts, createPriceRefresh } from './deskparts.js';
 import {
     AXES, axisValue, BARGAIN_PCT, bargainOf, cc, CHART_GROUPS, confidenceDrivers, everyPrice, fitName, inGroup,
-    listsForMore, morphShort, paneTips, placeTip, priceGroups, priceLine, priceSteps, ruleText, speciesRows, STAT_TIPS,
-    timesOf,
+    listsForMore, morphShort, paneTips, placeTip, priceGroups, priceLine, priceSteps, ruleText, speciesList, speciesRows,
+    STAT_TIPS, timesOf,
 } from './marketstats.js';
 
 export const PAGE = 'MarketInsights';
@@ -100,7 +100,8 @@ export function listingRow(l) {
 //        market (tcmMarket: refresh, busy), setting(key), verdictOf(rowKey), selectedSlot() -> the storage panel's
 //        selected slot, limits() -> the game's limits for it { min, max, def }, buy(listing, onUpdate) -> a buy's end
 //        (buy.js buyListing), running() -> an engine run goes, engine (tcmEngine: run), printOf(row) -> the print of the
-//        row's animal, addTip, hideTip, report, now(), setTimeout }
+//        row's animal, addTip, hideTip, report, now(), setTimeout, iconOf(context) -> a storage row's portrait
+//        file name }
 // when a scrolling box measures itself again after a draw, ms (S33f: its bar showed only after the first wheel)
 export const LAYOUT_RECHECK_MS = Object.freeze([0, 60, 250, 800]);
 
@@ -117,7 +118,8 @@ export function createInsights(env) {
     let buying = null;             // the buy going: { key, price } (price: the live one, once the game selected it)
     const outcomes = new Map();     // listing key -> its last buy's end (buy.js)
     let rowsSig = '';              // what the page shows of storage, at the last redraw
-    const scrolls = { market: 0, animal: 0, list: 0 };
+    const scrolls = { market: 0, animal: 0, list: 0, species: 0 };
+    let speciesSearch = '';         // Species Search's text (UI list item 99)
     let plotRatio = 0;              // the chart's plot, its height over its width as last measured (chart.js fit)
     // a storage animal chosen is checked, as ticking one on the Sales Desk checks it (UI list item 76): the engine selects
     // it in the game's list and reads what the game allows and pays. Its verdict kept here by the row's key, beside the
@@ -135,11 +137,13 @@ export function createInsights(env) {
     }
     const div = (cls, text) => el('div', cls, text);
     const look = createLook(doc);
+    // the desks' parts: Refresh prices' button below, Species Search (UI list item 99)
+    const parts = createDeskParts({ doc, env, look });
     // Refresh prices as the desks' (deskparts.js; UI list item 68): the game's Refresh List button with its icon and
     // words, its tooltip how old the species' prices are, faded while a refresh pages the Market; here it refreshes the
     // one species shown. The page has no panel for its progress: the button says it is refreshing
     const refresher = createPriceRefresh({
-        env, parts: createDeskParts({ doc, env, look }), look, who: 'Market Insights',
+        env, parts, look, who: 'Market Insights',
         idle: () => !check,
         render: () => render(),
         renderPanel: () => {},
@@ -213,8 +217,13 @@ export function createInsights(env) {
         const l = listings()[0];
         if (l) return l.species;
         const r = deskRows().find(x => speciesId(x.species) === species);
-        return r ? r.species : species;
+        if (r) return r.species;
+        // a species with no listing and no animal: its name in the game's species list (UI list item 99)
+        const g = allSpecies().find(x => x.id === species);
+        return g ? g.raw : species;
     };
+    // every species the game lists (market.js speciesAll), or none before the Market's module has started
+    const allSpecies = () => (env.market && typeof env.market.speciesAll === 'function' ? env.market.speciesAll() : []);
     const rule = () => (typeof env.setting === 'function' ? ruleOf(env.setting) : { kind: 'recommended', pct: -3 });
     // the game's limits for a storage row, when it is the storage panel's selected animal (the only one the game gives them
     // for); so the ring, the list and the steps agree on its Recommended (Old Man on #28)
@@ -301,35 +310,88 @@ export function createInsights(env) {
         if (f && f.kind === 'storage') tried.delete(f.rowKey);
     }
 
-    // ----- the left column
+    // ----- the left column: every species, as the game's Zoopedia lists them (UI list item 99): Species Search over a
+    // well of rows, the species in Animal Storage first ("In storage"), then "All species", each group A to Z. A row is
+    // the Zoopedia's (AnimalListButton): the species' small portrait over the pill's left end, its name bold, cut with
+    // "…" (fitName; the game draws none), how many are in storage under it, and at the right its listings known ("–"
+    // until refreshed; the median and the age in the tooltip, UI list item 62). The search redraws only the list, so the
+    // box keeps its caret
+    const SPECIES_NAME_FIT = 17;    // characters a name keeps in the 15rem column (the mock-up's measure, Noto Sans bold)
     function speciesColumn() {
-        const col = div('TradeCenterMaster_species');
+        const col = div('TradeCenterMaster_species TradeCenterMaster_spList');
+        col.appendChild(parts.searchField(() => speciesSearch, v => {
+            speciesSearch = v;
+            scrolls.species = 0;
+            drawSpecies();
+        }, 'Species Search'));
+        const well = scroller('TradeCenterMaster_spWell', 'species');
+        col.appendChild(well.root);
+        speciesBox = well;
+        drawSpecies();
+        return col;
+    }
+    let speciesBox = null;          // the list's scroller, so the search redraws only it
+    function drawSpecies() {
+        if (!speciesBox) return;
+        const { content, vp, bar } = speciesBox;
+        while (content.firstChild) content.removeChild(content.firstChild);
         const b = book();
-        const known = b ? speciesRows(b) : [];
-        const seen = new Set(known.map(k => k.species));
-        const raws = new Map();
+        const stored = new Map();
         for (const r of deskRows()) {
             const id = speciesId(r.species);
-            if (!raws.has(id)) raws.set(id, r.species);
+            const st = stored.get(id) || { raw: r.species, count: 0, icon: undefined };
+            st.count += 1;
+            if (!st.icon && typeof env.iconOf === 'function') st.icon = env.iconOf(r.context);
+            stored.set(id, st);
         }
-        const lines = known.map(k => ({ ...k, raw: (b.forSpecies(k.species)[0] || {}).species || raws.get(k.species) || k.species }))
-            .concat([...raws].filter(([id]) => !seen.has(id)).map(([id, raw]) => ({ species: id, raw, count: 0, median: null, at: undefined })));
-        for (const s of lines) {
-            const line = div(`TradeCenterMaster_speciesRow${species === s.species ? ' TradeCenterMaster_on' : ''}`);
-            line.appendChild(div('TradeCenterMaster_speciesName BEAST_text', env.names.species(s.raw)));
-            // one count, the listings, as the desks' species lists; the median and the age in its tooltip (UI list item 62)
-            const count = div('TradeCenterMaster_speciesCount BEAST_text', s.at != null ? String(s.count) : '–');
-            env.addTip(count, s.at != null ? `${s.count} listings, median ${cc(s.median)} CC, ${ago(env.now() - s.at)}` : 'Not refreshed');
-            line.appendChild(count);
-            line.addEventListener('click', () => {
-                species = s.species;
-                focus = null;
-                Object.keys(scrolls).forEach(k => { scrolls[k] = 0; });
-                render();
-            });
-            col.appendChild(line);
+        const groups = speciesList(allSpecies(), stored, b ? speciesRows(b) : [], raw => env.names.species(raw));
+        const q = speciesSearch.trim().toLowerCase();
+        const match = r => !q || r.name.toLowerCase().includes(q);
+        let shown = 0;
+        for (const [title, rows] of [['In storage', groups.stored], ['All species', groups.rest]]) {
+            const list = rows.filter(match);
+            if (!list.length) continue;
+            content.appendChild(div('TradeCenterMaster_groupHead BEAST_label BEAST_soft TradeCenterMaster_spHead', title));
+            for (const s of list) content.appendChild(speciesRow(s));
+            shown += list.length;
         }
-        return col;
+        if (!shown) content.appendChild(div('TradeCenterMaster_spNone BEAST_text BEAST_soft', 'No species match'));
+        vp.scrollTop = scrolls.species;
+        bar.update();
+    }
+    function speciesRow(s) {
+        const line = div(`TradeCenterMaster_spRow${species === s.species ? ' TradeCenterMaster_on' : ''}`);
+        line.appendChild(div('TradeCenterMaster_spPill'));
+        // the portrait: the game's sticker (white disc, the inner shape in the land green) and the species' picture;
+        // a species no row has shown gets its female picture's name, the game's usual one (thumbnail_<id>_f_normal)
+        const portrait = div('TradeCenterMaster_spPortrait');
+        const sticker = div('TradeCenterMaster_spSticker');
+        sticker.appendChild(div('TradeCenterMaster_spShape'));
+        portrait.appendChild(sticker);
+        const art = div('TradeCenterMaster_spArt');
+        const file = s.icon || `thumbnail_${s.species}_f_normal`;
+        art.style.backgroundImage = `url(/img/AnimalThumbnails/Textures/${file}.png)`;
+        portrait.appendChild(art);
+        line.appendChild(portrait);
+        const inner = div('TradeCenterMaster_spInner');
+        const text = div('TradeCenterMaster_spText');
+        const name = div('TradeCenterMaster_spName BEAST_text', fitName(s.name, SPECIES_NAME_FIT));
+        if (s.name.length > SPECIES_NAME_FIT) env.addTip(name, s.name);
+        text.appendChild(name);
+        if (s.stored > 0) text.appendChild(div('TradeCenterMaster_spSub BEAST_text', `${s.stored} in storage`));
+        inner.appendChild(text);
+        const known = s.at != null;
+        const count = div(`TradeCenterMaster_speciesCount BEAST_text${known ? '' : ' TradeCenterMaster_spNever'}`, known ? String(s.count) : '–');
+        env.addTip(count, known ? `${s.count} listings, median ${cc(s.median)} CC, ${ago(env.now() - s.at)}` : 'Not refreshed');
+        inner.appendChild(count);
+        line.appendChild(inner);
+        line.addEventListener('click', () => {
+            species = s.species;
+            focus = null;
+            Object.keys(scrolls).forEach(k => { if (k !== 'species') scrolls[k] = 0; });
+            render();
+        });
+        return line;
     }
 
     // ----- the Market pane
@@ -968,6 +1030,11 @@ export async function start(mod) {
         data: () => data.rows('storage').rows || [],
         book: () => marketMod.priceBook(),
         names: { animal: gameText, species: speciesName, morph: gameText, problem: gameText },
+        // a storage row's portrait file name, as the game's own row draws it (MarketAnimalListItem.js; UI list item 99)
+        iconOf: ctx => {
+            const v = Array.isArray(ctx) ? read(ctx, 'animalIconSource') : undefined;
+            return typeof v === 'string' && /^[\w-]+$/.test(v) ? v : undefined;
+        },
         market: marketMod.tcmMarket(),
         setting: key => (mod.settings ? mod.settings.get(key) : undefined),
         verdictOf: rowKey => deskVerdict(rowKey),

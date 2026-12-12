@@ -83,6 +83,12 @@ export function isOwnListing(row, read) {
     }
 }
 
+// a row's portrait file name, or undefined (MarketAnimalListItem.js reads animalIconSource)
+const iconOf = row => {
+    const v = row.get('animalIconSource');
+    return typeof v === 'string' && /^[\w-]+$/.test(v) ? v : undefined;
+};
+
 // The book's entry for a market row, or null when the book doesn't keep it: a cash listing,
 // Frontier Zoo's own, or a row without a species or a price above 0 (spec 6.2, 6.8). opts.read, the
 // game's DataStore read, gives isOwn: the player's own live listing (spec 3.8 leaves those out).
@@ -112,6 +118,9 @@ export function readListing(row, opts = {}) {
         score: animal.score,
         price: animal.price,
         isOwn: isOwnListing(row, opts.read),
+        // the portrait's file name (img/AnimalThumbnails/Textures/<it>.png), as the Market's own row draws it, for Market
+        // Insights' species list (UI list item 99); not in the key
+        icon: iconOf(row),
     };
 }
 

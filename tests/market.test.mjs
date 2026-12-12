@@ -693,3 +693,9 @@ test('Deep Market Refresh: a read whose range Lua didn\'t confirm is not whole; 
     assert.deepEqual(w.book.forSpecies(SPECIES).map(e => e.key), ['old']);
     assert.equal(w.count(EVENTS.release), 1, 'the Market put back');
 });
+
+// UI list item 99: every species the game lists, for Market Insights' species list
+test('speciesAll: the game\'s species list, each species once by its id, with its name as the game gives it (UI list item 99)', async () => {
+    const w = world([pageOf(3)]);
+    assert.deepEqual(w.market.speciesAll(), [{ id: 'Warthog_Common', raw: '[Animal_Warthog_Common]n' }]);
+});

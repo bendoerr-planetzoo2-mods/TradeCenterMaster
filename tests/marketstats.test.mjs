@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     axisValue, BARGAIN_PCT, bargainOf, CHART_GROUPS, LISTING_CAP, confidenceDrivers, everyPrice, fitName, inGroup, MEDAL_EDGES,
-    BAND_MIN, medalScore, morphShort, priceGroups, priceLine, listsForMore, LISTS_MIN, STEP_MIN, STEPS_MAX, typicalPrices,
+    BAND_MIN, medalScore, morphShort, priceGroups, priceLine, listsForMore, LISTS_MIN, speciesList, STEP_MIN, STEPS_MAX, typicalPrices,
     paneTips, placeOf, placeTip, priceSteps, quantile, ruleText, speciesRows, STAT_TIPS, statsOf, timesOf, vsCurve,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
 import { comparables, priceBy, recommend } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
@@ -469,4 +469,20 @@ test('the margin holds the default price to the 10,000 listing cap (owner, 2026-
     assert.equal(n.bargain, false, '9,000 against a capped 10,000 is 10% under: not a bargain, and its margin +1,000 agrees');
     const fixed = bargainOf(cheap, all, { kind: 'fixed', price: 25000 });
     assert.equal(fixed.price, 10000, 'a Fixed default too');
+});
+
+// UI list item 99: every species the game lists, the ones in Animal Storage first, each group A to Z
+test('the species list: every species, the ones in storage first, each group A to Z; a species only in storage or the book shown too (UI list item 99)', () => {
+    const names = { '[Animal_Aardvark]': 'Aardvark', '[Animal_Wolf_Grey]': 'Grey Wolf', '[Animal_Cheetah]': 'Cheetah', '[Animal_Zebra]': 'Plains Zebra', '[Animal_Okapi]': 'Okapi' };
+    const all = [{ id: 'Zebra', raw: '[Animal_Zebra]' }, { id: 'Aardvark', raw: '[Animal_Aardvark]' }, { id: 'Wolf_Grey', raw: '[Animal_Wolf_Grey]' }, { id: 'Cheetah', raw: '[Animal_Cheetah]' }];
+    const stored = new Map([['Wolf_Grey', { raw: '[Animal_Wolf_Grey]', count: 3, icon: 'thumbnail_Wolf_Grey_f_normal' }], ['Cheetah', { raw: '[Animal_Cheetah]', count: 1 }]]);
+    const known = [{ species: 'Wolf_Grey', count: 293, median: 600, at: 5, icon: 'thumbnail_Wolf_Grey_m_normal' }, { species: 'Okapi', raw: '[Animal_Okapi]', count: 4, median: 900, at: 6, icon: 'thumbnail_Okapi_f_normal' }];
+    const g = speciesList(all, stored, known, raw => names[raw]);
+    assert.deepEqual(g.stored.map(r => [r.name, r.stored, r.count]), [['Cheetah', 1, 0], ['Grey Wolf', 3, 293]], 'in storage, A to Z, with their listings known');
+    assert.deepEqual(g.rest.map(r => r.name), ['Aardvark', 'Okapi', 'Plains Zebra'], 'the rest A to Z, the book\'s Okapi too');
+    assert.equal(g.stored[1].icon, 'thumbnail_Wolf_Grey_f_normal', 'a storage row\'s portrait first');
+    assert.equal(g.rest[1].icon, 'thumbnail_Okapi_f_normal', 'else a listing\'s');
+    assert.equal(g.rest[0].icon, undefined, 'none known');
+    assert.equal(g.rest[1].at, 6);
+    assert.deepEqual(speciesList([], new Map(), [], () => ''), { stored: [], rest: [] });
 });

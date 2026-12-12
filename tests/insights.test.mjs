@@ -48,11 +48,14 @@ function setup(rows, over = {}) {
         page,
         data: () => rows,
         book: () => book,
-        names: { animal: s => `n:${s}`, species: s => (String(s).includes('Warthog') ? 'Warthog' : 'Cheetah'), morph: over.morph || (s => `m:${s}`) },
+        names: { animal: s => `n:${s}`, species: over.speciesName || (s => (String(s).includes('Warthog') ? 'Warthog' : 'Cheetah')), morph: over.morph || (s => `m:${s}`) },
         market: {
             refresh: async sp => { refreshed.push(sp); return over.refresh ? over.refresh(sp) : { complete: true, listings: 6 }; },
             busy: () => !!over.busy,
+            // the game's species list (market.js speciesAll; UI list item 99)
+            speciesAll: () => over.allSpecies || [],
         },
+        iconOf: over.iconOf,
         setting: key => ({ priceRule: 'recommended', recommendedPct: -3, undercutPct: 5, ...(over.settings || {}) })[key],
         buy: over.buy,
         running: over.running,
@@ -105,9 +108,12 @@ test('opens on the storage panel\'s selected animal: its species, the chart, the
     s.ins.open();
     assert.equal(s.ins.state().species, 'Warthog_Common');
     assert.deepEqual(s.ins.state().focus, { kind: 'storage', rowKey: a.key });
-    assert.deepEqual(s.texts('.TradeCenterMaster_speciesName'), ['Warthog', 'Cheetah'], 'the book\'s species, then storage\'s');
-    assert.deepEqual(s.texts('.TradeCenterMaster_speciesCount'), ['6', '–'], 'one count a species, the listings (UI list item 62)');
-    assert.deepEqual(s.q('.TradeCenterMaster_speciesCount').map(c => c.tip), ['6 listings, median 1,750 CC, 1 min ago', 'Not refreshed'],
+    // both in storage: one group, A to Z (UI list item 99)
+    assert.deepEqual(s.texts('.TradeCenterMaster_spHead'), ['In storage']);
+    assert.deepEqual(s.texts('.TradeCenterMaster_spName'), ['Cheetah', 'Warthog'], 'the species in storage, A to Z');
+    assert.deepEqual(s.texts('.TradeCenterMaster_spSub'), ['1 in storage', '1 in storage']);
+    assert.deepEqual(s.texts('.TradeCenterMaster_speciesCount'), ['–', '6'], 'one count a species, the listings (UI list item 62)');
+    assert.deepEqual(s.q('.TradeCenterMaster_speciesCount').map(c => c.tip), ['Not refreshed', '6 listings, median 1,750 CC, 1 min ago'],
         'the median and the age in its tooltip');
     assert.equal(s.q('.TradeCenterMaster_point').length, 6);
     assert.equal(s.q('.TradeCenterMaster_ring').length, 1);
@@ -157,7 +163,8 @@ test('a species the book hasn\'t seen; Refresh prices asks for its species', asy
     const s = setup([data({ species: '[Animal_Cheetah]' })], {});
     s.ins.open();
     assert.equal(s.ins.state().species, 'Warthog_Common', 'no selection: the book\'s first');
-    s.q('.TradeCenterMaster_speciesRow')[1].fire('click');
+    assert.deepEqual(s.texts('.TradeCenterMaster_spHead'), ['In storage', 'All species'], 'the book\'s species not in storage: in All species');
+    s.q('.TradeCenterMaster_spRow')[0].fire('click');
     assert.equal(s.ins.state().species, 'Cheetah');
     assert.equal(s.q('.TradeCenterMaster_point').length, 0);
     await s.ins.refreshPrices();
@@ -465,23 +472,23 @@ test('opened before Storage\'s rows came (from the Trading tab right after a sta
     const rows = [];
     const s = setup(rows, { emptyBook: true });
     s.ins.open();
-    assert.equal(s.q('.TradeCenterMaster_speciesRow').length, 0, 'nothing to show yet');
+    assert.equal(s.q('.TradeCenterMaster_spRow').length, 0, 'nothing to show yet');
     rows.push(data());
     s.ins.onRows();
-    const lines = s.q('.TradeCenterMaster_speciesRow');
+    const lines = s.q('.TradeCenterMaster_spRow');
     assert.equal(lines.length, 1, 'the species list fills');
     assert.ok(lines[0].classList.contains('TradeCenterMaster_on'), 'its species chosen, as open() would');
     rows.push(data({ species: '[Animal_Cheetah]' }));
     s.ins.onRows();
-    assert.equal(s.q('.TradeCenterMaster_speciesRow').length, 2, 'a species of rows that come later joins the list');
-    const before = s.q('.TradeCenterMaster_speciesRow')[0];
+    assert.equal(s.q('.TradeCenterMaster_spRow').length, 2, 'a species of rows that come later joins the list');
+    const before = s.q('.TradeCenterMaster_spRow')[0];
     s.ins.onRows();
-    assert.equal(s.q('.TradeCenterMaster_speciesRow')[0], before, 'nothing new: not redrawn');
+    assert.equal(s.q('.TradeCenterMaster_spRow')[0], before, 'nothing new: not redrawn');
     // one update takes the last cheetah away as the first flamingo comes: the same count, another species
     rows.splice(1, 1, data({ species: '[Animal_Flamingo]' }));
     s.ins.onRows();
-    assert.notEqual(s.q('.TradeCenterMaster_speciesRow')[0], before, 'a species swapped for another: redrawn');
-    assert.equal(s.q('.TradeCenterMaster_speciesRow').length, 2);
+    assert.notEqual(s.q('.TradeCenterMaster_spRow')[0], before, 'a species swapped for another: redrawn');
+    assert.equal(s.q('.TradeCenterMaster_spRow').length, 2);
 });
 
 // UI list items 61, 67, 68: the Market pane's head as the desks' band, its stats table's headings over their values
@@ -1155,4 +1162,39 @@ test('a market listing: the Listing panel with the good readings in the positive
     dear.ins.open();
     dear.ins.pick({ kind: 'market', listing: BOOK[5] });
     assert.deepEqual(paneRows(dear, 'Listing').map(good), [false, false, false, false, false, false], 'over the curve, a loss, no bargain: plain');
+});
+
+// UI list item 99: every species the game lists, as the Zoopedia lists them, the ones in storage first; Species Search
+// redraws only the list, so the box keeps its caret; a species never refreshed asks for its name in the game's list
+test('the species list: every species, the ones in storage first; Species Search filters it, the box kept; one never refreshed refreshes by its game name (UI list item 99)', async () => {
+    const names = { '[Animal_Aardvark]': 'Aardvark', '[Animal_Cheetah]': 'Cheetah', '[Animal_Okapi]': 'Okapi' };
+    const s = setup([data({ species: '[Animal_Cheetah]' })], {
+        allSpecies: [{ id: 'Okapi', raw: '[Animal_Okapi]' }, { id: 'Aardvark', raw: '[Animal_Aardvark]' }, { id: 'Cheetah', raw: '[Animal_Cheetah]' }],
+        speciesName: raw => names[raw] || (String(raw).includes('Warthog') ? 'Warthog' : '?'),
+        iconOf: () => 'thumbnail_Cheetah_m_normal',
+    });
+    s.ins.open();
+    assert.deepEqual(s.texts('.TradeCenterMaster_spHead'), ['In storage', 'All species']);
+    assert.deepEqual(s.texts('.TradeCenterMaster_spName'), ['Cheetah', 'Aardvark', 'Okapi', 'Warthog'], 'storage\'s, then every other species A to Z');
+    assert.deepEqual(s.texts('.TradeCenterMaster_spSub'), ['1 in storage'], 'how many in storage, only where there are some');
+    assert.deepEqual(s.texts('.TradeCenterMaster_speciesCount'), ['–', '–', '–', '6'], 'the listings known');
+    // the portrait: a storage row's picture, else the species' female picture by name
+    const arts = s.q('.TradeCenterMaster_spArt').map(a => a.style.backgroundImage);
+    assert.equal(arts[0], 'url(/img/AnimalThumbnails/Textures/thumbnail_Cheetah_m_normal.png)');
+    assert.equal(arts[1], 'url(/img/AnimalThumbnails/Textures/thumbnail_Aardvark_f_normal.png)');
+    assert.equal(s.texts('.TradeCenterMaster_searchPrompt')[0], 'Species Search');
+    const box = s.q('.TradeCenterMaster_search')[0];
+    box.value = 'ok';
+    box.fire('input');
+    assert.deepEqual(s.texts('.TradeCenterMaster_spName'), ['Okapi'], 'any part of the name');
+    assert.equal(s.q('.TradeCenterMaster_search')[0], box, 'the box kept, with its caret');
+    box.value = 'zz';
+    box.fire('input');
+    assert.deepEqual(s.texts('.TradeCenterMaster_spNone'), ['No species match']);
+    box.value = '';
+    box.fire('input');
+    s.q('.TradeCenterMaster_spRow').find(r => r.all('.TradeCenterMaster_spName')[0].textContent === 'Aardvark').fire('click');
+    assert.equal(s.ins.state().species, 'Aardvark');
+    await s.ins.refreshPrices();
+    assert.deepEqual(s.refreshed, ['[Animal_Aardvark]'], 'its name in the game\'s species list');
 });
