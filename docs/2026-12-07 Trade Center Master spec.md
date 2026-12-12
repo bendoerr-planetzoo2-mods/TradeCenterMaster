@@ -250,14 +250,18 @@ Everything the Market Lister's panel showed is in it (5.4): the live market by s
 | Your footprint | Your live listings and their share of the market; your past sales of the species (count, average, last price), read from the game's trade history when shown, against the market median |
 | Freshness | The pane's head: the species' name, its listings known and how long ago they were checked, then at the right the desks' **Refresh prices** (3.4: the game's Refresh List button, its icon and words), which refreshes the species shown; its tooltip how old its prices are; faded while a refresh pages the Market (UI list items 61, 68) |
 
-6.3. **Chart** (owner):
-- every listing is a dot, coloured by medal; price up the side;
-- across: **Gene score, Vitality or Longevity**, a selector;
-- a median line per band; its slope, as CC per point, in the tooltip of the medal's name;
-- on Gene score, the medal bands shaded, each named at its top by the game's medal icon and the medal's word, the names in rows over the plot so none covers another or a dot (item 72); on Vitality and Longevity, each median line named the same way at its end. No legend (item 73);
-- the Animal pane's animal ringed; its comparables highlighted;
+6.3. **Chart** (owner), drawn as the game's Management graphs draw theirs (`LineChartGraph.js`), in a tan panel headed "Market prices" as the Animal pane's panels (UI list item 81):
+- the panel's heading row: "Market prices", then at its right the axis choice (**Gene score, Vitality or Longevity**, the game's segmented toggle) and Bargains (6.5) as the game's on/off toggle (`ToggleButton.css`);
+- every listing is a dot in its medal's colour with the cream rim of the game's medal coins, 10px across at 1080p, in rem so it follows the player's UI scale (item 84); price up the side;
+- a solid median line per medal, 2px with round ends, in the medal's dark colour;
+- on Gene score, the medal bands shaded and touching, from the chart's top to zero: the first from the plot's left edge, each to where the next medal's listings start, Gold to 100;
+- no medal names and no key: a dot's and a band's colour say the medal (item 82). A medal's slope, in CC per point, is the tooltip of its band and of its median line;
+- a dot's tooltip is its price and its place across: "2,450 CC · Average genetics 85" on Gene score, "2,450 CC · Vitality 83", "2,450 CC · Longevity 67" (item 83);
+- the Animal pane's animal ringed, the ring's tooltip its name before the same; its comparables rimmed in brown;
 - a click on a dot puts that listing in the Animal pane;
-- the axes (UI list items 64, 70, 74): across, from the whole ten at or under the least value to 100, always, a value every 10 under the chart and the axis's name under them; up, from 0 to the dearest listing (or the ringed animal) rounded up to a round step, 4 or 5 steps, a value and a faint line at each step, the values in a column left of the chart and "Price (CC)" over it. No listing is cut off, and a margin inside the chart keeps a dot or the ring at any edge whole. The axes and the medals' names at the rows' text size.
+- the axes (UI list items 64, 70, 74, 81): an L of axis lines on the left and along zero, and a line at each price step, the game's black at 20%, 2px. No axis names: the axis choice names the axis across, the CC leaf marks the prices. Across, from the whole ten at or under the least value to 100, always, a value every 10 under the chart; up, from 0 to the dearest listing (or the ringed animal) rounded up to a round step, 4 or 5 steps, a value at each step in a column left of the chart, each after the game's CC leaf. The values bold and full brown, at the rows' text size. No listing is cut off;
+- the chart is 16rem high, no taller with the panel than the chart and its row of controls before. A margin inside it as wide as the ring's radius keeps a dot or the ring at any edge whole;
+- a median line is a strip turned to its slope, and the angle needs the plot's shape: the page measures the plot once the game has laid it out, as its scrolling boxes measure their bars, and turns the lines to it. Until then, the shape last measured, else the plot's on the 98rem page.
 
 Vitality and Longevity need each listing's own genes. PZ2QoL's price book keeps only the gene score (`pricebook.js` `toListing`), though the market rows carry V, L, F and I. TCM's keeps all four (6.8).
 

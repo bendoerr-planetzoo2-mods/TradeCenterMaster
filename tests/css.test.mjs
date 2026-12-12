@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
 import { COLUMNS as SALES_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { COLUMNS as INSIGHTS_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/insights.js';
-import { PAD } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/chart.js';
+import { BOX_HEIGHT, COMP_RIM, DOT, DOT_RIM, LINE, PAD, RING, RING_RIM } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/chart.js';
 
 const css = readFileSync(new URL('../pack/TradeCenterMaster/UI/UIGameface/css/mods/tcm.css', import.meta.url), 'utf8');
 const declarations = css.replace(/\/\*[\s\S]*?\*\//g, '').split(/[;{}]/).map(d => d.trim()).filter(d => d.includes(':'));
@@ -157,33 +157,79 @@ test('the S33 look (UI list items 47, 49, 50): room under the headings, the pane
     assert.equal(valueOf(`${L} .TradeCenterMaster_c_sex`, 'margin-left'), '0.5555555556rem');
 });
 
-// UI list items 64, 72-74: the chart's words take the rows' text size from BEAST_text (chart.js), so no rule here sizes
-// the axes or the medal names smaller; the axis's lines each have a height; no legend
-test('the chart\'s axes and medal names at the rows\' text size, each axis line a line of text; no legend (UI list items 64, 73)', () => {
-    const chartText = /\.TradeCenterMaster_(axisX|axisY|axisLine|axisName|axisGutter|axisTicks|axisTick|axisXTicks|medalName|medalWord)\b/;
+// UI list items 64, 74, 81, 82: the chart's values take the rows' text size from BEAST_text (chart.js), so no rule here
+// sizes them smaller; the line of values across has a height; no legend, no medal names, no axis names
+test('the chart\'s values at the rows\' text size, the values across a line of text; no legend, no medal names, no axis names (UI list items 64, 81, 82)', () => {
+    const chartText = /\.TradeCenterMaster_(axisX|axisY|axisGutter|axisTicks|axisTick|axisValue|axisXTicks)\b/;
     const sized = rules.filter(([sels, body]) => sels.some(s => chartText.test(s.split(' ').at(-1))) && /(?:^|;)\s*font-size\s*:/.test(body))
         .map(([sels]) => sels.join(', '));
     assert.deepEqual(sized, [], 'no font-size of their own');
-    for (const line of ['.TradeCenterMaster_axisX', '.TradeCenterMaster_axisLine']) {
-        assert.ok(rem(line, 'height') >= 1.6, `${line} as tall as a line of text`);
-    }
-    assert.equal(rem('.TradeCenterMaster_axisGutter', 'width'), rem('.TradeCenterMaster_axisY', 'width'), 'the axis\'s values under the box\'s');
+    assert.ok(rem('.TradeCenterMaster_axisX', 'height') >= 1.6, 'the values across as tall as a line of text');
+    assert.equal(rem('.TradeCenterMaster_axisGutter', 'width') + rem('.TradeCenterMaster_axisGutter', 'margin-right'),
+        rem('.TradeCenterMaster_axisY', 'width') + rem('.TradeCenterMaster_axisY', 'margin-right'), 'the values across under the box');
     assert.equal(valueOf('.TradeCenterMaster_axisXTicks', 'flex'), '1', 'as wide as the box');
-    assert.deepEqual(rules.filter(([sels]) => sels.some(s => /legend/i.test(s))).map(([sels]) => sels.join(', ')), [], 'no legend chips');
+    assert.deepEqual(rules.filter(([sels]) => sels.some(s => /legend|medalName|medalWord|lineEnd|axisName|axisLine|_trail/.test(s)))
+        .map(([sels]) => sels.join(', ')), [], 'no legend, no medal names, no axis names, no trail of dots');
 });
 
-// UI list item 74: the plot's margin inside the box (chart.js PAD) holds the ring and a dot whole at any edge, each
-// centred on its value: its edge inside its size
-test('the chart: a dot or the ring at an edge drawn whole, centred on its value (UI list item 74)', () => {
-    for (const mark of ['.TradeCenterMaster_point', '.TradeCenterMaster_ring']) {
+// UI list items 74, 84: the marks in rem, so they follow the player's UI scale: a dot 10px across at 1080p, 2px under the
+// mock-up's 12, its cream rim, a comparable's brown rim and the ring in the mock-up's proportions to it. Each centred on
+// its value, its edge inside its size; the plot's margin inside the box (chart.js PAD) just holds the ring whole
+test('the chart\'s marks: a dot 10px at 1080p in rem, its rims and the ring in step; each centred and whole at an edge (UI list items 74, 84)', () => {
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
+    const remOf = v => parseFloat(String(v));
+    near(DOT * 18, 10, 'a dot 10px across at 1080p (1rem = 18px)');
+    for (const [mark, size] of [['.TradeCenterMaster_point', DOT], ['.TradeCenterMaster_ring', RING]]) {
         assert.equal(valueOf(mark, 'box-sizing'), 'border-box', `${mark}: its edge inside its size`);
-        const half = rem(mark, 'width') / 2;
-        const m = lastSet(mark, 'margin-left').v;
-        assert.equal(m, `-${half}rem`, `${mark}: centred across`);
-        assert.equal(lastSet(mark, 'margin-top').v, `-${half}rem`, `${mark}: centred up`);
-        assert.ok(PAD >= half, `${mark}: ${half}rem from its centre, within the plot's ${PAD}rem margin`);
+        near(rem(mark, 'width'), size, `${mark} wide`);
+        near(rem(mark, 'height'), size, `${mark} high`);
+        near(rem(mark, 'border-radius'), size / 2, `${mark} round`);
+        near(remOf(valueOf(mark, 'margin-left')), -size / 2, `${mark}: centred across`);
+        near(remOf(valueOf(mark, 'margin-top')), -size / 2, `${mark}: centred up`);
+        assert.ok(PAD >= size / 2 - 1e-9, `${mark}: ${size / 2}rem from its centre, within the plot's ${PAD}rem margin`);
     }
+    near(remOf(valueOf('.TradeCenterMaster_point', 'border')), DOT_RIM, 'the cream rim');
+    near(remOf(valueOf('.TradeCenterMaster_point.TradeCenterMaster_comp', 'border')), COMP_RIM, 'a comparable\'s rim');
+    near(remOf(valueOf('.TradeCenterMaster_ring', 'border')), RING_RIM, 'the ring\'s edge');
+    near(DOT_RIM / DOT, 0.0833333333 / 0.6666666667, 'the rim in the mock-up\'s proportion');
+    near(RING / DOT, 1.1111111111 / 0.6666666667, 'the ring in the mock-up\'s proportion');
+    near(PAD, RING / 2, 'the margin just holds the ring');
+    assert.equal(valueOf('.TradeCenterMaster_ledger .TradeCenterMaster_point', 'border-top-color'), 'var(--white)', 'the medal coin\'s cream');
+    assert.equal(valueOf('.TradeCenterMaster_ledger .TradeCenterMaster_point.TradeCenterMaster_comp', 'border-top-color'), 'var(--brown)');
     assert.equal(valueOf('.TradeCenterMaster_chart', 'overflow'), 'hidden');
+});
+
+// UI list item 81: drawn as the game's Management graphs (LineChartGraph.js): on the panel with no ground of its own, the
+// box 16rem high; an L of axis lines and a line at each price step, black at 20%, 2px; the median lines 2px in each
+// medal's dark colour (Shared.css), round at the ends; the medal bands toned as the mock-up; Bargains as the game's
+// on/off toggle (ToggleButton.css)
+test('the chart drawn as the game\'s graphs: no ground, a 16rem box, the game\'s lines, the medals\' dark lines, toned bands, the game\'s toggle (UI list item 81)', () => {
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
+    assert.equal(rem('.TradeCenterMaster_chart', 'height'), BOX_HEIGHT);
+    assert.equal(BOX_HEIGHT, 16);
+    assert.deepEqual(rules.filter(([sels, body]) => sels.some(s => /\.TradeCenterMaster_chart$/.test(s)) && /(?:^|;)\s*(background|border)/.test(body))
+        .map(([sels]) => sels.join(', ')), [], 'no ground and no frame of its own');
+    for (const line of ['.TradeCenterMaster_gridLine', '.TradeCenterMaster_axisLeft', '.TradeCenterMaster_axisBottom']) {
+        assert.equal(valueOf(line, 'background-color'), 'rgba(0, 0, 0, 0.2)', `${line}: the game's black at 20%`);
+    }
+    for (const line of ['.TradeCenterMaster_gridLine', '.TradeCenterMaster_axisBottom', '.TradeCenterMaster_medianBar']) {
+        near(rem(line, 'height'), LINE, `${line} 2px`);
+        assert.equal(valueOf(line, 'margin-top'), `-${Number((LINE / 2).toFixed(10))}rem`, `${line} centred on its value`);
+    }
+    near(rem('.TradeCenterMaster_axisLeft', 'width'), LINE, 'the axis up the left 2px');
+    near(rem('.TradeCenterMaster_medianBar', 'border-radius'), LINE / 2, 'round ends');
+    near(LINE * 18, 2, 'the game\'s 2px at 1080p');
+    const dark = { none: 'greyDark', bronze: 'bronzeDark', silver: 'silverDark', gold: 'goldDark' };
+    for (const [m, v] of Object.entries(dark)) assert.equal(valueOf(`.TradeCenterMaster_d_${m}`, 'background-color'), `var(--${v})`, `${m}'s line`);
+    const tone = { none: 'rgba(var(--white-triplet), 0.38)', bronze: 'rgba(var(--bronze-triplet), 0.4)', silver: 'rgba(var(--silver-triplet), 0.35)', gold: 'rgba(var(--gold-triplet), 0.2)' };
+    for (const [m, v] of Object.entries(tone)) assert.equal(valueOf(`.TradeCenterMaster_b_${m}`, 'background-color'), v, `${m}'s band`);
+    assert.equal(valueOf('.TradeCenterMaster_panelHead.TradeCenterMaster_chartHead', 'align-items'), 'center', 'the controls centred in the heading row');
+    assert.equal(valueOf('.TradeCenterMaster_switchFrame', 'border-image'), 'url(/img/shapes/shapes_toggleframe.png)', 'the game\'s frame');
+    assert.equal(valueOf('.TradeCenterMaster_switchFrame', 'filter'), 'var(--brown-filter)');
+    assert.equal(valueOf('.TradeCenterMaster_switchFrame', 'opacity'), '0.2');
+    assert.equal(valueOf('.TradeCenterMaster_switchThumb', 'background-color'), 'var(--brown)', 'off: brown at the left');
+    assert.equal(valueOf('.TradeCenterMaster_switch.TradeCenterMaster_on .TradeCenterMaster_switchThumb', 'background-color'), 'var(--pink)', 'on: pink');
+    assert.ok(rem('.TradeCenterMaster_switch.TradeCenterMaster_on .TradeCenterMaster_switchThumb', 'left') > rem('.TradeCenterMaster_switchThumb', 'left'), 'on: at the right');
 });
 
 test('Market Insights: a gap between the Market pane\'s title and its note; a table\'s values right-aligned (UI list items 61, 67)', () => {

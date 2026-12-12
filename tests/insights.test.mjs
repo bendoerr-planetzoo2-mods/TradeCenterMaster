@@ -228,27 +228,89 @@ test('the Market tab: the margin, best first; the player\'s own left out (spec 6
     assert.deepEqual(values, [...values].sort((a, b) => b - a), 'sorted by margin, highest first');
 });
 
-test('Bargains: one chip on the chart and in the Market tab shows only them; the setting moves the line', () => {
+test('Bargains: the game\'s on/off toggle in the chart\'s heading and a chip in the Market tab show only them; the setting moves the line', () => {
     const s = setup([data()], { book: T12_BOOK });
     s.ins.open();
     s.ins.setTab('market');
     const chips = () => s.q('.TradeCenterMaster_pick').filter(c => c.textContent === 'Bargains');
-    assert.equal(chips().length, 2, 'beside the chart\'s axes and the Market tab');
+    const toggles = () => s.q('.TradeCenterMaster_switch');
+    assert.equal(chips().length, 1, 'the Market tab\'s chip');
+    assert.equal(toggles().length, 1, 'the chart\'s toggle');
+    assert.ok(!toggles()[0].classList.contains('TradeCenterMaster_on'));
     const dots = s.q('.TradeCenterMaster_point').length;
-    chips()[1].fire('click');
+    chips()[0].fire('click');
     assert.equal(s.ins.state().bargainsOnly, true);
+    assert.ok(toggles()[0].classList.contains('TradeCenterMaster_on'), 'the chart\'s toggle shows it on');
     assert.equal(marketRowsOf(s).length, 1, 'the Market tab: the bargain only');
     assert.equal(cellOf(marketRowsOf(s)[0], 'asking'), '1,000');
     assert.equal(s.q('.TradeCenterMaster_point').length, 1, 'the chart: its dot only');
     assert.ok(dots > 1);
-    assert.ok(s.q('.TradeCenterMaster_trail').length > 0, 'the lines stay the whole market\'s');
-    chips()[0].fire('click');
-    assert.equal(s.q('.TradeCenterMaster_point').length, dots, 'off again from the chart\'s chip');
+    assert.ok(s.q('.TradeCenterMaster_medianLine').length > 0, 'the lines stay the whole market\'s');
+    toggles()[0].fire('click');
+    assert.equal(s.ins.state().bargainsOnly, false);
+    assert.equal(s.q('.TradeCenterMaster_point').length, dots, 'off again from the chart\'s toggle');
+    assert.ok(chips()[0].classList.contains('TradeCenterMaster_on') === false, 'the chip follows');
     const strict = setup([data()], { book: T12_BOOK, settings: { bargainPct: 60 } });
     strict.ins.open();
     strict.ins.setTab('market');
-    strict.q('.TradeCenterMaster_pick').filter(c => c.textContent === 'Bargains')[1].fire('click');
+    strict.q('.TradeCenterMaster_switch')[0].fire('click');
     assert.equal(marketRowsOf(strict).length, 0, 'bargainPct 60: none');
+});
+
+// UI list item 81: the chart in a tan panel as the Animal pane's, headed "Market prices", the axis choice and Bargains
+// at the right of the heading row; no row of controls over it
+test('the chart in a tan "Market prices" panel, the axis choice and Bargains as the game\'s toggle in its heading row (UI list item 81)', () => {
+    const s = setup([data()]);
+    s.ins.open();
+    const market = s.q('.TradeCenterMaster_marketPane')[0];
+    const panels = market.all('.TradeCenterMaster_panel');
+    assert.equal(panels.length, 1);
+    const [head, chart] = panels[0].children;
+    assert.ok(head.classList.contains('TradeCenterMaster_panelHead') && head.classList.contains('TradeCenterMaster_chartHead'));
+    assert.ok(chart.classList.contains('TradeCenterMaster_chartWrap') && chart.all('.TradeCenterMaster_chart').length === 1, 'the chart under its heading');
+    const [title, axes, bargains] = head.children;
+    assert.equal(head.children.length, 3);
+    assert.ok(title.classList.contains('TradeCenterMaster_panelTitle') && title.classList.contains('BEAST_title'));
+    assert.equal(title.textContent, 'Market prices');
+    assert.ok(axes.classList.contains('BEAST_toggle'));
+    assert.deepEqual(axes.children.map(c => c.textContent), ['Gene score', 'Vitality', 'Longevity']);
+    assert.deepEqual(axes.children.map(c => c.classList.contains('BEAST_on')), [true, false, false]);
+    // Bargains: the game's ToggleButton, its label, then the frame and the thumb
+    assert.ok(bargains.classList.contains('TradeCenterMaster_switch'));
+    assert.equal(bargains.all('.TradeCenterMaster_switchLabel')[0].textContent, 'Bargains');
+    assert.equal(bargains.all('.TradeCenterMaster_switchFrame').length + bargains.all('.TradeCenterMaster_switchThumb').length, 2);
+    assert.equal(market.all('.TradeCenterMaster_paneTools').length, 0, 'no row of controls over the chart');
+    axes.children[1].fire('click');
+    assert.equal(s.ins.state().axis, 'size');
+    const now = s.q('.TradeCenterMaster_chartHead')[0].children[1];
+    assert.deepEqual(now.children.map(c => c.classList.contains('BEAST_on')), [false, true, false]);
+    assert.match(s.q('.TradeCenterMaster_point')[0].tip, /^[\d,]+ CC · Vitality \d+$/, 'the dots across Vitality');
+});
+
+// UI list item 83: the ring's tooltip names the Animal pane's animal, its price and its place across
+test('the ring\'s tooltip: the Animal pane\'s animal, its price, its place across (UI list item 83)', () => {
+    const a = data();
+    const s = setup([a], { selected: a.context.at(-1) });
+    s.ins.open();
+    assert.match(s.q('.TradeCenterMaster_ring')[0].tip, /^n:A\d+ · [\d,]+ CC · Average genetics \d+$/);
+});
+
+// UI list item 81: the median lines are turned to the plot's shape once the game has laid the page out, as the
+// scrolling boxes measure their bars; the next redraw starts from the shape measured
+test('the median lines turned to the plot\'s shape as the game lays the page out; the next redraw starts from it (UI list item 81)', () => {
+    const later = [];
+    const s = setup([data()], { setTimeout: (fn, ms) => later.push({ fn, ms }) });
+    s.ins.open();
+    const turn = () => s.q('.TradeCenterMaster_medianLine')[0].style.transform;
+    const before = turn();
+    s.q('.TradeCenterMaster_plot')[0].getBoundingClientRect = () => ({ width: 800, height: 100 });
+    const runs = later.splice(0);
+    assert.deepEqual([...new Set(runs.map(r => r.ms))].sort((x, y) => x - y), [...LAYOUT_RECHECK_MS].sort((x, y) => x - y));
+    for (const r of runs) r.fn();
+    const measured = turn();
+    assert.notEqual(measured, before, 'turned to the measured shape');
+    s.ins.render();
+    assert.equal(turn(), measured, 'redrawn from the shape measured');
 });
 
 test('a market listing in the Animal pane: its Recommended, the default, the margin, whether a bargain, and Buy', () => {
@@ -355,7 +417,7 @@ test('the Market tab works its bargains out again when the Bargains setting or t
     const s = setup([data()], { book: T12_BOOK, settings });
     s.ins.open();
     s.ins.setTab('market');
-    s.q('.TradeCenterMaster_pick').filter(c => c.textContent === 'Bargains')[1].fire('click');
+    s.q('.TradeCenterMaster_pick').filter(c => c.textContent === 'Bargains')[0].fire('click');
     assert.equal(marketRowsOf(s).length, 1);
     settings.bargainPct = 60;
     s.ins.render();

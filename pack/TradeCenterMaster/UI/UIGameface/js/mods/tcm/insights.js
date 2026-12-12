@@ -10,8 +10,10 @@
 // Storage, My listings, Market.
 // - The book holds CC listings from players only, the player's own never among them (6.2), and only what Refresh prices
 //   read (6.8): a species not refreshed shows no market.
-// - Bargains (6.5): a listing at least bargainPct% under its own Recommended, at Medium or High confidence; a chip on the
-//   chart and in the Market tab shows only them. The Market tab has each listing's margin (what it would list at under the
+// - The chart (chart.js) in a tan "Market prices" panel as the Animal pane's, the axis choice and Bargains in its heading
+//   row (UI list item 81).
+// - Bargains (6.5): a listing at least bargainPct% under its own Recommended, at Medium or High confidence; the game's
+//   on/off toggle in the chart's heading and a chip in the Market tab show only them. The Market tab has each listing's margin (what it would list at under the
 //   default price, less its asking price) and sorts by it, and leaves out the player's own (T12).
 // - Buy (6.5): the Animal pane's button for a market listing (buy.js; plan deviation 30), one click for the player
 //   (spec 6.5; agent notes: no second-click confirms); disabled while a run or a refresh goes and from the click until
@@ -111,6 +113,7 @@ export function createInsights(env) {
     const outcomes = new Map();     // listing key -> its last buy's end (buy.js)
     let rowsSig = '';              // what the page shows of storage, at the last redraw
     const scrolls = { market: 0, animal: 0, list: 0 };
+    let plotRatio = 0;              // the chart's plot, its height over its width as last measured (chart.js fit)
     // a storage animal chosen is checked, as ticking one on the Sales Desk checks it (UI list item 76): the engine selects
     // it in the game's list and reads what the game allows and pays. Its verdict kept here by the row's key, beside the
     // Sales Desk's
@@ -232,7 +235,8 @@ export function createInsights(env) {
         }
         return bargainCache.rows;
     }
-    const bargainsChip = () => chip('Bargains', bargainsOnly, () => { bargainsOnly = !bargainsOnly; render(); });
+    const flipBargains = () => { bargainsOnly = !bargainsOnly; render(); };
+    const bargainsChip = () => chip('Bargains', bargainsOnly, flipBargains);
 
     // ----- checks (UI list item 76)
     const verdictFor = r => (r ? verdicts.get(r.key) || env.verdictOf(r.key) : undefined);
@@ -374,22 +378,37 @@ export function createInsights(env) {
         pane.appendChild(head);
         const { root, content } = scroller('TradeCenterMaster_paneBody', 'market');
         if (list.length) {
-            const axes = div('TradeCenterMaster_sideLine TradeCenterMaster_paneTools');
-            axes.appendChild(toggle(Object.entries(AXES).map(([k, label]) => chip(label, axis === k, () => { axis = k; render(); }))));
-            axes.appendChild(toggle([bargainsChip()]));
-            content.appendChild(axes);
+            // the chart in a tan panel as the Animal pane's, "Market prices" and its controls in the heading row: the axis
+            // choice, then Bargains as the game's on/off toggle (UI list item 81)
+            const panel = look.panel('Market prices');
+            const head = panel.firstChild;
+            head.classList.add('TradeCenterMaster_chartHead');
+            head.appendChild(toggle(Object.entries(AXES).map(([k, label]) => chip(label, axis === k, () => { axis = k; render(); }))));
+            const bargains = look.toggleSwitch('Bargains', bargainsOnly);
+            bargains.addEventListener('click', flipBargains);
+            head.appendChild(bargains);
             const animal = focusAnimal();
             const comps = animal ? comparables(animal, list).list : [];
             const ringY = animal ? (focus.kind === 'market' ? animal.price : recommend(animal, list, limitsFor(focusRow())).price) : 0;
             const ringX = animal ? (axis === 'score' ? animal.score : Math.round(((animal.genes || {})[axis] ?? NaN) * 100)) : null;
             const chart = buildChart(doc, {
-                listings: list, axis, ring: animal && Number.isFinite(ringX) ? { x: ringX, y: ringY } : null,
+                listings: list, axis,
+                ring: animal && Number.isFinite(ringX) ? { x: ringX, y: ringY, name: env.names.animal(animal.name) } : null,
                 highlight: new Set(comps.map(c => c.key)),
                 only: bargainsOnly ? new Set(marketRows(list).filter(x => x.b.bargain).map(x => x.l.key)) : null,
                 onPick: l => { focus = { kind: 'market', listing: l }; render(); },
-                addTip: env.addTip, priceText: cc,
+                addTip: env.addTip, priceText: cc, ratio: plotRatio,
             });
-            content.appendChild(chart.el);
+            panel.appendChild(chart.el);
+            content.appendChild(panel);
+            // the median lines turned to the plot's shape once the game has laid the page out, as the scrolling boxes
+            // measure their bars; the shape kept, so the next redraw starts right
+            for (const ms of LAYOUT_RECHECK_MS) {
+                env.setTimeout(() => {
+                    const r = chart.fit();
+                    if (r) plotRatio = r;
+                }, ms);
+            }
             content.appendChild(table(['', 'Count', 'Min', 'P25', 'Median', 'Average', 'P75', 'Max', 'Genes'],
                 segments(list).map(s => [s.morph ? env.names.morph(s.morph) : s.label, String(s.count), cc(s.min), cc(s.p25), cc(s.median), cc(s.avg), cc(s.p75), cc(s.max),
                     s.score == null ? '–' : String(Math.round(s.score))]), 'stats'));

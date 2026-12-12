@@ -178,6 +178,18 @@ export function createLook(doc) {
         return text(look.weight, c[k]);
     }
 
+    // the game's on/off toggle (ToggleButton.js, ToggleButton.css): its label, then the switch, the game's frame at 20%
+    // brown and the thumb, brown at the left, pink at the right when on. The caller adds the click
+    function toggleSwitch(label, on) {
+        const t = el('div', `TradeCenterMaster_switch${on ? ' TradeCenterMaster_on' : ''}`);
+        t.appendChild(el('div', 'TradeCenterMaster_switchLabel BEAST_text', label));
+        const toggler = el('div', 'TradeCenterMaster_switchToggler');
+        toggler.appendChild(el('div', 'TradeCenterMaster_switchFrame'));
+        toggler.appendChild(el('div', 'TradeCenterMaster_switchThumb'));
+        t.appendChild(toggler);
+        return t;
+    }
+
     // ----- the game's info panel pieces (UI list items 78, 79)
     // a panel as the game's InnerPanel: paper shade 20, rounded, its heading bold at the title size; colHead: a column's
     // heading at its right ("In line")
@@ -262,7 +274,7 @@ export function createLook(doc) {
         return { row, card };
     }
 
-    return { el, icon, headCell, tickBox, bodyCell, panel, infoRow, geneRow, infoCard, timeline };
+    return { el, icon, headCell, tickBox, bodyCell, toggleSwitch, panel, infoRow, geneRow, infoCard, timeline };
 }
 
 // The game's scrollbar (ScrollBar.js, ScrollPane.js; UI list item 75): a slim track and a thumb at a scrolling box's
