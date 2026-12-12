@@ -57,7 +57,8 @@ const rem = n => `${Number(n.toFixed(10))}rem`;
 // The price axis: from 0 to the smallest round top at or over max, in at most `most` equal steps of 1, 2, 2.5 or 5
 // times a power of ten, whole CC (2.5 only from 25). { hi, step }
 export function niceScale(max, most = Y_STEPS) {
-    const m = max > 0 ? max : 1;
+    // a finite top only: Infinity would loop for ever below (mag stays Infinity; Kitten on #52)
+    const m = Number.isFinite(max) && max > 0 ? max : 1;
     let mag = Math.max(1, 10 ** Math.floor(Math.log10(m / most)));
     for (;;) {
         for (const s of [1, 2, 2.5, 5]) {

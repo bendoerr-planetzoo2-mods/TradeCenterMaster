@@ -61,6 +61,8 @@ test('the price axis: from 0 to the dearest listing rounded up to a round step, 
     assert.deepEqual(niceScale(120), { hi: 125, step: 25 });
     assert.deepEqual(niceScale(7), { hi: 8, step: 2 });
     assert.deepEqual(niceScale(1), { hi: 1, step: 1 }, 'whole CC');
+    // not finite: as nothing, never a loop that doesn't end (Kitten on #52)
+    for (const bad of [Infinity, -Infinity, NaN, -5, 0, undefined]) assert.deepEqual(niceScale(bad), niceScale(1), String(bad));
     for (const max of [7, 99, 100, 101, 999, 1234, 3400, 4500, 9052, 25000, 123456]) {
         const s = niceScale(max);
         assert.ok(s.hi >= max && s.hi - s.step < max, `${max}: ${s.hi} the least round top over it`);
