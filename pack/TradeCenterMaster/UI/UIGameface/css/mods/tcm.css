@@ -1684,7 +1684,7 @@
 .TradeCenterMaster_colHead {
     flex-shrink: 0;
     justify-content: flex-end;
-    width: 3.6rem;
+    width: 4.7rem;
     margin-right: 0.2222222222rem;
     white-space: nowrap;
 }
@@ -1787,10 +1787,12 @@
     margin-right: 0.1666666667rem;
     opacity: 0.8;
 }
+/* wide enough for "41 of 71" in bold, with a gap after the price: at 3.6rem a place ran into its price (preview 91-96) */
 .TradeCenterMaster_infoPlace {
     flex-shrink: 0;
     justify-content: flex-end;
-    width: 3.6rem;
+    width: 4.7rem;
+    margin-left: 0.4444444444rem;
     white-space: nowrap;
 }
 /* × Release (UI list item 88): each price as a multiple of what Quick release pays, a fixed width right of In line, so
