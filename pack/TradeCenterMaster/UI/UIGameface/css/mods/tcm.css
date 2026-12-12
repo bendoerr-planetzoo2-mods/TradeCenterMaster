@@ -2209,7 +2209,7 @@
 }
 
 /* UI list item 93: What sells for more (insights.js sellsPanel): each group's heading, then its rows on cream,
-   indented: the icon, the name (9.4rem, cut if it must be), "100 listed" in full ink (5.4rem), a bar for the median
+   indented: the icon, the name (9.4rem with the gap after it, cut if it must be), "100 listed" in full ink (5.4rem), a bar for the median
    taking the rest (every bar on one scale, the base's fainter), the median after the CC leaf (5.2rem, bold), then the
    multiple of the base's median, the figure bold (9.6rem) */
 .TradeCenterMaster_sellGroup, .TradeCenterMaster_sellRow, .TradeCenterMaster_sellName, .TradeCenterMaster_sellCount,
@@ -2242,7 +2242,8 @@
 }
 .TradeCenterMaster_sellName {
     flex-shrink: 0;
-    width: 9.4rem;
+    width: 8.8444444444rem;
+    margin-right: 0.5555555556rem;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;

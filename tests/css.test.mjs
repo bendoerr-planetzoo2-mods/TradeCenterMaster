@@ -364,8 +364,9 @@ test('Prices by group: every value column a fixed width, only the name grows and
 
 // UI list item 93: What sells for more, its fixed columns and at least 10rem of bar fit the Market pane
 test('What sells for more: the name, count, median and multiple at fixed widths, the bar the rest; within the Market pane (UI list item 93)', () => {
-    const fixed = ['sellName', 'sellCount', 'sellMedian', 'sellTimes'].map(k => rem(`.TradeCenterMaster_${k}`, 'width'));
-    assert.deepEqual(fixed, [9.4, 5.4, 5.2, 9.6], 'the mock-up\'s widths');
+    const fixed = ['sellName', 'sellCount', 'sellMedian', 'sellTimes'].map(k => rem(`.TradeCenterMaster_${k}`, 'width') + (rem(`.TradeCenterMaster_${k}`, 'margin-right') ?? 0));
+    assert.deepEqual(fixed.map(v => Number(v.toFixed(6))), [9.4, 5.4, 5.2, 9.6], 'the mock-up\'s widths, the name\'s with the gap after it');
+    assert.ok(rem('.TradeCenterMaster_sellName', 'margin-right') > 0, 'a cut name clear of its count: a margin, as overflow clips at the padding\'s edge');
     for (const k of ['sellName', 'sellCount', 'sellMedian', 'sellTimes']) assert.equal(valueOf(`.TradeCenterMaster_${k}`, 'flex-shrink'), '0', k);
     assert.equal(valueOf('.TradeCenterMaster_sellTrack', 'flex'), '1', 'the bar takes the rest');
     assert.equal(valueOf('.TradeCenterMaster_sellBar', 'background-color'), 'var(--brown)');
