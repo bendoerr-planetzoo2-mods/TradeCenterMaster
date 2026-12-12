@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    axisValue, BARGAIN_PCT, bargainOf, CHART_GROUPS, LISTING_CAP, confidenceDrivers, everyPrice, inGroup, MEDAL_EDGES,
+    axisValue, BARGAIN_PCT, bargainOf, CHART_GROUPS, LISTING_CAP, confidenceDrivers, everyPrice, fitName, inGroup, MEDAL_EDGES,
     BAND_MIN, medalScore, morphShort, priceGroups, priceLine, sellsForMore, SELLS_MIN, STEP_MIN, STEPS_MAX, typicalPrices,
     paneTips, placeOf, placeTip, priceSteps, quantile, ruleText, speciesRows, STAT_TIPS, statsOf, timesOf, vsCurve,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
@@ -54,10 +54,11 @@ test('Prices by group: All and Yours, then Sex and age, Medal and Colour morph i
     assert.deepEqual(groups[2].rows.map(r => r.medal), ['gold', 'silver', 'bronze'], 'the medal for its coin');
     assert.equal(groups[2].rows[0].score, 82.5);
     assert.deepEqual(priceGroups(BOOK)[0].rows[1], { key: 'yours', label: 'Yours', count: 0 }, 'none yours: a row with no figures');
-    // a colour morph: its own row, the usual coat none
+    // a colour morph: its own row, then the usual coat's
     const coats = [...BOOK, { ...GOLD[0], key: 'm1', colourMorph: '[King_Morph]', price: 9000 }, { ...GOLD[1], key: 'm2', colourMorph: '[King_Morph]', price: 8000 }];
     const morph = priceGroups(coats).find(g => g.title === 'Colour morph');
-    assert.deepEqual(morph.rows.map(r => [r.label, r.morph, r.count, r.median]), [['[King_Morph]', '[King_Morph]', 2, 8500]]);
+    assert.deepEqual(morph.rows.map(r => [r.label, r.morph, r.count, r.median]), [['[King_Morph]', '[King_Morph]', 2, 8500], ['Normal coat', '', 16, 1850]],
+        'then Normal coat, the usual coat, the base What sells for more sets the morphs against (S33i)');
     assert.deepEqual(priceGroups([]).map(g => g.rows.map(r => r.count)), [[0, 0]], 'no listings: All and Yours only');
 });
 
@@ -66,6 +67,22 @@ test('a colour morph\'s short name: before the colon of the game\'s "<name>: <co
     assert.equal(morphShort('Melanistic: Black fur coat'), 'Melanistic');
     assert.equal(morphShort('White fur coat with grey mottling'), 'White fur coat with grey mottling');
     assert.equal(morphShort(null), '');
+});
+
+// S33i: the game draws no "…" for text-overflow, so What sells for more's long morph names stopped mid-letter
+test('a name cut to its column: at a word with "…" where that leaves two thirds of it, else mid-word; short names whole (S33i)', () => {
+    // Grey Wolf's morphs at What sells for more's 27 characters
+    assert.equal(fitName('White fur coat with black mottling', 27), 'White fur coat with black…');
+    assert.equal(fitName('Red-brown fur coat with black mottling', 27), 'Red-brown fur coat with…');
+    assert.equal(fitName('Red fur coat with grey mottling', 27), 'Red fur coat with grey…');
+    assert.equal(fitName('Melanistic', 27), 'Melanistic');
+    assert.equal(fitName('White fur coat with light grey', 30), 'White fur coat with light grey', 'exactly its room: whole');
+    assert.ok(['White fur coat with black mottling', 'Red-brown fur coat with black mottling'].every(n => fitName(n, 27).length <= 27));
+    // no space late enough: cut mid-word, never a stray space or dash before the "…"
+    assert.equal(fitName('Pinkfurcoatwithnospaces', 10), 'Pinkfurco…');
+    assert.equal(fitName('Spotted - pale coat with dark rosettes', 12), 'Spotted…');
+    assert.equal(fitName(null, 10), '');
+    assert.equal(fitName('No limit given', undefined), 'No limit given');
 });
 
 // UI list item 93: What sells for more, each group against one base row: no step-by-step medals (Gold at 0.33 times

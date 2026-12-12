@@ -44,8 +44,9 @@ import { recommend, comparables } from './pricing.js';
 import { buyListing } from './buy.js';
 import { createDeskParts, createPriceRefresh } from './deskparts.js';
 import {
-    AXES, axisValue, BARGAIN_PCT, bargainOf, cc, CHART_GROUPS, confidenceDrivers, everyPrice, inGroup, morphShort,
-    paneTips, placeTip, priceGroups, priceLine, priceSteps, ruleText, sellsForMore, speciesRows, STAT_TIPS, timesOf,
+    AXES, axisValue, BARGAIN_PCT, bargainOf, cc, CHART_GROUPS, confidenceDrivers, everyPrice, fitName, inGroup,
+    morphShort, paneTips, placeTip, priceGroups, priceLine, priceSteps, ruleText, sellsForMore, speciesRows, STAT_TIPS,
+    timesOf,
 } from './marketstats.js';
 
 export const PAGE = 'MarketInsights';
@@ -358,10 +359,12 @@ export function createInsights(env) {
         }
         return slot;
     }
-    // a group's row's name: a colour morph's short name, its whole name in a tooltip (UI list item 92)
+    // a group's row's name: a colour morph's short name, its whole name in a tooltip (UI list item 92), cut with "…" to
+    // its column's characters (fitName; S33i: the game draws no "…" itself). Prices by group's name column is wider
+    const NAME_FIT = { TradeCenterMaster_gtName: 40, TradeCenterMaster_sellName: 27 };
     function groupName(r, cls) {
         const full = r.morph ? env.names.morph(r.morph) : r.label;
-        const name = div(`${cls} BEAST_text`, r.morph ? morphShort(full) : full);
+        const name = div(`${cls} BEAST_text`, fitName(r.morph ? morphShort(full) : full, NAME_FIT[cls]));
         if (r.morph) env.addTip(name, full);
         return name;
     }

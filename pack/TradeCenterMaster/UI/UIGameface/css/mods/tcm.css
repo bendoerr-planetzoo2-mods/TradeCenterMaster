@@ -1976,16 +1976,21 @@
     filter: var(--brown-filter);
 }
 
-/* a listing over the price axis's top, pinned on the top edge (chart.js priceTop, UI list items 85, 95): the game's up
-   caret (ArrowComponent.css arrowDirection_up) above the dot, 2px clear of its rim, in the plot's top margin (chart.js
-   PAD_TOP, OVER_CARET), in its arrows' brown, 12px wide at 1080p. In the dot's middle it was too small to see */
+/* a listing over the price axis's top (chart.js priceTop, UI list items 85, 95): its dot pinned in a strip above the top
+   line, its centre 12px over it (chart.js PIN_LIFT), so a listing at the top price, on the line, is never the same spot
+   (S33i: a 4,000 dot hid a pinned 4,500 one); the game's up caret (ArrowComponent.css arrowDirection_up) above the dot,
+   2px clear of its rim, in the plot's taller top margin (chart.js PAD_TOP_PINNED, OVER_CARET), in its arrows' brown,
+   16px wide at 1080p (12px was hard to see in S33i) */
+.TradeCenterMaster_ledger .TradeCenterMaster_point.TradeCenterMaster_pointOver {
+    margin-top: -0.9444444444rem;
+}
 .TradeCenterMaster_ledger .TradeCenterMaster_overCaret {
     position: absolute;
     left: 50%;
-    top: -0.625rem;
-    width: 0.6666666667rem;
-    height: 0.4444444444rem;
-    margin-left: -0.3333333333rem;
+    top: -0.7731481481rem;
+    width: 0.8888888889rem;
+    height: 0.5925925926rem;
+    margin-left: -0.4444444444rem;
     background-image: url(/img/shapes/shapes_caretfillUp.svg);
     background-size: contain;
     background-repeat: no-repeat;
@@ -2242,9 +2247,11 @@
 .TradeCenterMaster_sellRow + .TradeCenterMaster_sellRow {
     margin-top: 0.1666666667rem;
 }
+/* S33i: 192px at 1080p, room for insights.js's 27 characters (fitName) with a wide letter or two; the game draws no "…"
+   for text-overflow, so the name is cut in insights.js */
 .TradeCenterMaster_sellName {
     flex-shrink: 0;
-    width: 8.8444444444rem;
+    width: 10.6666666667rem;
     margin-right: 0.5555555556rem;
     overflow: hidden;
     white-space: nowrap;

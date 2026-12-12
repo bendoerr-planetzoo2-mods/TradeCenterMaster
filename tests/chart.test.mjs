@@ -5,7 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    BOX_HEIGHT, buildChart, clipLine, DOT, layout, MEDAL_WORDS, niceScale, OVER_CARET, PAD, PAD_TOP, PLOT_WIDTH, ownTip, pointTip, priceTop, segment, typicalTip,
+    BOX_HEIGHT, buildChart, clipLine, DOT, layout, MEDAL_WORDS, niceScale, OVER_CARET, PAD, PAD_TOP, PAD_TOP_PINNED, PIN_LIFT, PLOT_WIDTH, ownTip,
+    pointTip, priceTop, segment, typicalTip,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/chart.js';
 import { AXES } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
 import { node } from './dom.mjs';
@@ -226,7 +227,7 @@ test('the axes: no names; the prices each after the CC leaf in a column left of 
     const values = [...yTicks.all('.TradeCenterMaster_axisValue'), ...xTicks.children];
     assert.deepEqual(values.filter(c => !(c.classList.contains('BEAST_text') && c.classList.contains('BEAST_strong'))).map(c => c.textContent), [], 'bold, at the rows\' text size');
     assert.deepEqual(values.filter(c => c.classList.contains('BEAST_soft')).map(c => c.textContent), [], 'full brown');
-    // the plot: the lines, the dots and the ring, inset PAD on every side, PAD_TOP at the top for a pinned dot's caret
+    // the plot: the lines, the dots and the ring, inset PAD on every side, PAD_TOP at the top (nothing pinned here)
     const plot = box.children[0];
     assert.ok(plot.classList.contains('TradeCenterMaster_chartLayer') && plot.classList.contains('TradeCenterMaster_plot'));
     const r = remText(PAD);
@@ -348,9 +349,16 @@ test('a listing over the top pinned on its edge: top 0, marked with the game\'s 
     assert.ok(pinned.every(p => p.children.length === 1 && p.children[0].classList.contains('TradeCenterMaster_overCaret')), 'the caret with it');
     assert.deepEqual(pinned.map(p => tips.get(p)), ['10,000 CC · Average genetics 92 · above the chart', '10,000 CC · Average genetics 96 · above the chart']);
     assert.deepEqual(pinned.map(p => tips.get(p.children[0])), pinned.map(p => tips.get(p)), 'the caret\'s tooltip the dot\'s (UI list item 95)');
-    // the caret above the dot, whole in the plot's top margin (tcm.css places it; tests/css.test.mjs holds the same)
-    assert.ok(PAD_TOP >= DOT / 2 + OVER_CARET.gap + OVER_CARET.height, 'room for the dot\'s upper half, the gap and the caret');
-    assert.ok(OVER_CARET.width >= DOT, 'at least as wide as the dot, so it shows at 1080p');
+    // the pinned dot lifted over the top line and the caret above it, whole in the plot's taller top margin (tcm.css
+    // places them; tests/css.test.mjs holds the same) (S33i)
+    assert.ok(g.y.pinned, 'a listing pinned');
+    assert.ok(PAD_TOP_PINNED >= PIN_LIFT + DOT / 2 + OVER_CARET.gap + OVER_CARET.height, 'room for the lifted dot\'s upper half, the gap and the caret');
+    assert.ok(PIN_LIFT - DOT >= 0.05, 'the lifted dot clear of a dot on the top line');
+    assert.ok(OVER_CARET.width >= DOT * 1.5, 'half as wide again as the dot, so it shows at 1080p (S33i)');
+    const plot = el.all('.TradeCenterMaster_plot')[0];
+    assert.equal(plot.style.top, remText(PAD_TOP_PINNED), 'the taller top margin with a pinned dot');
+    const calm = buildChart(doc, { listings: WOLVES.filter(w => !['z', 'v'].includes(w.key)), axis: 'score', priceText });
+    assert.equal(calm.el.all('.TradeCenterMaster_plot')[0].style.top, remText(PAD_TOP), 'and the usual one without');
     const inside = points[41];
     assert.equal(tips.get(inside), '2,800 CC · Average genetics 88');
     assert.equal(inside.children.length, 0, 'no caret inside the chart');

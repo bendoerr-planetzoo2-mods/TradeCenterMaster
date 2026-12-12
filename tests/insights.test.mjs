@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInsights, LAYOUT_RECHECK_MS, listingRow, openInsights } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/insights.js';
+import { fitName } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
 import { createPriceBook, listingKey } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 import { genesOf } from './rows.mjs';
@@ -177,7 +178,9 @@ test('S28a: colour morphs in the game’s words; the quick prices from the game 
     s.ins.open();
     flip(s, 'Prices by group');
     assert.ok(s.texts('.TradeCenterMaster_gtName').includes('m:[Wolf_Variation_ColourMorph1]'), 'its row in Prices by group');
-    assert.ok(s.texts('.TradeCenterMaster_sellName').includes('m:[Wolf_Variation_ColourMorph1]'), 'and in What sells for more');
+    // What sells for more's name column is narrower: the name cut to it with "…" (S33i: the game draws none itself)
+    assert.ok(s.texts('.TradeCenterMaster_sellName').includes(fitName('m:[Wolf_Variation_ColourMorph1]', 27)), 'and in What sells for more, cut to its column');
+    assert.ok(fitName('m:[Wolf_Variation_ColourMorph1]', 27).endsWith('…'));
     assert.equal(paneValue(s, 'Quick trade pays'), '$739.44', 'no Check storage yet: the game’s own, in hundredths');
     assert.equal(paneValue(s, 'Quick release pays'), '48');
 });
@@ -548,7 +551,7 @@ test('Prices by group: one row with the median, closed at first; open, the table
     const titles = s.q('.TradeCenterMaster_groupTable')[0].children.filter(c => c.classList.contains('TradeCenterMaster_groupHead')).map(c => c.textContent);
     assert.deepEqual(titles, ['Sex and age', 'Medal', 'Colour morph']);
     const rows = groupRows(s);
-    assert.deepEqual(rows.map(r => r.name), ['All', 'Yours', 'Female adult', 'Silver', 'King springbok']);
+    assert.deepEqual(rows.map(r => r.name), ['All', 'Yours', 'Female adult', 'Silver', 'King springbok', 'Normal coat'], 'Normal coat last, What sells for more\'s base (S33i)');
     assert.ok(rows.every(r => r.cells.length === 8), 'every row the same columns');
     assert.deepEqual(rows[1].cells.slice(0, 4), ['1', '2,400', '2,400', '2,400'], 'Yours: your listing of the species');
     assert.ok(!rows[1].row.classList.contains('TradeCenterMaster_dim'));

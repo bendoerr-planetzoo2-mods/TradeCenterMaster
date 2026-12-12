@@ -11,9 +11,9 @@
 // The axes (UI list item 74): across from a whole ten to 100, a value every 10; up from 0 to the dearest listing rounded
 // up to a round step, a value at each step, unless a few far-out asks would squash the rest: then they are pinned on the
 // top edge (priceTop, UI list item 85), each with the game's up caret above it (item 95). Inside the box a margin on
-// every side as wide as the ring's radius, so a dot or the ring at an edge is drawn whole, and at the top room for the
-// caret over a pinned dot: the plot is a layer inset by PAD (PAD_TOP at the top), and the axes' values sit in boxes
-// inset the same, so each value stands at its step.
+// every side as wide as the ring's radius, so a dot or the ring at an edge is drawn whole, and at the top room for a
+// pinned dot and its caret: the plot is a layer inset by PAD (PAD_TOP at the top, PAD_TOP_PINNED with a pinned dot),
+// and the axes' values sit in boxes inset the same, so each value stands at its step.
 // Drawn as plain elements placed by percentages in the plot's layer, so Gameface lays it out at whatever size its pane
 // has. A line is a strip turned to its slope, and the angle needs the plot's shape (its height over its width):
 // fit() measures the plot once the game has laid the page out and turns the lines again; until then the shape last
@@ -33,11 +33,14 @@ export const RING = (DOT * 5) / 3;      // the Animal pane's animal
 export const RING_RIM = DOT / 4;
 // rem inside the box on every side: the ring, the widest mark, whole at an edge
 export const PAD = RING / 2;
-// a pinned dot's caret (UI list item 95), in rem: the game's up caret 12px wide at 1080p over the dot, 2px above it;
-// inside the dot (item 85) it was too small to see, so a pinned dot looked like any dot on the top line. The plot's top
-// margin holds it whole: the dot's upper half, the gap, the caret, and 1px
-export const OVER_CARET = Object.freeze({ width: 0.6666666667, height: 0.4444444444, gap: 0.1111111111 });
+// a pinned dot (UI list items 85, 95), in rem: its centre PIN_LIFT over the top line, in a strip of its own, so a
+// listing at the top price, on the line, is never on the same spot (S33i: a 4,000 dot hid a pinned 4,500 one); the
+// game's up caret over it, 16px wide at 1080p (12px was hard to see in S33i), 2px above it. With a pinned dot the
+// plot's top margin is PAD_TOP_PINNED, holding the dot, the gap and the caret whole; else PAD_TOP
+export const PIN_LIFT = 0.6666666667;
+export const OVER_CARET = Object.freeze({ width: 0.8888888889, height: 0.5925925926, gap: 0.1111111111 });
 export const PAD_TOP = 0.8888888889;
+export const PAD_TOP_PINNED = 1.6666666667;
 export const BOX_HEIGHT = 16;           // rem: the box, the plot and its margins
 export const LINE = 0.1111111111;       // rem: the game's graph lines, 2px at 1080p
 // rem: the plot's width on the 98rem page (16:9), its shape until fit() measures it (its height the box's less PAD_TOP
@@ -210,7 +213,7 @@ export function layout(listings, axis, ring = null, own = null) {
     for (let v = 0; v <= y.hi; v += y.step) yTicks.push({ value: v, top: top(v) });
     return {
         x: { lo, hi, ticks: xTicks },
-        y: { hi: y.hi, step: y.step, ticks: yTicks },
+        y: { hi: y.hi, step: y.step, ticks: yTicks, pinned: pts.some(p => p.y > y.hi) },
         dots: pts.map(p => ({ listing: p.listing, medal: medalOf(p.listing) || 'none', x: p.x, left: left(p.x),
             top: p.y > y.hi ? 0 : top(p.y), over: p.y > y.hi })),
         bands,
@@ -228,6 +231,8 @@ export function layout(listings, axis, ring = null, own = null) {
 // and returns the shape, or null before the game has laid it out
 export function buildChart(doc, opts) {
     const g = layout(opts.listings, opts.axis, opts.ring, opts.own);
+    // the plot's top margin: taller when a dot is pinned over the top line, for it and its caret
+    const padTop = g.y.pinned ? PAD_TOP_PINNED : PAD_TOP;
     const look = createLook(doc);
     const el = (cls, text) => {
         const e = doc.createElement('div');
@@ -248,7 +253,7 @@ export function buildChart(doc, opts) {
     const body = el('TradeCenterMaster_chartBody');
     // the prices in a column left of the box, each after the game's CC leaf, at its step
     const yAxis = el('TradeCenterMaster_axisY');
-    const yTicks = inset(el('TradeCenterMaster_axisTicks'), { top: PAD_TOP, bottom: PAD });
+    const yTicks = inset(el('TradeCenterMaster_axisTicks'), { top: padTop, bottom: PAD });
     for (const t of g.y.ticks) {
         const v = el('TradeCenterMaster_axisTick');
         v.appendChild(look.icon(CC_ICON, 'TradeCenterMaster_ccIcon'));
@@ -262,13 +267,13 @@ export function buildChart(doc, opts) {
     const box = el('TradeCenterMaster_chart');
     // the plot: everything placed in one layer: the bands, the lines of the axes, the typical price's ribbons, its line
     // and points, the animal's line, the dots, the ring
-    const plot = inset(el('TradeCenterMaster_chartLayer TradeCenterMaster_plot'), { top: PAD_TOP, bottom: PAD, left: PAD, right: PAD });
+    const plot = inset(el('TradeCenterMaster_chartLayer TradeCenterMaster_plot'), { top: padTop, bottom: PAD, left: PAD, right: PAD });
     // the medal bands, from the box's top to zero
     for (const b of g.bands) {
         const band = el(`TradeCenterMaster_band TradeCenterMaster_b_${b.medal}`);
         band.style.left = pct(b.left);
         band.style.width = pct(Math.max(0.5, b.width));
-        band.style.top = rem(-PAD_TOP);
+        band.style.top = rem(-padTop);
         plot.appendChild(band);
     }
     // a line at each price step over zero; the axis an L, up the left from the box's top and along zero
@@ -278,7 +283,7 @@ export function buildChart(doc, opts) {
         plot.appendChild(line);
     }
     const axisLeft = el('TradeCenterMaster_axisLeft');
-    axisLeft.style.top = rem(-PAD_TOP);
+    axisLeft.style.top = rem(-padTop);
     plot.appendChild(axisLeft);
     plot.appendChild(el('TradeCenterMaster_axisBottom'));
     // the typical price (UI list item 90): the ribbons over each step's middle half, then the lines, each a strip a dot
@@ -308,7 +313,7 @@ export function buildChart(doc, opts) {
         tip(point, typicalTip(p.step, opts.axis, priceText));
         plot.appendChild(point);
     }
-    let ratio = opts.ratio > 0 ? opts.ratio : (BOX_HEIGHT - PAD_TOP - PAD) / PLOT_WIDTH;
+    let ratio = opts.ratio > 0 ? opts.ratio : (BOX_HEIGHT - padTop - PAD) / PLOT_WIDTH;
     const place = () => {
         for (const { strip, line } of strips) {
             const s = segment(line.from, line.to, ratio);

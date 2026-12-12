@@ -74,8 +74,9 @@ export function axisValue(l, axis) {
 // Prices by group (6.2, UI list item 92): the table's rows in their groups, each row statsOf its listings. listings:
 // the species' shown (the chart's group); mine: the player's own live listings of it, as { price, score }. First All and
 // Yours (title null), then Sex and age, Medal and Colour morph, each row with what its icon needs (sex, medal, morph); a
-// group without listings is left out, and the species' usual coat has no Colour morph row. [{ title, rows: [{ key,
-// label, ...statsOf, sex?, medal?, morph? }] }]
+// group without listings is left out. Colour morph shows when a morph is listed: each morph, then Normal coat (the
+// species' usual coat, morph ''), the base What sells for more sets the morphs against (S33i: it was missing here).
+// [{ title, rows: [{ key, label, ...statsOf, sex?, medal?, morph? }] }]
 export function priceGroups(listings, mine = []) {
     const list = priced(listings);
     const usual = usualMorph(list);
@@ -100,9 +101,25 @@ export function priceGroups(listings, mine = []) {
         if (!morphs.has(m)) morphs.set(m, []);
         morphs.get(m).push(l);
     }
-    group('Colour morph', [...morphs].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([m, g]) => ({ key: `morph:${m}`, label: m, morph: m, ...statsOf(g) })));
+    const usualCoat = list.filter(l => morphOf(l, usual) === '');
+    if (morphs.size) {
+        group('Colour morph', [...morphs].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+            .map(([m, g]) => ({ key: `morph:${m}`, label: m, morph: m, ...statsOf(g) }))
+            .concat(usualCoat.length ? [{ key: 'morph:', label: 'Normal coat', morph: '', ...statsOf(usualCoat) }] : []));
+    }
     return out;
+}
+
+// A name cut to fit a fixed column (S33i): the game's UI draws no "…" for text-overflow, so a long colour morph's name
+// stopped mid-letter at the column's edge. Over max characters, cut at the last word that leaves room for "…" (or
+// mid-word when that word would leave under two thirds of max) and add "…"; the whole name stays in the row's tooltip
+export function fitName(name, max) {
+    const s = name == null ? '' : String(name);
+    if (!(max > 1) || s.length <= max) return s;
+    const room = s.slice(0, max - 1);
+    const space = room.lastIndexOf(' ');
+    const cut = space >= Math.ceil((max * 2) / 3) ? room.slice(0, space) : room;
+    return `${cut.replace(/[\s,:;–-]+$/, '')}…`;
 }
 
 // A colour morph's short name (UI list item 92): the game names many "<name>: <coat>" ("King springbok: White pied coat
