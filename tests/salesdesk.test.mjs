@@ -46,7 +46,8 @@ function setup(list, opts = {}) {
         report: (lvl, t) => reports.push(t),
         addTip: (e, text) => { if (opts.tips) opts.tips.set(e, text); },
         hideTip: opts.hideTip,
-        setTimeout: opts.setTimeout || (fn => fn()),
+        // the species list's layout rechecks (look.js scrollWell) left out: the desk's own timers are what these count
+        setTimeout: (fn, ms) => (fn.layoutRecheck ? undefined : (opts.setTimeout || (f => f()))(fn, ms)),
         typing: () => typingNow,
         listPrice: (rule, a) => (rule.kind === 'fixed' ? rule.price : a.name === 'A1' ? 1500 : 0),
         setting: key => settings[key],
@@ -57,14 +58,15 @@ function setup(list, opts = {}) {
     });
     desk.show();
     const q = sel => body.all(sel);
-    const rows = () => q('.TradeCenterMaster_content')[0].children;
+    // the table's rows: the middle's first scrolling box (the species list has its own, on the left)
+    const rows = () => q('.TradeCenterMaster_middle')[0].all('.TradeCenterMaster_content')[0].children;
     const chips = label => q('.TradeCenterMaster_pick').filter(c => c.textContent === label);
     return { desk, body, page, runs, reports, q, rows, chips };
 }
 
 test('the species column, the table and the shown count', () => {
     const s = setup([data(), data({ species: '[Animal_Warthog]' }), data({ isPregnant: true }), data({ isShoal: true })]);
-    const names = s.q('.TradeCenterMaster_speciesName').map(n => n.textContent);
+    const names = s.q('.TradeCenterMaster_spName').map(n => n.textContent);
     assert.deepEqual(names, ['All species', 'Cheetah', 'Warthog']);
     assert.deepEqual(s.q('.TradeCenterMaster_speciesCount').map(n => n.textContent), ['2', '1', '1'], 'sellable counts; the shoal left out');
     assert.equal(s.rows().length, 3);
@@ -74,7 +76,7 @@ test('the species column, the table and the shown count', () => {
     assert.equal(first.all('.TradeCenterMaster_c_price')[0].textContent, '1,500');
     assert.equal(first.all('.TradeCenterMaster_bar').filter(b => b.classList.contains('TradeCenterMaster_on')).length, 3, 'High: three bars');
     assert.equal(s.rows()[2].all('.TradeCenterMaster_c_state')[0].textContent, 'Pregnant');
-    s.q('.TradeCenterMaster_speciesRow')[2].fire('click');
+    s.q('.TradeCenterMaster_spRow')[2].fire('click');
     assert.equal(s.rows().length, 1, 'a species picked');
     assert.equal(s.desk.state().filters.species, '[Animal_Warthog]');
 });
@@ -197,7 +199,7 @@ test('Check storage: the shown species\' animals a check can read, by their row 
     s.desk.onState({ req: 'R1', phase: 'done', results: [{ key: ctx, status: 'checked', verdict: { trade: false, quickTrade: true } }] });
     assert.equal(s.desk.state().run, null);
     assert.equal(s.rows()[0].all('.TradeCenterMaster_c_state')[0].textContent, 'Quick trade only');
-    const cheetah = s.q('.TradeCenterMaster_speciesRow').find(r => r.all('.TradeCenterMaster_speciesName')[0].textContent === 'Cheetah');
+    const cheetah = s.q('.TradeCenterMaster_spRow').find(r => r.all('.TradeCenterMaster_spName')[0].textContent === 'Cheetah');
     assert.equal(cheetah.all('.TradeCenterMaster_speciesCount')[0].textContent, '0 · 1', 'the quick-only animal counts as Quick trade, not sellable');
     s.desk.onState({ req: 'R9', phase: 'done', results: [] });
     s.desk.readAgain();
@@ -824,11 +826,30 @@ test('the Price column follows Market Pricing, held to each cap with the lock; a
 test('a wheel over the table takes down a tooltip shown (UI list item 94)', () => {
     let hidden = 0;
     const s = setup([data(), data(), data()], { hideTip: () => { hidden += 1; } });
-    const vp = s.q('.TradeCenterMaster_content')[0].parentNode;
+    const vp = s.q('.TradeCenterMaster_middle')[0].all('.TradeCenterMaster_content')[0].parentNode;
     vp.getBoundingClientRect = () => ({ height: 10 });
     vp.scrollHeight = 500;
     const before = hidden;
     vp.fire('wheel', { deltaY: 1 });
     assert.equal(hidden, before + 1);
     assert.ok(vp.scrollTop > 0, 'and it scrolls');
+});
+
+// UI list item 101: the Sales Desk's species list is Market Insights' (specieslist.js): All species with the animals
+// icon, then the species in storage with the Zoopedia's pictures (UI list item 100), in the list's scrolling well
+test('the species list is Market Insights\': All species with the animals icon, the Zoopedia\'s pictures, the well (UI list items 100, 101)', () => {
+    const s = setup([data(), data({ species: '[Animal_Warthog]' })], {
+        market: { refresh: async () => ({ complete: true }), busy: () => false, zoopediaIcons: () => new Map([['cheetah', 'thumbnail_Cheetah_m_normal']]) },
+    });
+    const col = s.q('.TradeCenterMaster_spList')[0];
+    assert.ok(col && col.all('.TradeCenterMaster_spWell').length === 1, 'the list\'s well');
+    const rows = s.q('.TradeCenterMaster_spRow');
+    assert.ok(rows[0].classList.contains('TradeCenterMaster_spAll') && rows[0].classList.contains('TradeCenterMaster_on'), 'All species first, chosen');
+    assert.equal(rows[0].all('.TradeCenterMaster_spIcon').length, 1);
+    assert.deepEqual(s.q('.TradeCenterMaster_spArt').map(a => a.style.backgroundImage), [
+        'url(/img/AnimalThumbnails/Textures/thumbnail_Cheetah_m_normal.png)', 'url(/img/AnimalThumbnails/Textures/thumbnail_Warthog_m_normal.png)',
+    ], 'the Zoopedia\'s picture, else by the game\'s naming');
+    rows[1].fire('click');
+    assert.equal(s.desk.state().filters.species, '[Animal_Cheetah]');
+    assert.ok(s.q('.TradeCenterMaster_spRow')[1].classList.contains('TradeCenterMaster_on'), 'the species picked pink');
 });

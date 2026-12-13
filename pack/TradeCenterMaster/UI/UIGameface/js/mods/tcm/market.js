@@ -10,6 +10,7 @@
 // No game imports at the top: the game's DataStore is loaded only in the game, so Node tests this.
 import { createPriceBook, readListing } from './pricebook.js';
 import { speciesId } from './species.js';
+import { zoopediaIcons } from './specieslist.js';
 
 // range: a read's Fertility range, sent just before its Start (Deep Market Refresh). Not in the Start: a Start of 7
 // arguments never reached Lua and every refresh went unanswered (S34); the game's own events take at most 5
@@ -440,6 +441,8 @@ export function createMarket(env) {
             }
             return out;
         },
+        // the Zoopedia's pictures, species id in lower case -> file name (specieslist.js): the adult in the usual coat
+        zoopediaIcons: () => zoopediaIcons(env.children, env.read),
         book: () => book,
     };
 }

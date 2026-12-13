@@ -10,6 +10,7 @@
 import { ago } from './quicklist.js';
 import { REFRESH_GAP_MS } from './market.js';
 import { CAP_ICON, wheelRows } from './look.js';
+import { fitTextEm, textEm } from './marketstats.js';
 
 // the band's buttons, the game's (AnimalMarketMarket.js: Refresh List's icon); the search field's (InputField.js in
 // search mode): the table follows the search 250 ms after the last key, as the game's (onSearchInputChange)
@@ -25,6 +26,28 @@ export const ICON_CC = 'img/icons/Icon_ConservationCutout.svg';
 export const ICON_PRICING = 'img/icons/Icon_Cash_Symbol.svg';
 export const ICON_EXPAND = 'img/shapes/shapes_caretfill.svg';
 export const WHEEL_ROWS = 3;       // rows a wheel step scrolls
+
+// a table's name cut to its column (S36b: Gameface draws no "…", so the narrower Species and Name columns cut names
+// mid-letter): the cells' text measured in the game at 14.7px against a 19.27px rem, 1.311em to the rem; a column's room
+// its width less its padding (0.35rem a side) and CELL_SPARE_EM; the whole name in the cell's tooltip. widthRem: the
+// column's width in tcm.css (tests/css.test.mjs holds the two equal); weight: 'bold' (Name) or 'regular' (Species)
+export const CELL_EM_PER_REM = 1.311;
+export const CELL_PAD_REM = 0.35;
+export const CELL_SPARE_EM = 0.1;     // the fonts measured in the game within about 1%
+export function fitCell(cell, widthRem, weight, addTip) {
+    const full = cell.textContent;
+    const shown = fitTextEm(full, (widthRem - 2 * CELL_PAD_REM) * CELL_EM_PER_REM - CELL_SPARE_EM, weight);
+    if (shown === full) return;
+    cell.textContent = shown;
+    if (typeof addTip === 'function') addTip(cell, full);
+}
+
+// the width a text needs in a table cell, its padding and CELL_SPARE_EM: fitCell keeps a text that fits it whole. The
+// tests measure each fixed column against its longest text with it (tests/css.test.mjs)
+export function cellRem(text, weight) {
+    return (textEm(text, weight) + CELL_SPARE_EM) / CELL_EM_PER_REM + 2 * CELL_PAD_REM;
+}
+
 // the % a rule takes, as its setting allows (database.tradecentermasterluadatabase.lua); Cut mine by % has no setting
 // and is "less X%" as Undercut by is (pricing.js priceBy); Fixed's highest price
 export const PCT_RANGE = Object.freeze({ recommended: [-50, 50], undercut: [0, 50], cutMine: [0, 50] });

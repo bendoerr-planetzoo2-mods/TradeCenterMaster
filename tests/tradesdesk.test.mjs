@@ -54,13 +54,15 @@ function setup(list, settings = {}, over = {}) {
         addTip: over.tips ? (e, text) => over.tips.set(e, text) : () => {},
         hideTip: over.hideTip,
         typing: () => false,
-        setTimeout: over.setTimeout || (fn => fn()),
+        // the species list's layout rechecks (look.js scrollWell) left out: the desk's own timers are what these count
+        setTimeout: (fn, ms) => (fn.layoutRecheck ? undefined : (over.setTimeout || (f => f()))(fn, ms)),
         clearTimeout: () => {},
         now: over.now || (() => 0),
     });
     desk.show();
     const q = sel => body.all(sel);
-    const rows = () => q('.TradeCenterMaster_content')[0].children;
+    // the table's rows: the middle's first scrolling box (the species list has its own, on the left)
+    const rows = () => q('.TradeCenterMaster_middle')[0].all('.TradeCenterMaster_content')[0].children;
     const chips = label => q('.TradeCenterMaster_pick').filter(c => c.textContent === label);
     // the panel's action buttons: Reprice, Unlist
     const go = (mode = 'reprice') => q(`.TradeCenterMaster_go_${mode}`)[0];
@@ -79,12 +81,17 @@ test('only the listings; the columns; the species counts', () => {
     const w = s.rows().find(r => s.cell(r, 'species') === 'Warthog');
     assert.equal(s.cell(w, 'asking'), '1,500');
     assert.match(s.cell(w, 'vs'), /^[+−±]\d+%$/);
-    assert.equal(s.cell(w, 'line'), '6 of 7');
-    assert.equal(s.cell(w, 'market'), '6h · 6h');
-    assert.match(s.cell(w, 'stale'), /^\d+ (Stale|Watch|Healthy)$/);
+    // S36f (the owner): In line "X/N", Remaining the time left, Staleness a dot in its verdict's colour
+    assert.equal(s.cell(w, 'line'), '6/7');
+    assert.equal(s.cell(w, 'market'), '6h');
+    const dot = w.all('.TradeCenterMaster_staleDot')[0];
+    assert.ok(dot && ['good', 'warn', 'bad'].some(l => dot.classList.contains(`TradeCenterMaster_stale_${l}`)), 'a dot in a traffic-light colour');
+    assert.match(tips.get(w.all('.TradeCenterMaster_c_stale')[0]), /^(Stale|Watch|Healthy|Underpriced): staleness \d+, time up not known$/,
+        'the verdict and the score in its tooltip; a listing made in the game\'s dialog: its time up not known');
     const c = s.rows().find(r => s.cell(r, 'species') === 'Cheetah');
     assert.equal(s.cell(c, 'vs'), '–', 'no Recommended');
-    assert.equal(s.cell(c, 'stale'), 'No data');
+    assert.equal(s.cell(c, 'stale'), '–', 'No data: the dash, no dot');
+    assert.equal(c.all('.TradeCenterMaster_staleDot').length, 0);
     assert.deepEqual(s.q('.TradeCenterMaster_speciesCount').map(x => x.textContent), ['2', '1', '1'],
         'one count a species, its listings, as the Sales Desk\'s (UI list item 57)');
     assert.match(tips.get(s.q('.TradeCenterMaster_speciesCount')[1]), /^1 listed, \d+ stale, \d+ watch, \d+ expiring$/, 'the rest in the tooltip');
@@ -220,13 +227,17 @@ test('Reprice waits for each listing to read back in storage, 30 s at most; prog
     assert.equal(s.desk.state().lastResult, '1 listed, 1 off the market');
 });
 
-test('On market uses the length a listing was made for when this page made it (BEAST S27 a)', () => {
+// S36f (the owner): Remaining shows the time left; its tooltip has the time up and the length only where this page made
+// the listing (BEAST S27 a), never a guessed 12 h (a listing made in the game's dialog read "6h 20m up" 20 minutes in)
+test('Remaining: the time left; the time up and length in its tooltip only where this page made the listing (S36f)', () => {
+    const tips = new Map();
     const a = data({ auctionTimerSeconds: 6 * 3600 });
     const b = data({ auctionTimerSeconds: 6 * 3600 });
-    const s = setup([a, b], {}, { listedHours: print => (print === printOfRow(a) ? 6 : undefined) });
+    const s = setup([a, b], {}, { tips, listedHours: print => (print === printOfRow(a) ? 6 : undefined) });
     const row = name => s.rows().find(r => s.cell(r, 'animal') === `n:${name}`);
-    assert.equal(s.cell(row(a.values.name), 'market'), '0m · 6h', 'made for 6 h: just up');
-    assert.equal(s.cell(row(b.values.name), 'market'), '6h · 6h', 'unknown: taken as 12 h');
+    for (const r of [row(a.values.name), row(b.values.name)]) assert.equal(s.cell(r, 'market'), '6h');
+    assert.equal(tips.get(row(a.values.name).all('.TradeCenterMaster_c_market')[0]), '0m up, 6h left of 6 h', 'made here for 6 h: just up');
+    assert.equal(tips.get(row(b.values.name).all('.TradeCenterMaster_c_market')[0]), '6h left', 'made in the game: the time left alone');
 });
 
 test("a length on record goes once the desk sees the animal back in storage, so a later listing doesn't inherit it (Lilith on #27)", () => {
@@ -477,6 +488,21 @@ test('a wheel over the table takes down a tooltip shown (UI list item 94)', () =
     let hidden = 0;
     const s = setup([data(), data()], {}, { hideTip: () => { hidden += 1; } });
     const before = hidden;
-    s.q('.TradeCenterMaster_content')[0].parentNode.fire('wheel', { deltaY: 1 });
+    s.q('.TradeCenterMaster_middle')[0].all('.TradeCenterMaster_content')[0].parentNode.fire('wheel', { deltaY: 1 });
     assert.equal(hidden, before + 1);
+});
+
+// UI list item 101: the Trades Desk's species list is Market Insights' (specieslist.js), as the Sales Desk's
+test('the species list is Market Insights\': All species with the animals icon, the Zoopedia\'s pictures, the well (UI list items 100, 101)', () => {
+    const s = setup([data(), data({ species: 'Cheetah', auctionPrice: 900 })], {}, {
+        market: { refresh: async () => ({ complete: true }), busy: () => false, zoopediaIcons: () => new Map([['cheetah', 'thumbnail_Cheetah_m_normal']]) },
+    });
+    assert.equal(s.q('.TradeCenterMaster_spList')[0].all('.TradeCenterMaster_spWell').length, 1, 'the list\'s well');
+    const rows = s.q('.TradeCenterMaster_spRow');
+    assert.deepEqual(rows.map(r => r.all('.TradeCenterMaster_spName')[0].textContent).sort(), ['All species', 'Cheetah', 'Warthog']);
+    assert.equal(rows[0].all('.TradeCenterMaster_spIcon').length, 1, 'All species first, the animals icon');
+    const cheetah = rows.find(r => r.all('.TradeCenterMaster_spName')[0].textContent === 'Cheetah');
+    assert.equal(cheetah.all('.TradeCenterMaster_spArt')[0].style.backgroundImage, 'url(/img/AnimalThumbnails/Textures/thumbnail_Cheetah_m_normal.png)');
+    cheetah.fire('click');
+    assert.equal(s.rows().length, 1, 'a species picked');
 });

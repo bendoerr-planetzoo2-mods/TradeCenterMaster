@@ -351,6 +351,43 @@ export function scrollPane(doc, vp) {
     return { root, bar };
 }
 
+// when a scrolling box measures itself again after a draw, ms (S33f: its bar showed only after the first wheel)
+export const LAYOUT_RECHECK_MS = Object.freeze([0, 60, 250, 800]);
+export const WELL_WHEEL_PX = 90;
+
+// a box whose content scrolls by the wheel (Gameface scrolls an overflow: hidden box by scrollTop), with the game's
+// scrollbar at its right edge while its content is taller than it (UI list item 75): Market Insights' panes and the
+// species list on every page. root takes the box's place in the pane; keep: { get(), set(top) }, the place kept for
+// the next draw. A tooltip shown goes when the box scrolls: its element moves away under it and never gets its
+// mouseleave (UI list item 94). env: { setTimeout, hideTip? }
+export function scrollWell(doc, env, cls, keep) {
+    const vp = doc.createElement('div');
+    vp.className = `TradeCenterMaster_viewport ${cls}`;
+    const content = doc.createElement('div');
+    content.className = 'TradeCenterMaster_content';
+    vp.appendChild(content);
+    const { root, bar } = scrollPane(doc, vp);
+    vp.addEventListener('wheel', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof env.hideTip === 'function') env.hideTip();
+        const r = vp.getBoundingClientRect ? vp.getBoundingClientRect() : { height: 0 };
+        const max = Math.max(0, (vp.scrollHeight || 0) - r.height);
+        vp.scrollTop = Math.max(0, Math.min(max, (vp.scrollTop || 0) + (e.deltaY > 0 ? WELL_WHEEL_PX : -WELL_WHEEL_PX)));
+        keep.set(vp.scrollTop);
+        bar.update();
+    });
+    // measured again as the game lays the page out: drawn at once the box can read 0 high, and the bar stayed hidden
+    // until the first wheel (S33f)
+    const recheck = () => {
+        vp.scrollTop = keep.get();
+        bar.update();
+    };
+    recheck.layoutRecheck = true;   // told apart from a page's own timers (the desks' tests)
+    for (const ms of LAYOUT_RECHECK_MS) env.setTimeout(recheck, ms);
+    return { root, vp, content, bar };
+}
+
 // a viewport's wheel: whole rows at a time, measured from a row (rem-sized, so its pixels follow the player's screen
 // and UI scale), as the game's ScrollPane scrolls by script. onScroll(top) keeps the place for the next redraw; hide()
 // takes down a tooltip shown, as its element moves away under it and never gets its mouseleave (UI list item 94)
