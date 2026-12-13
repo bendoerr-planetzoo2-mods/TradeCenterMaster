@@ -25,6 +25,8 @@ import { hoursOf, ruleOf } from './quicklist.js';
 import { createTips, printOfRow, typingIn } from './salesdesk.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { COLUMN_LOOK, CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
+import { deskSpeciesColumn } from './specieslist.js';
+import { speciesId } from './species.js';
 import { createDeskParts, createPriceRefresh, ICON_CC, LEVEL_TEXT, NO_ENGINE, WHEEL_ROWS } from './deskparts.js';
 import {
     assess, BACK_CHECK_MS, BACK_WAIT_MS, filterRows, foundAgain, FORMULA, isListing, newPrice, planReprice, relistJob, RULES,
@@ -64,6 +66,7 @@ export function createTradesDesk(env) {
     let run = null;                 // { mode, phase, req, rowKeys (in the order sent), total, done, want, off, hours, timer }
     let lastResult = '';
     let scroll = 0;
+    let speciesScroll = 0;         // the species list's place, kept across redraws
     let pending = false;
     let redrawTimer = null;
     let ui = null;                  // the drawn desk's parts redrawn in place: { middle, table, shown, wrap, side }
@@ -137,24 +140,24 @@ export function createTradesDesk(env) {
     const shownRows = () => filterRows(rows, filters);
     const shownSpecies = () => [...new Set(shownRows().map(x => x.row.species))];
 
+    // the species list, Market Insights' (specieslist.js; S35d): All species on top, then the species listed; one count,
+    // the listings, as the Sales Desk's; the rest in its tooltip (UI list item 57)
+    const zooIcons = () => (env.market && typeof env.market.zoopediaIcons === 'function' ? env.market.zoopediaIcons() : null);
     function speciesColumn() {
-        const col = el('div', 'TradeCenterMaster_species');
-        const all = el('div', `TradeCenterMaster_speciesRow${filters.species ? '' : ' TradeCenterMaster_on'}`);
-        all.appendChild(el('div', 'TradeCenterMaster_speciesName BEAST_text BEAST_strong', 'All species'));
-        all.appendChild(el('div', 'TradeCenterMaster_speciesCount BEAST_text', String(rows.length)));
-        all.addEventListener('click', () => setFilters({ species: null }));
-        col.appendChild(all);
-        for (const c of speciesCounts(rows)) {
-            const line = el('div', `TradeCenterMaster_speciesRow${filters.species === c.species ? ' TradeCenterMaster_on' : ''}`);
-            line.appendChild(el('div', 'TradeCenterMaster_speciesName BEAST_text', env.names.species(c.species)));
-            // one count, the listings, as the Sales Desk's; the rest in its tooltip (UI list item 57)
-            const count = el('div', 'TradeCenterMaster_speciesCount BEAST_text', String(c.listed));
-            env.addTip(count, `${c.listed} listed, ${c.stale} stale, ${c.watch} watch, ${c.expiring} expiring`);
-            line.appendChild(count);
-            line.addEventListener('click', () => setFilters({ species: c.species }));
-            col.appendChild(line);
-        }
-        return col;
+        return deskSpeciesColumn(doc, env, {
+            all: { count: rows.length },
+            items: speciesCounts(rows).map(c => ({
+                species: c.species,
+                count: c.listed,
+                countTip: `${c.listed} listed, ${c.stale} stale, ${c.watch} watch, ${c.expiring} expiring`,
+            })),
+            chosen: filters.species,
+            pick: sp => setFilters({ species: sp }),
+            names: raw => env.names.species(raw),
+            id: speciesId,
+            icons: zooIcons(),
+            keep: { get: () => speciesScroll, set: top => { speciesScroll = top; } },
+        });
     }
 
     function group(label, ...items) {

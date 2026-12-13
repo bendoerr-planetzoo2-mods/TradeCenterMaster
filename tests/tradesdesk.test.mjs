@@ -54,13 +54,15 @@ function setup(list, settings = {}, over = {}) {
         addTip: over.tips ? (e, text) => over.tips.set(e, text) : () => {},
         hideTip: over.hideTip,
         typing: () => false,
-        setTimeout: over.setTimeout || (fn => fn()),
+        // the species list's layout rechecks (look.js scrollWell) left out: the desk's own timers are what these count
+        setTimeout: (fn, ms) => (fn.layoutRecheck ? undefined : (over.setTimeout || (f => f()))(fn, ms)),
         clearTimeout: () => {},
         now: over.now || (() => 0),
     });
     desk.show();
     const q = sel => body.all(sel);
-    const rows = () => q('.TradeCenterMaster_content')[0].children;
+    // the table's rows: the middle's first scrolling box (the species list has its own, on the left)
+    const rows = () => q('.TradeCenterMaster_middle')[0].all('.TradeCenterMaster_content')[0].children;
     const chips = label => q('.TradeCenterMaster_pick').filter(c => c.textContent === label);
     // the panel's action buttons: Reprice, Unlist
     const go = (mode = 'reprice') => q(`.TradeCenterMaster_go_${mode}`)[0];
@@ -477,6 +479,21 @@ test('a wheel over the table takes down a tooltip shown (UI list item 94)', () =
     let hidden = 0;
     const s = setup([data(), data()], {}, { hideTip: () => { hidden += 1; } });
     const before = hidden;
-    s.q('.TradeCenterMaster_content')[0].parentNode.fire('wheel', { deltaY: 1 });
+    s.q('.TradeCenterMaster_middle')[0].all('.TradeCenterMaster_content')[0].parentNode.fire('wheel', { deltaY: 1 });
     assert.equal(hidden, before + 1);
+});
+
+// UI list item 101: the Trades Desk's species list is Market Insights' (specieslist.js), as the Sales Desk's
+test('the species list is Market Insights\': All species with the animals icon, the Zoopedia\'s pictures, the well (UI list items 100, 101)', () => {
+    const s = setup([data(), data({ species: 'Cheetah', auctionPrice: 900 })], {}, {
+        market: { refresh: async () => ({ complete: true }), busy: () => false, zoopediaIcons: () => new Map([['cheetah', 'thumbnail_Cheetah_m_normal']]) },
+    });
+    assert.equal(s.q('.TradeCenterMaster_spList')[0].all('.TradeCenterMaster_spWell').length, 1, 'the list\'s well');
+    const rows = s.q('.TradeCenterMaster_spRow');
+    assert.deepEqual(rows.map(r => r.all('.TradeCenterMaster_spName')[0].textContent).sort(), ['All species', 'Cheetah', 'Warthog']);
+    assert.equal(rows[0].all('.TradeCenterMaster_spIcon').length, 1, 'All species first, the animals icon');
+    const cheetah = rows.find(r => r.all('.TradeCenterMaster_spName')[0].textContent === 'Cheetah');
+    assert.equal(cheetah.all('.TradeCenterMaster_spArt')[0].style.backgroundImage, 'url(/img/AnimalThumbnails/Textures/thumbnail_Cheetah_m_normal.png)');
+    cheetah.fire('click');
+    assert.equal(s.rows().length, 1, 'a species picked');
 });

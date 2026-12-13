@@ -58,7 +58,7 @@ test('the Trades Desk\'s columns fit the table at 16:9, beside the Sales Desk\'s
         - rem(`${T} .TradeCenterMaster_species`, 'width') - rem(`${L} .TradeCenterMaster_species`, 'margin-right')
         - rem(`${T} .TradeCenterMaster_side`, 'width') - rem(`${L} .TradeCenterMaster_side`, 'margin-left')
         - 2 * rem(`${L} .TradeCenterMaster_table`, 'padding') - 2 * rem(`${L} .TradeCenterMaster_viewport`, 'padding');
-    assert.ok(columns <= room, `columns ${columns.toFixed(2)}rem, room ${room.toFixed(2)}rem`);
+    assert.ok(columns <= room + 1e-9, `columns ${columns.toFixed(2)}rem, room ${room.toFixed(2)}rem`);   // a sum of tenths: equal fits
 });
 
 // a filter on the last rule that names this selector, or null
@@ -120,7 +120,7 @@ test('the Sales Desk\'s columns fit its 98rem page, Species and Name at fixed wi
         - rem(`${S} .TradeCenterMaster_species`, 'width') - rem(`${L} .TradeCenterMaster_species`, 'margin-right')
         - rem(`${S} .TradeCenterMaster_side`, 'width') - rem(`${L} .TradeCenterMaster_side`, 'margin-left')
         - 2 * rem(`${L} .TradeCenterMaster_table`, 'padding') - 2 * rem(`${L} .TradeCenterMaster_viewport`, 'padding');
-    assert.ok(columns <= room, `columns ${columns.toFixed(2)}rem, room ${room.toFixed(2)}rem`);
+    assert.ok(columns <= room + 1e-9, `columns ${columns.toFixed(2)}rem, room ${room.toFixed(2)}rem`);   // a sum of tenths: equal fits
     const grows = k => /flex-grow\s*:\s*1/.test(rules.filter(([sels]) => sels.includes(`${S} .TradeCenterMaster_c_${k}`)).map(([, b]) => b).join(';'));
     assert.ok(!grows('animal') && !grows('species'), 'Species and Name keep their widths on a wider screen (item 34)');
 });
@@ -337,7 +337,7 @@ const MARKET_ROOM = () => {
     const L = '.TradeCenterMaster_ledger';
     // Market Insights' species list, 15rem (UI list item 99), not the desks' column
     const room = 98 - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding')
-        - rem(`${L}.TradeCenterMaster_insights .TradeCenterMaster_species.TradeCenterMaster_spList`, 'width')
+        - rem(`${L} .TradeCenterMaster_species.TradeCenterMaster_spList`, 'width')
         - rem(`${L} .TradeCenterMaster_species`, 'margin-right');
     // the Animal pane at its own width, its padding inside it; the Market pane the rest, its padding round its content
     const animal = rem(`${L} .TradeCenterMaster_animalPane`, 'width');
@@ -482,7 +482,7 @@ test('Market Insights\' scrollbar: the game\'s track and thumb, hidden unless on
 // the small portrait (3.5556rem), the sticker's inner shape in the land green, the name bold
 test('the species list: 15rem, the Zoopedia\'s rows and small portrait, the sticker in the land green (UI list item 99)', () => {
     const L = '.TradeCenterMaster_ledger';
-    assert.equal(rem(`${L}.TradeCenterMaster_insights .TradeCenterMaster_species.TradeCenterMaster_spList`, 'width'), 15);
+    assert.equal(rem(`${L} .TradeCenterMaster_species.TradeCenterMaster_spList`, 'width'), 15);
     assert.equal(rem('.TradeCenterMaster_spRow', 'height'), 3.5555555556);
     assert.equal(rem('.TradeCenterMaster_spPortrait', 'width'), 3.5555555556);
     assert.equal(rem('.TradeCenterMaster_spPortrait', 'height'), 3.5555555556);
@@ -521,4 +521,16 @@ test('the species row: the count at the right, the portrait placed as the game p
         assert.equal(valueOf('.TradeCenterMaster_spArt', side), '0', `picture ${side}`);
     }
     assert.equal(valueOf('.TradeCenterMaster_spPortrait', 'pointer-events'), 'none', 'the portrait passes clicks to the row');
+});
+
+// UI list item 101 (S35d): the desks' species lists are Market Insights' at its 15rem (the owner's pick), their tables 3rem
+// narrower (the room tests above); All species draws the game's animals icon white in the circle
+test('the desks\' species lists: Market Insights\' 15rem; All species\' icon white, centred in the circle (UI list item 101)', () => {
+    const L = '.TradeCenterMaster_ledger';
+    for (const d of ['sales', 'trades']) assert.equal(rem(`${L}.TradeCenterMaster_${d} .TradeCenterMaster_species`, 'width'), 15, d);
+    assert.equal(rem(`${L} .TradeCenterMaster_species.TradeCenterMaster_spList`, 'width'), 15);
+    assert.equal(valueOf('.TradeCenterMaster_spIcon', 'filter'), 'var(--white-filter)');
+    const centre = rem('.TradeCenterMaster_spSticker', 'left') + (3.5555555556 - rem('.TradeCenterMaster_spSticker', 'left')) / 2;
+    assert.ok(Math.abs(rem('.TradeCenterMaster_spIcon', 'left') + rem('.TradeCenterMaster_spIcon', 'width') / 2 - centre) < 1e-6, 'centred across');
+    assert.ok(Math.abs(rem('.TradeCenterMaster_spIcon', 'top') + rem('.TradeCenterMaster_spIcon', 'height') / 2 - centre) < 1e-6, 'and down');
 });

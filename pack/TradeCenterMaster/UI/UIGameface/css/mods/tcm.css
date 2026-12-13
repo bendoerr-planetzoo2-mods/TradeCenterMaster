@@ -268,26 +268,8 @@
     border-right-width: 0;
     background-color: var(--whiteBrown10);
 }
-.TradeCenterMaster_ledger .TradeCenterMaster_speciesRow {
-    flex-shrink: 0;
-    height: 1.9rem;
-    padding: 0 0.5555555556rem;
-    margin-bottom: 0.1111111111rem;
-    border-radius: 5.5rem;
-}
-.TradeCenterMaster_ledger .TradeCenterMaster_speciesRow:hover {
-    background-color: var(--pinkLight);
-}
-.TradeCenterMaster_ledger .TradeCenterMaster_speciesRow.TradeCenterMaster_on {
-    background-color: var(--pink);
-    color: var(--white);
-    font-weight: bold;
-}
 .TradeCenterMaster_ledger .TradeCenterMaster_speciesCount {
     color: rgba(var(--brown-triplet), 0.72);
-}
-.TradeCenterMaster_ledger .TradeCenterMaster_speciesRow.TradeCenterMaster_on .TradeCenterMaster_speciesCount {
-    color: var(--white);
 }
 /* the table: a header row of the game's icons and words, rows as the game's list rows on a pane */
 .TradeCenterMaster_ledger .TradeCenterMaster_table {
@@ -906,12 +888,14 @@
    width, BEAST#93; tests/css.test.mjs sums them); the text columns take what is left and cut their text short. The
    species list and the panel as the Sales Desk's (UI list item 58); V, L, F, I gone (item 56), so Name and Species
    are wider */
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_species { width: 12rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_species { width: 15rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_side { width: 20rem; }
 /* S33d: room for the headings and values cut in the game (Confidence, New price, On market's two times, the species)
    from Name, vs Rec. and In line, which had more than they show */
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_animal { width: 7.5rem; flex-grow: 1; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_species { width: 5.9rem; flex-grow: 1; }
+/* S35d: the species list Market Insights' (15rem, was 12rem, owner's pick): its 3rem from Species (5.9rem) and Name
+   (7.5rem); a species picked in the list, Species repeats it */
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_animal { width: 6.5rem; flex-grow: 1; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_species { width: 4rem; flex-grow: 1; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_sex,
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_rating { width: 2rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_age { width: 4rem; }
@@ -1268,10 +1252,12 @@
    wider screen: Species and Name don't grow, State takes what is left. A narrower species list and a wider panel; the
    Confidence column wide enough for its heading; Species narrower (the species list names them in full). State, last,
    takes the rest, about 7rem, its words in a tooltip too. tests/css.test.mjs sums them against 98rem */
-.TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_species { width: 12rem; }
+/* S35d: the species list Market Insights' (15rem, was 12rem, owner's pick): 2rem of it from Species (7.5rem), 1rem from
+   State's share of the rest */
+.TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_species { width: 15rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_side { width: 20rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_animal { width: 9.5rem; flex-grow: 0; }
-.TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_species { width: 7.5rem; flex-grow: 0; }
+.TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_species { width: 5.5rem; flex-grow: 0; }
 .TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_confidence { width: 5rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_state { width: 5.5rem; flex-grow: 1; }
 /* UI list items 39-41, 45, 46: the Bulk Actions panel (the owner's mock-up) */
@@ -2318,7 +2304,7 @@
    animals low and right of their circles).
    Gameface's divs are blocks: a box laid out as a flex row says display: flex (S35: without it the count fell under
    "N in storage" at the left) */
-.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_species.TradeCenterMaster_spList {
+.TradeCenterMaster_ledger .TradeCenterMaster_species.TradeCenterMaster_spList {
     width: 15rem;
     flex-direction: column;
     overflow: hidden;
@@ -2407,6 +2393,19 @@
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
+}
+/* the All species row (the desks): the game's animals icon in the circle, white on the land green, as the game draws an
+   icon in its sticker (StickerContainer svgIcon; ListItem_icon's 1.5556rem), centred in the 2.7778rem circle */
+.TradeCenterMaster_spIcon {
+    position: absolute;
+    left: 1.3888888889rem;
+    top: 1.3888888889rem;
+    width: 1.5555555556rem;
+    height: 1.5555555556rem;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    filter: var(--white-filter);
 }
 .TradeCenterMaster_spInner {
     position: absolute;

@@ -54,6 +54,8 @@ function setup(rows, over = {}) {
             busy: () => !!over.busy,
             // the game's species list (market.js speciesAll; UI list item 99)
             speciesAll: () => over.allSpecies || [],
+            // the Zoopedia's pictures (market.js zoopediaIcons; UI list item 100)
+            zoopediaIcons: () => over.zooIcons || new Map(),
         },
         iconOf: over.iconOf,
         setting: key => ({ priceRule: 'recommended', recommendedPct: -3, undercutPct: 5, ...(over.settings || {}) })[key],
@@ -1178,7 +1180,7 @@ test('the species list: every species, the ones in storage first; Species Search
     assert.deepEqual(s.texts('.TradeCenterMaster_spName'), ['Cheetah', 'Aardvark', 'Okapi', 'Warthog'], 'storage\'s, then every other species A to Z');
     assert.deepEqual(s.texts('.TradeCenterMaster_spSub'), ['1 in storage'], 'how many in storage, only where there are some');
     assert.deepEqual(s.texts('.TradeCenterMaster_speciesCount'), ['–', '–', '–', '6'], 'the listings known');
-    // the portrait: a storage row's picture, else the species' female picture by name
+    // the portrait, with no Zoopedia picture: a storage row's picture, else the species' female picture by name
     const arts = s.q('.TradeCenterMaster_spArt').map(a => a.style.backgroundImage);
     assert.equal(arts[0], 'url(/img/AnimalThumbnails/Textures/thumbnail_Cheetah_m_normal.png)');
     assert.equal(arts[1], 'url(/img/AnimalThumbnails/Textures/thumbnail_Aardvark_f_normal.png)');
@@ -1213,4 +1215,21 @@ test('the species list cuts a name to its width, the whole name in its tooltip (
     assert.equal(row('Common').tip, 'Common Hippopotamus');
     assert.equal(row('Thomson').textContent, 'Thomson\'s Gazelle', 'it fits: whole');
     assert.equal(row('Thomson').tip, undefined, 'no tooltip for a whole name');
+});
+
+// UI list item 100: the list's pictures as the Zoopedia's, the adult in the usual coat, not the first storage animal's
+// (a juvenile, a colour morph); a species the Zoopedia has no picture for keeps the storage row's
+test('the species list\'s pictures are the Zoopedia\'s, over a storage animal\'s (UI list item 100)', () => {
+    const names = { '[Animal_Cheetah]': 'Cheetah', '[Animal_Okapi]': 'Okapi' };
+    const s = setup([data({ species: '[Animal_Cheetah]' })], {
+        allSpecies: [{ id: 'Okapi', raw: '[Animal_Okapi]' }, { id: 'Cheetah', raw: '[Animal_Cheetah]' }],
+        speciesName: raw => names[raw] || 'Cheetah',
+        iconOf: () => 'thumbnail_Cheetah_juvenile_normal',
+        zooIcons: new Map([['cheetah', 'thumbnail_Cheetah_m_normal']]),
+    });
+    s.ins.open();
+    const art = n => s.q('.TradeCenterMaster_spRow').find(r => r.all('.TradeCenterMaster_spName')[0].textContent === n)
+        .all('.TradeCenterMaster_spArt')[0].style.backgroundImage;
+    assert.equal(art('Cheetah'), 'url(/img/AnimalThumbnails/Textures/thumbnail_Cheetah_m_normal.png)', 'the Zoopedia\'s adult, not storage\'s juvenile');
+    assert.equal(art('Okapi'), 'url(/img/AnimalThumbnails/Textures/thumbnail_Okapi_f_normal.png)', 'none in the Zoopedia: its female picture\'s name');
 });
