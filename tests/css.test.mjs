@@ -543,3 +543,26 @@ test('the desks\' name cells are cut to their columns\' widths as tcm.css sets t
         for (const k of Object.keys(cells)) assert.equal(rem(`${L}.TradeCenterMaster_${d} .TradeCenterMaster_c_${k}`, 'width'), cells[k][0], `${d} ${k}`);
     }
 });
+
+// S36c: the Trades Desk's On market ran into Staleness. Its widest text over a 12 h listing (the game's longest: time up
+// and time left add up to it) fits the column in the game's font at the cells' size (deskparts.js CELL_EM_PER_REM), and
+// Asking and vs Rec., which gave it their room, still hold their headings (bold, at the cells' size: "Asking" measured
+// 50.6px in S36b) and values; 0.1em to spare, the fonts measured within about 1%
+test('the Trades Desk\'s On market holds its widest two times; Asking and vs Rec. their headings and values (S36c)', async () => {
+    const { textEm } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js');
+    const { spanText } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/reprice.js');
+    const { CELL_EM_PER_REM, CELL_PAD_REM } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js');
+    const T = '.TradeCenterMaster_ledger.TradeCenterMaster_trades';
+    const needs = (text, weight) => (textEm(text, weight) + 0.1) / CELL_EM_PER_REM + 2 * CELL_PAD_REM;
+    let widest = '';
+    for (let left = 0; left <= 12 * 60; left += 1) {
+        const t = `${spanText((12 * 60 - left) * 60)} · ${spanText(left * 60)}`;
+        if (textEm(t, 'regular') > textEm(widest, 'regular')) widest = t;
+    }
+    assert.ok(needs(widest, 'regular') <= rem(`${T} .TradeCenterMaster_c_market`, 'width'), `"${widest}" needs ${needs(widest, 'regular').toFixed(2)}rem`);
+    for (const [k, head, values, weight] of [['asking', 'Asking', ['99,999'], 'bold'], ['vs', 'vs Rec.', ['+100%', '−100%', '±0%'], 'regular']]) {
+        const width = rem(`${T} .TradeCenterMaster_c_${k}`, 'width');
+        assert.ok(needs(head, 'bold') <= width, `${k}'s heading`);
+        for (const v of values) assert.ok(needs(v, weight) <= width, `${k} ${v}`);
+    }
+});

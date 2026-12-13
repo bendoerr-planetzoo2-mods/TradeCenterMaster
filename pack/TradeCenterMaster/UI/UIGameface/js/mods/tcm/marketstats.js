@@ -142,7 +142,10 @@ const ADVANCE = Object.freeze({
         618, 258, 258, 534, 258, 935, 618, 605, 615, 615, 413, 479, 361, 618, 508, 786, 529, 510, 470, 380, 551, 380, 572,
     ],
 });
-const OTHER = Object.freeze({ bold: { '…': 855, '–': 500 }, regular: { '…': 791, '–': 500 } });
+const OTHER = Object.freeze({
+    bold: { '…': 855, '–': 500, '·': 285, '−': 570, '±': 572 },
+    regular: { '…': 791, '–': 500, '·': 268, '−': 551, '±': 572 },
+});
 const WIDE = 650;
 export function textEm(text, weight = 'bold') {
     const table = ADVANCE[weight] || ADVANCE.bold;

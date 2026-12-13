@@ -901,12 +901,15 @@
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_age { width: 4rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_genes { width: 3rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_morph { width: 2.2rem; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_asking { width: 4rem; justify-content: flex-end; }
+/* S36c: On market's two times ran into Staleness ("10h 9m · 1h 50m"): a 12 h listing (the game's longest) can show
+   "1h 50m · 10h 10m", 8.42em of Noto Sans at the cells' 14.7px, 7.2rem with its padding and 0.1em to spare. Its 0.84rem
+   from Asking and vs Rec., whose bold headings are their widest text (tests/css.test.mjs measures all three) */
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_asking { width: 3.4rem; justify-content: flex-end; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_new { width: 4.6rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_vs { width: 3.6rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_vs { width: 3.36rem; justify-content: flex-end; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_confidence { width: 4.8rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_line { width: 3.4rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_market { width: 6.4rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_market { width: 7.24rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_stale { width: 5rem; }
 /* UI list item 59: the band as the Sales Desk's, on one line beside the panel. Refresh prices, the search field, Show's six
    options, Expiring, the counts and Select stale take about 65rem with the Sales Desk's 14.2rem field (measured on S33's
