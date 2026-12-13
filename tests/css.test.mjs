@@ -34,9 +34,10 @@ function rem(selector, name) {
     return v;
 }
 
-// Gameface never shrinks a flex item below its content, so a table wider than its pane runs past it. The page is
-// 92vw wide; at 16:9 a rem is 1/1920 of the width times 18 (UIScaleConfig.js), so the page is 98rem at any 16:9 size
-test('the Trades Desk\'s columns fit the table at 16:9', () => {
+// Gameface never shrinks a flex item below its content, so a table wider than its pane runs past it. The page is at
+// most 98rem wide (BEAST#93), its 16:9 width, as the Sales Desk's below; the species list and the panel as the Sales
+// Desk's (UI list item 58)
+test('the Trades Desk\'s columns fit the table at 16:9, beside the Sales Desk\'s species list and panel', () => {
     const L = '.TradeCenterMaster_ledger';
     const T = `${L}.TradeCenterMaster_trades`;
     const unset = COLUMNS.map(([k]) => k).filter(k => rem(`${T} .TradeCenterMaster_c_${k}`, 'width') == null);
@@ -46,8 +47,10 @@ test('the Trades Desk\'s columns fit the table at 16:9', () => {
     const columns = COLUMNS.reduce((sum, [k]) => sum + rem(`${T} .TradeCenterMaster_c_${k}`, 'width')
         + gap(k, 'margin-left') + gap(k, 'margin-right'), 0)
         + rem(`${L} .TradeCenterMaster_tick`, 'width') + (rem(`${L} .TradeCenterMaster_line > .TradeCenterMaster_tick`, 'margin-right') ?? 0);
-    const page = 0.92 * 1920 / 18;
-    const room = page - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding')
+    for (const pane of ['species', 'side']) {
+        assert.equal(rem(`${T} .TradeCenterMaster_${pane}`, 'width'), rem(`${L}.TradeCenterMaster_sales .TradeCenterMaster_${pane}`, 'width'), `${pane}: the Sales Desk's width`);
+    }
+    const room = 98 - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding')
         - rem(`${T} .TradeCenterMaster_species`, 'width') - rem(`${L} .TradeCenterMaster_species`, 'margin-right')
         - rem(`${T} .TradeCenterMaster_side`, 'width') - rem(`${L} .TradeCenterMaster_side`, 'margin-left')
         - 2 * rem(`${L} .TradeCenterMaster_table`, 'padding') - 2 * rem(`${L} .TradeCenterMaster_viewport`, 'padding');

@@ -12,6 +12,7 @@
 //    Stale from 50, Watch from 25; Underpriced is 15% or more under Recommended and cheaper than every comparable.
 // No game imports, so Node tests it.
 import { comparables, priceBy, recommend, suggested } from './pricing.js';
+import { nameMatch } from './deskrows.js';
 
 export const MAX_HOURS = 12;
 export const DEFAULT_HOURS = 6;
@@ -140,11 +141,14 @@ export function speciesCounts(rows) {
     return [...m.values()].sort((p, q) => q.listed - p.listed || String(p.species).localeCompare(String(q.species)));
 }
 
-// filters: { species, show (SHOW), expiring (Expiring < 1h only) }
+// filters: { species, show (SHOW), expiring (Expiring < 1h only), text (the search: the name holds it, as the Sales
+// Desk's, deskrows.js nameMatch) }
 export function filterRows(rows, f) {
+    const named = nameMatch(f.text);
     return rows.filter(x => (!f.species || x.row.species === f.species)
         && (f.show === 'all' || !SHOW[f.show] || x.a.verdict === f.show)
-        && (!f.expiring || x.a.expiring));
+        && (!f.expiring || x.a.expiring)
+        && named(x.row));
 }
 
 const ORDER = ['stale', 'watch', 'under', 'ok', 'nodata'];

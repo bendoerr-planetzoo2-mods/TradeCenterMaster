@@ -264,11 +264,18 @@ export function beyondBest(rows, keep) {
 
 const nameOf = r => String(r.displayName ?? r.animal.name ?? '');
 
+// the search's match, on both desks: a row whose name (its displayName, the game's text, when set) holds the text, any
+// case; every row for no text
+export function nameMatch(text) {
+    const t = String(text ?? '').trim().toLowerCase();
+    return r => !t || nameOf(r).toLowerCase().includes(t);
+}
+
 // the rows the filters show. A row's displayName (the game's text) is what the name filter matches, when set
 export function filterRows(rows, filters) {
     const f = normalize(filters);
     const beyond = f.keepBest > 0 ? beyondBest(rows, f.keepBest) : null;
-    const text = f.text.trim().toLowerCase();
+    const named = nameMatch(f.text);
     return rows.filter(r => {
         const a = r.animal;
         if (f.species && r.species !== f.species) return false;
@@ -298,7 +305,7 @@ export function filterRows(rows, filters) {
         if (beyond && !beyond.has(r.key)) return false;
         if (f.priceMin > 0 && r.price < f.priceMin) return false;
         if (f.priceMax > 0 && !(r.price > 0 && r.price <= f.priceMax)) return false;
-        if (text && !nameOf(r).toLowerCase().includes(text)) return false;
+        if (!named(r)) return false;
         return true;
     });
 }
@@ -368,14 +375,16 @@ export function cells(r, names = {}) {
     const a = r.animal;
     const t = (fn, raw) => (typeof fn === 'function' ? fn(raw) : String(raw == null ? '' : raw));
     const level = id => (geneOf(a, id) == null ? null : geneLevel((a.genes || {})[id]));
+    const capped = r.cap != null && r.price > r.cap;
     return {
         look: {
             sex: SEX_LOOK[a.sex] || null,
             age: MATURITY_ICONS[a.maturity] || null,
             medal: r.medal === undefined ? null : MEDAL_ICONS[r.medal],
             v: level('size'), l: level('longevity'), f: level('fertility'), i: level('immunity'),
-            confidence: CONFIDENCE_LEVELS[r.confidence] ?? null,
-            capped: r.cap != null && r.price > r.cap,
+            // a price held to the game's cap shows its confidence in red (UI list item 55)
+            confidence: capped ? 'bad' : CONFIDENCE_LEVELS[r.confidence] ?? null,
+            capped,
             commonMorph: isCommonMorph(a.colourMorph),
         },
         animal: t(names.animal, a.name),
@@ -390,7 +399,8 @@ export function cells(r, names = {}) {
         morph: a.colourMorph ? t(names.morph, a.colourMorph) : '',
         // the price the market would take: held to the game's cap once a check knows it (UI list item 51)
         price: r.price > 0 ? String(Math.round(heldToCap(r.price, r.cap, r.floor))).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '–',
-        confidence: r.confidence,
+        // a price held to the cap: one bar, in red (UI list items 55, 60)
+        confidence: capped ? 'low' : r.confidence,
         state: stateText(r, names.problem),
     };
 }
