@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { COLUMNS, NAME_CELLS as TRADES_NAME_CELLS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
+import { COLUMNS, SIZED as TRADES_SIZED, SIZED_ROOM as TRADES_SIZED_ROOM } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
 import { COLUMNS as SALES_COLUMNS, NAME_CELLS as SALES_NAME_CELLS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { COLUMNS as INSIGHTS_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/insights.js';
 import {
@@ -539,9 +539,15 @@ test('the desks\' species lists: Market Insights\' 15rem; All species\' icon whi
 // are the CSS's
 test('the desks\' name cells are cut to their columns\' widths as tcm.css sets them (S36b)', () => {
     const L = '.TradeCenterMaster_ledger';
-    for (const [d, cells] of [['sales', SALES_NAME_CELLS], ['trades', TRADES_NAME_CELLS]]) {
-        for (const k of Object.keys(cells)) assert.equal(rem(`${L}.TradeCenterMaster_${d} .TradeCenterMaster_c_${k}`, 'width'), cells[k][0], `${d} ${k}`);
-    }
+    for (const k of Object.keys(SALES_NAME_CELLS)) assert.equal(rem(`${L}.TradeCenterMaster_sales .TradeCenterMaster_c_${k}`, 'width'), SALES_NAME_CELLS[k][0], `sales ${k}`);
+});
+
+// S36d: the Trades Desk sizes its names and its listing's own words to their text at each draw (layoutColumns), sharing
+// the room tcm.css gives those columns on the 98rem page, so the table still fits it
+test('the Trades Desk\'s sized columns share the room tcm.css gives them (S36d)', () => {
+    const T = '.TradeCenterMaster_ledger.TradeCenterMaster_trades';
+    const css = TRADES_SIZED.reduce((s, k) => s + rem(`${T} .TradeCenterMaster_c_${k}`, 'width'), 0);
+    assert.ok(Math.abs(css - TRADES_SIZED_ROOM) < 1e-9, `tcm.css ${css}rem, the desk's ${TRADES_SIZED_ROOM}rem`);
 });
 
 // S36c: the Trades Desk's On market ran into Staleness. Its widest text over a 12 h listing (the game's longest: time up

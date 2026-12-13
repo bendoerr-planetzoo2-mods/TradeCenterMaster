@@ -27,7 +27,7 @@ import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { COLUMN_LOOK, CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
 import { deskSpeciesColumn } from './specieslist.js';
 import { speciesId } from './species.js';
-import { createDeskParts, createPriceRefresh, fitCell, ICON_CC, LEVEL_TEXT, NO_ENGINE, WHEEL_ROWS } from './deskparts.js';
+import { createDeskParts, createPriceRefresh, fitCell, ICON_CC, layoutColumns, LEVEL_TEXT, NO_ENGINE, sizeCell, WHEEL_ROWS } from './deskparts.js';
 import {
     assess, BACK_CHECK_MS, BACK_WAIT_MS, filterRows, foundAgain, FORMULA, isListing, newPrice, planReprice, relistJob, RULES,
     SETTLE_MS, SHOW, sortRows, spanText, speciesCounts, TABS, unlistJob, VERDICTS, vsText,
@@ -49,9 +49,15 @@ export const COLUMNS = [
     ['vs', 'vs Rec.'], ['confidence', 'Confidence'], ['line', 'In line'], ['market', 'On market'],
     ['stale', 'Staleness'], ['new', 'New price'],
 ];
-// the name columns' widths (tcm.css) and weights, their names cut to them with "…" (deskparts.js fitCell; S36b)
-export const NAME_CELLS = Object.freeze({ animal: Object.freeze([6.5, 'bold']), species: Object.freeze([4, 'regular']) });
+// the columns sized to their text at each draw (deskparts.js layoutColumns; S36d): the listing's own words each as
+// wide as its widest cell, the names (Species, Name) sharing what is left, cut with "…". They share the room tcm.css
+// gives them on the 98rem page (tests/css.test.mjs holds the two equal); the icon columns keep their widths
+export const SIZED = Object.freeze(['species', 'animal', 'asking', 'vs', 'line', 'market', 'stale', 'new']);
+export const SIZED_ROOM = 37.5;
+const NAME_MIN = Object.freeze({ species: 3, animal: 4 });
 const OWN_WEIGHT = Object.freeze({ asking: 'BEAST_strong', vs: 'BEAST_soft', line: 'BEAST_soft', market: 'BEAST_soft', stale: 'BEAST_soft', new: 'BEAST_strong' });
+// a sized column's text weight: Name and the strong words bold, the rest regular
+const weightOf = k => (k === 'animal' || OWN_WEIGHT[k] === 'BEAST_strong' ? 'bold' : 'regular');
 const RUN_WORDS = { unlist: 'Unlisting', off: 'Taking off', settle: 'Waiting', relist: 'Listing' };
 const groups = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
@@ -235,6 +241,13 @@ export function createTradesDesk(env) {
     // listing that can be ticked, or unticks the shown ones when they all are (UI list item 24)
     function table(shown) {
         const t = el('div', 'TradeCenterMaster_table');
+        // every row's cells first: the sized columns take their widths from them (layoutColumns)
+        const drawn = shown.map(x => ({ x, c: cellsOf(x) }));
+        const heads = Object.fromEntries(COLUMNS.map(([k, label]) => [k, COLUMN_LOOK[k] ? COLUMN_LOOK[k].head : label]));
+        const widths = layoutColumns(SIZED.map(k => ({
+            key: k, head: heads[k], texts: drawn.map(({ c }) => String(c[k] ?? '')), weight: weightOf(k),
+            name: NAME_MIN[k] != null, min: NAME_MIN[k],
+        })), SIZED_ROOM);
         const can = shown.filter(tickable);
         const allOn = can.length > 0 && can.every(x => ticked.has(x.row.key));
         const headLine = el('div', 'TradeCenterMaster_line TradeCenterMaster_headLine');
@@ -254,6 +267,7 @@ export function createTradesDesk(env) {
                 h = made.cell;
                 if (made.tip) env.addTip(h, made.tip);
             } else h = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_label`, label);
+            if (widths[k] != null) sizeCell(h, widths[k]);
             if (k === 'stale') env.addTip(h, FORMULA);
             // the full name where the heading is cut to fit the column (S29d: it ran over Asking)
             if (k === 'vs') env.addTip(h, 'vs Recommended');
@@ -264,8 +278,7 @@ export function createTradesDesk(env) {
         const vp = el('div', 'TradeCenterMaster_viewport');
         const content = el('div', 'TradeCenterMaster_content');
         vp.appendChild(content);
-        for (const x of shown) {
-            const c = cellsOf(x);
+        for (const { x, c } of drawn) {
             const on = ticked.has(x.row.key);
             const line = el('div', `TradeCenterMaster_line${on ? ' TradeCenterMaster_lineOn' : ''}`);
             line.appendChild(look.tickBox(on));
@@ -274,7 +287,10 @@ export function createTradesDesk(env) {
                 let cell;
                 if (COLUMN_LOOK[k]) cell = look.bodyCell(k, c);
                 else cell = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_text ${OWN_WEIGHT[k] || ''}`, c[k]);
-                if (NAME_CELLS[k]) fitCell(cell, NAME_CELLS[k][0], NAME_CELLS[k][1], env.addTip);
+                if (widths[k] != null) {
+                    sizeCell(cell, widths[k]);
+                    fitCell(cell, widths[k], weightOf(k), env.addTip);
+                }
                 if (k === 'confidence') env.addTip(cell, `${CONFIDENCE_WORDS[x.a.confidence] || 'None'}: ${x.a.count} comparable listings`);
                 if (k === 'market') env.addTip(cell, `${spanText(x.a.clock.up)} up, ${spanText(x.a.clock.left)} left of ${Math.round(x.a.clock.duration / 3600)} h`);
                 if (k === 'morph' && c.morph && c.morph !== '–') env.addTip(cell, c.morph);

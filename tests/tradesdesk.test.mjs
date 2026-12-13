@@ -497,3 +497,23 @@ test('the species list is Market Insights\': All species with the animals icon, 
     cheetah.fire('click');
     assert.equal(s.rows().length, 1, 'a species picked');
 });
+
+// S36d: the Trades Desk's names and the listing's own words are sized to their text at each draw (layoutColumns): the
+// heading and every row the same width, the sized columns sharing SIZED_ROOM, no listing's words cut
+test('the sized columns: heading and rows one width each, together the room tcm.css gives them; the words whole (S36d)', async () => {
+    const { SIZED, SIZED_ROOM } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js');
+    const s = setup([data(), data({ species: 'Cheetah', auctionPrice: 900 })]);
+    const head = s.q('.TradeCenterMaster_head')[0];
+    const widthOf = (el, k) => parseFloat(el.all(`.TradeCenterMaster_c_${k}`)[0].style.width);
+    let total = 0;
+    for (const k of SIZED) {
+        const w = widthOf(head, k);
+        assert.ok(w > 0, `${k} sized`);
+        for (const r of s.rows()) assert.equal(widthOf(r, k), w, `${k}: the rows as the heading`);
+        total += w;
+    }
+    assert.ok(Math.abs(total - SIZED_ROOM) < 1e-6, `${total}rem`);
+    for (const r of s.rows()) for (const k of ['asking', 'vs', 'line', 'market', 'stale', 'new']) {
+        assert.ok(!s.cell(r, k).endsWith('…'), `${k} whole: ${s.cell(r, k)}`);
+    }
+});

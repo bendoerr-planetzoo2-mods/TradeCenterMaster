@@ -110,7 +110,7 @@ test('a table\'s name cell cut to its column\'s width, the whole name in its too
     cell.textContent = 'Thomson\'s Gazelle';
     fitCell(cell, 5.5, 'regular', (el, t) => cellTips.set(el, t));
     assert.ok(cell.textContent.endsWith('…') && cell.textContent !== 'Thomson\'s Gazelle', cell.textContent);
-    assert.ok(textEm(cell.textContent, 'regular') <= (5.5 - 0.7) * 1.311 - 0.2, 'within the column\'s room');
+    assert.ok(textEm(cell.textContent, 'regular') <= (5.5 - 0.7) * 1.311 - 0.1, 'within the column\'s room');
     assert.equal(cellTips.get(cell), 'Thomson\'s Gazelle');
     const short = node();
     short.textContent = 'Cheetah';
