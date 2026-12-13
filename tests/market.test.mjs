@@ -4,7 +4,10 @@
 // run is the same every time (Kitten on #14: real timers made it race).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMarket, EVENTS, MARKET_LIST, MARKET_DATA, SPECIES_LIST, MAX_PAGES, PAGE_ROWS, SORT_CATEGORY } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/market.js';
+import {
+    createMarket, EVENTS, FERTILITY_RANGES, fertilityRangeOf, MARKET_LIST, MARKET_DATA, SPECIES_LIST, MAX_PAGES, PAGE_ROWS, REFRESH_GAP_MS,
+    SORT_CATEGORY,
+} from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/market.js';
 import { createPriceBook } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
 
 const SPECIES = 'Warthog_Common';
@@ -58,8 +61,11 @@ function listing(i, over = {}) {
 const OTHER = [listing(90, { species: 'Okapi' }), listing(91, { species: 'Okapi' })];
 
 // the Market's pages: pages[n] is the rows shown on page n; opts: how the fake Lua and Market behave
-function world(pages, opts = {}) {
+function world(allPages, opts = {}) {
     const c = clock();
+    // the pages the Market holds for the filter set: opts.byRange['min-max'] under a Fertility range (Deep Market
+    // Refresh), else the species' pages
+    let pages = allPages;
     const sent = [];
     const handlers = new Map();
     let shown = -1;                 // the page on show (-1: the Market's data not shown)
@@ -85,7 +91,7 @@ function world(pages, opts = {}) {
         const p = path.join('/');
         if (p === MARKET_DATA.join('/')) {
             if (field === 'pageIndex') return shown;
-            if (field === 'pages') return opts.pagesUnknown ? undefined : pages.length;
+            if (field === 'pages') return opts.pagesUnknown ? undefined : (pages.length === 0 && opts.emptyCountsOne ? 1 : pages.length);
         }
         const m = p.match(/^hubAnimalsData\/animalMarketData\/list\/slot_(\d+)(\/.*)?$/);
         if (m) {
@@ -108,13 +114,22 @@ function world(pages, opts = {}) {
         return [];
     };
     const lua = (req, state, detail = '') => c.setTimeout(() => handlers.get(EVENTS.state)(req, state, detail), 0);
+    let pendingRange = null;        // the Fertility range named for the next Start (EVENTS.range)
     const engine = {
         on: (name, fn) => handlers.set(name, fn),
         trigger: (name, ...args) => {
             sent.push({ name, args, at: c.now() });
             const [req, arg] = args;
             if (opts.silent) return;
+            if (name === EVENTS.range) {
+                pendingRange = { req, range: [args[1], args[2]] };
+                return undefined;
+            }
             if (name === EVENTS.start) {
+                // Lua takes the range named for this request just before it (opts.ignoreRange: a Lua that doesn't)
+                const rg = pendingRange && pendingRange.req === req && !opts.ignoreRange ? pendingRange.range : null;
+                pendingRange = null;
+                pages = rg ? ((opts.byRange || {})[`${rg[0]}-${rg[1]}`] || []) : allPages;
                 // Lua sorts by the column named; the Market's header then shows it, with the isUp the game gives
                 // (opts.shownIsUp: what the game made of Lua's direction), unless the game ignores the sort
                 // (opts.sortIgnored)
@@ -124,7 +139,7 @@ function world(pages, opts = {}) {
                 }
                 // a late answer of an earlier refresh, arriving first
                 if (opts.stray) lua(opts.stray, 'failed', 'late');
-                lua(req, 'loading', args[2] && !opts.noSortCall ? 'sorted' : '0');
+                lua(req, 'loading', (args[2] && !opts.noSortCall ? 'sorted' : '0') + (rg ? `;F${rg[0]}-${rg[1]}` : ''));
                 // the rows can reach the page after Lua's ready, or another filter's still show
                 c.setTimeout(() => {
                     if (opts.otherFirst) shown = 'other';
@@ -148,6 +163,7 @@ function world(pages, opts = {}) {
     const book = createPriceBook();
     const market = createMarket({
         engine, read, children, book, now: c.now, pageId: 'pg', setTimeout: c.setTimeout, clearTimeout: c.clearTimeout,
+        deep: () => opts.deep === true,
     });
     market.start();
     return {
@@ -159,6 +175,21 @@ function world(pages, opts = {}) {
 }
 
 const pageOf = (n, from = 0) => Array.from({ length: n }, (_, i) => listing(from + i));
+// each Start's Fertility range, from the range event just before it, or null; and every Start of 5 arguments (S34: one
+// of 7 never reached Lua)
+function startRanges(w) {
+    const out = [];
+    let pending = null;
+    for (const x of w.sent) {
+        if (x.name === EVENTS.range) pending = [x.args[1], x.args[2]];
+        if (x.name === EVENTS.start) {
+            assert.equal(x.args.length, 5, 'a Start of 5 arguments: the game\'s events take no more');
+            out.push(pending && x.args[0] === w.sent[w.sent.indexOf(x) - 1].args[0] ? pending : null);
+            pending = null;
+        }
+    }
+    return out;
+}
 
 test('a complete refresh: every page read, the species replaced, the Market put back', async () => {
     const w = world([pageOf(12), pageOf(12, 12), pageOf(3, 24)]);
@@ -267,12 +298,13 @@ test('sorted by Time Remaining, most left first, the order a fresh visit shows (
     const r = await w.refresh(SPECIES);
     assert.equal(w.sent[0].args[2], 'TimeSortID', 'the game\'s own id, not one written in TCM');
     assert.deepEqual(w.sent[0].args.slice(3), ['PriceSortID', true], 'the player\'s sort, for Lua to put back');
+    assert.deepEqual(startRanges(w), [null], 'no Fertility range');
     assert.equal(r.complete, true);
     const before = { column: 'priceCategory', id: 'PriceSortID', isUp: true };
     assert.deepEqual(r.sort, { asked: 'TimeSortID', sorted: true, shown: { column: 'timeCategory', id: 'TimeSortID', isSelected: true, isUp: true }, before });
     // the game leaves the refresh's column marked selected beside the player's (S26c): a second refresh still finds price
     const r1 = await w.refresh(SPECIES);
-    assert.deepEqual(w.sent.filter(x => x.name === EVENTS.start)[1].args.slice(3), ['PriceSortID', true], 'the player\'s column, not the refresh\'s left selected');
+    assert.deepEqual(w.sent.filter(x => x.name === EVENTS.start)[1].args.slice(3, 5), ['PriceSortID', true], 'the player\'s column, not the refresh\'s left selected');
     assert.deepEqual(r1.sort.before, before);
     // the game ignores the sort: the time column isn't selected, and the result says so
     const r2 = await world([pageOf(12)], { sortIgnored: true }).refresh(SPECIES);
@@ -281,13 +313,13 @@ test('sorted by Time Remaining, most left first, the order a fresh visit shows (
     // the player's price sort lowest first: sent as it is
     const w3 = world([pageOf(12)], { playerIsUp: false });
     await w3.refresh(SPECIES);
-    assert.deepEqual(w3.sent[0].args.slice(3), ['PriceSortID', false]);
+    assert.deepEqual(w3.sent[0].args.slice(3, 5), ['PriceSortID', false]);
 });
 
 test('no sort before the refresh: none sent to put back', async () => {
     const w = world([pageOf(12)], { noPlayerSort: true });
     const r = await w.refresh(SPECIES);
-    assert.deepEqual(w.sent[0].args.slice(3), ['', false]);
+    assert.deepEqual(w.sent[0].args.slice(3, 5), ['', false]);
     assert.equal(r.sort.before, null);
 });
 
@@ -550,4 +582,114 @@ test('a refresh tells its progress after each page: the pages read, the pages to
     const w2 = world([pageOf(12), pageOf(3, 12)]);
     const r2 = await w2.refresh(SPECIES, () => { throw new Error('the caller\'s'); });
     assert.equal(r2.complete, true, 'a throw in the callback never stops the read');
+});
+
+// Deep Market Refresh (owner): with the global setting on, four reads a species, each filtered to a Fertility range,
+// every listing kept once; any read not whole and the book stays as it was
+const ranged = (lo, hi) => FERTILITY_RANGES.find(r => r[0] === lo && r[1] === hi);
+test('Deep Market Refresh: four reads a species, one per Fertility range, 3.5 s apart; all their listings kept, an empty range read whole', async () => {
+    assert.deepEqual(FERTILITY_RANGES.map(r => [...r]), [[0, 55], [56, 75], [76, 90], [91, 100]]);
+    const full = Array.from({ length: 10 }, (_, p) => pageOf(12, p * 12));
+    const w = world([pageOf(12)], { deep: true, byRange: { '0-55': [pageOf(5, 500)], '56-75': full, '91-100': [pageOf(12, 600), pageOf(2, 612)] } });
+    const seen = [];
+    const r = await w.refresh(SPECIES, p => seen.push(p));
+    const starts = w.sent.filter(x => x.name === EVENTS.start);
+    assert.deepEqual(startRanges(w), [[0, 55], [56, 75], [76, 90], [91, 100]], 'each range as the game\'s slider sends it, named just before its Start');
+    for (let i = 1; i < starts.length; i++) assert.ok(starts[i].at - starts[i - 1].at >= REFRESH_GAP_MS, `read ${i + 1} at least 3.5 s after the last start (Lua's cooldown)`);
+    assert.equal(w.count(EVENTS.release), 4, 'each read puts the Market back');
+    assert.equal(r.complete, true);
+    assert.equal(r.deep, true);
+    assert.equal(r.listings, 5 + 120 + 0 + 14);
+    assert.equal(w.book.forSpecies(SPECIES).length, 139, 'past the plain Market\'s 120');
+    assert.equal(r.truncated, true, 'the 56-75 read was cut at 120');
+    assert.deepEqual(r.parts.map(p => [p.range && [...p.range], p.listings, p.truncated]), [[[0, 55], 5, false], [[56, 75], 120, true], [[76, 90], 0, false], [[91, 100], 14, false]]);
+    // the progress: the read's place and range, the listings so far across the reads
+    const last = seen[seen.length - 1];
+    assert.deepEqual([last.part, last.parts, [...last.range], last.listings], [4, 4, [91, 100], 139]);
+    assert.ok(seen.some(p => p.part === 2 && p.page === 10 && p.pages === 10 && p.listings === 125));
+});
+
+test('Deep Market Refresh: a listing in two reads kept once; one read not whole and the book stays as it was, naming the read', async () => {
+    const w = world([pageOf(12)], { deep: true, byRange: { '0-55': [pageOf(3)], '56-75': [pageOf(4)] } });
+    const r = await w.refresh(SPECIES);
+    assert.equal(r.complete, true);
+    assert.equal(w.book.forSpecies(SPECIES).length, 4, 'listings 0-2 in both reads: once each');
+    assert.equal(r.listings, 4, 'and counted once');
+    const before = w.book.forSpecies(SPECIES).length;
+    const w2 = world([pageOf(12)], { deep: true, failPage: 1, byRange: { '0-55': [pageOf(3)], '56-75': [pageOf(12), pageOf(2, 12)] } });
+    w2.book.replace(SPECIES, [{ key: 'old', species: SPECIES, price: 7 }]);
+    const r2 = await w2.refresh(SPECIES);
+    assert.equal(r2.complete, false);
+    assert.equal(r2.part, 2);
+    assert.deepEqual([...r2.range], [56, 75]);
+    assert.deepEqual(w2.book.forSpecies(SPECIES).map(e => e.key), ['old'], 'the book as it was');
+    assert.equal(w2.count(EVENTS.start), 2, 'no read after the one that failed');
+    assert.ok(before === 4);
+});
+
+test('Deep Market Refresh: shoals: a species the book knows as shoals, or four empty reads, read once unfiltered', async () => {
+    // four empty reads (shoals the book hasn't seen, or none listed): one more, unfiltered, decides
+    const w = world([pageOf(6)], { deep: true, byRange: {} });
+    const r = await w.refresh(SPECIES);
+    assert.equal(w.count(EVENTS.start), 5);
+    assert.equal(startRanges(w)[4], null);
+    assert.equal(r.complete, true);
+    assert.equal(r.deep, false);
+    assert.equal(w.book.forSpecies(SPECIES).length, 6);
+    // the book knows them as shoals: one unfiltered read, no Fertility reads
+    const w2 = world([pageOf(6)], { deep: true });
+    w2.book.replace(SPECIES, [{ key: 'fish', species: SPECIES, price: 7, isShoal: true }]);
+    const r2 = await w2.refresh(SPECIES);
+    assert.equal(w2.count(EVENTS.start), 1);
+    assert.deepEqual(startRanges(w2), [null]);
+    assert.equal(r2.complete, true);
+});
+
+test('Deep Market Refresh off (the default): one read, no Fertility range', async () => {
+    const w = world([pageOf(12), pageOf(3, 12)]);
+    const r = await w.refresh(SPECIES);
+    assert.equal(w.count(EVENTS.start), 1);
+    assert.deepEqual(startRanges(w), [null]);
+    assert.equal(r.deep, false);
+    assert.equal(r.listings, 15);
+});
+
+test('Deep Market Refresh: an empty range is read whole only when the game counts 0 pages; else not whole, the book as it was', async () => {
+    const w = world([pageOf(12)], { deep: true, emptyCountsOne: true, byRange: { '0-55': [pageOf(3)] } });
+    w.book.replace(SPECIES, [{ key: 'old', species: SPECIES, price: 7 }]);
+    const r = await w.refresh(SPECIES);
+    assert.equal(r.complete, false);
+    assert.equal(r.reason, 'empty');
+    assert.equal(r.part, 2);
+    assert.deepEqual(w.book.forSpecies(SPECIES).map(e => e.key), ['old']);
+});
+
+test('Deep Market Refresh: Buy finds a listing in its own Fertility range, where the read that found it was', async () => {
+    assert.deepEqual([0, 1 / 6, 2 / 6, 0.5, 4 / 6, 5 / 6, 1].map(f => [...fertilityRangeOf({ fertility: f })]),
+        [[0, 55], [0, 55], [0, 55], [0, 55], [56, 75], [76, 90], [91, 100]], 'each of the 7 values in its range');
+    assert.equal(fertilityRangeOf({}), null, 'none: a shoal');
+    const w = world([pageOf(12)], { deep: true, byRange: { '56-75': [pageOf(12, 0), pageOf(12, 12)] } });
+    await w.refresh(SPECIES);
+    const target = w.book.forSpecies(SPECIES).find(e => e.name === 'Hog 15');
+    const r = await w.run(w.market.find(SPECIES, target.key, async () => 'bought'));
+    assert.equal(r.found, true);
+    assert.deepEqual(startRanges(w).at(-1), [56, 75], 'Fertility 0.6: 56-75');
+    // the setting off: the plain Market, as before
+    const w2 = world([pageOf(12), pageOf(12, 12)]);
+    await w2.refresh(SPECIES);
+    const t2 = w2.book.forSpecies(SPECIES).find(e => e.name === 'Hog 15');
+    await w2.run(w2.market.find(SPECIES, t2.key, async () => 'bought'));
+    assert.equal(startRanges(w2).at(-1), null);
+});
+
+// S34: a range Lua didn't set (its loading detail without ";F<min>-<max>") would read the whole Market as one range
+test('Deep Market Refresh: a read whose range Lua didn\'t confirm is not whole; the book as it was', async () => {
+    const w = world([pageOf(12)], { deep: true, ignoreRange: true, byRange: { '0-55': [pageOf(3)] } });
+    w.book.replace(SPECIES, [{ key: 'old', species: SPECIES, price: 7 }]);
+    const r = await w.refresh(SPECIES);
+    assert.equal(r.complete, false);
+    assert.equal(r.reason, 'norange');
+    assert.equal(r.part, 1);
+    assert.deepEqual(w.book.forSpecies(SPECIES).map(e => e.key), ['old']);
+    assert.equal(w.count(EVENTS.release), 1, 'the Market put back');
 });
