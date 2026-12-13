@@ -122,6 +122,38 @@ export function fitName(name, max) {
     return `${cut.replace(/[\s,:;–-]+$/, '')}…`;
 }
 
+// A name cut to a width, in ems of the game's bold font (S35b): counting characters can't fit a proportional font, so
+// the species list cut "Common Hippopotamus" past the room its count left and kept short names a column could hold.
+// The advance of each character of Noto Sans Bold, the game's font (ui/fonts/NotoSans-Bold.ttf), in thousandths of an
+// em, from " " to "~"; any other character counts as a wide letter. The cut follows fitName's: the last word when it
+// leaves two thirds of the room, else mid-word, then "…"
+const BOLD_ADVANCE = [
+    260, 286, 472, 646, 572, 901, 750, 266, 339, 339, 545, 572, 285, 322, 285, 413, 572, 572, 572, 572, 572, 572, 572, 572,
+    572, 572, 285, 285, 572, 572, 572, 477, 897, 690, 672, 637, 740, 560, 549, 724, 765, 389, 331, 664, 565, 943, 813, 796,
+    628, 796, 660, 551, 579, 756, 650, 967, 667, 624, 579, 331, 413, 331, 572, 411, 362, 604, 633, 514, 633, 591, 387, 633,
+    657, 305, 305, 620, 305, 982, 657, 619, 633, 633, 454, 497, 434, 657, 569, 856, 578, 569, 488, 394, 551, 394, 572,
+];
+const BOLD_OTHER = { '…': 855, '–': 500 };
+const BOLD_WIDE = 650;
+export function boldEm(text) {
+    let w = 0;
+    for (const ch of String(text == null ? '' : text)) {
+        const c = ch.charCodeAt(0);
+        w += c >= 32 && c < 127 ? BOLD_ADVANCE[c - 32] : (BOLD_OTHER[ch] ?? BOLD_WIDE);
+    }
+    return w / 1000;
+}
+export function fitNameEm(name, maxEm) {
+    const s = name == null ? '' : String(name);
+    if (!(maxEm > 0) || boldEm(s) <= maxEm) return s;
+    let n = s.length - 1;
+    while (n > 0 && boldEm(s.slice(0, n)) + boldEm('…') > maxEm) n -= 1;
+    const room = s.slice(0, n);
+    const space = room.lastIndexOf(' ');
+    const cut = space >= Math.ceil(((n + 1) * 2) / 3) ? room.slice(0, space) : room;
+    return `${cut.replace(/[\s,:;–-]+$/, '')}…`;
+}
+
 // A colour morph's short name (UI list item 92): the game names many "<name>: <coat>" ("King springbok: White pied coat
 // with dark flank markings"); the part before the colon, else the whole name
 export function morphShort(name) {

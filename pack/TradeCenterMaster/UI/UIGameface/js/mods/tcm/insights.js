@@ -44,7 +44,7 @@ import { recommend, comparables } from './pricing.js';
 import { buyListing } from './buy.js';
 import { createDeskParts, createPriceRefresh } from './deskparts.js';
 import {
-    AXES, axisValue, BARGAIN_PCT, bargainOf, cc, CHART_GROUPS, confidenceDrivers, everyPrice, fitName, inGroup,
+    AXES, axisValue, BARGAIN_PCT, bargainOf, cc, CHART_GROUPS, confidenceDrivers, everyPrice, fitName, fitNameEm, inGroup,
     listsForMore, morphShort, paneTips, placeTip, priceGroups, priceLine, priceSteps, ruleText, speciesList, speciesRows,
     STAT_TIPS, timesOf,
 } from './marketstats.js';
@@ -313,10 +313,13 @@ export function createInsights(env) {
     // ----- the left column: every species, as the game's Zoopedia lists them (UI list item 99): Species Search over a
     // well of rows, the species in Animal Storage first ("In storage"), then "All species", each group A to Z. A row is
     // the Zoopedia's (AnimalListButton): the species' small portrait over the pill's left end, its name bold, cut with
-    // "…" (fitName; the game draws none), how many are in storage under it, and at the right its listings known ("–"
-    // until refreshed; the median and the age in the tooltip, UI list item 62). The search redraws only the list, so the
-    // box keeps its caret
-    const SPECIES_NAME_FIT = 17;    // characters a name keeps in the 15rem column (the mock-up's measure, Noto Sans bold)
+    // "…" to its width (fitNameEm; the game draws none), how many are in storage under it, and at the right its listings
+    // known ("–" until refreshed; the median and the age in the tooltip, UI list item 62). The search redraws only the
+    // list, so the box keeps its caret
+    // the name's room in ems of its bold font, beside a three-figure count (S35b, measured in the game: the name at
+    // 14.7px, its room 152px beside "–", 17.8px less beside "888", 5.4px more for the row's 0.5556rem right inset: 9.5em),
+    // less 0.2em to spare; the same room whatever the count, so a name doesn't change when its count arrives
+    const SPECIES_NAME_EM = 9.3;
     function speciesColumn() {
         const col = div('TradeCenterMaster_species TradeCenterMaster_spList');
         col.appendChild(parts.searchField(() => speciesSearch, v => {
@@ -375,8 +378,9 @@ export function createInsights(env) {
         line.appendChild(portrait);
         const inner = div('TradeCenterMaster_spInner');
         const text = div('TradeCenterMaster_spText');
-        const name = div('TradeCenterMaster_spName BEAST_text', fitName(s.name, SPECIES_NAME_FIT));
-        if (s.name.length > SPECIES_NAME_FIT) env.addTip(name, s.name);
+        const shown = fitNameEm(s.name, SPECIES_NAME_EM);
+        const name = div('TradeCenterMaster_spName BEAST_text', shown);
+        if (shown !== s.name) env.addTip(name, s.name);
         text.appendChild(name);
         if (s.stored > 0) text.appendChild(div('TradeCenterMaster_spSub BEAST_text', `${s.stored} in storage`));
         inner.appendChild(text);

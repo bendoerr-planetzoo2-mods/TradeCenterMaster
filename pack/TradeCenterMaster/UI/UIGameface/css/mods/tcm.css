@@ -2302,8 +2302,8 @@
     margin-right: 0.2777777778rem;
 }
 
-/* UI list item 99: Market Insights' species list, every species as the game's Zoopedia lists them, 15rem wide (87 of
-   136 names cut with "…", the whole name in the tooltip), the 2rem taken from the Market pane. Species Search on top
+/* UI list item 99: Market Insights' species list, every species as the game's Zoopedia lists them, 15rem wide (52 of
+   136 names cut with "…" to their width beside a three-figure count, the whole name in the tooltip; S35b), the 2rem taken from the Market pane. Species Search on top
    (the desks' search field, the column's width), then the list's well with the game's scrollbar. A row is the
    Zoopedia's (AnimalListButton.css: ListItem animalListButton hasIcon boldLabel truncateLabel): 3.5556rem, a white
    pill with a white rim, Rose Pink at the rim on hover, Rose Pink filled when chosen; the small portrait
@@ -2411,7 +2411,7 @@
 .TradeCenterMaster_spInner {
     position: absolute;
     left: 3.8888888889rem;
-    right: 0.8333333333rem;
+    right: 0.5555555556rem;
     top: 0;
     bottom: 0;
     display: flex;

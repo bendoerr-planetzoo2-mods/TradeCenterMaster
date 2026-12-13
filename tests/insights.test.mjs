@@ -1198,3 +1198,19 @@ test('the species list: every species, the ones in storage first; Species Search
     await s.ins.refreshPrices();
     assert.deepEqual(s.refreshed, ['[Animal_Aardvark]'], 'its name in the game\'s species list');
 });
+
+// S35b: a name cut to its width in the game's bold font beside a three-figure count, the whole name in its tooltip; a
+// name that fits stays whole and has none
+test('the species list cuts a name to its width, the whole name in its tooltip (S35b)', () => {
+    const names = { '[Animal_Hippo]': 'Common Hippopotamus', '[Animal_Thomsons]': 'Thomson\'s Gazelle' };
+    const s = setup([data({ species: '[Animal_Cheetah]' })], {
+        allSpecies: [{ id: 'Hippo', raw: '[Animal_Hippo]' }, { id: 'Thomsons', raw: '[Animal_Thomsons]' }],
+        speciesName: raw => names[raw] || 'Cheetah',
+    });
+    s.ins.open();
+    const row = n => s.q('.TradeCenterMaster_spName').find(e => e.textContent.startsWith(n));
+    assert.equal(row('Common').textContent, 'Common Hippop…', 'cut to its width, not 17 letters ("Common Hippopota…" ran past its room)');
+    assert.equal(row('Common').tip, 'Common Hippopotamus');
+    assert.equal(row('Thomson').textContent, 'Thomson\'s Gazelle', 'it fits: whole');
+    assert.equal(row('Thomson').tip, undefined, 'no tooltip for a whole name');
+});

@@ -504,6 +504,7 @@ test('the species row: the count at the right, the portrait placed as the game p
     assert.equal(valueOf('.TradeCenterMaster_spInner', 'flex-direction'), 'row', 'name and count side by side');
     assert.equal(valueOf('.TradeCenterMaster_spText', 'flex'), '1', 'the text takes the room, the count goes to the right');
     assert.equal(valueOf('.TradeCenterMaster_spInner .TradeCenterMaster_speciesCount', 'flex-shrink'), '0');
+    assert.equal(rem('.TradeCenterMaster_spInner', 'right'), 0.5555555556, 'the inset the names\' room (SPECIES_NAME_EM) was measured with');
     // the pill fills the row's height; the portrait 0.5556rem left of it, 0.3889rem up from its bottom
     assert.equal(rem('.TradeCenterMaster_spPill', 'top') ?? Number(valueOf('.TradeCenterMaster_spPill', 'top')), 0);
     assert.equal(rem('.TradeCenterMaster_spPill', 'bottom') ?? Number(valueOf('.TradeCenterMaster_spPill', 'bottom')), 0);
