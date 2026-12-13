@@ -29,8 +29,10 @@ import { hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
 import { printOfValues } from './engine.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
+import { deskSpeciesColumn } from './specieslist.js';
+import { speciesId } from './species.js';
 import { createRange, dragging as sliderDragging, letGo } from './slider.js';
-import { createDeskParts, createPriceRefresh, ICON_CC, ICON_TICK, LEVEL_TEXT, NO_ENGINE, WHEEL_ROWS } from './deskparts.js';
+import { createDeskParts, createPriceRefresh, fitCell, ICON_CC, ICON_TICK, LEVEL_TEXT, NO_ENGINE, WHEEL_ROWS } from './deskparts.js';
 
 // the parts this desk shares with the Trades Desk (deskparts.js), as this desk named them
 export { ICON_CC, ICON_EXPAND, ICON_PRICING, ICON_REFRESH_PRICES, ICON_TICK, SEARCH_MS, WHEEL_ROWS } from './deskparts.js';
@@ -62,6 +64,8 @@ const TAG_LABELS = ['No tag', 'Sell', 'Release', 'Move', 'Keep'];
 // the table's columns, in order (spec 3.5; UI list items 8, 9, 12-15, 22): their look is look.js's; a small gap
 // before the medal and after the colour morph (tcm.css)
 export const COLUMNS = ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'v', 'l', 'f', 'i', 'morph', 'price', 'confidence', 'state'];
+// the name columns' widths (tcm.css) and weights, their names cut to them with "…" (deskparts.js fitCell; S36b)
+export const NAME_CELLS = Object.freeze({ animal: Object.freeze([9.5, 'bold']), species: Object.freeze([5.5, 'regular']) });
 
 // the print of the animal a desk row shows, from the row's own values, never from its slot (Kitten on #25): the desk's
 // printOf in the game
@@ -93,6 +97,7 @@ export function createSalesDesk(env) {
     let opts = { rule: { kind: 'recommended', pct: -3 }, hours: 'max', onRefused: 'leave' };
     let lastResult = '';            // the last run's results, counted
     let scroll = 0;
+    let speciesScroll = 0;         // the species list's place, kept across redraws
     let pending = false;            // rows changed while a box was being typed in
     let redrawTimer = null;
     let ui = null;                  // the drawn desk's parts the search redraws in place: { middle, table, shown, reset }
@@ -165,23 +170,24 @@ export function createSalesDesk(env) {
         for (const k of [...ticked]) if (!keys.has(k)) ticked.delete(k);
     }
 
+    // the species list, Market Insights' (specieslist.js; S35d): All species on top, then the species in storage, most
+    // sellable first; each its count of sellable animals and the Quick trade only ones ("6 · 2"), told in its tooltip
+    const zooIcons = () => (env.market && typeof env.market.zoopediaIcons === 'function' ? env.market.zoopediaIcons() : null);
     function speciesColumn() {
-        const col = el('div', 'TradeCenterMaster_species');
-        const all = el('div', `TradeCenterMaster_speciesRow${filters.species ? '' : ' TradeCenterMaster_on'}`);
-        all.appendChild(el('div', 'TradeCenterMaster_speciesName BEAST_text BEAST_strong', 'All species'));
-        all.appendChild(el('div', 'TradeCenterMaster_speciesCount BEAST_text', String(rows.filter(r => !r.block).length)));
-        all.addEventListener('click', () => setFilters({ species: null }));
-        col.appendChild(all);
-        for (const c of speciesCounts(rows)) {
-            const line = el('div', `TradeCenterMaster_speciesRow${filters.species === c.species ? ' TradeCenterMaster_on' : ''}`);
-            line.appendChild(el('div', 'TradeCenterMaster_speciesName BEAST_text', env.names.species(c.species)));
-            const count = el('div', 'TradeCenterMaster_speciesCount BEAST_text', c.quick > 0 ? `${c.sellable} · ${c.quick}` : String(c.sellable));
-            env.addTip(count, c.quick > 0 ? `${c.sellable} sellable, ${c.quick} Quick trade only` : `${c.sellable} sellable`);
-            line.appendChild(count);
-            line.addEventListener('click', () => setFilters({ species: c.species }));
-            col.appendChild(line);
-        }
-        return col;
+        return deskSpeciesColumn(doc, env, {
+            all: { count: rows.filter(r => !r.block).length },
+            items: speciesCounts(rows).map(c => ({
+                species: c.species,
+                count: c.quick > 0 ? `${c.sellable} · ${c.quick}` : c.sellable,
+                countTip: c.quick > 0 ? `${c.sellable} sellable, ${c.quick} Quick trade only` : `${c.sellable} sellable`,
+            })),
+            chosen: filters.species,
+            pick: sp => setFilters({ species: sp }),
+            names: raw => env.names.species(raw),
+            id: speciesId,
+            icons: zooIcons(),
+            keep: { get: () => speciesScroll, set: top => { speciesScroll = top; } },
+        });
     }
 
     // a group of filters in the pop-up: its label, then its options as the game's toggle
@@ -387,6 +393,7 @@ export function createSalesDesk(env) {
             const pill = el('div', `BEAST_row TradeCenterMaster_row${r.block ? ' TradeCenterMaster_blocked' : ''}${on ? ' BEAST_on TradeCenterMaster_ticked' : ''}`);
             for (const k of COLUMNS) {
                 const cell = look.bodyCell(k, c);
+                if (NAME_CELLS[k]) fitCell(cell, NAME_CELLS[k][0], NAME_CELLS[k][1], env.addTip);
                 if (k === 'genes') cell.classList.add('BEAST_sorted');
                 if (k === 'confidence') env.addTip(cell, c.look.capped ? `Held to the game's cap, so one bar; ${r.count} comparable listings`
                     : `${CONFIDENCE_WORDS[r.confidence] || 'None'}: ${r.count} comparable listings`);

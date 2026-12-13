@@ -40,17 +40,21 @@ export const RULES = Object.freeze([
     Object.freeze({ kind: 'cutMine', label: 'Cut mine by %', pct: true }),
 ]);
 // the staleness formula, the Staleness column's tooltip (spec 4.3)
-export const FORMULA = 'Staleness = 100 × (½ premium + ½ place in line) × (½ + ½ time up). Premium: 0 at 5% under Recommended, 1 at 30% over. Stale ≥ 50, Watch ≥ 25. Underpriced: 15% under Recommended and the cheapest';
+export const FORMULA = 'Staleness = 100 × (½ premium + ½ place in line) × (½ + ½ time up). Premium: 0 at 5% under Recommended, 1 at 30% over. Stale ≥ 50, Watch ≥ 25. Underpriced: 15% under Recommended and the cheapest. Time up not known (a listing made in the game\'s own dialog): counted as none';
 
 const clamp01 = x => Math.max(0, Math.min(1, x));
 
 // a desk row (deskrows.js deskRow) that is one of the player's listings
 export const isListing = r => r.timer > 0;
 
-// how long it has been up: { left, duration, up, frac } in seconds. hours: its length when known (S27 follow-up a)
+// how long it has been up: { left, duration, up, frac } in seconds. hours: its length when known, a listing this page's
+// engine made (S27 follow-up a). The game gives a listing's time left but not its length or start (auctionDate is the
+// History screen's), so for one made in the game's own dialog duration, up and frac are null, never guessed (S36f: taken
+// as 12 h, Cheetahs listed 20 minutes before read "6h 20m up")
 export function clockOf(left, hours) {
     const l = Math.max(0, Number(left) || 0);
-    const duration = Math.max((hours > 0 ? hours : MAX_HOURS) * 3600, l);
+    if (!(hours > 0)) return { left: l, duration: null, up: null, frac: null };
+    const duration = Math.max(hours * 3600, l);
     const up = Math.max(0, duration - l);
     return { left: l, duration, up, frac: duration > 0 ? clamp01(up / duration) : 0 };
 }
@@ -84,7 +88,8 @@ export function assess(r, listings, hours) {
     const premium = asking && recommended ? asking / recommended - 1 : null;
     const premScore = premium == null ? null : clamp01((premium - PREMIUM_FROM) / PREMIUM_SPAN);
     const pressure = premScore == null ? null : queue == null ? premScore : (premScore + queue) / 2;
-    const score = pressure == null ? null : Math.round(100 * pressure * (0.5 + 0.5 * clock.frac));
+    // a time up not known counts as none: the score never grows with time the listing may not have been up
+    const score = pressure == null ? null : Math.round(100 * pressure * (0.5 + 0.5 * (clock.frac ?? 0)));
     const cheapest = n ? ladder[0] : 0;
     let verdict;
     if (!recommended || !asking) verdict = 'nodata';

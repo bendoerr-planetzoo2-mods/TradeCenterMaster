@@ -25,7 +25,9 @@ import { hoursOf, ruleOf } from './quicklist.js';
 import { createTips, printOfRow, typingIn } from './salesdesk.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { COLUMN_LOOK, CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
-import { createDeskParts, createPriceRefresh, ICON_CC, LEVEL_TEXT, NO_ENGINE, WHEEL_ROWS } from './deskparts.js';
+import { deskSpeciesColumn } from './specieslist.js';
+import { speciesId } from './species.js';
+import { createDeskParts, createPriceRefresh, fitCell, ICON_CC, LEVEL_TEXT, NO_ENGINE, WHEEL_ROWS } from './deskparts.js';
 import {
     assess, BACK_CHECK_MS, BACK_WAIT_MS, filterRows, foundAgain, FORMULA, isListing, newPrice, planReprice, relistJob, RULES,
     SETTLE_MS, SHOW, sortRows, spanText, speciesCounts, TABS, unlistJob, VERDICTS, vsText,
@@ -44,9 +46,16 @@ export const ACTION_ICONS = Object.freeze({ reprice: 'img/icons/IconTrade.svg', 
 export const COLUMNS = [
     ['species', 'Species'], ['animal', 'Animal'], ['sex', 'Sex'], ['age', 'Maturity'], ['rating', 'Rating'], ['genes', 'Genes'],
     ['morph', 'Colour morph'], ['asking', 'Asking'],
-    ['vs', 'vs Rec.'], ['confidence', 'Confidence'], ['line', 'In line'], ['market', 'On market'],
+    ['vs', 'vs Rec.'], ['confidence', 'Confidence'], ['line', 'In line'], ['market', 'Remaining'],
     ['stale', 'Staleness'], ['new', 'New price'],
 ];
+// the name columns' widths (tcm.css) and weights, their names cut to them with "…" (deskparts.js fitCell; S36b). The
+// listing's own columns hold their longest text at fixed widths (S36f, the owner: In line "X/N", Staleness a dot,
+// Remaining the time left), so tcm.css sizes them; tests/css.test.mjs measures each against its longest text
+export const NAME_CELLS = Object.freeze({ animal: Object.freeze([8.13, 'bold']), species: Object.freeze([5, 'regular']) });
+// Staleness as a dot in the game's traffic-light colours (S36f, the owner): Stale bad, Watch a warning, Healthy good;
+// Underpriced a warning too (its asking price can go up); No data the dash
+export const STALE_LEVEL = Object.freeze({ stale: 'bad', watch: 'warn', under: 'warn', ok: 'good' });
 const OWN_WEIGHT = Object.freeze({ asking: 'BEAST_strong', vs: 'BEAST_soft', line: 'BEAST_soft', market: 'BEAST_soft', stale: 'BEAST_soft', new: 'BEAST_strong' });
 const RUN_WORDS = { unlist: 'Unlisting', off: 'Taking off', settle: 'Waiting', relist: 'Listing' };
 const groups = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -64,6 +73,7 @@ export function createTradesDesk(env) {
     let run = null;                 // { mode, phase, req, rowKeys (in the order sent), total, done, want, off, hours, timer }
     let lastResult = '';
     let scroll = 0;
+    let speciesScroll = 0;         // the species list's place, kept across redraws
     let pending = false;
     let redrawTimer = null;
     let ui = null;                  // the drawn desk's parts redrawn in place: { middle, table, shown, wrap, side }
@@ -137,24 +147,24 @@ export function createTradesDesk(env) {
     const shownRows = () => filterRows(rows, filters);
     const shownSpecies = () => [...new Set(shownRows().map(x => x.row.species))];
 
+    // the species list, Market Insights' (specieslist.js; S35d): All species on top, then the species listed; one count,
+    // the listings, as the Sales Desk's; the rest in its tooltip (UI list item 57)
+    const zooIcons = () => (env.market && typeof env.market.zoopediaIcons === 'function' ? env.market.zoopediaIcons() : null);
     function speciesColumn() {
-        const col = el('div', 'TradeCenterMaster_species');
-        const all = el('div', `TradeCenterMaster_speciesRow${filters.species ? '' : ' TradeCenterMaster_on'}`);
-        all.appendChild(el('div', 'TradeCenterMaster_speciesName BEAST_text BEAST_strong', 'All species'));
-        all.appendChild(el('div', 'TradeCenterMaster_speciesCount BEAST_text', String(rows.length)));
-        all.addEventListener('click', () => setFilters({ species: null }));
-        col.appendChild(all);
-        for (const c of speciesCounts(rows)) {
-            const line = el('div', `TradeCenterMaster_speciesRow${filters.species === c.species ? ' TradeCenterMaster_on' : ''}`);
-            line.appendChild(el('div', 'TradeCenterMaster_speciesName BEAST_text', env.names.species(c.species)));
-            // one count, the listings, as the Sales Desk's; the rest in its tooltip (UI list item 57)
-            const count = el('div', 'TradeCenterMaster_speciesCount BEAST_text', String(c.listed));
-            env.addTip(count, `${c.listed} listed, ${c.stale} stale, ${c.watch} watch, ${c.expiring} expiring`);
-            line.appendChild(count);
-            line.addEventListener('click', () => setFilters({ species: c.species }));
-            col.appendChild(line);
-        }
-        return col;
+        return deskSpeciesColumn(doc, env, {
+            all: { count: rows.length },
+            items: speciesCounts(rows).map(c => ({
+                species: c.species,
+                count: c.listed,
+                countTip: `${c.listed} listed, ${c.stale} stale, ${c.watch} watch, ${c.expiring} expiring`,
+            })),
+            chosen: filters.species,
+            pick: sp => setFilters({ species: sp }),
+            names: raw => env.names.species(raw),
+            id: speciesId,
+            icons: zooIcons(),
+            keep: { get: () => speciesScroll, set: top => { speciesScroll = top; } },
+        });
     }
 
     function group(label, ...items) {
@@ -207,6 +217,17 @@ export function createTradesDesk(env) {
         if (ui.shown) ui.shown.textContent = `${shown.length} shown`;
     }
 
+    // Staleness: a dot in its verdict's colour, the score and the verdict in its tooltip; No data the dash
+    function staleCell(a) {
+        const level = STALE_LEVEL[a.verdict];
+        if (!level) return el('div', 'TradeCenterMaster_cell TradeCenterMaster_c_stale BEAST_text BEAST_soft', '–');
+        const cell = el('div', 'TradeCenterMaster_cell TradeCenterMaster_c_stale');
+        cell.appendChild(el('div', `TradeCenterMaster_staleDot TradeCenterMaster_stale_${level}`));
+        const unknown = a.clock.up == null ? ', time up not known' : '';
+        env.addTip(cell, a.score == null ? `${VERDICTS[a.verdict]}${unknown}` : `${VERDICTS[a.verdict]}: staleness ${a.score}${unknown}`);
+        return cell;
+    }
+
     function cellsOf(x) {
         const c = cells(x.row, env.names);
         const a = x.a;
@@ -218,8 +239,8 @@ export function createTradesDesk(env) {
             look: { ...c.look, confidence: CONFIDENCE_LEVELS[a.confidence] ?? null },
             asking: a.asking > 0 ? groups(a.asking) : '–',
             vs: vsText(a),
-            line: a.asking > 0 ? `${a.place} of ${a.of}` : '–',
-            market: `${spanText(a.clock.up)} · ${spanText(a.clock.left)}`,
+            line: a.asking > 0 ? `${a.place}/${a.of}` : '–',
+            market: spanText(a.clock.left),
             stale: a.score == null ? VERDICTS[a.verdict] : `${a.score} ${VERDICTS[a.verdict]}`,
             new: next > 0 ? groups(next) : '–',
         };
@@ -268,9 +289,13 @@ export function createTradesDesk(env) {
             for (const [k] of COLUMNS) {
                 let cell;
                 if (COLUMN_LOOK[k]) cell = look.bodyCell(k, c);
+                else if (k === 'stale') cell = staleCell(x.a);
                 else cell = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_text ${OWN_WEIGHT[k] || ''}`, c[k]);
+                if (NAME_CELLS[k]) fitCell(cell, NAME_CELLS[k][0], NAME_CELLS[k][1], env.addTip);
                 if (k === 'confidence') env.addTip(cell, `${CONFIDENCE_WORDS[x.a.confidence] || 'None'}: ${x.a.count} comparable listings`);
-                if (k === 'market') env.addTip(cell, `${spanText(x.a.clock.up)} up, ${spanText(x.a.clock.left)} left of ${Math.round(x.a.clock.duration / 3600)} h`);
+                // the time up and the length only where this page made the listing; else the time left alone (S36f)
+                if (k === 'market') env.addTip(cell, x.a.clock.up == null ? `${spanText(x.a.clock.left)} left`
+                    : `${spanText(x.a.clock.up)} up, ${spanText(x.a.clock.left)} left of ${Math.round(x.a.clock.duration / 3600)} h`);
                 if (k === 'morph' && c.morph && c.morph !== '–') env.addTip(cell, c.morph);
                 pill.appendChild(cell);
             }

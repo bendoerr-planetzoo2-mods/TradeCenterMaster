@@ -34,9 +34,10 @@ function listing(price, left = 6 * 3600, over = {}) {
 }
 const REC = recommend(listing(1).animal, BOOK).price;
 
-test('the clock: 12 h a listing, up and left; spans as text', () => {
-    assert.deepEqual(clockOf(3 * 3600), { left: 10800, duration: MAX_HOURS * 3600, up: 9 * 3600, frac: 0.75 });
-    assert.equal(clockOf(20 * 3600).duration, 20 * 3600, 'never shorter than what is left');
+test('the clock: up and left from a known length; an unknown length never guessed (S36f); spans as text', () => {
+    assert.deepEqual(clockOf(3 * 3600, MAX_HOURS), { left: 10800, duration: MAX_HOURS * 3600, up: 9 * 3600, frac: 0.75 });
+    assert.equal(clockOf(20 * 3600, MAX_HOURS).duration, 20 * 3600, 'never shorter than what is left');
+    assert.deepEqual(clockOf(3 * 3600), { left: 10800, duration: null, up: null, frac: null }, 'a listing made in the game: only its time left');
     assert.equal(spanText(4 * 3600 + 600), '4h 10m');
     assert.equal(spanText(35 * 60), '35m');
     assert.equal(spanText(20), '<1m');
@@ -173,8 +174,8 @@ test("a run's results by their place; done counts neither pending nor working", 
 
 test('time up with a known length: a fresh 6 h listing is fresh, not half-way (BEAST S27 a)', () => {
     assert.equal(clockOf(6 * 3600 - 5, 6).frac < 0.001, true);
-    assert.equal(clockOf(6 * 3600 - 5).frac > 0.49, true, 'unknown: taken as 12 h');
+    assert.equal(clockOf(6 * 3600 - 5).frac, null, 'unknown: not guessed');
     const r = listing(nicePrice(REC * 1.4), 6 * 3600 - 5);
     assert.equal(assess(r, BOOK, 6).score, 50, 'pressure 1 at half weight');
-    assert.equal(assess(r, BOOK).score, 75, 'as S27 read it with the 12 h guess');
+    assert.equal(assess(r, BOOK).score, 50, 'length not known: time up counted as none, never the old 12 h guess (75)');
 });

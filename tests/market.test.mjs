@@ -699,3 +699,14 @@ test('speciesAll: the game\'s species list, each species once by its id, with it
     const w = world([pageOf(3)]);
     assert.deepEqual(w.market.speciesAll(), [{ id: 'Warthog_Common', raw: '[Animal_Warthog_Common]n' }]);
 });
+
+// UI list item 100: the species list's pictures from the game's Zoopedia, the adult in the usual coat
+test('zoopediaIcons: the Zoopedia\'s pictures by species id, read through the page\'s data (UI list item 100)', () => {
+    const m = createMarket({
+        engine: { on: () => {}, trigger: () => {} },
+        read: (p, f) => ({ id: 'Animal_Warthog_Common', smallIcon: 'img/AnimalThumbnails/Textures/thumbnail_Warthog_Common_f_normal.png' })[f],
+        children: p => (p.join('/') === 'Zoopedia/Animals' ? [['Zoopedia', 'Animals', 'a']] : []),
+        book: createPriceBook(), now: () => 0, pageId: 'x', setTimeout: () => 0, clearTimeout: () => {},
+    });
+    assert.deepEqual([...m.zoopediaIcons()], [['warthog_common', 'thumbnail_Warthog_Common_f_normal']]);
+});
