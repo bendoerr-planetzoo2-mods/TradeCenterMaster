@@ -151,55 +151,97 @@
    that fill grow from 0 (flex: 1), as Gameface doesn't shrink a flex box below its content (S27c) */
 .TradeCenterMaster_insRight, .TradeCenterMaster_insTop, .TradeCenterMaster_insBottom, .TradeCenterMaster_pane,
 .TradeCenterMaster_paneHead, .TradeCenterMaster_paneTitle, .TradeCenterMaster_paneNote, .TradeCenterMaster_chartWrap,
-.TradeCenterMaster_axisX, .TradeCenterMaster_legend, .TradeCenterMaster_legendItem, .TradeCenterMaster_statTable,
-.TradeCenterMaster_statRow, .TradeCenterMaster_statCell, .TradeCenterMaster_premiums, .TradeCenterMaster_premium,
-.TradeCenterMaster_ladder, .TradeCenterMaster_ladderRow, .TradeCenterMaster_ladderLabel, .TradeCenterMaster_ladderTrack,
-.TradeCenterMaster_ladderCount {
+.TradeCenterMaster_axisX {
     display: flex;
 }
 /* overflow: hidden, as the desks' middle column: a long list otherwise grew the bottom over the panes (S28a) */
 .TradeCenterMaster_insRight { flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
-/* the list a fixed share, the panes the rest: Gameface grew the list's box to its content, a long Market tab
-   squeezing the panes to a strip (S28, tried live) */
+/* the list a fixed height, the panes the rest: Gameface grew the list's box to its content, a long Market tab
+   squeezing the panes to a strip (S28, tried live). About 8 rows high: its tabs, its headings and 5 rows with part of a
+   sixth, its own scroll for more; 40% of the page left 3 rows in a tall box while the panes ran off their foot (UI
+   list item 63) */
 .TradeCenterMaster_insTop { flex-direction: row; flex: 1; min-height: 0; overflow: hidden; }
-.TradeCenterMaster_insBottom { flex-direction: column; flex: 0 0 auto; height: 40%; min-height: 0; overflow: hidden; border-top: 0.08rem solid #cbbda5; padding-top: 0.3rem; }
+.TradeCenterMaster_insBottom { flex-direction: column; flex: 0 0 auto; height: 16.6666666667rem; min-height: 0; overflow: hidden; border-top: 0.08rem solid #cbbda5; padding-top: 0.3rem; }
 .TradeCenterMaster_pane { flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; padding: 0.3rem 0.6rem; }
 .TradeCenterMaster_marketPane { flex: 1; }
-/* a fixed share too: an empty or short pane gave its width to the chart (S28) */
-.TradeCenterMaster_animalPane { flex: 0 0 auto; width: 32%; border-left: 0.08rem solid #cbbda5; }
+/* a fixed width too: an empty or short pane gave its width to the chart (S28); the game's info panel's width (UI list
+   item 78, below) */
+.TradeCenterMaster_animalPane { flex: 0 0 auto; border-left: 0.08rem solid #cbbda5; }
 .TradeCenterMaster_paneHead { flex-direction: row; align-items: center; flex-shrink: 0; margin-bottom: 0.3rem; }
 .TradeCenterMaster_paneTitle { font-weight: bold; margin-right: 0.6rem; white-space: nowrap; }
 .TradeCenterMaster_paneNote { color: #6b5844; white-space: nowrap; margin: 0.2rem 0; }
 .TradeCenterMaster_icon.TradeCenterMaster_small { width: 1.6rem; height: 1.6rem; border-radius: 0.8rem; background-size: 1rem 1rem; }
-.TradeCenterMaster_chartWrap { flex-direction: column; flex-shrink: 0; margin: 0.3rem 0; }
-.TradeCenterMaster_chart { position: relative; height: 14rem; flex-shrink: 0; overflow: hidden; border: 0.08rem solid #cbbda5; background-color: #fbf7ef; }
-.TradeCenterMaster_point, .TradeCenterMaster_trail, .TradeCenterMaster_band, .TradeCenterMaster_ring, .TradeCenterMaster_axisY { position: absolute; }
-.TradeCenterMaster_point { width: 0.6rem; height: 0.6rem; margin-left: -0.3rem; margin-top: -0.3rem; border-radius: 0.3rem; cursor: pointer; }
-.TradeCenterMaster_point.TradeCenterMaster_comp { border: 0.12rem solid #3c2d1e; }
-.TradeCenterMaster_trail { width: 0.25rem; height: 0.25rem; margin-left: -0.125rem; margin-top: -0.125rem; border-radius: 0.125rem; }
-.TradeCenterMaster_band { top: 0; height: 100%; opacity: 0.14; }
-.TradeCenterMaster_ring { width: 1.1rem; height: 1.1rem; margin-left: -0.55rem; margin-top: -0.55rem; border-radius: 0.55rem; border: 0.15rem solid #b8433a; }
-.TradeCenterMaster_axisY { left: 0.2rem; top: 0.1rem; font-size: 0.7rem; color: #6b5844; }
-.TradeCenterMaster_axisX { flex-direction: row; font-size: 0.7rem; color: #6b5844; }
-.TradeCenterMaster_legend { flex-direction: row; flex-wrap: wrap; font-size: 0.75rem; }
-.TradeCenterMaster_legendItem { margin-right: 0.8rem; padding: 0 0.3rem; border-radius: 0.2rem; color: #f7f1e6; }
+/* the chart (chart.js; UI list items 81-84), on the tan "Market prices" panel as the game's Management graphs draw
+   theirs (LineChartGraph.js): no ground of its own, the price column left of the box, the values across under it. The
+   box 16rem high, its plot a layer inset by chart.js (PAD, the ring's radius, inside every side) so a dot or the ring at
+   an edge is drawn whole (UI list item 74) */
+.TradeCenterMaster_chartWrap { flex-direction: column; flex-shrink: 0; }
+.TradeCenterMaster_chart { position: relative; height: 16rem; flex: 1; overflow: hidden; }
+.TradeCenterMaster_chartLayer { display: flex; position: absolute; }
+.TradeCenterMaster_point, .TradeCenterMaster_band, .TradeCenterMaster_ring, .TradeCenterMaster_gridLine,
+.TradeCenterMaster_axisLeft, .TradeCenterMaster_axisBottom, .TradeCenterMaster_medianLine, .TradeCenterMaster_medianBar,
+.TradeCenterMaster_ribbon, .TradeCenterMaster_typicalPoint {
+    display: flex;
+    position: absolute;
+}
+/* a dot, 10px at 1080p (chart.js DOT), with the cream rim of the game's medal coins (Icon_Genetics_Bronze.svg); a
+   comparable's rim brown; the ring round the Animal pane's animal. Each centred on its value, its edge inside its size */
+.TradeCenterMaster_point { width: 0.5555555556rem; height: 0.5555555556rem; margin-left: -0.2777777778rem; margin-top: -0.2777777778rem; border-radius: 0.2777777778rem; box-sizing: border-box; border: 0.0694444444rem solid #fff2dd; cursor: pointer; }
+.TradeCenterMaster_point.TradeCenterMaster_comp { border: 0.0925925926rem solid #3c2d1e; }
+.TradeCenterMaster_ring { width: 0.9259259259rem; height: 0.9259259259rem; margin-left: -0.462962963rem; margin-top: -0.462962963rem; border-radius: 0.462962963rem; box-sizing: border-box; border: 0.1388888889rem solid #b8433a; }
+/* the medal bands, touching, from the box's top (chart.js) to zero: None lighter than the panel, the medals their
+   colours toned down so the dots show on them (InnerPanel.css .bronze, .silver, .gold) */
+.TradeCenterMaster_band { bottom: 0; }
+.TradeCenterMaster_b_none { background-color: rgba(var(--white-triplet), 0.38); }
+.TradeCenterMaster_b_bronze { background-color: rgba(var(--bronze-triplet), 0.4); }
+.TradeCenterMaster_b_silver { background-color: rgba(var(--silver-triplet), 0.35); }
+.TradeCenterMaster_b_gold { background-color: rgba(var(--gold-triplet), 0.2); }
+/* the game's graph lines (LineChartGraph.js drawBackground): black at 20%, 2px; a line across at each price step, and
+   the axis an L, up the left from the box's top (chart.js) and along zero; each centred on its value */
+.TradeCenterMaster_gridLine, .TradeCenterMaster_axisLeft, .TradeCenterMaster_axisBottom { background-color: rgba(0, 0, 0, 0.2); }
+.TradeCenterMaster_gridLine { left: 0; right: 0; height: 0.1111111111rem; margin-top: -0.0555555556rem; }
+.TradeCenterMaster_axisBottom { left: 0; right: 0; top: 100%; height: 0.1111111111rem; margin-top: -0.0555555556rem; }
+.TradeCenterMaster_axisLeft { left: 0; bottom: 0; width: 0.1111111111rem; margin-left: -0.0555555556rem; }
+/* the chart's lines (LineChartGraph.js drawLayer: 2px, round ends): a strip a dot tall, placed and turned by chart.js,
+   the line through its middle and past each end by half its width, as a round cap. The typical price's line in the
+   panel's brown, letting the mouse through to its ribbons and points; a band too thin for one its faint mark; the Animal
+   pane's animal's price line in the ring's pink (UI list item 90) */
+.TradeCenterMaster_medianLine { height: 0.5555555556rem; }
+.TradeCenterMaster_medianBar { left: -0.0555555556rem; right: -0.0555555556rem; top: 50%; height: 0.1111111111rem; margin-top: -0.0555555556rem; border-radius: 0.0555555556rem; }
+.TradeCenterMaster_medianLine.TradeCenterMaster_s_typical { pointer-events: none; }
+.TradeCenterMaster_l_typical { background-color: var(--brown); }
+.TradeCenterMaster_l_faint { background-color: rgba(var(--brown-triplet), 0.4); }
+.TradeCenterMaster_l_own { background-color: var(--pink); }
+/* the typical price's middle half, a soft brown ribbon under the dots; a point at each step's median, smaller than a
+   dot, in the line's brown, its tooltip the step's prices */
+.TradeCenterMaster_ribbon { background-color: rgba(var(--brown-triplet), 0.15); }
+.TradeCenterMaster_typicalPoint { width: 0.3333333333rem; height: 0.3333333333rem; margin-left: -0.1666666667rem; margin-top: -0.1666666667rem; border-radius: 0.1666666667rem; background-color: var(--brown); }
+/* the chart's groups (UI list item 90): a row of the game's toggle chips under the panel's heading */
+.TradeCenterMaster_chartGroups { display: flex; flex-direction: row; flex-shrink: 0; padding: 0 0.3333333333rem 0.2777777778rem 0.3333333333rem; }
+/* the axes' values (LineChartGraph.css: bold), full brown, sized by BEAST_text on the elements that hold them (chart.js),
+   none here; each price after the game's CC leaf. The prices in the column left of the box, each at its step; under the
+   box a line for the values across, a gutter as wide as the price column first, then a box as wide as the chart's. The
+   values' boxes are inset as the plot is (chart.js), each value centred on its step. Each line has a height and each
+   word box its display: without them words sat over each other in the game (screenshot 61-market-insights) */
+.TradeCenterMaster_chartBody, .TradeCenterMaster_axisY, .TradeCenterMaster_axisGutter, .TradeCenterMaster_axisXTicks,
+.TradeCenterMaster_axisTicks, .TradeCenterMaster_axisTick, .TradeCenterMaster_axisValue {
+    display: flex;
+}
+.TradeCenterMaster_chartBody { flex-direction: row; flex-shrink: 0; }
+.TradeCenterMaster_axisY { position: relative; flex-shrink: 0; width: 4.4444444444rem; margin-right: 0.2777777778rem; }
+.TradeCenterMaster_axisGutter { flex-shrink: 0; width: 4.4444444444rem; margin-right: 0.2777777778rem; }
+.TradeCenterMaster_axisX { flex-direction: row; align-items: stretch; flex-shrink: 0; height: 1.6666666667rem; }
+.TradeCenterMaster_axisXTicks { position: relative; flex: 1; }
+.TradeCenterMaster_axisTicks { position: absolute; }
+.TradeCenterMaster_axisY > .TradeCenterMaster_axisTicks { left: 0; right: 0; }
+.TradeCenterMaster_axisTick { position: absolute; flex-direction: row; align-items: center; white-space: nowrap; }
+.TradeCenterMaster_axisValue { white-space: nowrap; }
+.TradeCenterMaster_axisY .TradeCenterMaster_axisTick { right: 0; transform: translateY(-50%); }
+.TradeCenterMaster_axisXTicks .TradeCenterMaster_axisTick { top: 0.2222222222rem; transform: translateX(-50%); }
 .TradeCenterMaster_m_gold { background-color: #c9971c; }
 .TradeCenterMaster_m_silver { background-color: #8e98a3; }
 .TradeCenterMaster_m_bronze { background-color: #a86a3d; }
 .TradeCenterMaster_m_none { background-color: #77706a; }
-.TradeCenterMaster_statTable { flex-direction: column; flex-shrink: 0; margin: 0.4rem 0; }
-.TradeCenterMaster_statRow { flex-direction: row; align-items: center; height: 1.45rem; flex-shrink: 0; border-bottom: 0.05rem solid #e2d6c1; }
-.TradeCenterMaster_statCell { flex: 1; padding: 0 0.3rem; white-space: nowrap; overflow: hidden; }
-.TradeCenterMaster_statLabel { flex: 2.2; }
-.TradeCenterMaster_animalPane .TradeCenterMaster_statLabel { flex: 1.4; }
-.TradeCenterMaster_premiums { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; margin: 0.3rem 0; }
-.TradeCenterMaster_premium { margin-right: 1rem; white-space: nowrap; }
-.TradeCenterMaster_ladder { flex-direction: column; flex-shrink: 0; margin: 0.3rem 0; }
-.TradeCenterMaster_ladderRow { flex-direction: row; align-items: center; height: 1.25rem; flex-shrink: 0; }
-.TradeCenterMaster_ladderLabel { width: 10rem; flex-shrink: 0; white-space: nowrap; }
-.TradeCenterMaster_ladderTrack { flex: 1; height: 0.6rem; background-color: #efe6d6; }
-.TradeCenterMaster_ladderBar { height: 100%; background-color: #3c2d1e; }
-.TradeCenterMaster_ladderCount { width: 5rem; flex-shrink: 0; justify-content: flex-end; white-space: nowrap; }
 .TradeCenterMaster_insights .TradeCenterMaster_c_price { width: 7rem; justify-content: flex-end; }
 .TradeCenterMaster_c_quick { width: 7rem; justify-content: flex-end; }
 /* T12 (spec 6.5): the Market tab's margin; Buy in the Animal pane, the desks' button */
@@ -901,7 +943,7 @@
     width: auto;
     margin-right: 0.2777777778rem;
 }
-/* Market Insights in the Ledger (UI pass step 4): the panes on paper shades, the chart on cream with the game's medal
+/* Market Insights in the Ledger (UI pass step 4): the panes on paper shades, the chart's dots in the game's medal
    colours (Shared.css --gold, --silver, --bronze; none in pebble grey), the list in the shared look */
 .TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_insRight {
     margin-left: 0;
@@ -928,13 +970,24 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_paneTools > div + div {
     margin-left: 0.5555555556rem;
 }
-.TradeCenterMaster_ledger .TradeCenterMaster_chart {
-    border-top-width: 0;
-    border-right-width: 0;
-    border-bottom-width: 0;
-    border-left-width: 0;
-    border-radius: 0.2777777778rem;
-    background-color: var(--white);
+/* the chart's panel heading (UI list item 81): "Market prices", then its controls at the right, centred in the row;
+   Bargains a step after the axis choice */
+.TradeCenterMaster_panelHead.TradeCenterMaster_chartHead {
+    align-items: center;
+    min-height: 2.4444444444rem;
+    padding: 0 0.3333333333rem 0.2777777778rem 0.3333333333rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_chartHead > .TradeCenterMaster_toggle {
+    align-self: center;
+}
+.TradeCenterMaster_chartHead > .TradeCenterMaster_switch {
+    margin-left: 1.1111111111rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_point {
+    border-top-color: var(--white);
+    border-right-color: var(--white);
+    border-bottom-color: var(--white);
+    border-left-color: var(--white);
 }
 .TradeCenterMaster_ledger .TradeCenterMaster_m_gold { background-color: var(--gold); }
 .TradeCenterMaster_ledger .TradeCenterMaster_m_silver { background-color: var(--silver); }
@@ -952,26 +1005,18 @@
     border-bottom-color: var(--pink);
     border-left-color: var(--pink);
 }
-.TradeCenterMaster_ledger .TradeCenterMaster_legendItem { color: var(--brown); }
-.TradeCenterMaster_ledger .TradeCenterMaster_axisX, .TradeCenterMaster_ledger .TradeCenterMaster_axisY {
-    color: rgba(var(--brown-triplet), 0.72);
-    font-size: 0.8888888889em;
-}
-.TradeCenterMaster_ledger .TradeCenterMaster_statRow {
-    height: 1.6666666667rem;
-    border-bottom-width: 0;
-}
-.TradeCenterMaster_ledger .TradeCenterMaster_ladderTrack { background-color: rgba(var(--brown-triplet), 0.14); }
-.TradeCenterMaster_ledger .TradeCenterMaster_ladderBar { background-color: var(--brown); }
-.TradeCenterMaster_ledger .TradeCenterMaster_ladderLabel { width: 11rem; }
-/* the list's widths: the shared columns as the desks', the tab's own after them */
-.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_animal { width: 8rem; flex-grow: 1; }
+/* the list's widths (UI list item 65), as the Sales Desk's: Name at its width, not growing; the animal's columns at the
+   desks' widths; the tab's own columns (Price, Confidence, Quick trade; Asking, vs Recommended or vs curve, Margin) each
+   from a width that holds its heading whole, sharing the width left between them. tests/css.test.mjs sums each tab's
+   against the 98rem page */
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_animal { width: 9.5rem; flex-grow: 0; }
 .TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_morph { width: 2.2rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_price,
-.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_quick,
-.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_asking { width: 5rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_vs { width: 5rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_margin { width: 8rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_asking { width: 5rem; flex-grow: 1; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_confidence { width: 5rem; flex-grow: 1; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_quick { width: 5.5rem; flex-grow: 1; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_vs { width: 7rem; flex-grow: 1; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_c_margin { width: 8rem; flex-grow: 1; justify-content: flex-end; }
 .TradeCenterMaster_ledger .TradeCenterMaster_buy {
     margin-top: 0.5555555556rem;
 }
@@ -1480,4 +1525,779 @@
 }
 .TradeCenterMaster_ledger .TradeCenterMaster_ticked .TradeCenterMaster_capIcon {
     filter: var(--white-filter);
+}
+/* UI list items 61-70: Market Insights as the owner saw it (screenshot 61-market-insights) */
+/* 61: a gap between the Market pane's title and its note; the list view's title rule above (its margin shorthand) took
+   the title's right margin, so "Grey Wolf" ran into "120 listings" */
+.TradeCenterMaster_ledger .TradeCenterMaster_paneHead > .TradeCenterMaster_paneTitle {
+    margin-top: 0;
+    margin-bottom: 0;
+    margin-right: 0.5555555556rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_paneHead > .TradeCenterMaster_paneNote {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+/* 75: the game's scrollbar (ScrollBar.css, its managementList place; look.js createScrollBar) on Market Insights' three
+   scrolling boxes: its slim track (brown at 20%) and thumb (brown at 60%), 0.2222rem wide, at the box's right edge in
+   the well's right padding, shown only while the content is taller than the box. The wrapper takes the box's place
+   (flex: 1, overflow hidden, as the box); the box's right padding wider, the list's headings' too, so the bar takes no
+   width from the rows and the headings stay over their columns */
+.TradeCenterMaster_scrollPane {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+}
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_scrollPane > .TradeCenterMaster_viewport {
+    padding-right: 0.8333333333rem;
+}
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_headLine {
+    padding-right: 0.8333333333rem;
+}
+.TradeCenterMaster_scrollBar {
+    display: none;
+    position: absolute;
+    top: 0.2777777778rem;
+    bottom: 0.2777777778rem;
+    right: 0.2777777778rem;
+    width: 0.2222222222rem;
+}
+.TradeCenterMaster_scrollBar.TradeCenterMaster_scrollOn {
+    display: flex;
+}
+.TradeCenterMaster_scrollTrack, .TradeCenterMaster_scrollThumb {
+    display: flex;
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-radius: 0.1111111111rem;
+}
+.TradeCenterMaster_scrollTrack {
+    top: 0;
+    bottom: 0;
+    background-color: var(--brown20);
+}
+.TradeCenterMaster_scrollThumb {
+    background-color: var(--brown);
+    opacity: 0.6;
+}
+/* UI list items 78, 79: the Animal pane as the game's animal panel (the owner's approved mock-up, 2026-12-11; the
+   game's InfoPanelContainer.css, InnerPanel.css, ListItem.css, ListItemBackground.css, AnimalOverviewCard.css,
+   NeedsBar.css, AnimalLifeTime.css). The pane at the game's info panel width, cream as its panel, its header band in the
+   game's land green, its body scrolling with the game's scrollbar (item 75) in its right padding. tests/css.test.mjs
+   checks the Market pane's stats table still fits beside it on a 98rem page */
+.TradeCenterMaster_ledger .TradeCenterMaster_animalPane {
+    width: 26.5rem;
+    box-sizing: border-box;
+    padding: 0;
+    border-radius: 0.5555555556rem;
+    background-color: var(--white);
+}
+.TradeCenterMaster_animalHead, .TradeCenterMaster_animalName, .TradeCenterMaster_animalSub, .TradeCenterMaster_animalSpecies,
+.TradeCenterMaster_animalSpeciesText {
+    display: flex;
+}
+.TradeCenterMaster_animalHead {
+    flex-direction: column;
+    flex-shrink: 0;
+    padding: 0.4444444444rem 0.8333333333rem 0.5rem 0.8333333333rem;
+    border-top-left-radius: 0.5555555556rem;
+    border-top-right-radius: 0.5555555556rem;
+    background-color: var(--land);
+    color: var(--white);
+}
+/* the name at the game's page-title size, bold, with the game's header text shadow; cut short with its words in a
+   tooltip */
+.TradeCenterMaster_animalName {
+    font-size: 1.3333333333em;
+    font-weight: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0rem 0.1111111111rem 0rem rgba(var(--black-triplet), 0.5);
+}
+.TradeCenterMaster_animalSub {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 0.1111111111rem;
+}
+.TradeCenterMaster_animalSpecies {
+    flex: 1;
+    overflow: hidden;
+}
+/* the species in the game's italics: its words skewed (AnimalDetailsBanner.css speciesLabel) */
+.TradeCenterMaster_animalSpeciesText {
+    white-space: nowrap;
+    transform: skewX(-10deg);
+}
+.TradeCenterMaster_animalHead .TradeCenterMaster_sex {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+.TradeCenterMaster_animalHead .TradeCenterMaster_sex > .BEAST_icon {
+    width: 1.1111111111rem;
+    height: 1.1111111111rem;
+}
+/* the body: cream, its panels inset, the scrollbar in its right padding */
+.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_animalPane .TradeCenterMaster_viewport {
+    padding-top: 0.5555555556rem;
+    padding-right: 1rem;
+    padding-bottom: 0.5555555556rem;
+    padding-left: 0.5555555556rem;
+    border-radius: 0;
+    background-color: transparent;
+}
+/* a panel (InnerPanel): paper shade 20, rounded, its pieces a small step apart; its heading bold at the title size */
+.TradeCenterMaster_panel, .TradeCenterMaster_panelHead, .TradeCenterMaster_panelTitle, .TradeCenterMaster_colHead,
+.TradeCenterMaster_infoRow, .TradeCenterMaster_infoLabel, .TradeCenterMaster_infoValue, .TradeCenterMaster_infoText,
+.TradeCenterMaster_infoPlace, .TradeCenterMaster_infoTimes, .TradeCenterMaster_pill, .TradeCenterMaster_pillTrack, .TradeCenterMaster_pillFill,
+.TradeCenterMaster_pillValue, .TradeCenterMaster_tl, .TradeCenterMaster_tlBar, .TradeCenterMaster_tlSeg, .TradeCenterMaster_tlFill,
+.TradeCenterMaster_tlArrow, .TradeCenterMaster_tlIcon, .TradeCenterMaster_buyValue, .TradeCenterMaster_valueText {
+    display: flex;
+}
+.TradeCenterMaster_panel {
+    flex-direction: column;
+    flex-shrink: 0;
+    margin-bottom: 0.5555555556rem;
+    padding: 0.4444444444rem;
+    border-radius: 0.6666666667rem;
+    background-color: var(--whiteBrown20);
+}
+.TradeCenterMaster_panel > div + div {
+    margin-top: 0.2777777778rem;
+}
+.TradeCenterMaster_panelHead {
+    flex-direction: row;
+    align-items: flex-end;
+    flex-shrink: 0;
+    padding: 0.1111111111rem 0.3333333333rem 0.1666666667rem 0.3333333333rem;
+}
+.TradeCenterMaster_panelTitle {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+}
+/* a column's heading over its column (In line), in the quieter ink, at the rows' text size */
+.TradeCenterMaster_colHead {
+    flex-shrink: 0;
+    justify-content: flex-end;
+    width: 4.7rem;
+    margin-right: 0.2222222222rem;
+    white-space: nowrap;
+}
+/* the game's on/off toggle (ToggleButton.css; look.js toggleSwitch): its label, then the switch, the game's frame at
+   20% brown and the thumb, brown at the left, pink at the right when on (the chart's Bargains, UI list item 81) */
+.TradeCenterMaster_switch, .TradeCenterMaster_switchLabel, .TradeCenterMaster_switchToggler, .TradeCenterMaster_switchFrame,
+.TradeCenterMaster_switchThumb {
+    display: flex;
+}
+.TradeCenterMaster_switch {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 1.9444444444rem;
+    cursor: pointer;
+}
+.TradeCenterMaster_switchLabel {
+    margin-right: 0.5555555556rem;
+    white-space: nowrap;
+}
+.TradeCenterMaster_switchToggler {
+    position: relative;
+    flex-shrink: 0;
+    width: 2.6666666667rem;
+    height: 1.3333333333rem;
+}
+.TradeCenterMaster_switchFrame {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 2.6666666667rem;
+    height: 1.3333333333rem;
+    border-image: url(/img/shapes/shapes_toggleframe.png);
+    border-image-slice: 10 fill;
+    border-image-width: 0.5555555556rem;
+    filter: var(--brown-filter);
+    opacity: 0.2;
+    pointer-events: none;
+}
+@media (min-width: 2560px) {
+    .TradeCenterMaster_switchFrame {
+        border-image: url(/img/shapes/shapes_toggleframe_4k.png);
+        border-image-slice: 60 fill;
+        border-image-width: 3.3333333333rem;
+    }
+}
+.TradeCenterMaster_switchThumb {
+    position: absolute;
+    left: 0.1666666667rem;
+    top: 0.2222222222rem;
+    width: 1.2222222222rem;
+    height: 0.8888888889rem;
+    border-radius: 5.5rem;
+    background-color: var(--brown);
+}
+.TradeCenterMaster_switch.TradeCenterMaster_on .TradeCenterMaster_switchThumb {
+    left: 1.2777777778rem;
+    background-color: var(--pink);
+}
+/* an information row (ListItem): cream, rounded, no outline; its label taking what its value leaves, the value bold at
+   the right at its own width, a CC amount after the game's CC leaf; the In line column a fixed width at the far right,
+   so the values stand in one line down a panel */
+.TradeCenterMaster_infoRow {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    min-height: 1.8888888889rem;
+    padding: 0.1666666667rem 0.5555555556rem;
+    border-radius: 0.6666666667rem;
+    background-color: var(--white);
+}
+.TradeCenterMaster_infoRow.TradeCenterMaster_dim {
+    background-color: var(--brown10);
+}
+.TradeCenterMaster_infoIcon {
+    width: 1.3333333333rem;
+    height: 1.3333333333rem;
+    margin-right: 0.4444444444rem;
+}
+/* the label wraps rather than being cut, as the mock-up asks; Gameface may keep it to one line, cut at the row's end */
+.TradeCenterMaster_infoLabel {
+    flex: 1;
+    overflow: hidden;
+    padding-right: 0.2777777778rem;
+    white-space: normal;
+}
+.TradeCenterMaster_infoValue {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+.TradeCenterMaster_infoText {
+    white-space: nowrap;
+}
+.TradeCenterMaster_ccIcon {
+    width: 0.8888888889rem;
+    height: 0.8888888889rem;
+    margin-right: 0.1666666667rem;
+    opacity: 0.8;
+}
+/* wide enough for "41 of 71" in bold, with a gap after the price: at 3.6rem a place ran into its price (preview 91-96) */
+.TradeCenterMaster_infoPlace {
+    flex-shrink: 0;
+    justify-content: flex-end;
+    width: 4.7rem;
+    margin-left: 0.4444444444rem;
+    white-space: nowrap;
+}
+/* × Release (UI list item 88): each price as a multiple of what Quick release pays, a fixed width right of In line, so
+   both columns stand in line down the panel; its heading as wide over it. A heading before the last has no margin, so
+   In line's stands over its column */
+.TradeCenterMaster_infoTimes {
+    flex-shrink: 0;
+    justify-content: flex-end;
+    width: 5rem;
+    white-space: nowrap;
+}
+.TradeCenterMaster_colHead.TradeCenterMaster_colTimes {
+    width: 5rem;
+}
+.TradeCenterMaster_colHead.TradeCenterMaster_colInner {
+    margin-right: 0;
+}
+/* the confidence meter before its level, as in the tables */
+.TradeCenterMaster_infoMeter {
+    flex-shrink: 0;
+    margin-right: 0.5555555556rem;
+}
+/* a gene (Compare Mates, NeedsBar): a pill in the traffic light's colour, a white bar for the value in a dark track,
+   the value with % in cream */
+.TradeCenterMaster_infoRow.TradeCenterMaster_gene {
+    padding-right: 0.2222222222rem;
+}
+.TradeCenterMaster_pill {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 1.5555555556rem;
+    padding: 0 0.5rem 0 0.5555555556rem;
+    border-radius: 5.5rem;
+    color: var(--white);
+    background-color: var(--grey);
+}
+.TradeCenterMaster_pill.TradeCenterMaster_pill_good { background-color: var(--positive); }
+.TradeCenterMaster_pill.TradeCenterMaster_pill_warn { background-color: var(--warning); }
+.TradeCenterMaster_pill.TradeCenterMaster_pill_bad { background-color: var(--negative); }
+.TradeCenterMaster_pillTrack {
+    position: relative;
+    flex-shrink: 0;
+    width: 3rem;
+    height: 0.5555555556rem;
+    border-radius: 0.2777777778rem;
+    background-color: rgba(var(--black-triplet), 0.5);
+    overflow: hidden;
+}
+.TradeCenterMaster_pillFill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 0.2777777778rem;
+    background-color: var(--white);
+}
+.TradeCenterMaster_pillValue {
+    flex-shrink: 0;
+    justify-content: flex-end;
+    width: 2.8rem;
+    margin-left: 0.4444444444rem;
+    white-space: nowrap;
+}
+/* the Timeline (AnimalLife.js, AnimalLifeTime.css): the row with the game's icon in a green circle; the card with the
+   bar inset from its sides, each stage's part in brown at 20% with a gap after it, the fill in the stage's colour to the
+   animal's place, an arrow there, the game's square at each stage's start (lit once reached) and at the end */
+.TradeCenterMaster_infoRow.TradeCenterMaster_tlRow {
+    min-height: 2.4444444444rem;
+    padding-left: 0.2222222222rem;
+}
+.TradeCenterMaster_tlIcon {
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    margin-right: 0.4444444444rem;
+    border-radius: 1rem;
+    background-color: var(--green);
+}
+.TradeCenterMaster_tlIcon > .BEAST_icon {
+    width: 1.3333333333rem;
+    height: 1.3333333333rem;
+    filter: var(--white-filter);
+}
+.TradeCenterMaster_tl {
+    position: relative;
+    flex-shrink: 0;
+    height: 3.4444444444rem;
+    border-radius: 0.6666666667rem;
+    background-color: var(--white);
+}
+.TradeCenterMaster_tlBar {
+    position: absolute;
+    left: 1rem;
+    right: 1rem;
+    top: 1.6111111111rem;
+    height: 0.6666666667rem;
+}
+.TradeCenterMaster_tlSeg, .TradeCenterMaster_tlFill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    border-right-width: 0.1111111111rem;
+    border-right-style: solid;
+    border-right-color: var(--white);
+}
+.TradeCenterMaster_tlSeg {
+    background-color: var(--brown20);
+}
+.TradeCenterMaster_tlSeg.TradeCenterMaster_tlLast, .TradeCenterMaster_tlFill.TradeCenterMaster_tlLast {
+    border-right-width: 0;
+}
+.TradeCenterMaster_tlArrow {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0.8888888889rem;
+    margin-left: -0.1111111111rem;
+    clip-path: polygon(0% 0%, 45% 0%, 100% 50%, 45% 100%, 0% 100%);
+}
+.TradeCenterMaster_tlFill.TradeCenterMaster_tl_land, .TradeCenterMaster_tlArrow.TradeCenterMaster_tl_land { background-color: var(--land); }
+.TradeCenterMaster_tlFill.TradeCenterMaster_tl_green, .TradeCenterMaster_tlArrow.TradeCenterMaster_tl_green { background-color: var(--green); }
+.TradeCenterMaster_tlFill.TradeCenterMaster_tl_greenDark, .TradeCenterMaster_tlArrow.TradeCenterMaster_tl_greenDark { background-color: var(--greenDark); }
+.TradeCenterMaster_tlFill.TradeCenterMaster_tl_greyDark, .TradeCenterMaster_tlArrow.TradeCenterMaster_tl_greyDark { background-color: var(--greyDark); }
+.TradeCenterMaster_tlMark {
+    position: absolute;
+    top: -1.1111111111rem;
+    width: 1.1111111111rem;
+    height: 1.1111111111rem;
+    margin-left: -0.5555555556rem;
+    filter: var(--brown20-filter);
+}
+.TradeCenterMaster_tlMark.TradeCenterMaster_tl_land { filter: var(--land-filter); }
+.TradeCenterMaster_tlMark.TradeCenterMaster_tl_green { filter: var(--green-filter); }
+.TradeCenterMaster_tlMark.TradeCenterMaster_tl_greenDark { filter: var(--greenDark-filter); }
+.TradeCenterMaster_tlMark.TradeCenterMaster_tl_greyDark { filter: var(--greyDark-filter); }
+/* Buy as the game's Adopt (AnimalMarketInfoPanel.js, a CC listing: wildArea): rust with its darker edge, the trade
+   icon, the words, the live price at the right after the CC cutout, in cream; Blush on hover, as BEAST's buttons; a
+   panel's gap above it */
+.TradeCenterMaster_ledger .TradeCenterMaster_go.TradeCenterMaster_adopt {
+    justify-content: flex-start;
+    margin-top: 0;
+    padding: 0 0.8333333333rem;
+    border-top-color: rgba(var(--wildAreaDark-triplet), 0.9);
+    border-right-color: rgba(var(--wildAreaDark-triplet), 0.9);
+    border-bottom-color: rgba(var(--wildAreaDark-triplet), 0.9);
+    border-left-color: rgba(var(--wildAreaDark-triplet), 0.9);
+    background-color: var(--wildArea);
+    color: var(--white);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_go.TradeCenterMaster_adopt:hover {
+    border-top-color: var(--pink);
+    border-right-color: var(--pink);
+    border-bottom-color: var(--pink);
+    border-left-color: var(--pink);
+    background-color: var(--pinkLight);
+    color: var(--brown);
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_adopt > .TradeCenterMaster_goIcon {
+    width: 1.3333333333rem;
+    height: 1.3333333333rem;
+    margin-right: 0.4444444444rem;
+}
+.TradeCenterMaster_buyValue {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin-left: 0.5555555556rem;
+    white-space: nowrap;
+}
+.TradeCenterMaster_buyValue > .TradeCenterMaster_valueIcon {
+    width: 1rem;
+    height: 1rem;
+    margin-right: 0.2222222222rem;
+    filter: var(--white-filter);
+}
+.TradeCenterMaster_adopt:hover .TradeCenterMaster_valueIcon {
+    filter: var(--brown-filter);
+}
+
+/* a listing over the price axis's top (chart.js priceTop, UI list items 85, 95): its dot pinned in a strip above the top
+   line, its centre 12px over it (chart.js PIN_LIFT), so a listing at the top price, on the line, is never the same spot
+   (S33i: a 4,000 dot hid a pinned 4,500 one); the game's up caret (ArrowComponent.css arrowDirection_up) above the dot,
+   2px clear of its rim, in the plot's taller top margin (chart.js PAD_TOP_PINNED, OVER_CARET), in its arrows' brown,
+   16px wide at 1080p (12px was hard to see in S33i) */
+.TradeCenterMaster_ledger .TradeCenterMaster_point.TradeCenterMaster_pointOver {
+    margin-top: -0.9444444444rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_overCaret {
+    position: absolute;
+    left: 50%;
+    top: -0.7731481481rem;
+    width: 0.8888888889rem;
+    height: 0.5925925926rem;
+    margin-left: -0.4444444444rem;
+    background-image: url(/img/shapes/shapes_caretfillUp.svg);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: bottom;
+    filter: var(--brown-filter);
+}
+
+/* UI list items 91, 92: a row that opens (look.js fold), as the game's ListItem with expanded (ListItem.css,
+   ButtonOutline.css listItem, ArrowComponent.css; the Market filter's Genetics row, SpeciesHabitatFilterModal.js): a
+   cream pill with the list item's outline, Outline Light at 90%, 0.1111rem and 0.2222rem at the foot; Rose Pink round
+   its fill on hover, Rose Pink Dark while pressed; the caret before the icon, 1.5556rem, brown, down while closed and
+   up while open; the label taking the room left, the value bold at the right; the rows under it indented as the
+   filter's sub-rows (0.5556rem) */
+.TradeCenterMaster_fold, .TradeCenterMaster_foldRow, .TradeCenterMaster_foldOutline, .TradeCenterMaster_foldFill,
+.TradeCenterMaster_foldCaret, .TradeCenterMaster_foldLabel, .TradeCenterMaster_foldValue, .TradeCenterMaster_foldText,
+.TradeCenterMaster_foldNote, .TradeCenterMaster_foldBody {
+    display: flex;
+}
+.TradeCenterMaster_fold {
+    flex-direction: column;
+    flex-shrink: 0;
+}
+.TradeCenterMaster_foldRow {
+    position: relative;
+    flex-direction: row;
+    flex-shrink: 0;
+    min-height: 2.2222222222rem;
+    border-radius: 5.5rem;
+    background-color: var(--white);
+    cursor: pointer;
+}
+.TradeCenterMaster_foldRow:hover {
+    background-color: var(--pink);
+}
+.TradeCenterMaster_foldRow:active {
+    background-color: var(--pinkDark);
+}
+.TradeCenterMaster_foldOutline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -0.0555555556rem;
+    bottom: -0.1111111111rem;
+    border-radius: 5.5rem;
+    border-top-width: 0.1111111111rem;
+    border-right-width: 0.1111111111rem;
+    border-bottom-width: 0.2222222222rem;
+    border-left-width: 0.1111111111rem;
+    border-top-style: solid;
+    border-right-style: solid;
+    border-bottom-style: solid;
+    border-left-style: solid;
+    border-top-color: var(--outlineLight);
+    border-right-color: var(--outlineLight);
+    border-bottom-color: var(--outlineLight);
+    border-left-color: var(--outlineLight);
+    opacity: 0.9;
+    pointer-events: none;
+}
+.TradeCenterMaster_foldFill {
+    flex-direction: row;
+    align-items: center;
+    flex: 1;
+    margin: 0.1111111111rem;
+    padding: 0 0.6666666667rem 0 0.4444444444rem;
+    border-radius: 5.5rem;
+    background-color: var(--white);
+}
+.TradeCenterMaster_foldCaret {
+    flex-shrink: 0;
+    width: 1.5555555556rem;
+    height: 1.5555555556rem;
+    margin-right: 0.4444444444rem;
+    background-image: url(/img/shapes/shapes_caretfill.svg);
+    background-repeat: no-repeat;
+    background-size: contain;
+    background-position: bottom;
+    filter: var(--brown-filter);
+}
+.TradeCenterMaster_foldCaret.TradeCenterMaster_up {
+    background-image: url(/img/shapes/shapes_caretfillUp.svg);
+    background-position: top;
+}
+.TradeCenterMaster_foldIcon {
+    width: 1.3333333333rem;
+    height: 1.3333333333rem;
+    margin-right: 0.4444444444rem;
+}
+.TradeCenterMaster_foldLabel {
+    flex: 1;
+    overflow: hidden;
+    padding-right: 0.2777777778rem;
+    white-space: nowrap;
+}
+.TradeCenterMaster_foldValue {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+.TradeCenterMaster_foldText {
+    white-space: nowrap;
+}
+/* a word before the value ("Median"), in the quieter ink, not bold */
+.TradeCenterMaster_foldNote {
+    margin-right: 0.4444444444rem;
+    font-weight: normal;
+    white-space: nowrap;
+}
+/* the medal beside the gene score, in its own colours (AppealIndicator); no medal the game's dash in the ink */
+.TradeCenterMaster_foldMedal {
+    width: 1.2222222222rem;
+    height: 1.2222222222rem;
+    margin-right: 0.3333333333rem;
+}
+.TradeCenterMaster_foldMedal.TradeCenterMaster_ownColours {
+    filter: none;
+}
+.TradeCenterMaster_foldBody {
+    flex-direction: column;
+    flex-shrink: 0;
+    padding: 0.4444444444rem 0 0 0.5555555556rem;
+}
+.TradeCenterMaster_foldBody > div + div {
+    margin-top: 0.2777777778rem;
+}
+
+/* UI list item 92: Prices by group, open (insights.js groupTable): the headings over the columns; the rows on cream,
+   rounded, in their groups, each group's heading over it with a gap above. Every value column a fixed 4.4rem,
+   right-aligned; the name takes the rest and is cut if it must be (Gameface never shrinks a flex item below its text:
+   flex 1 and overflow hidden), so each column's values stand in one line whatever the row's name (item 71). Only Median
+   bold; the names in full ink, All's bold; Yours faint while you list none. tests/css.test.mjs sums the columns against
+   the Market pane on the 98rem page */
+.TradeCenterMaster_groupTable, .TradeCenterMaster_gtHead, .TradeCenterMaster_gtRow, .TradeCenterMaster_gtLabel,
+.TradeCenterMaster_gtName, .TradeCenterMaster_gtCell, .TradeCenterMaster_groupHead, .TradeCenterMaster_groupIcon {
+    display: flex;
+}
+.TradeCenterMaster_groupTable {
+    flex-direction: column;
+    flex-shrink: 0;
+}
+.TradeCenterMaster_gtHead, .TradeCenterMaster_gtRow {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 0 0.5555555556rem;
+}
+.TradeCenterMaster_gtHead {
+    align-items: flex-end;
+    height: 1.7777777778rem;
+    padding-bottom: 0.1666666667rem;
+}
+.TradeCenterMaster_gtRow {
+    min-height: 1.8888888889rem;
+    border-radius: 0.6666666667rem;
+    background-color: var(--white);
+}
+.TradeCenterMaster_gtRow + .TradeCenterMaster_gtRow {
+    margin-top: 0.1666666667rem;
+}
+.TradeCenterMaster_gtRow.TradeCenterMaster_dim {
+    background-color: var(--brown10);
+    color: rgba(var(--brown-triplet), 0.72);
+}
+.TradeCenterMaster_gtLabel {
+    flex-direction: row;
+    align-items: center;
+    flex: 1;
+    overflow: hidden;
+}
+.TradeCenterMaster_gtName {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.TradeCenterMaster_gtAll .TradeCenterMaster_gtName {
+    font-weight: bold;
+}
+.TradeCenterMaster_gtCell {
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    box-sizing: border-box;
+    width: 4.4rem;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.TradeCenterMaster_gtHeadIcon {
+    width: 1.1111111111rem;
+    height: 1.1111111111rem;
+}
+.TradeCenterMaster_groupHead {
+    flex-shrink: 0;
+    padding: 0.7222222222rem 0.5555555556rem 0.2222222222rem 0.5555555556rem;
+    white-space: nowrap;
+}
+/* a row's icon in a slot as wide as the Animal pane's row icons: the sex badge, the medal coin in its colours (none the
+   game's dash in the ink), the colour morph's icon, the age dial, the trade icon */
+.TradeCenterMaster_groupIcon {
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 1.3333333333rem;
+    height: 1.3333333333rem;
+    margin-right: 0.4444444444rem;
+}
+.TradeCenterMaster_groupIcon > .BEAST_icon {
+    width: 1.2222222222rem;
+    height: 1.2222222222rem;
+}
+.TradeCenterMaster_groupIcon > .TradeCenterMaster_groupMorph {
+    width: 1.3333333333rem;
+    height: 1.3333333333rem;
+}
+.TradeCenterMaster_groupIcon > .TradeCenterMaster_groupMedal.TradeCenterMaster_ownColours,
+.TradeCenterMaster_groupIcon > .TradeCenterMaster_dial {
+    margin-right: 0;
+    filter: none;
+}
+.TradeCenterMaster_groupIcon > .TradeCenterMaster_sex {
+    width: 1.2222222222rem;
+    height: 1.2222222222rem;
+}
+
+/* UI list item 93: What lists for more (insights.js listsPanel): each group's heading, then its rows on cream,
+   indented: the icon, the name (9.4rem with the gap after it, cut if it must be), "100 listed" in full ink (5.4rem), a bar for the median
+   taking the rest (every bar on one scale, the base's fainter), the median after the CC leaf (5.2rem, bold), then the
+   multiple of the base's median, the figure bold (9.6rem) */
+.TradeCenterMaster_moreGroup, .TradeCenterMaster_moreRow, .TradeCenterMaster_moreName, .TradeCenterMaster_moreCount,
+.TradeCenterMaster_moreTrack, .TradeCenterMaster_moreBar, .TradeCenterMaster_moreMedian, .TradeCenterMaster_moreTimes,
+.TradeCenterMaster_moreFigure, .TradeCenterMaster_moreOf {
+    display: flex;
+}
+.TradeCenterMaster_more > .TradeCenterMaster_groupHead {
+    padding-top: 0.5555555556rem;
+}
+.TradeCenterMaster_more > .TradeCenterMaster_moreGroup {
+    margin-top: 0;
+}
+.TradeCenterMaster_moreGroup {
+    flex-direction: column;
+    flex-shrink: 0;
+    padding-left: 0.5555555556rem;
+}
+.TradeCenterMaster_moreRow {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    min-height: 1.8888888889rem;
+    padding: 0.1666666667rem 0.6666666667rem 0.1666666667rem 0.5555555556rem;
+    border-radius: 0.6666666667rem;
+    background-color: var(--white);
+}
+.TradeCenterMaster_moreRow + .TradeCenterMaster_moreRow {
+    margin-top: 0.1666666667rem;
+}
+/* S33i: 192px at 1080p, room for insights.js's 27 characters (fitName) with a wide letter or two; the game draws no "…"
+   for text-overflow, so the name is cut in insights.js */
+.TradeCenterMaster_moreName {
+    flex-shrink: 0;
+    width: 10.6666666667rem;
+    margin-right: 0.5555555556rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.TradeCenterMaster_moreCount {
+    flex-shrink: 0;
+    width: 5.4rem;
+    white-space: nowrap;
+}
+.TradeCenterMaster_moreTrack {
+    position: relative;
+    flex: 1;
+    height: 0.5555555556rem;
+    border-radius: 0.2777777778rem;
+    background-color: rgba(var(--brown-triplet), 0.14);
+    overflow: hidden;
+}
+.TradeCenterMaster_moreBar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 0.2777777778rem;
+    background-color: var(--brown);
+}
+.TradeCenterMaster_moreBase .TradeCenterMaster_moreBar {
+    background-color: rgba(var(--brown-triplet), 0.45);
+}
+.TradeCenterMaster_moreMedian {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    width: 5.2rem;
+    white-space: nowrap;
+}
+.TradeCenterMaster_moreTimes {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    width: 9.6rem;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.TradeCenterMaster_moreFigure {
+    margin-right: 0.2777777778rem;
 }

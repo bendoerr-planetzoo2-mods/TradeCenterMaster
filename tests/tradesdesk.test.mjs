@@ -52,6 +52,7 @@ function setup(list, settings = {}, over = {}) {
         setting: key => settings[key],
         report: () => {},
         addTip: over.tips ? (e, text) => over.tips.set(e, text) : () => {},
+        hideTip: over.hideTip,
         typing: () => false,
         setTimeout: over.setTimeout || (fn => fn()),
         clearTimeout: () => {},
@@ -469,4 +470,13 @@ test('Reprice and Unlist are stacked buttons with their values; no Duration: Rep
     assert.equal(u.runs[0].mode, 'unlist');
     assert.equal(u.desk.state().run.mode, 'unlist', 'Unlist only takes off');
     assert.equal(u.q('.TradeCenterMaster_progress')[0].textContent, 'Unlisting 0 of 2');
+});
+
+// UI list item 94: a tooltip shown goes when the table scrolls
+test('a wheel over the table takes down a tooltip shown (UI list item 94)', () => {
+    let hidden = 0;
+    const s = setup([data(), data()], {}, { hideTip: () => { hidden += 1; } });
+    const before = hidden;
+    s.q('.TradeCenterMaster_content')[0].parentNode.fire('wheel', { deltaY: 1 });
+    assert.equal(hidden, before + 1);
 });

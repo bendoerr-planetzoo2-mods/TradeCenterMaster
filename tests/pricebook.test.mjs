@@ -72,6 +72,8 @@ test('readListing keeps CC listings from players, with the fields the book needs
     assert.equal(l.score, 65);
     assert.equal(l.price, 1200);
     assert.equal(l.stage, 'adult');
+    assert.equal(l.age, null, 'no age on the row: none');
+    assert.equal(readListing(row(listing({ age: '[AnimalExchange_Animal_Age:Years=(4.1)]' }))).age, 4.1, 'its age in years, as the Market row gives it (UI list item 79)');
 });
 
 test('readListing leaves out cash listings, Frontier Zoo\'s, and rows without a species or price', () => {

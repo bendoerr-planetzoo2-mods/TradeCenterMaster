@@ -186,7 +186,7 @@ export function createMarket(env) {
                 if (!(typeof known === 'number' && known > 0)) return { complete: false, reason: 'nocount', pages: pagesRead };
                 // a page that never settled changes nothing (spec 6.8). Nothing of the species on page 0: the rows may
                 // not have come yet, or the Market may still show another filter's; taken as a page with none, a
-                // complete refresh would empty the species, so a species truly sold out keeps its last prices
+                // complete refresh would empty the species, so a species with none listed keeps its last prices
                 // (Lilith on #14)
                 if (!settled) {
                     const empty = page === 0 && env.children(MARKET_LIST).length === 0;

@@ -407,7 +407,7 @@ export function createSalesDesk(env) {
             });
             content.appendChild(line);
         }
-        wheelRows(vp, WHEEL_ROWS, top => { scroll = top; });
+        wheelRows(vp, WHEEL_ROWS, top => { scroll = top; }, { hide: env.hideTip });
         t.appendChild(vp);
         env.setTimeout(() => { vp.scrollTop = scroll; }, 0);
         return t;
@@ -642,8 +642,15 @@ export function createSalesDesk(env) {
     function onState(s) {
         if (!run || !s || s.req !== run.req || s.refused) {
             if (run && s && s.req === run.req && s.refused) {
+                // refused: another page's run holds the engine (Market Insights checks its animal without a click). The
+                // selection's own check waits in the queue, its animals still "checking…", not left with no verdict
+                // and no word (Kitten on #52)
+                if (run.auto) for (const k of run.rowKeys) checkQueue.add(k);
                 run = null;
                 render();
+            } else if (!run && s && s.phase !== 'running' && checkQueue.size) {
+                // another page's run has ended: the queued checks start now
+                startChecks();
             }
             return;
         }
