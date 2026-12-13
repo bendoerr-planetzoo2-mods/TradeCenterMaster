@@ -186,3 +186,10 @@ test('parity: the key matches PZ2QoL\'s listingKey at d9e56bf', { skip: REF.skip
     }
     t.diagnostic(`parity: ${KEYED.length} of ${KEYED.length} compared against PZ2QoL ${head}`);
 });
+
+// UI list item 99: a listing keeps its portrait's file name, as the Market's own row draws it, for the species list
+test('readListing keeps the row\'s portrait file name; anything that isn\'t a plain file name is left out (UI list item 99)', () => {
+    assert.equal(readListing(row(listing({ animalIconSource: 'thumbnail_Wolf_Grey_f_normal' }))).icon, 'thumbnail_Wolf_Grey_f_normal');
+    assert.equal(readListing(row(listing({ animalIconSource: '../x.png' }))).icon, undefined);
+    assert.equal(readListing(row(listing())).icon, undefined, 'none given');
+});

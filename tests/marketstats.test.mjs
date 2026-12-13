@@ -5,8 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    axisValue, BARGAIN_PCT, bargainOf, CHART_GROUPS, LISTING_CAP, confidenceDrivers, everyPrice, fitName, inGroup, MEDAL_EDGES,
-    BAND_MIN, medalScore, morphShort, priceGroups, priceLine, listsForMore, LISTS_MIN, STEP_MIN, STEPS_MAX, typicalPrices,
+    axisValue, BARGAIN_PCT, bargainOf, CHART_GROUPS, LISTING_CAP, boldEm, confidenceDrivers, everyPrice, fitName, fitNameEm, inGroup, MEDAL_EDGES,
+    BAND_MIN, medalScore, morphShort, priceGroups, priceLine, listsForMore, LISTS_MIN, speciesList, STEP_MIN, STEPS_MAX, typicalPrices,
     paneTips, placeOf, placeTip, priceSteps, quantile, ruleText, speciesRows, STAT_TIPS, statsOf, timesOf, vsCurve,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
 import { comparables, priceBy, recommend } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
@@ -83,6 +83,25 @@ test('a name cut to its column: at a word with "…" where that leaves two third
     assert.equal(fitName('Spotted - pale coat with dark rosettes', 12), 'Spotted…');
     assert.equal(fitName(null, 10), '');
     assert.equal(fitName('No limit given', undefined), 'No limit given');
+});
+
+// S35b: the species list's names cut to a width in ems of the game's bold font (Noto Sans Bold), not a count of letters
+test('a name cut to its width in the game\'s bold font: whole when it fits, else at a word or mid-word with "…" (S35b)', () => {
+    // Noto Sans Bold's advances: "Thomson's Gazelle" is 9.241em, "–" 0.5em, the figures 0.572em
+    assert.equal(boldEm('Thomson\'s Gazelle'), 9.241);
+    assert.equal(boldEm('888'), 1.716);
+    assert.equal(boldEm('–'), 0.5);
+    assert.equal(boldEm('é'), 0.65, 'a character outside the table counts as a wide letter');
+    assert.equal(fitNameEm('Thomson\'s Gazelle', 9.3), 'Thomson\'s Gazelle', 'it fits: whole');
+    assert.equal(fitNameEm('Thomson\'s Gazelle', 9.241), 'Thomson\'s Gazelle', 'exactly its room: whole');
+    for (const n of ['Common Hippopotamus', 'Amazonian Giant Centipede', 'African Savannah Elephant']) {
+        const s = fitNameEm(n, 9.3);
+        assert.ok(s.endsWith('…') && boldEm(s) <= 9.3, `${n} -> ${s}, ${boldEm(s)}em`);
+    }
+    assert.equal(fitNameEm('Common Hippopotamus', 9.3), 'Common Hippop…', 'no word late enough: mid-word');
+    assert.equal(fitNameEm('Grevy\'s Zebra Grevy\'s Zebra', 9.3), 'Grevy\'s Zebra…', 'a word that leaves two thirds: at the word');
+    assert.equal(fitNameEm(null, 9.3), '');
+    assert.equal(fitNameEm('No room given', undefined), 'No room given');
 });
 
 // UI list item 93: What lists for more, each group against one base row: no step-by-step medals (Gold at 0.33 times
@@ -469,4 +488,20 @@ test('the margin holds the default price to the 10,000 listing cap (owner, 2026-
     assert.equal(n.bargain, false, '9,000 against a capped 10,000 is 10% under: not a bargain, and its margin +1,000 agrees');
     const fixed = bargainOf(cheap, all, { kind: 'fixed', price: 25000 });
     assert.equal(fixed.price, 10000, 'a Fixed default too');
+});
+
+// UI list item 99: every species the game lists, the ones in Animal Storage first, each group A to Z
+test('the species list: every species, the ones in storage first, each group A to Z; a species only in storage or the book shown too (UI list item 99)', () => {
+    const names = { '[Animal_Aardvark]': 'Aardvark', '[Animal_Wolf_Grey]': 'Grey Wolf', '[Animal_Cheetah]': 'Cheetah', '[Animal_Zebra]': 'Plains Zebra', '[Animal_Okapi]': 'Okapi' };
+    const all = [{ id: 'Zebra', raw: '[Animal_Zebra]' }, { id: 'Aardvark', raw: '[Animal_Aardvark]' }, { id: 'Wolf_Grey', raw: '[Animal_Wolf_Grey]' }, { id: 'Cheetah', raw: '[Animal_Cheetah]' }];
+    const stored = new Map([['Wolf_Grey', { raw: '[Animal_Wolf_Grey]', count: 3, icon: 'thumbnail_Wolf_Grey_f_normal' }], ['Cheetah', { raw: '[Animal_Cheetah]', count: 1 }]]);
+    const known = [{ species: 'Wolf_Grey', count: 293, median: 600, at: 5, icon: 'thumbnail_Wolf_Grey_m_normal' }, { species: 'Okapi', raw: '[Animal_Okapi]', count: 4, median: 900, at: 6, icon: 'thumbnail_Okapi_f_normal' }];
+    const g = speciesList(all, stored, known, raw => names[raw]);
+    assert.deepEqual(g.stored.map(r => [r.name, r.stored, r.count]), [['Cheetah', 1, 0], ['Grey Wolf', 3, 293]], 'in storage, A to Z, with their listings known');
+    assert.deepEqual(g.rest.map(r => r.name), ['Aardvark', 'Okapi', 'Plains Zebra'], 'the rest A to Z, the book\'s Okapi too');
+    assert.equal(g.stored[1].icon, 'thumbnail_Wolf_Grey_f_normal', 'a storage row\'s portrait first');
+    assert.equal(g.rest[1].icon, 'thumbnail_Okapi_f_normal', 'else a listing\'s');
+    assert.equal(g.rest[0].icon, undefined, 'none known');
+    assert.equal(g.rest[1].at, 6);
+    assert.deepEqual(speciesList([], new Map(), [], () => ''), { stored: [], rest: [] });
 });
