@@ -100,3 +100,22 @@ test('a desk\'s column: the well, All species with the animals icon, then the de
     rows[0].fire('click');
     assert.deepEqual(picked, ['[Animal_Cheetah]', null]);
 });
+
+// S36b: the desks' tables cut a name to its column with "…" (Gameface draws none), the whole name in the tooltip
+test('a table\'s name cell cut to its column\'s width, the whole name in its tooltip; one that fits untouched (S36b)', async () => {
+    const { fitCell } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js');
+    const { textEm } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js');
+    const cellTips = new Map();
+    const cell = node();
+    cell.textContent = 'Thomson\'s Gazelle';
+    fitCell(cell, 5.5, 'regular', (el, t) => cellTips.set(el, t));
+    assert.ok(cell.textContent.endsWith('…') && cell.textContent !== 'Thomson\'s Gazelle', cell.textContent);
+    assert.ok(textEm(cell.textContent, 'regular') <= (5.5 - 0.7) * 1.311 - 0.2, 'within the column\'s room');
+    assert.equal(cellTips.get(cell), 'Thomson\'s Gazelle');
+    const short = node();
+    short.textContent = 'Cheetah';
+    fitCell(short, 4, 'regular', (el, t) => cellTips.set(el, t));
+    assert.equal(short.textContent, 'Cheetah');
+    assert.ok(!cellTips.has(short), 'no tooltip for a name that fits');
+    assert.ok(textEm('Mmm', 'bold') > textEm('Mmm', 'regular'), 'the bold font is the wider');
+});

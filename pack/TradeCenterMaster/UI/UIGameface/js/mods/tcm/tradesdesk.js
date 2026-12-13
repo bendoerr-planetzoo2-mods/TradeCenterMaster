@@ -27,7 +27,7 @@ import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { COLUMN_LOOK, CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
 import { deskSpeciesColumn } from './specieslist.js';
 import { speciesId } from './species.js';
-import { createDeskParts, createPriceRefresh, ICON_CC, LEVEL_TEXT, NO_ENGINE, WHEEL_ROWS } from './deskparts.js';
+import { createDeskParts, createPriceRefresh, fitCell, ICON_CC, LEVEL_TEXT, NO_ENGINE, WHEEL_ROWS } from './deskparts.js';
 import {
     assess, BACK_CHECK_MS, BACK_WAIT_MS, filterRows, foundAgain, FORMULA, isListing, newPrice, planReprice, relistJob, RULES,
     SETTLE_MS, SHOW, sortRows, spanText, speciesCounts, TABS, unlistJob, VERDICTS, vsText,
@@ -49,6 +49,8 @@ export const COLUMNS = [
     ['vs', 'vs Rec.'], ['confidence', 'Confidence'], ['line', 'In line'], ['market', 'On market'],
     ['stale', 'Staleness'], ['new', 'New price'],
 ];
+// the name columns' widths (tcm.css) and weights, their names cut to them with "…" (deskparts.js fitCell; S36b)
+export const NAME_CELLS = Object.freeze({ animal: Object.freeze([6.5, 'bold']), species: Object.freeze([4, 'regular']) });
 const OWN_WEIGHT = Object.freeze({ asking: 'BEAST_strong', vs: 'BEAST_soft', line: 'BEAST_soft', market: 'BEAST_soft', stale: 'BEAST_soft', new: 'BEAST_strong' });
 const RUN_WORDS = { unlist: 'Unlisting', off: 'Taking off', settle: 'Waiting', relist: 'Listing' };
 const groups = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -272,6 +274,7 @@ export function createTradesDesk(env) {
                 let cell;
                 if (COLUMN_LOOK[k]) cell = look.bodyCell(k, c);
                 else cell = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_text ${OWN_WEIGHT[k] || ''}`, c[k]);
+                if (NAME_CELLS[k]) fitCell(cell, NAME_CELLS[k][0], NAME_CELLS[k][1], env.addTip);
                 if (k === 'confidence') env.addTip(cell, `${CONFIDENCE_WORDS[x.a.confidence] || 'None'}: ${x.a.count} comparable listings`);
                 if (k === 'market') env.addTip(cell, `${spanText(x.a.clock.up)} up, ${spanText(x.a.clock.left)} left of ${Math.round(x.a.clock.duration / 3600)} h`);
                 if (k === 'morph' && c.morph && c.morph !== '–') env.addTip(cell, c.morph);

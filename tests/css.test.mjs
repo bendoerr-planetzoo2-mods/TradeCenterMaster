@@ -5,8 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
-import { COLUMNS as SALES_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
+import { COLUMNS, NAME_CELLS as TRADES_NAME_CELLS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
+import { COLUMNS as SALES_COLUMNS, NAME_CELLS as SALES_NAME_CELLS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { COLUMNS as INSIGHTS_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/insights.js';
 import {
     BOX_HEIGHT, COMP_RIM, DOT, DOT_RIM, LINE, OVER_CARET, PAD, PAD_TOP, PAD_TOP_PINNED, PIN_LIFT, RING, RING_RIM,
@@ -533,4 +533,13 @@ test('the desks\' species lists: Market Insights\' 15rem; All species\' icon whi
     const centre = rem('.TradeCenterMaster_spSticker', 'left') + (3.5555555556 - rem('.TradeCenterMaster_spSticker', 'left')) / 2;
     assert.ok(Math.abs(rem('.TradeCenterMaster_spIcon', 'left') + rem('.TradeCenterMaster_spIcon', 'width') / 2 - centre) < 1e-6, 'centred across');
     assert.ok(Math.abs(rem('.TradeCenterMaster_spIcon', 'top') + rem('.TradeCenterMaster_spIcon', 'height') / 2 - centre) < 1e-6, 'and down');
+});
+
+// S36b: the desks cut their Name and Species cells to the columns' widths in code (deskparts.js fitCell), so those widths
+// are the CSS's
+test('the desks\' name cells are cut to their columns\' widths as tcm.css sets them (S36b)', () => {
+    const L = '.TradeCenterMaster_ledger';
+    for (const [d, cells] of [['sales', SALES_NAME_CELLS], ['trades', TRADES_NAME_CELLS]]) {
+        for (const k of Object.keys(cells)) assert.equal(rem(`${L}.TradeCenterMaster_${d} .TradeCenterMaster_c_${k}`, 'width'), cells[k][0], `${d} ${k}`);
+    }
 });
