@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { COLUMNS, SIZED as TRADES_SIZED, SIZED_ROOM as TRADES_SIZED_ROOM } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
+import { COLUMNS, NAME_CELLS as TRADES_NAME_CELLS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
 import { COLUMNS as SALES_COLUMNS, NAME_CELLS as SALES_NAME_CELLS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
 import { COLUMNS as INSIGHTS_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/insights.js';
 import {
@@ -539,37 +539,32 @@ test('the desks\' species lists: Market Insights\' 15rem; All species\' icon whi
 // are the CSS's
 test('the desks\' name cells are cut to their columns\' widths as tcm.css sets them (S36b)', () => {
     const L = '.TradeCenterMaster_ledger';
-    for (const k of Object.keys(SALES_NAME_CELLS)) assert.equal(rem(`${L}.TradeCenterMaster_sales .TradeCenterMaster_c_${k}`, 'width'), SALES_NAME_CELLS[k][0], `sales ${k}`);
-});
-
-// S36d: the Trades Desk sizes its names and its listing's own words to their text at each draw (layoutColumns), sharing
-// the room tcm.css gives those columns on the 98rem page, so the table still fits it
-test('the Trades Desk\'s sized columns share the room tcm.css gives them (S36d)', () => {
-    const T = '.TradeCenterMaster_ledger.TradeCenterMaster_trades';
-    const css = TRADES_SIZED.reduce((s, k) => s + rem(`${T} .TradeCenterMaster_c_${k}`, 'width'), 0);
-    assert.ok(Math.abs(css - TRADES_SIZED_ROOM) < 1e-9, `tcm.css ${css}rem, the desk's ${TRADES_SIZED_ROOM}rem`);
-});
-
-// S36c: the Trades Desk's On market ran into Staleness. Its widest text over a 12 h listing (the game's longest: time up
-// and time left add up to it) fits the column in the game's font at the cells' size (deskparts.js CELL_EM_PER_REM), and
-// Asking and vs Rec., which gave it their room, still hold their headings (bold, at the cells' size: "Asking" measured
-// 50.6px in S36b) and values; 0.1em to spare, the fonts measured within about 1%
-test('the Trades Desk\'s On market holds its widest two times; Asking and vs Rec. their headings and values (S36c)', async () => {
-    const { textEm } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js');
-    const { spanText } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/reprice.js');
-    const { CELL_EM_PER_REM, CELL_PAD_REM } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js');
-    const T = '.TradeCenterMaster_ledger.TradeCenterMaster_trades';
-    const needs = (text, weight) => (textEm(text, weight) + 0.1) / CELL_EM_PER_REM + 2 * CELL_PAD_REM;
-    let widest = '';
-    for (let left = 0; left <= 12 * 60; left += 1) {
-        const t = `${spanText((12 * 60 - left) * 60)} · ${spanText(left * 60)}`;
-        if (textEm(t, 'regular') > textEm(widest, 'regular')) widest = t;
+    for (const [d, cells] of [['sales', SALES_NAME_CELLS], ['trades', TRADES_NAME_CELLS]]) {
+        for (const k of Object.keys(cells)) assert.equal(rem(`${L}.TradeCenterMaster_${d} .TradeCenterMaster_c_${k}`, 'width'), cells[k][0], `${d} ${k}`);
     }
-    assert.ok(needs(widest, 'regular') <= rem(`${T} .TradeCenterMaster_c_market`, 'width'), `"${widest}" needs ${needs(widest, 'regular').toFixed(2)}rem`);
-    for (const [k, head, values, weight] of [['asking', 'Asking', ['99,999'], 'bold'], ['vs', 'vs Rec.', ['+100%', '−100%', '±0%'], 'regular']]) {
+});
+
+// S36f (the owner): the Trades Desk's own columns hold their longest text at fixed widths: In line "X/N" (480/480 with
+// Deep Market Refresh), Remaining the time left (at most 12 h, the game's longest listing), Staleness a dot under its
+// heading; Asking, vs Rec. and New price their bold headings and values (the cells' size, 0.1em to spare)
+test('the Trades Desk\'s own columns hold their longest text and their headings (S36f)', async () => {
+    const { cellRem } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js');
+    const { spanText } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/reprice.js');
+    const T = '.TradeCenterMaster_ledger.TradeCenterMaster_trades';
+    let longest = '';
+    for (let m = 0; m <= 12 * 60; m += 1) if (cellRem(spanText(m * 60), 'regular') > cellRem(longest, 'regular')) longest = spanText(m * 60);
+    const fits = [
+        ['line', 'In line', ['480/480', '120/120'], 'regular'], ['market', 'Remaining', [longest], 'regular'], ['stale', 'Staleness', [], 'regular'],
+        ['asking', 'Asking', ['10,000', '99,999'], 'bold'], ['vs', 'vs Rec.', ['+100%', '−100%', '±0%'], 'regular'], ['new', 'New price', ['10,000'], 'bold'],
+    ];
+    for (const [k, head, values, weight] of fits) {
         const width = rem(`${T} .TradeCenterMaster_c_${k}`, 'width');
-        assert.ok(needs(head, 'bold') <= width, `${k}'s heading`);
-        for (const v of values) assert.ok(needs(v, weight) <= width, `${k} ${v}`);
+        assert.ok(cellRem(head, 'bold') <= width + 1e-9, `${k}: its heading in ${width}rem`);
+        for (const v of values) assert.ok(cellRem(v, weight) <= width + 1e-9, `${k}: "${v}" in ${width}rem`);
+    }
+    assert.ok(rem('.TradeCenterMaster_staleDot', 'width') < rem(`${T} .TradeCenterMaster_c_stale`, 'width'), 'the dot in its column');
+    for (const [l, v] of [['good', 'var(--positive)'], ['warn', 'var(--warning)'], ['bad', 'var(--negative)']]) {
+        assert.equal(valueOf(`.TradeCenterMaster_staleDot.TradeCenterMaster_stale_${l}`, 'background-color'), v, `${l}: the game's colour`);
     }
 });
 

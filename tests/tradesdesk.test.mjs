@@ -81,12 +81,17 @@ test('only the listings; the columns; the species counts', () => {
     const w = s.rows().find(r => s.cell(r, 'species') === 'Warthog');
     assert.equal(s.cell(w, 'asking'), '1,500');
     assert.match(s.cell(w, 'vs'), /^[+−±]\d+%$/);
-    assert.equal(s.cell(w, 'line'), '6 of 7');
-    assert.equal(s.cell(w, 'market'), '6h · 6h');
-    assert.match(s.cell(w, 'stale'), /^\d+ (Stale|Watch|Healthy)$/);
+    // S36f (the owner): In line "X/N", Remaining the time left, Staleness a dot in its verdict's colour
+    assert.equal(s.cell(w, 'line'), '6/7');
+    assert.equal(s.cell(w, 'market'), '6h');
+    const dot = w.all('.TradeCenterMaster_staleDot')[0];
+    assert.ok(dot && ['good', 'warn', 'bad'].some(l => dot.classList.contains(`TradeCenterMaster_stale_${l}`)), 'a dot in a traffic-light colour');
+    assert.match(tips.get(w.all('.TradeCenterMaster_c_stale')[0]), /^(Stale|Watch|Healthy|Underpriced): staleness \d+, time up not known$/,
+        'the verdict and the score in its tooltip; a listing made in the game\'s dialog: its time up not known');
     const c = s.rows().find(r => s.cell(r, 'species') === 'Cheetah');
     assert.equal(s.cell(c, 'vs'), '–', 'no Recommended');
-    assert.equal(s.cell(c, 'stale'), 'No data');
+    assert.equal(s.cell(c, 'stale'), '–', 'No data: the dash, no dot');
+    assert.equal(c.all('.TradeCenterMaster_staleDot').length, 0);
     assert.deepEqual(s.q('.TradeCenterMaster_speciesCount').map(x => x.textContent), ['2', '1', '1'],
         'one count a species, its listings, as the Sales Desk\'s (UI list item 57)');
     assert.match(tips.get(s.q('.TradeCenterMaster_speciesCount')[1]), /^1 listed, \d+ stale, \d+ watch, \d+ expiring$/, 'the rest in the tooltip');
@@ -222,13 +227,17 @@ test('Reprice waits for each listing to read back in storage, 30 s at most; prog
     assert.equal(s.desk.state().lastResult, '1 listed, 1 off the market');
 });
 
-test('On market uses the length a listing was made for when this page made it (BEAST S27 a)', () => {
+// S36f (the owner): Remaining shows the time left; its tooltip has the time up and the length only where this page made
+// the listing (BEAST S27 a), never a guessed 12 h (a listing made in the game's dialog read "6h 20m up" 20 minutes in)
+test('Remaining: the time left; the time up and length in its tooltip only where this page made the listing (S36f)', () => {
+    const tips = new Map();
     const a = data({ auctionTimerSeconds: 6 * 3600 });
     const b = data({ auctionTimerSeconds: 6 * 3600 });
-    const s = setup([a, b], {}, { listedHours: print => (print === printOfRow(a) ? 6 : undefined) });
+    const s = setup([a, b], {}, { tips, listedHours: print => (print === printOfRow(a) ? 6 : undefined) });
     const row = name => s.rows().find(r => s.cell(r, 'animal') === `n:${name}`);
-    assert.equal(s.cell(row(a.values.name), 'market'), '0m · 6h', 'made for 6 h: just up');
-    assert.equal(s.cell(row(b.values.name), 'market'), '6h · 6h', 'unknown: taken as 12 h');
+    for (const r of [row(a.values.name), row(b.values.name)]) assert.equal(s.cell(r, 'market'), '6h');
+    assert.equal(tips.get(row(a.values.name).all('.TradeCenterMaster_c_market')[0]), '0m up, 6h left of 6 h', 'made here for 6 h: just up');
+    assert.equal(tips.get(row(b.values.name).all('.TradeCenterMaster_c_market')[0]), '6h left', 'made in the game: the time left alone');
 });
 
 test("a length on record goes once the desk sees the animal back in storage, so a later listing doesn't inherit it (Lilith on #27)", () => {
@@ -496,24 +505,4 @@ test('the species list is Market Insights\': All species with the animals icon, 
     assert.equal(cheetah.all('.TradeCenterMaster_spArt')[0].style.backgroundImage, 'url(/img/AnimalThumbnails/Textures/thumbnail_Cheetah_m_normal.png)');
     cheetah.fire('click');
     assert.equal(s.rows().length, 1, 'a species picked');
-});
-
-// S36d: the Trades Desk's names and the listing's own words are sized to their text at each draw (layoutColumns): the
-// heading and every row the same width, the sized columns sharing SIZED_ROOM, no listing's words cut
-test('the sized columns: heading and rows one width each, together the room tcm.css gives them; the words whole (S36d)', async () => {
-    const { SIZED, SIZED_ROOM } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js');
-    const s = setup([data(), data({ species: 'Cheetah', auctionPrice: 900 })]);
-    const head = s.q('.TradeCenterMaster_head')[0];
-    const widthOf = (el, k) => parseFloat(el.all(`.TradeCenterMaster_c_${k}`)[0].style.width);
-    let total = 0;
-    for (const k of SIZED) {
-        const w = widthOf(head, k);
-        assert.ok(w > 0, `${k} sized`);
-        for (const r of s.rows()) assert.equal(widthOf(r, k), w, `${k}: the rows as the heading`);
-        total += w;
-    }
-    assert.ok(Math.abs(total - SIZED_ROOM) < 1e-6, `${total}rem`);
-    for (const r of s.rows()) for (const k of ['asking', 'vs', 'line', 'market', 'stale', 'new']) {
-        assert.ok(!s.cell(r, k).endsWith('…'), `${k} whole: ${s.cell(r, k)}`);
-    }
 });

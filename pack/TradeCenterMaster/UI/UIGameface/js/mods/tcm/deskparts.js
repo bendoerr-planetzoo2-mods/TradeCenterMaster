@@ -42,53 +42,12 @@ export function fitCell(cell, widthRem, weight, addTip) {
     if (typeof addTip === 'function') addTip(cell, full);
 }
 
-// A table's columns sized to their text at each draw (S36d; Impeccable's harden: "containers expand with text"): a
-// fixed width guessed for a column's words ran "85 Underpriced" and "120 of 480" past their columns. Gameface never
-// shrinks a flex item below its text and draws no "…" (min-width: 0 and text-overflow do nothing), so the widths are
-// worked out here from the game font's advances. cellRem: the width a text needs in a cell, its padding and
-// CELL_SPARE_EM: fitCell keeps a text that fits it whole
+// the width a text needs in a table cell, its padding and CELL_SPARE_EM: fitCell keeps a text that fits it whole. The
+// tests measure each fixed column against its longest text with it (tests/css.test.mjs)
 export function cellRem(text, weight) {
     return (textEm(text, weight) + CELL_SPARE_EM) / CELL_EM_PER_REM + 2 * CELL_PAD_REM;
 }
-// cols: [{ key, head (its heading, bold), texts (the column's cells), weight, name (a name column: takes what is
-// left, cut with "…"), min (a name column's least width) }]; room: the rem these columns share. Each word column gets
-// its widest text, heading included; the name columns share what is left, each up to its widest, any more to the last.
-// When even the names' least leaves too little, the word columns give back toward their headings (their cells then cut,
-// the whole text in the tooltip). -> { key: rem }
-export function layoutColumns(cols, room) {
-    const need = c => Math.max(cellRem(c.head, 'bold'), ...c.texts.map(t => cellRem(t, c.weight)));
-    const words = cols.filter(c => !c.name);
-    const names = cols.filter(c => c.name);
-    const widths = {};
-    for (const c of words) widths[c.key] = need(c);
-    const sum = list => list.reduce((s, c) => s + widths[c.key], 0);
-    const least = names.reduce((s, c) => s + (c.min || 0), 0);
-    const over = sum(words) + least - room;
-    if (over > 1e-9) {
-        const spare = words.map(c => [c, widths[c.key] - cellRem(c.head, 'bold')]).filter(([, s]) => s > 0);
-        const total = spare.reduce((s, [, x]) => s + x, 0);
-        for (const [c, s] of spare) widths[c.key] -= Math.min(s, (over * s) / total);
-    }
-    let left = Math.max(0, room - sum(words));
-    const wants = names.map(c => Math.max(c.min || 0, need(c)));
-    const wanted = wants.reduce((s, w) => s + w, 0);
-    names.forEach((c, i) => {
-        if (i === names.length - 1) {
-            widths[c.key] = Math.max(c.min || 0, left);
-            return;
-        }
-        const others = names.slice(i + 1).reduce((s, o) => s + (o.min || 0), 0);
-        const share = wanted <= left ? wants[i] : Math.max(c.min || 0, (left * wants[i]) / wanted);
-        widths[c.key] = Math.min(share, Math.max(c.min || 0, left - others));
-        left -= widths[c.key];
-    });
-    return widths;
-}
-// a cell at its layoutColumns width: the width set on it, no growing past it
-export function sizeCell(cell, widthRem) {
-    cell.style.width = `${widthRem}rem`;
-    cell.style.flexGrow = '0';
-}
+
 // the % a rule takes, as its setting allows (database.tradecentermasterluadatabase.lua); Cut mine by % has no setting
 // and is "less X%" as Undercut by is (pricing.js priceBy); Fixed's highest price
 export const PCT_RANGE = Object.freeze({ recommended: [-50, 50], undercut: [0, 50], cutMine: [0, 50] });

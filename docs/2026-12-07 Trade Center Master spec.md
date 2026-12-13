@@ -169,7 +169,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 
 4.1. **Consistent with the Sales Desk, for its own job** (owner): the player's live listings, Reprice and Unlist. Header as 3.1: title "TCM Trades Desk" with its toolbar icon, the X, Esc closes the desk only.
 
-4.2. **Left column:** the species list with each species' listing count, as the Sales Desk's (Market Insights' list, UI list item 101); its stale, watch and expiring counts in the count's tooltip (item 57). The table's names and the listing's own words (Asking, vs Rec., In line, On market, Staleness, New price) are sized to their text at each draw: each word column as wide as its widest cell and heading, so no value runs into the next ("100 Underpriced", "120 of 480"); Species and Name share what is left, cut with "…", the whole name in the tooltip. Together they keep the room tcm.css gives them on the 98rem page.
+4.2. **Left column:** the species list with each species' listing count, as the Sales Desk's (Market Insights' list, UI list item 101); its stale, watch and expiring counts in the count's tooltip (item 57). The table's columns have fixed widths that hold their longest text (In line "480/480", Remaining up to 12 h, the headings); Species (5rem) and Name (8.13rem) cut long names with "…", the whole name in the tooltip.
 
 4.3. **Filters** (UI list item 59): one band above the table, the Sales Desk's parts (3.4), left to right: **Refresh prices**, which refreshes every species shown, one after another, its tooltip how old each one's prices are; the **search field**, which filters the table by the animal's name 250 ms after the last key, as the Sales Desk's; Show (All, Stale, Watch, Underpriced, Healthy, No data) and Expiring < 1h; at the right "N shown" with "N selected" under it (as item 43), then Select stale. The search field is narrower than the Sales Desk's, so the band fits on one line beside the panel. While Refresh prices runs, the right panel shows its progress with Stop, as the Sales Desk's (3.4; item 33). The heading's tick box selects all shown, as the Sales Desk's. Select stale and the heading's box take only listings with a new price under the rule (3.8); a row click selects any listing. The staleness legend line is dropped: its formula goes in the Staleness column's tooltip.
 
@@ -181,9 +181,9 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 | Asking | Kept: the listing's price now |
 | vs Recommended | Was "vs fair": the asking price against the Recommended price (3.8), in %; "–" when Recommended is 0 |
 | Confidence | New, as the Sales Desk (3.10) |
-| In line | Kept: its place among comparable listings, 1 = cheapest |
-| On market | Kept: time up and left |
-| Staleness | Kept: the score and verdict |
+| In line | Its place among comparable listings as "X/N" ("20/37"), 1 = cheapest |
+| Remaining | The time left. Its tooltip adds the time up and the listing's length only where TCM made the listing and knows its length; the game gives neither for a listing made in its own dialog, so then the tooltip has the time left alone (never a guessed length) |
+| Staleness | A dot in the game's traffic-light colours: Stale red (negative), Watch and Underpriced amber (warning), Healthy green (positive); No data the dash. The verdict and score in its tooltip ("Watch: staleness 27"), with "time up not known" where the listing's length isn't known: the score then counts its time up as none |
 | New price | Kept: the price Reprice lists it at |
 
 4.5. **Bulk Actions** (UI list item 58): the right panel as the Sales Desk's (3.6), drawn from the same parts, at the same width; the species list too. Each action is one click, no confirm. Quick trade and Quick release are not here: they are the Sales Desk's, after an Unlist.
