@@ -492,3 +492,32 @@ test('the species list: 15rem, the Zoopedia\'s rows and small portrait, the stic
     assert.ok(rem('.TradeCenterMaster_spInner', 'left') >= rem('.TradeCenterMaster_spPortrait', 'width'), 'the text clear of the portrait');
     assert.equal(valueOf('.TradeCenterMaster_spRow.TradeCenterMaster_on .TradeCenterMaster_spPill', 'background-color'), 'var(--pink)');
 });
+
+// S35: Gameface's divs are blocks, so the row of name and count stacked the count under "N in storage" at the left; and
+// the circle sat centred in the portrait's box, the animals low and right of it. The game's placement:
+// AnimalListButton_image (0.5556rem left of the pill, 0.3889rem up from its bottom), the pill the row's full height
+// (ListItemBackground), the circle at the box's lower right (AnimalPortrait_stickerContainer small, top and left 0.7778rem)
+test('the species row: the count at the right, the portrait placed as the game places it (S35)', () => {
+    for (const s of ['.TradeCenterMaster_spInner', '.TradeCenterMaster_spText']) {
+        assert.equal(valueOf(s, 'display'), 'flex', `${s} lays out as flex`);
+    }
+    assert.equal(valueOf('.TradeCenterMaster_spInner', 'flex-direction'), 'row', 'name and count side by side');
+    assert.equal(valueOf('.TradeCenterMaster_spText', 'flex'), '1', 'the text takes the room, the count goes to the right');
+    assert.equal(valueOf('.TradeCenterMaster_spInner .TradeCenterMaster_speciesCount', 'flex-shrink'), '0');
+    // the pill fills the row's height; the portrait 0.5556rem left of it, 0.3889rem up from its bottom
+    assert.equal(rem('.TradeCenterMaster_spPill', 'top') ?? Number(valueOf('.TradeCenterMaster_spPill', 'top')), 0);
+    assert.equal(rem('.TradeCenterMaster_spPill', 'bottom') ?? Number(valueOf('.TradeCenterMaster_spPill', 'bottom')), 0);
+    assert.equal(rem('.TradeCenterMaster_spPill', 'left') - Number(valueOf('.TradeCenterMaster_spPortrait', 'left').replace('rem', '')), 0.5555555556);
+    assert.equal(rem('.TradeCenterMaster_spPortrait', 'bottom'), 0.3888888889);
+    assert.ok(rem('.TradeCenterMaster_spRow', 'margin-top') >= rem('.TradeCenterMaster_spPortrait', 'bottom'),
+        'room above each row for the portrait standing over its pill');
+    // the circle (2.7778rem, AnimalPortrait small) at the box's lower right, the shape filling it, the picture the box
+    assert.equal(rem('.TradeCenterMaster_spSticker', 'top'), 0.7777777778);
+    assert.equal(rem('.TradeCenterMaster_spSticker', 'left'), 0.7777777778);
+    for (const side of ['right', 'bottom']) assert.equal(valueOf('.TradeCenterMaster_spSticker', side), '0');
+    for (const side of ['left', 'right', 'top', 'bottom']) {
+        assert.equal(valueOf('.TradeCenterMaster_spShape', side), '0', `shape ${side}`);
+        assert.equal(valueOf('.TradeCenterMaster_spArt', side), '0', `picture ${side}`);
+    }
+    assert.equal(valueOf('.TradeCenterMaster_spPortrait', 'pointer-events'), 'none', 'the portrait passes clicks to the row');
+});
