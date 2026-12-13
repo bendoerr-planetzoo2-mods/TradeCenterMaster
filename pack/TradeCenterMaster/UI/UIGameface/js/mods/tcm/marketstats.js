@@ -157,11 +157,15 @@ export function textEm(text, weight = 'bold') {
     }
     return w / 1000;
 }
+// a text exactly as wide as its room fits: a column sized to its widest text (deskparts.js layoutColumns) gives back a
+// room that floating point can put a hair under the text (S36e: every column's widest cell was cut), so widths within
+// FIT_SLACK_EM count as equal
+const FIT_SLACK_EM = 1e-6;
 export function fitTextEm(name, maxEm, weight = 'bold') {
     const s = name == null ? '' : String(name);
-    if (!(maxEm > 0) || textEm(s, weight) <= maxEm) return s;
+    if (!(maxEm > 0) || textEm(s, weight) <= maxEm + FIT_SLACK_EM) return s;
     let n = s.length - 1;
-    while (n > 0 && textEm(s.slice(0, n), weight) + textEm('…', weight) > maxEm) n -= 1;
+    while (n > 0 && textEm(s.slice(0, n), weight) + textEm('…', weight) > maxEm + FIT_SLACK_EM) n -= 1;
     const room = s.slice(0, n);
     const space = room.lastIndexOf(' ');
     const cut = space >= Math.ceil(((n + 1) * 2) / 3) ? room.slice(0, space) : room;
