@@ -45,6 +45,7 @@ function setup(list, opts = {}) {
         printOf: opts.printOf || (r => `print-${r.values.name}`),
         report: (lvl, t) => reports.push(t),
         addTip: (e, text) => { if (opts.tips) opts.tips.set(e, text); },
+        hideTip: opts.hideTip,
         setTimeout: opts.setTimeout || (fn => fn()),
         typing: () => typingNow,
         listPrice: (rule, a) => (rule.kind === 'fixed' ? rule.price : a.name === 'A1' ? 1500 : 0),
@@ -504,6 +505,23 @@ test('a check that ends without a verdict (stopped, refused, not found) stops sa
     assert.equal(s.runs.length, 2, 'untick and tick again checks it');
 });
 
+// Kitten on #52: Market Insights checks its animal without a click; a selection's check started meanwhile is refused.
+// Its animals wait in the queue, still "checking…", and their check starts when the other run ends
+test('a selection\'s check refused while another page\'s run holds the engine waits, then starts when that run ends', () => {
+    const list = [data(), data()];
+    const s = setup(list, { checkOnTick: true });
+    s.q('.TradeCenterMaster_headTick')[0].fire('click');
+    assert.equal(s.runs.length, 1);
+    s.desk.onState({ req: 'R1', refused: true, phase: 'idle', results: [] });
+    assert.deepEqual(quickTexts(s), [['checking…', 'checking…'], ['checking…', 'checking…']], 'still waiting, not "not checked"');
+    s.desk.onState({ req: 'X7', phase: 'running', results: [] });
+    assert.equal(s.runs.length, 1, 'not while the other run goes');
+    s.desk.onState({ req: 'X7', phase: 'done', results: [] });
+    assert.equal(s.runs.length, 2, 'the other run ended: the check starts');
+    assert.equal(s.runs[1].mode, 'check');
+    assert.deepEqual(s.runs[1].items.map(i => i.rowKey), list.map(a => a.key));
+});
+
 test('ticking checks the animal at once; ticks made while a check runs wait for it (owner, UI list item 30)', () => {
     const list = [data(), data(), data()];
     const s = setup(list, { checkOnTick: true });
@@ -768,4 +786,18 @@ test('the Price column follows Market Pricing, held to each cap with the lock; a
     assert.equal(s.rows()[0].all('.TradeCenterMaster_bad').length, 1, 'the capped row\'s bars in red');
     assert.equal(s.rows()[0].all('.TradeCenterMaster_bad')[0].all('.TradeCenterMaster_on').length, 1, 'one bar (UI list item 60)');
     assert.equal(s.rows()[1].all('.TradeCenterMaster_bad').length, 0, 'not where the price is under the cap');
+});
+
+// UI list item 94: a tooltip shown goes when the table scrolls: its element moves away under it and never gets its
+// mouseleave
+test('a wheel over the table takes down a tooltip shown (UI list item 94)', () => {
+    let hidden = 0;
+    const s = setup([data(), data(), data()], { hideTip: () => { hidden += 1; } });
+    const vp = s.q('.TradeCenterMaster_content')[0].parentNode;
+    vp.getBoundingClientRect = () => ({ height: 10 });
+    vp.scrollHeight = 500;
+    const before = hidden;
+    vp.fire('wheel', { deltaY: 1 });
+    assert.equal(hidden, before + 1);
+    assert.ok(vp.scrollTop > 0, 'and it scrolls');
 });

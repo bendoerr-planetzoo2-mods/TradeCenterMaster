@@ -7,6 +7,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
 import { COLUMNS as SALES_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
+import { COLUMNS as INSIGHTS_COLUMNS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/insights.js';
+import {
+    BOX_HEIGHT, COMP_RIM, DOT, DOT_RIM, LINE, OVER_CARET, PAD, PAD_TOP, PAD_TOP_PINNED, PIN_LIFT, RING, RING_RIM,
+} from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/chart.js';
 
 const css = readFileSync(new URL('../pack/TradeCenterMaster/UI/UIGameface/css/mods/tcm.css', import.meta.url), 'utf8');
 const declarations = css.replace(/\/\*[\s\S]*?\*\//g, '').split(/[;{}]/).map(d => d.trim()).filter(d => d.includes(':'));
@@ -153,4 +157,321 @@ test('the S33 look (UI list items 47, 49, 50): room under the headings, the pane
     assert.equal(valueOf(`${L} .TradeCenterMaster_side > .TradeCenterMaster_paneHeading`, 'background-color'), 'var(--brown10)');
     assert.equal(valueOf('.TradeCenterMaster_paneStrip', 'background-color'), 'var(--brown10)', 'the same as the actions\' strip');
     assert.equal(valueOf(`${L} .TradeCenterMaster_c_sex`, 'margin-left'), '0.5555555556rem');
+});
+
+// UI list items 64, 74, 81, 82: the chart's values take the rows' text size from BEAST_text (chart.js), so no rule here
+// sizes them smaller; the line of values across has a height; no legend, no medal names, no axis names
+test('the chart\'s values at the rows\' text size, the values across a line of text; no legend, no medal names, no axis names (UI list items 64, 81, 82)', () => {
+    const chartText = /\.TradeCenterMaster_(axisX|axisY|axisGutter|axisTicks|axisTick|axisValue|axisXTicks)\b/;
+    const sized = rules.filter(([sels, body]) => sels.some(s => chartText.test(s.split(' ').at(-1))) && /(?:^|;)\s*font-size\s*:/.test(body))
+        .map(([sels]) => sels.join(', '));
+    assert.deepEqual(sized, [], 'no font-size of their own');
+    assert.ok(rem('.TradeCenterMaster_axisX', 'height') >= 1.6, 'the values across as tall as a line of text');
+    assert.equal(rem('.TradeCenterMaster_axisGutter', 'width') + rem('.TradeCenterMaster_axisGutter', 'margin-right'),
+        rem('.TradeCenterMaster_axisY', 'width') + rem('.TradeCenterMaster_axisY', 'margin-right'), 'the values across under the box');
+    assert.equal(valueOf('.TradeCenterMaster_axisXTicks', 'flex'), '1', 'as wide as the box');
+    assert.deepEqual(rules.filter(([sels]) => sels.some(s => /legend|medalName|medalWord|lineEnd|axisName|axisLine|_trail/.test(s)))
+        .map(([sels]) => sels.join(', ')), [], 'no legend, no medal names, no axis names, no trail of dots');
+});
+
+// UI list items 74, 84: the marks in rem, so they follow the player's UI scale: a dot 10px across at 1080p, 2px under the
+// mock-up's 12, its cream rim, a comparable's brown rim and the ring in the mock-up's proportions to it. Each centred on
+// its value, its edge inside its size; the plot's margin inside the box (chart.js PAD) just holds the ring whole
+test('the chart\'s marks: a dot 10px at 1080p in rem, its rims and the ring in step; each centred and whole at an edge (UI list items 74, 84)', () => {
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
+    const remOf = v => parseFloat(String(v));
+    near(DOT * 18, 10, 'a dot 10px across at 1080p (1rem = 18px)');
+    for (const [mark, size] of [['.TradeCenterMaster_point', DOT], ['.TradeCenterMaster_ring', RING]]) {
+        assert.equal(valueOf(mark, 'box-sizing'), 'border-box', `${mark}: its edge inside its size`);
+        near(rem(mark, 'width'), size, `${mark} wide`);
+        near(rem(mark, 'height'), size, `${mark} high`);
+        near(rem(mark, 'border-radius'), size / 2, `${mark} round`);
+        near(remOf(valueOf(mark, 'margin-left')), -size / 2, `${mark}: centred across`);
+        near(remOf(valueOf(mark, 'margin-top')), -size / 2, `${mark}: centred up`);
+        assert.ok(PAD >= size / 2 - 1e-9, `${mark}: ${size / 2}rem from its centre, within the plot's ${PAD}rem margin`);
+    }
+    near(remOf(valueOf('.TradeCenterMaster_point', 'border')), DOT_RIM, 'the cream rim');
+    near(remOf(valueOf('.TradeCenterMaster_point.TradeCenterMaster_comp', 'border')), COMP_RIM, 'a comparable\'s rim');
+    near(remOf(valueOf('.TradeCenterMaster_ring', 'border')), RING_RIM, 'the ring\'s edge');
+    near(DOT_RIM / DOT, 0.0833333333 / 0.6666666667, 'the rim in the mock-up\'s proportion');
+    near(RING / DOT, 1.1111111111 / 0.6666666667, 'the ring in the mock-up\'s proportion');
+    near(PAD, RING / 2, 'the margin just holds the ring');
+    assert.equal(valueOf('.TradeCenterMaster_ledger .TradeCenterMaster_point', 'border-top-color'), 'var(--white)', 'the medal coin\'s cream');
+    assert.equal(valueOf('.TradeCenterMaster_ledger .TradeCenterMaster_point.TradeCenterMaster_comp', 'border-top-color'), 'var(--brown)');
+    assert.equal(valueOf('.TradeCenterMaster_chart', 'overflow'), 'hidden');
+});
+
+// UI list items 85, 95: a listing over the price axis's top is pinned with the game's up caret (ArrowComponent.css
+// arrowDirection_up) in the game's arrows' brown. In the dot's middle it was too small to see; then above the dot at
+// 12px, still hard to see, and a dot at the top price hid a pinned one on the same spot (S33i); now the dot lifted
+// PIN_LIFT over the top line, the caret 16px above it, 2px clear of its rim, whole in the plot's taller top margin
+// (chart.js PAD_TOP_PINNED)
+test('a pinned dot\'s caret: the game\'s up caret in its arrows\' brown, above the lifted dot, wider than it, whole in the plot\'s top margin (UI list items 85, 95)', () => {
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
+    const caret = '.TradeCenterMaster_ledger .TradeCenterMaster_overCaret';
+    assert.equal(valueOf(caret, 'background-image'), 'url(/img/shapes/shapes_caretfillUp.svg)');
+    assert.equal(valueOf(caret, 'filter'), 'var(--brown-filter)');
+    assert.equal(valueOf(caret, 'position'), 'absolute');
+    assert.equal(valueOf(caret, 'left'), '50%');
+    near(parseFloat(valueOf(caret, 'margin-left')), -rem(caret, 'width') / 2, 'centred across');
+    near(rem(caret, 'width'), OVER_CARET.width, 'chart.js\'s width');
+    near(rem(caret, 'height'), OVER_CARET.height, 'chart.js\'s height');
+    assert.ok(rem(caret, 'width') * 18 >= 16, 'at least 16px wide at 1080p (S33i)');
+    // the pinned dot lifted: its centre PIN_LIFT over the top line, clear of a dot on the line
+    const lifted = '.TradeCenterMaster_ledger .TradeCenterMaster_point.TradeCenterMaster_pointOver';
+    near(parseFloat(valueOf(lifted, 'margin-top')), -(PIN_LIFT + DOT / 2), 'the dot\'s centre PIN_LIFT over the line');
+    // its top from the dot's inner edge (inside the rim): the rim, the gap and its height above, so its foot is the gap
+    // over the dot
+    const top = parseFloat(valueOf(caret, 'top'));
+    near(top, -(DOT_RIM + OVER_CARET.gap + OVER_CARET.height), 'above the dot, the gap clear of it');
+    // in the box: the top line PAD_TOP_PINNED down, the dot's centre PIN_LIFT over it, its top half a dot above; the
+    // caret's top under the box's top even over a comparable's wider rim
+    assert.ok(PAD_TOP_PINNED > PAD_TOP, 'taller than the usual margin');
+    for (const rim of [DOT_RIM, COMP_RIM]) {
+        const caretTop = PAD_TOP_PINNED - PIN_LIFT - DOT / 2 + rim + top;
+        assert.ok(caretTop >= 0, `whole in the margin with a ${rim}rem rim: ${caretTop}`);
+    }
+});
+
+// UI list item 81: drawn as the game's Management graphs (LineChartGraph.js): on the panel with no ground of its own, the
+// box 16rem high; an L of axis lines and a line at each price step, black at 20%, 2px; the median lines 2px in each
+// medal's dark colour (Shared.css), round at the ends; the medal bands toned as the mock-up; Bargains as the game's
+// on/off toggle (ToggleButton.css)
+test('the chart drawn as the game\'s graphs: no ground, a 16rem box, the game\'s lines, the typical price and the animal\'s line, toned bands, the game\'s toggle (UI list items 81, 90)', () => {
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
+    assert.equal(rem('.TradeCenterMaster_chart', 'height'), BOX_HEIGHT);
+    assert.equal(BOX_HEIGHT, 16);
+    assert.deepEqual(rules.filter(([sels, body]) => sels.some(s => /\.TradeCenterMaster_chart$/.test(s)) && /(?:^|;)\s*(background|border)/.test(body))
+        .map(([sels]) => sels.join(', ')), [], 'no ground and no frame of its own');
+    for (const line of ['.TradeCenterMaster_gridLine', '.TradeCenterMaster_axisLeft', '.TradeCenterMaster_axisBottom']) {
+        assert.equal(valueOf(line, 'background-color'), 'rgba(0, 0, 0, 0.2)', `${line}: the game's black at 20%`);
+    }
+    for (const line of ['.TradeCenterMaster_gridLine', '.TradeCenterMaster_axisBottom', '.TradeCenterMaster_medianBar']) {
+        near(rem(line, 'height'), LINE, `${line} 2px`);
+        assert.equal(valueOf(line, 'margin-top'), `-${Number((LINE / 2).toFixed(10))}rem`, `${line} centred on its value`);
+    }
+    near(rem('.TradeCenterMaster_axisLeft', 'width'), LINE, 'the axis up the left 2px');
+    near(rem('.TradeCenterMaster_medianBar', 'border-radius'), LINE / 2, 'round ends');
+    near(LINE * 18, 2, 'the game\'s 2px at 1080p');
+    // the typical price in the panel's brown, its ribbon brown at 15%, a faint mark at 40%; the animal's line in the
+    // ring's pink (UI list item 90); no medal lines
+    assert.equal(valueOf('.TradeCenterMaster_l_typical', 'background-color'), 'var(--brown)');
+    assert.equal(valueOf('.TradeCenterMaster_l_faint', 'background-color'), 'rgba(var(--brown-triplet), 0.4)');
+    assert.equal(valueOf('.TradeCenterMaster_l_own', 'background-color'), 'var(--pink)');
+    assert.equal(valueOf('.TradeCenterMaster_ledger .TradeCenterMaster_ring', 'border-top-color'), 'var(--pink)', 'the ring\'s pink');
+    assert.equal(valueOf('.TradeCenterMaster_ribbon', 'background-color'), 'rgba(var(--brown-triplet), 0.15)');
+    assert.equal(valueOf('.TradeCenterMaster_medianLine.TradeCenterMaster_s_typical', 'pointer-events'), 'none', 'the mouse through to the ribbons and points');
+    assert.equal(valueOf('.TradeCenterMaster_typicalPoint', 'background-color'), 'var(--brown)');
+    near(rem('.TradeCenterMaster_typicalPoint', 'width'), DOT * 0.6, 'a point smaller than a dot');
+    near(parseFloat(valueOf('.TradeCenterMaster_typicalPoint', 'margin-left')), -DOT * 0.3, 'centred on its value');
+    assert.deepEqual(rules.filter(([sels]) => sels.some(s => /TradeCenterMaster_d_(none|bronze|silver|gold)/.test(s))).map(([s]) => s.join(', ')), [], 'no medal lines');
+    const tone = { none: 'rgba(var(--white-triplet), 0.38)', bronze: 'rgba(var(--bronze-triplet), 0.4)', silver: 'rgba(var(--silver-triplet), 0.35)', gold: 'rgba(var(--gold-triplet), 0.2)' };
+    for (const [m, v] of Object.entries(tone)) assert.equal(valueOf(`.TradeCenterMaster_b_${m}`, 'background-color'), v, `${m}'s band`);
+    assert.equal(valueOf('.TradeCenterMaster_panelHead.TradeCenterMaster_chartHead', 'align-items'), 'center', 'the controls centred in the heading row');
+    assert.equal(valueOf('.TradeCenterMaster_switchFrame', 'border-image'), 'url(/img/shapes/shapes_toggleframe.png)', 'the game\'s frame');
+    assert.equal(valueOf('.TradeCenterMaster_switchFrame', 'filter'), 'var(--brown-filter)');
+    assert.equal(valueOf('.TradeCenterMaster_switchFrame', 'opacity'), '0.2');
+    assert.equal(valueOf('.TradeCenterMaster_switchThumb', 'background-color'), 'var(--brown)', 'off: brown at the left');
+    assert.equal(valueOf('.TradeCenterMaster_switch.TradeCenterMaster_on .TradeCenterMaster_switchThumb', 'background-color'), 'var(--pink)', 'on: pink');
+    assert.ok(rem('.TradeCenterMaster_switch.TradeCenterMaster_on .TradeCenterMaster_switchThumb', 'left') > rem('.TradeCenterMaster_switchThumb', 'left'), 'on: at the right');
+});
+
+test('Market Insights: a gap between the Market pane\'s title and its note; a table\'s values right-aligned (UI list items 61, 67, 92)', () => {
+    const L = '.TradeCenterMaster_ledger';
+    assert.ok(rem(`${L} .TradeCenterMaster_paneHead > .TradeCenterMaster_paneTitle`, 'margin-right') > 0, 'the title keeps a right margin');
+    assert.equal(valueOf('.TradeCenterMaster_gtCell', 'justify-content'), 'flex-end');
+});
+
+// UI list item 78: the Animal pane's rows as the game's information rows: the label takes what the value leaves, cut
+// at the row's end if it can't wrap; the value at its own width; the In line column a fixed width at the far right, its
+// heading over it at the same width, so each panel's values stand in one line (as item 71's tables)
+test('the Animal pane\'s rows: the label takes the room left, the value its own width, the In line column fixed under its heading (UI list item 78)', () => {
+    assert.equal(valueOf('.TradeCenterMaster_infoLabel', 'flex'), '1', 'the label takes what the value leaves');
+    assert.equal(valueOf('.TradeCenterMaster_infoLabel', 'overflow'), 'hidden', 'Gameface never shrinks a flex item below its text: cut, not pushed');
+    assert.equal(valueOf('.TradeCenterMaster_infoValue', 'flex-shrink'), '0');
+    assert.equal(valueOf('.TradeCenterMaster_infoValue', 'white-space'), 'nowrap');
+    assert.equal(valueOf('.TradeCenterMaster_infoPlace', 'flex-shrink'), '0');
+    assert.ok(rem('.TradeCenterMaster_infoPlace', 'width') > 0, 'In line at a fixed width');
+    assert.equal(rem('.TradeCenterMaster_colHead', 'width'), rem('.TradeCenterMaster_infoPlace', 'width'), 'its heading as wide');
+    // the heading's right edge over the column's: the panel heading's right padding and the heading's margin against the
+    // row's right padding
+    assert.ok(Math.abs(rem('.TradeCenterMaster_colHead', 'margin-right') + 0.3333333333 - 0.5555555556) < 1e-6, 'the heading over its column');
+    assert.equal(valueOf('.TradeCenterMaster_infoRow', 'background-color'), 'var(--white)', 'cream rows');
+    assert.ok(!rules.some(([sels, body]) => sels.includes('.TradeCenterMaster_infoRow') && /border(-top|-right|-bottom|-left)?-width\s*:\s*(?!0)/.test(body)), 'no outline: an outlined pill means "click me" in the game');
+    assert.equal(valueOf('.TradeCenterMaster_panel', 'background-color'), 'var(--whiteBrown20)', 'the game\'s inner panel');
+});
+
+// UI list item 88: × Release a fixed width right of In line, its heading as wide over it; In line's heading, no longer
+// the last, without its margin, so each heading stands over its column. The two leave the label and the value room in
+// the 26.5rem pane (Gameface never shrinks a flex item below its content)
+test('× Release: a fixed column right of In line, each heading over its column; room left for the label and the value (UI list item 88)', () => {
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
+    assert.equal(valueOf('.TradeCenterMaster_infoTimes', 'flex-shrink'), '0');
+    assert.equal(valueOf('.TradeCenterMaster_infoTimes', 'justify-content'), 'flex-end');
+    assert.equal(rem('.TradeCenterMaster_colHead.TradeCenterMaster_colTimes', 'width'), rem('.TradeCenterMaster_infoTimes', 'width'), 'its heading as wide');
+    near(rem('.TradeCenterMaster_colHead.TradeCenterMaster_colInner', 'margin-right'), 0, 'In line\'s heading right against × Release\'s');
+    const L = '.TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_animalPane .TradeCenterMaster_viewport';
+    const row = rem('.TradeCenterMaster_ledger .TradeCenterMaster_animalPane', 'width') - rem(L, 'padding-left') - rem(L, 'padding-right')
+        - 2 * 0.4444444444 - 2 * 0.5555555556;
+    const room = row - rem('.TradeCenterMaster_infoPlace', 'width') - rem('.TradeCenterMaster_infoTimes', 'width');
+    // the label wraps to a second line where it must ("Default (Recommended −3%)"); the price beside it always fits
+    assert.ok(room >= 12.5, `${room.toFixed(2)}rem for a label and its price`);
+});
+
+// UI list item 78: text in the pane never smaller than the rows' (BEAST DESIGN.md, the PZ2QoL Floor Rule): no rule for
+// its pieces sets a size under 1em; the name at the game's page-title size
+test('the Animal pane\'s text: nothing under the rows\' 1em; the name at the page-title size (UI list item 78)', () => {
+    const pieces = /\.TradeCenterMaster_(animal\w*|panel\w*|colHead|info\w*|pill\w*|tl\w*|buyValue|valueText)\b/;
+    const small = rules.filter(([sels, body]) => sels.some(x => pieces.test(x.split(' ').at(-1)))
+        && /(?:^|;)\s*font-size\s*:\s*0?\.\d+em/.test(body)).map(([sels]) => sels.join(', '));
+    assert.deepEqual(small, []);
+    assert.equal(valueOf('.TradeCenterMaster_animalName', 'font-size'), '1.3333333333em');
+    assert.equal(valueOf('.TradeCenterMaster_animalName', 'font-weight'), 'bold');
+});
+
+// UI list items 71, 92: Prices by group, every value column at a fixed width; nothing grows but the name, which is cut
+// (Gameface never shrinks a flex item below its text: flex 1 and overflow hidden), so every row's values stand in one
+// line whatever its name. The table, and What lists for more's fixed columns, fit the Market pane on the 98rem page
+// beside the Animal pane at its fixed width (UI list item 78)
+const MARKET_ROOM = () => {
+    const L = '.TradeCenterMaster_ledger';
+    const room = 98 - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding') - rem(`${L} .TradeCenterMaster_species`, 'width')
+        - rem(`${L} .TradeCenterMaster_species`, 'margin-right');
+    // the Animal pane at its own width, its padding inside it; the Market pane the rest, its padding round its content
+    const animal = rem(`${L} .TradeCenterMaster_animalPane`, 'width');
+    const panePad = 2 * rem(`${L} .TradeCenterMaster_pane`, 'padding');
+    // the well's padding, wider at the right for the scrollbar (UI list item 75)
+    const wellPad = rem(`${L} .TradeCenterMaster_viewport`, 'padding') + rem(`${L}.TradeCenterMaster_insights .TradeCenterMaster_scrollPane > .TradeCenterMaster_viewport`, 'padding-right');
+    return room - animal - rem(`${L} .TradeCenterMaster_animalPane`, 'margin-left') - panePad - wellPad
+        - 2 * rem('.TradeCenterMaster_panel', 'padding');
+};
+test('Prices by group: every value column a fixed width, only the name grows and is cut; within the Market pane beside the Animal pane (UI list items 71, 78, 92)', () => {
+    const L = '.TradeCenterMaster_ledger';
+    const cell = '.TradeCenterMaster_gtCell';
+    assert.equal(valueOf(cell, 'flex'), '0 0 auto', 'a value never grows nor shrinks');
+    assert.equal(valueOf(cell, 'overflow'), 'hidden');
+    assert.equal(valueOf(cell, 'white-space'), 'nowrap');
+    assert.equal(valueOf(cell, 'box-sizing'), 'border-box', 'a width includes its padding, so the columns add up');
+    for (const name of ['.TradeCenterMaster_gtLabel', '.TradeCenterMaster_gtName']) {
+        assert.equal(valueOf(name, 'flex'), '1', `${name}: the rest`);
+        assert.equal(valueOf(name, 'overflow'), 'hidden', `${name}: cut, not pushed`);
+    }
+    assert.equal(valueOf('.TradeCenterMaster_gtName', 'text-overflow'), 'ellipsis');
+    const grows = rules.filter(([sels, body]) => sels.some(x => /\.TradeCenterMaster_gtCell$/.test(x))
+        && /(?:^|;)\s*flex(-grow)?\s*:\s*(?!0)[\d.]/.test(body)).map(([sels]) => sels.join(', '));
+    assert.deepEqual(grows, [], 'no flex-grow on a value');
+    assert.equal(valueOf('.TradeCenterMaster_animalPane', 'flex'), '0 0 auto', 'the Animal pane never grown or shrunk');
+    assert.equal(rem(`${L} .TradeCenterMaster_animalPane`, 'width'), 26.5, 'the mock-up\'s width');
+    // the table: the fold's indent, the rows' side padding, the icon and at least 9rem for a name, 8 columns
+    const indent = 0.5555555556;
+    const rowPad = 2 * 0.5555555556;
+    const icon = rem('.TradeCenterMaster_groupIcon', 'width') + rem('.TradeCenterMaster_groupIcon', 'margin-right');
+    const table = indent + rowPad + icon + 9 + 8 * rem(cell, 'width');
+    assert.ok(table <= MARKET_ROOM(), `Prices by group ${table.toFixed(2)}rem, room ${MARKET_ROOM().toFixed(2)}rem`);
+    assert.equal(rem(cell, 'width'), 4.4, 'the mock-up\'s columns');
+});
+
+// UI list item 93: What lists for more, its fixed columns and at least 10rem of bar fit the Market pane
+test('What lists for more: the name, count, median and multiple at fixed widths, the bar the rest; within the Market pane (UI list item 93)', () => {
+    const fixed = ['moreName', 'moreCount', 'moreMedian', 'moreTimes'].map(k => rem(`.TradeCenterMaster_${k}`, 'width') + (rem(`.TradeCenterMaster_${k}`, 'margin-right') ?? 0));
+    // the name 192px at 1080p, room for insights.js's 27 characters (S33i: Grey Wolf's morph names were cut mid-letter)
+    assert.deepEqual(fixed.map(v => Number(v.toFixed(6))), [11.222222, 5.4, 5.2, 9.6], 'the widths, the name\'s with the gap after it');
+    assert.ok(rem('.TradeCenterMaster_moreName', 'margin-right') > 0, 'a cut name clear of its count: a margin, as overflow clips at the padding\'s edge');
+    for (const k of ['moreName', 'moreCount', 'moreMedian', 'moreTimes']) assert.equal(valueOf(`.TradeCenterMaster_${k}`, 'flex-shrink'), '0', k);
+    assert.equal(valueOf('.TradeCenterMaster_moreTrack', 'flex'), '1', 'the bar takes the rest');
+    assert.equal(valueOf('.TradeCenterMaster_moreBar', 'background-color'), 'var(--brown)');
+    assert.equal(valueOf('.TradeCenterMaster_moreBase .TradeCenterMaster_moreBar', 'background-color'), 'rgba(var(--brown-triplet), 0.45)', 'the base\'s fainter');
+    const row = rem('.TradeCenterMaster_moreGroup', 'padding-left') + 0.5555555556 + 0.6666666667
+        + rem('.TradeCenterMaster_groupIcon', 'width') + rem('.TradeCenterMaster_groupIcon', 'margin-right') + fixed.reduce((a, b) => a + b, 0) + 10;
+    assert.ok(row <= MARKET_ROOM(), `What lists for more ${row.toFixed(2)}rem, room ${MARKET_ROOM().toFixed(2)}rem`);
+});
+
+// UI list items 91, 92: the row that opens, as the game's ListItem with expanded: its outline (ButtonOutline.css
+// listItem), the caret images ArrowComponent.css uses, 1.5556rem in brown, Rose Pink on hover, the rows under it
+// indented as the filter's sub-rows; no text in it, the table or What lists for more set under the rows' 1em
+test('the row that opens: the game\'s list item outline, its caret images down and up, Rose Pink on hover, the rows under it indented (UI list items 91, 92)', () => {
+    const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} against ${b}`);
+    const outline = '.TradeCenterMaster_foldOutline';
+    for (const side of ['top', 'right', 'bottom', 'left']) assert.equal(valueOf(outline, `border-${side}-color`), 'var(--outlineLight)', `${side}: Outline Light`);
+    near(rem(outline, 'border-top-width'), 0.1111111111, 'the outline 2px');
+    near(rem(outline, 'border-bottom-width'), 0.2222222222, 'its foot 4px');
+    assert.equal(valueOf(outline, 'opacity'), '0.9');
+    assert.equal(valueOf(outline, 'pointer-events'), 'none');
+    assert.equal(valueOf('.TradeCenterMaster_foldRow:hover', 'background-color'), 'var(--pink)');
+    assert.equal(valueOf('.TradeCenterMaster_foldFill', 'background-color'), 'var(--white)', 'the cream fill inside the pink');
+    const caret = '.TradeCenterMaster_foldCaret';
+    assert.equal(valueOf(caret, 'background-image'), 'url(/img/shapes/shapes_caretfill.svg)', 'down while closed');
+    assert.equal(valueOf(`${caret}.TradeCenterMaster_up`, 'background-image'), 'url(/img/shapes/shapes_caretfillUp.svg)', 'up while open');
+    assert.equal(valueOf(caret, 'filter'), 'var(--brown-filter)');
+    near(rem(caret, 'width'), 1.5555555556, 'ArrowComponent\'s size');
+    assert.equal(valueOf('.TradeCenterMaster_foldBody', 'padding'), '0.4444444444rem 0 0 0.5555555556rem', 'indented as the filter\'s sub-rows');
+    assert.equal(valueOf('.TradeCenterMaster_foldLabel', 'flex'), '1');
+    assert.equal(valueOf('.TradeCenterMaster_foldValue', 'flex-shrink'), '0');
+    assert.equal(valueOf('.TradeCenterMaster_foldMedal.TradeCenterMaster_ownColours', 'filter'), 'none', 'the medal in its own colours');
+    const pieces = /\.TradeCenterMaster_(fold\w*|gt\w*|group\w*|more\w*)\b/;
+    const small = rules.filter(([sels, body]) => sels.some(x => pieces.test(x.split(' ').at(-1)))
+        && /(?:^|;)\s*font-size\s*:/.test(body)).map(([sels]) => sels.join(', '));
+    assert.deepEqual(small, [], 'no size of their own: the rows\' text, the headings BEAST\'s Label');
+});
+
+
+// UI list item 63: the list under the panes a fixed height, about 8 rows, the panes the rest; 40% left 3 rows in a tall box
+// while the panes ran off their foot
+test('Market Insights: the list under the panes about 8 rows high, a fixed height; the panes take the rest (UI list item 63)', () => {
+    const L = '.TradeCenterMaster_ledger';
+    const box = lastSet('.TradeCenterMaster_insBottom', 'height').v;
+    assert.match(box, /rem$/, 'a fixed height, not a share of the page');
+    const h = rem('.TradeCenterMaster_insBottom', 'height');
+    const row = rem(`${L} .TradeCenterMaster_row`, 'height') + 0.1111111111;   // BEAST_row + BEAST_row's gap
+    assert.ok(h / row >= 7.5 && h / row <= 9, `${(h / row).toFixed(1)} rows high`);
+    // its tabs (BEAST's toggle, 2.2222rem, with its line's margins), its headings, the well's padding: the rows' room
+    const tabs = 2.2222222222 + 2 * 0.2777777778;
+    const head = rem(`${L} .TradeCenterMaster_head`, 'height') + rem(`${L} .TradeCenterMaster_headLine`, 'margin-bottom');
+    const rows = (h - tabs - head - 2 * rem(`${L} .TradeCenterMaster_viewport`, 'padding')) / row;
+    assert.ok(rows >= 5 && rows < 7, `${rows.toFixed(1)} rows show`);
+    assert.equal(valueOf('.TradeCenterMaster_insTop', 'flex'), '1', 'the panes take the rest');
+});
+
+// UI list item 65: the list's columns as the Sales Desk's: Name at its width, the tab's own columns sharing the width
+// left, every tab's columns within the 98rem page
+test('Market Insights: Name at its width, the tab\'s own columns sharing what is left, each tab within the 98rem page (UI list item 65)', () => {
+    const L = '.TradeCenterMaster_ledger';
+    const I = `${L}.TradeCenterMaster_insights`;
+    const prop = (k, p) => rem(`${I} .TradeCenterMaster_c_${k}`, p) ?? rem(`${L} .TradeCenterMaster_c_${k}`, p);
+    const grow = k => lastSet(`${I} .TradeCenterMaster_c_${k}`, 'flex-grow').v ?? lastSet(`${L} .TradeCenterMaster_c_${k}`, 'flex-grow').v;
+    assert.equal(prop('animal', 'width'), rem(`${L}.TradeCenterMaster_sales .TradeCenterMaster_c_animal`, 'width'), 'Name at the Sales Desk\'s width');
+    assert.equal(grow('animal'), '0', 'Name doesn\'t grow');
+    const room = 98 - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding')
+        - rem(`${L} .TradeCenterMaster_species`, 'width') - rem(`${L} .TradeCenterMaster_species`, 'margin-right')
+        - rem(`${L} .TradeCenterMaster_viewport`, 'padding') - rem(`${I} .TradeCenterMaster_scrollPane > .TradeCenterMaster_viewport`, 'padding-right');
+    const shared = new Set(SALES_COLUMNS);
+    for (const [tab, columns] of Object.entries(INSIGHTS_COLUMNS)) {
+        const keys = columns.map(([k]) => k);
+        assert.deepEqual(keys.filter(k => prop(k, 'width') == null), [], `${tab}: every column has its width`);
+        const sum = keys.reduce((n, k) => n + prop(k, 'width') + (prop(k, 'margin-left') ?? 0) + (prop(k, 'margin-right') ?? 0), 0);
+        assert.ok(sum <= room, `${tab}: columns ${sum.toFixed(2)}rem, room ${room.toFixed(2)}rem`);
+        const own = keys.filter(k => !shared.has(k) || ['price', 'confidence'].includes(k));
+        assert.deepEqual(own.filter(k => grow(k) !== '1'), [], `${tab}: its own columns share the width left`);
+        assert.deepEqual(keys.filter(k => !own.includes(k) && grow(k) === '1'), [], `${tab}: the animal's columns keep their widths`);
+    }
+});
+
+// UI list item 75: the game's scrollbar (ScrollBar.css): its track brown at 20%, its thumb brown at 60%, 0.2222rem wide,
+// shown only while on; at the box's right edge in the well's right padding, so it covers no row; the list's headings
+// padded the same, so they stay over their columns
+test('Market Insights\' scrollbar: the game\'s track and thumb, hidden unless on, in the well\'s right padding (UI list item 75)', () => {
+    const I = '.TradeCenterMaster_ledger.TradeCenterMaster_insights';
+    assert.equal(valueOf('.TradeCenterMaster_scrollBar', 'display'), 'none');
+    assert.equal(valueOf('.TradeCenterMaster_scrollBar.TradeCenterMaster_scrollOn', 'display'), 'flex');
+    assert.equal(valueOf('.TradeCenterMaster_scrollBar', 'position'), 'absolute');
+    assert.equal(rem('.TradeCenterMaster_scrollBar', 'width'), 0.2222222222, 'the game\'s bar width');
+    assert.equal(valueOf('.TradeCenterMaster_scrollTrack', 'background-color'), 'var(--brown20)');
+    assert.equal(valueOf('.TradeCenterMaster_scrollThumb', 'background-color'), 'var(--brown)');
+    assert.equal(valueOf('.TradeCenterMaster_scrollThumb', 'opacity'), '0.6');
+    const pad = rem(`${I} .TradeCenterMaster_scrollPane > .TradeCenterMaster_viewport`, 'padding-right');
+    assert.ok(rem('.TradeCenterMaster_scrollBar', 'right') + rem('.TradeCenterMaster_scrollBar', 'width') < pad, 'inside the well\'s right padding');
+    assert.equal(rem(`${I} .TradeCenterMaster_headLine`, 'padding-right'), pad, 'the headings over their columns');
+    for (const p of ['flex', 'min-height', 'overflow']) {
+        assert.equal(valueOf('.TradeCenterMaster_scrollPane', p), valueOf('.TradeCenterMaster_viewport', p), `the wrapper fills and clips as the box: ${p}`);
+    }
 });

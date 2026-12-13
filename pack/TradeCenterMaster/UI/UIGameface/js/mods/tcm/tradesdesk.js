@@ -282,7 +282,7 @@ export function createTradesDesk(env) {
             });
             content.appendChild(line);
         }
-        wheelRows(vp, WHEEL_ROWS, top => { scroll = top; });
+        wheelRows(vp, WHEEL_ROWS, top => { scroll = top; }, { hide: env.hideTip });
         t.appendChild(vp);
         env.setTimeout(() => { vp.scrollTop = scroll; }, 0);
         return t;

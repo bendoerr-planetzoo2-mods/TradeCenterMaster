@@ -161,7 +161,7 @@ function observedRatio(list, lo, hi) {
     return Number.isFinite(r) && r > 0 ? r : null;
 }
 
-// a better medal never sells for less, nor for more than 4 x per step
+// a better medal is never priced lower, nor more than 4 x higher per step
 const boundRatio = (r, steps) => Math.max(1, Math.min(4 ** steps, r));
 
 // One step up, to medal `upper`: from the narrowest group with 2 or more of both medals, else the

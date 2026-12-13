@@ -1,7 +1,7 @@
 // Species names (spec 8.3): node --test tests/species.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSpeciesNames, internalName, speciesId } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/species.js';
+import { createSpeciesNames, internalName, lifeStagesOf, speciesId } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/species.js';
 
 // a stand-in for the game's text lookup, counting the lookups
 function textOf(table) {
@@ -111,4 +111,17 @@ test('each species is looked up once', () => {
     name('[Animal_Okapi]');
     name('Animal_Okapi');
     assert.equal(text.asked, 1);
+});
+
+// UI list item 79: the Animal pane's timeline needs each species' stage ages, from the game's animals.fdb
+// (Lifecycle_LongevityData, build 27123509)
+test('a species\' life stages from the game\'s data, from any form of its name; none for one the table lacks', () => {
+    const wolf = { youngAdult: 2, adult: 3, elderly: 7, min: 8, max: 12 };
+    assert.deepEqual(lifeStagesOf('[Animal_Wolf_Grey]'), wolf);
+    assert.deepEqual(lifeStagesOf('Animal_Wolf_Grey'), wolf);
+    assert.deepEqual(lifeStagesOf('wolf_grey'), wolf, 'the game\'s ids ignore case');
+    assert.deepEqual(lifeStagesOf('[Animal_Meerkat]'), { youngAdult: 3, adult: 5, elderly: 11, min: 12, max: 20 });
+    assert.deepEqual(lifeStagesOf('Warthog_Common'), { youngAdult: 2, adult: 4, elderly: 10, min: 11, max: 21 });
+    assert.equal(lifeStagesOf('[Animal_Okapi]'), null);
+    assert.equal(lifeStagesOf(null), null);
 });
