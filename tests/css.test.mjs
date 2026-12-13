@@ -566,3 +566,13 @@ test('the Trades Desk\'s On market holds its widest two times; Asking and vs Rec
         for (const v of values) assert.ok(needs(v, weight) <= width, `${k} ${v}`);
     }
 });
+
+// S36c (owner): the desks' bands start a second row with what doesn't fit, its pieces at the right; the band's
+// pieces keep their own widths (Show's options stay together)
+test('the desks\' band wraps what doesn\'t fit to a second row, at the right (S36c)', () => {
+    const band = '.TradeCenterMaster_ledger .TradeCenterMaster_filters';
+    assert.equal(valueOf(band, 'flex-wrap'), 'wrap');
+    assert.equal(valueOf(band, 'justify-content'), 'flex-end', 'a second row\'s pieces at the right');
+    assert.ok(rem(band, 'row-gap') > 0, 'room between the rows');
+    assert.equal(valueOf('.TradeCenterMaster_ledger .TradeCenterMaster_group > .TradeCenterMaster_toggle', 'flex-wrap'), 'nowrap', 'a group\'s options stay on one row');
+});

@@ -529,12 +529,17 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_disabled {
     opacity: 0.5;
 }
-/* the band above the table: Filters, the name box, the Genes range, then the shown count and the commands */
+/* the band above the table: Filters, the name box, the Genes range, then the shown count and the commands. What
+   doesn't fit the band's width starts a second row (owner, S36c: with the 15rem species list the Trades Desk's band ran
+   "Select stale" past the panel): the grow spacer fills the first row, so a second row's pieces sit at the right,
+   under where they were; the game's row-gap between the rows */
 .TradeCenterMaster_ledger .TradeCenterMaster_middle {
     position: relative;
 }
 .TradeCenterMaster_ledger .TradeCenterMaster_filters {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 0.5555555556rem;
     flex-shrink: 0;
     padding: 0 0 0.5555555556rem 0;
     border-bottom-width: 0;
@@ -911,9 +916,10 @@
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_line { width: 3.4rem; justify-content: flex-end; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_market { width: 7.24rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_stale { width: 5rem; }
-/* UI list item 59: the band as the Sales Desk's, on one line beside the panel. Refresh prices, the search field, Show's six
-   options, Expiring, the counts and Select stale take about 65rem with the Sales Desk's 14.2rem field (measured on S33's
-   screenshots), over the middle's 64rem at 16:9; the field here is narrower, so nothing runs past the panel */
+/* UI list item 59: the band as the Sales Desk's. Refresh prices, the search field, Show's six options, Expiring, the
+   counts and Select stale take about 65rem with the Sales Desk's 14.2rem field (measured on S33's screenshots); the
+   field here is narrower. With the 15rem species list (S35d) the middle is 61rem at 16:9, so what doesn't fit starts a
+   second row (the Ledger's band wraps) */
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_searchField { width: 10.5rem; }
 .TradeCenterMaster_ledger .TradeCenterMaster_cell {
     text-overflow: ellipsis;
