@@ -9,7 +9,9 @@
 --  Animal Storage leaves it at None. A refresh:
 --    1. keeps the Market's sort and filter settings;
 --    2. sets the display to Market, filtered to the species and to CC
---       listings (the Market's own Credits filter: currency 0), sorted
+--       listings (the Market's own Credits filter: currency 0), to a
+--       Fertility range when the page names one (Deep Market Refresh:
+--       the game's own Fertility filter, 0 to 100 as its slider sends), sorted
 --       by the column the page names (Time Remaining, most left first:
 --       the order a fresh visit shows), and asks for the data (MarketUIRequestData), as the
 --       Market tab does. The Market holds at most 120 listings a species,
@@ -177,6 +179,12 @@ local function settle(tRun)
 	P.tRun = nil
 	local h = hub()
 	if h ~= nil then
+		-- a Fertility range this refresh set goes first, so the Market never opens filtered to it even
+		-- if the settings below don't hold the gene filters (Deep Market Refresh)
+		if tRun.tFertility ~= nil and type(h.MarketUISetFilterValue) == "function" then
+			pcall(h.MarketUISetFilterValue, h.MarketFilterType_FertilityMin, 0)
+			pcall(h.MarketUISetFilterValue, h.MarketFilterType_FertilityMax, 100)
+		end
 		-- the settings back; if that fails, the filters reset, so the Market never opens filtered to one
 		-- species (the game reloads its own settings only once its tab has saved some; Old Man on #14)
 		local bRestored = false
@@ -232,10 +240,40 @@ Peek.Finish = finish
 -- the page's Start: species uid (the game's species list's speciesUID); the id of the column to sort by,
 -- highest first (the Market's categories context names it; none: the Market's sort is left as it is); and
 -- the player's sort before, its column id and isUp, put back at the end
+-- a Fertility range from the page, whole numbers 0 <= min <= max <= 100, else nil (none asked)
+local function fertilityRange(vMin, vMax)
+	local nMin, nMax = tonumber(vMin), tonumber(vMax)
+	if nMin == nil or nMax == nil or nMin ~= math.floor(nMin) or nMax ~= math.floor(nMax) then
+		return nil
+	end
+	if nMin < 0 or nMax > 100 or nMin > nMax then
+		return nil
+	end
+	-- whole numbers as integers: a number from the page can come as a float (56.0), which would print "56.0"
+	return { math.floor(nMin), math.floor(nMax) }
+end
+
+-- Deep Market Refresh: the page names a read's Fertility range in its own event just before the read's Start (S34:
+-- a Start event of 7 arguments never reached Lua, so every refresh went unanswered; the game's own events take at
+-- most 5). Kept for that request's Start only
+Peek.Range = function(sReq, vMin, vMax)
+	P.tRange = { sReq = tostring(sReq or ""), vMin = vMin, vMax = vMax }
+end
+
 Peek.Start = function(sReq, vUid, vSort, vPrevSort, vPrevUp)
 	sReq = tostring(sReq or "")
 	local sSort = type(vSort) == "string" and string.match(vSort, "^[%w_]+$") or nil
 	local sPrevSort = type(vPrevSort) == "string" and string.match(vPrevSort, "^[%w_]+$") or nil
+	-- this request's Fertility range, if the page named one (Peek.Range); another request's is dropped
+	local tAsked = P.tRange
+	P.tRange = nil
+	local tFertility = nil
+	if tAsked ~= nil and tAsked.sReq == sReq then
+		tFertility = fertilityRange(tAsked.vMin, tAsked.vMax)
+		if tFertility == nil then
+			return send(sReq, "failed", "a Fertility range that isn't 0 to 100")
+		end
+	end
 	if P.tRun ~= nil then
 		return send(sReq, "busy", "a refresh is going")
 	end
@@ -257,6 +295,10 @@ Peek.Start = function(sReq, vUid, vSort, vPrevSort, vPrevUp)
 		return send(sReq, "failed", "the game lacks " .. sMissing)
 	end
 	local h = hub()
+	if tFertility ~= nil and (type(h.MarketUISetFilterValue) ~= "function" or h.MarketFilterType_FertilityMin == nil
+		or h.MarketFilterType_FertilityMax == nil) then
+		return send(sReq, "failed", "the game lacks the Market's Fertility filter")
+	end
 	P.nLastStart = nNow
 	local tRun = { sReq = sReq, nPage = 0, sState = "requested", nAsked = nNow, nFrames = 0, nQuiet = 0 }
 	pcall(function() tRun.tSaved = h.MarketUIGetSortFilterSettings() end)
@@ -275,6 +317,12 @@ Peek.Start = function(sReq, vUid, vSort, vPrevSort, vPrevUp)
 		if type(h.MarketUISetFilterValue) == "function" and h.MarketFilterType_Currency ~= nil then
 			h.MarketUISetFilterValue(h.MarketFilterType_Currency, 0)
 		end
+		-- Deep Market Refresh: one Fertility range, as the game's Fertility slider sends it
+		if tFertility ~= nil then
+			tRun.tFertility = tFertility
+			h.MarketUISetFilterValue(h.MarketFilterType_FertilityMin, tFertility[1])
+			h.MarketUISetFilterValue(h.MarketFilterType_FertilityMax, tFertility[2])
+		end
 		if sSort ~= nil and type(h.MarketUISetSortCategory) == "function" then
 			tRun.sPrevSort, tRun.bPrevUp = sPrevSort, vPrevUp == true
 			sortBy(h, sSort, Peek.SORT_IS_UP)
@@ -287,10 +335,13 @@ Peek.Start = function(sReq, vUid, vSort, vPrevSort, vPrevUp)
 		finish("failed", "the game refused the request: " .. tostring(sErr))
 		return
 	end
-	log("info", sReq .. " asked for species " .. tostring(vUid) .. (tRun.sSort and (", sorted by " .. tRun.sSort .. ", highest first") or ", the Market's sort as it is"))
+	log("info", sReq .. " asked for species " .. tostring(vUid)
+		.. (tFertility ~= nil and (", Fertility " .. tFertility[1] .. "-" .. tFertility[2]) or "") .. (tRun.sSort and (", sorted by " .. tRun.sSort .. ", highest first") or ", the Market's sort as it is"))
 	-- the page keeps a capped species only when the sort was made (its detail "sorted"): the header can't say,
-	-- since the game leaves the column marked sorted from an earlier refresh (Old Man on #16)
-	send(sReq, "loading", tRun.sSort and "sorted" or "0")
+	-- since the game leaves the column marked sorted from an earlier refresh (Old Man on #16). A Fertility range
+	-- set is said after it (";F56-75"), so the page knows the read is the range it asked for
+	send(sReq, "loading", (tRun.sSort and "sorted" or "0")
+		.. (tFertility ~= nil and (";F" .. tFertility[1] .. "-" .. tFertility[2]) or ""))
 end
 
 -- the page has read the page on show and wants page n (0-based, 1 to 9)
@@ -411,6 +462,7 @@ Peek.Attach = function(oView)
 			end
 		end, oView)
 	end
+	on("TCM_PeekRange", 3, function(sReq, vMin, vMax) Peek.Range(sReq, vMin, vMax) end)
 	on("TCM_PeekStart", 5, function(sReq, vUid, vSort, vPrevSort, vPrevUp) Peek.Start(sReq, vUid, vSort, vPrevSort, vPrevUp) end)
 	on("TCM_PeekPage", 2, function(sReq, vPage) Peek.Page(sReq, vPage) end)
 	on("TCM_PeekRelease", 1, function(sReq) Peek.Release(sReq) end)
