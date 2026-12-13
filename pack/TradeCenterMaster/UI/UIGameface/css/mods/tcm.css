@@ -860,28 +860,32 @@
 .TradeCenterMaster_ledger .BEAST_row.BEAST_on .TradeCenterMaster_noFilter {
     filter: none;
 }
-/* the Trades Desk in the Ledger (UI pass step 4): its 18 columns and the tick fit the table at any 16:9 screen (the page is
-   about 98rem wide there; tests/css.test.mjs sums them), narrower panes; the text columns take a wider screen's extra width and cut their text short */
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_species { width: 11rem; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_side { width: 16rem; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_animal { width: 5.5rem; flex-grow: 1; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_species { width: 4.5rem; flex-grow: 1; }
+/* the Trades Desk in the Ledger (UI pass step 4): its columns and the tick fit the table on the 98rem page (its 16:9
+   width, BEAST#93; tests/css.test.mjs sums them); the text columns take what is left and cut their text short. The
+   species list and the panel as the Sales Desk's (UI list item 58); V, L, F, I gone (item 56), so Name and Species
+   are wider */
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_species { width: 12rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_side { width: 20rem; }
+/* S33d: room for the headings and values cut in the game (Confidence, New price, On market's two times, the species)
+   from Name, vs Rec. and In line, which had more than they show */
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_animal { width: 7.5rem; flex-grow: 1; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_species { width: 5.9rem; flex-grow: 1; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_sex,
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_rating { width: 2rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_age { width: 4rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_genes { width: 3rem; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_v,
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_l,
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_f,
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_i { width: 2.2rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_morph { width: 2.2rem; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_asking,
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_new { width: 4rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_vs { width: 4.6rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_confidence { width: 4rem; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_line { width: 3.8rem; justify-content: flex-end; }
-.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_market { width: 5.2rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_asking { width: 4rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_new { width: 4.6rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_vs { width: 3.6rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_confidence { width: 4.8rem; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_line { width: 3.4rem; justify-content: flex-end; }
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_market { width: 6.4rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_stale { width: 5rem; }
+/* UI list item 59: the band as the Sales Desk's, on one line beside the panel. Refresh prices, the search field, Show's six
+   options, Expiring, the counts and Select stale take about 65rem with the Sales Desk's 14.2rem field (measured on S33's
+   screenshots), over the middle's 64rem at 16:9; the field here is narrower, so nothing runs past the panel */
+.TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_searchField { width: 10.5rem; }
 .TradeCenterMaster_ledger .TradeCenterMaster_cell {
     text-overflow: ellipsis;
 }
@@ -1277,6 +1281,12 @@
     height: 0.8888888889rem;
     margin-right: 0.2222222222rem;
     filter: var(--brown-filter);
+}
+/* UI list item 58: a Trades Desk card's value is its asking price, an arrow in the quieter ink, the new price */
+.TradeCenterMaster_cardArrow {
+    display: flex;
+    margin-left: 0.2777777778rem;
+    margin-right: 0.2777777778rem;
 }
 /* Market Pricing and the pill under it, as the game's drop-down and stepper rows (DropDown.css, NumericStepper.css): a
    white pill with a 20% brown edge, its icon, the label, the value at the right; the drop-down's caret; its menu under
