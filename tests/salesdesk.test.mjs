@@ -847,8 +847,8 @@ test('the species list is Market Insights\': All species with the animals icon, 
     assert.ok(rows[0].classList.contains('TradeCenterMaster_spAll') && rows[0].classList.contains('TradeCenterMaster_on'), 'All species first, chosen');
     assert.equal(rows[0].all('.TradeCenterMaster_spIcon').length, 1);
     assert.deepEqual(s.q('.TradeCenterMaster_spArt').map(a => a.style.backgroundImage), [
-        'url(/img/AnimalThumbnails/Textures/thumbnail_Cheetah_m_normal.png)', 'url(/img/AnimalThumbnails/Textures/thumbnail_Warthog_f_normal.png)',
-    ], 'the Zoopedia\'s picture, else the female picture\'s name');
+        'url(/img/AnimalThumbnails/Textures/thumbnail_Cheetah_m_normal.png)', 'url(/img/AnimalThumbnails/Textures/thumbnail_Warthog_m_normal.png)',
+    ], 'the Zoopedia\'s picture, else by the game\'s naming');
     rows[1].fire('click');
     assert.equal(s.desk.state().filters.species, '[Animal_Cheetah]');
     assert.ok(s.q('.TradeCenterMaster_spRow')[1].classList.contains('TradeCenterMaster_on'), 'the species picked pink');

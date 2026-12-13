@@ -100,8 +100,7 @@ export function listingRow(l) {
 //        market (tcmMarket: refresh, busy), setting(key), verdictOf(rowKey), selectedSlot() -> the storage panel's
 //        selected slot, limits() -> the game's limits for it { min, max, def }, buy(listing, onUpdate) -> a buy's end
 //        (buy.js buyListing), running() -> an engine run goes, engine (tcmEngine: run), printOf(row) -> the print of the
-//        row's animal, addTip, hideTip, report, now(), setTimeout, iconOf(context) -> a storage row's portrait
-//        file name }
+//        row's animal, addTip, hideTip, report, now(), setTimeout }
 // when a scrolling box measures itself again after a draw, ms (look.js; S33f: its bar showed only after the first wheel)
 export { LAYOUT_RECHECK_MS };
 
@@ -316,9 +315,8 @@ export function createInsights(env) {
         const stored = new Map();
         for (const r of deskRows()) {
             const id = speciesId(r.species);
-            const st = stored.get(id) || { raw: r.species, count: 0, icon: undefined };
+            const st = stored.get(id) || { raw: r.species, count: 0 };
             st.count += 1;
-            if (!st.icon && typeof env.iconOf === 'function') st.icon = env.iconOf(r.context);
             stored.set(id, st);
         }
         const groups = speciesList(allSpecies(), stored, b ? speciesRows(b) : [], raw => env.names.species(raw));
@@ -340,7 +338,7 @@ export function createInsights(env) {
     function speciesRow(s, icons) {
         const known = s.at != null;
         return speciesListRow(doc, env, {
-            species: s.species, icon: portraitOf(s.species, icons, s.icon), name: s.name,
+            species: s.species, icon: portraitOf(s.species, icons), name: s.name,
             sub: s.stored > 0 ? `${s.stored} in storage` : null, count: known ? s.count : null,
             countTip: known ? `${s.count} listings, median ${cc(s.median)} CC, ${ago(env.now() - s.at)}` : 'Not refreshed',
             on: species === s.species,
@@ -989,11 +987,6 @@ export async function start(mod) {
         data: () => data.rows('storage').rows || [],
         book: () => marketMod.priceBook(),
         names: { animal: gameText, species: speciesName, morph: gameText, problem: gameText },
-        // a storage row's portrait file name, as the game's own row draws it (MarketAnimalListItem.js; UI list item 99)
-        iconOf: ctx => {
-            const v = Array.isArray(ctx) ? read(ctx, 'animalIconSource') : undefined;
-            return typeof v === 'string' && /^[\w-]+$/.test(v) ? v : undefined;
-        },
         market: marketMod.tcmMarket(),
         setting: key => (mod.settings ? mod.settings.get(key) : undefined),
         verdictOf: rowKey => deskVerdict(rowKey),

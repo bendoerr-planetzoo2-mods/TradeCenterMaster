@@ -8,8 +8,24 @@ import { scrollWell } from './look.js';
 
 // the Zoopedia's species, as the game's SpeciesDataUtil reads them (ContextUtil ZOOPEDIA_ANIMALS_CONTEXT): each with
 // id "Animal_<species>" (the game looks one up as `Animal_${id}`, in any case) and smallIcon, the picture its list shows:
-// the adult in the usual coat, where a storage row or a listing shows its own animal, a juvenile or a colour morph
+// the adult in the usual coat, where a storage row or a listing shows its own animal, a juvenile or a colour morph. The
+// game fills smallIcon only once the Zoopedia has been opened (S36: before that every species read none)
 export const ZOOPEDIA_LIST = Object.freeze(['Zoopedia', 'Animals']);
+// until then the Zoopedia's picture by the game's naming: the adult male in the usual coat, thumbnail_<species>_m_normal
+// (S36: the Zoopedia's Lion has his mane, its Red Deer antlers, its Asian Elephant tusks), and for the exhibit animals
+// thumbnail_<species>_u_normal: the game's database names all 46 so (c0exhibits.fdb ExhibitAnimalUIData.SpeciesIcon)
+export const EXHIBIT_SPECIES = Object.freeze(new Set([
+    'Anemonefish_Clown', 'Bannerfish_Schooling', 'Beetle_Goliath', 'Beetle_SacredScarab', 'Butterfly_CloudlessSulphur',
+    'Butterfly_EuropeanPeacock', 'Butterfly_MalabarRose', 'Butterfly_MenelausBlueMorpho', 'Butterfly_Monarch',
+    'Butterfly_OldWorldSwallowtail', 'Carp_Koi', 'Centipede_AmazonianGiant', 'Cichlid_Blunthead', 'Constrictor_Boa',
+    'Constrictor_YellowAnaconda', 'Damselfish_Threespot', 'Frog_AmericanBull', 'Frog_Goliath', 'Fusilier_BlueAndGold',
+    'Gourami_Giant', 'Insect_GiantMalaysianLeaf', 'Jelly_Moon', 'Lizard_EasternBlueTongued', 'Lizard_GilaMonster',
+    'Loach_Clown', 'Rainbowfish_Boesemans', 'Rudd_Common', 'Salamander_Axolotl', 'Salamander_DanubeCrestedNewt',
+    'Salamander_Fire', 'Scorpion_GiantForest', 'Sergeant_IndoPacific', 'Snail_GiantTigerLand', 'Surgeonfish_Palette',
+    'Tang_Yellow', 'Tarantula_MexicanRedknee', 'Tigerfish_African', 'TreeFrog_GoldenPoison', 'TreeFrog_LehmannsPoison',
+    'TreeFrog_RedEyed', 'Trout_Brown', 'Turtle_DiamondbackTerrapin', 'Unicornfish_Bluespine', 'Viper_DesertHorned',
+    'Viper_EasternBrown', 'Viper_WesternDiamondback',
+].map(id => id.toLowerCase())));
 // the All species row's portrait: the game's animals icon in the sticker, where a species has its picture
 export const ALL_ICON = 'img/icons/IconAnimals.svg';
 // the name and the count share a row's text room, in ems of the bold font (S35b, measured in the game at 15rem: the
@@ -45,11 +61,12 @@ export function zoopediaIcons(children, read) {
     return out;
 }
 
-// a species' picture: the Zoopedia's, else the one a row or a listing showed, else its female picture's name, the
-// game's usual one (thumbnail_<id>_f_normal). icons: zoopediaIcons' map
-export function portraitOf(id, icons, shown) {
-    const z = icons && id ? icons.get(String(id).toLowerCase()) : undefined;
-    return z || shown || `thumbnail_${id}_f_normal`;
+// a species' picture, the Zoopedia's (UI list item 100: never a storage animal's or a listing's, a juvenile or a colour
+// morph): the one the game filled in, else by the game's naming. icons: zoopediaIcons' map
+export function portraitOf(id, icons) {
+    const key = String(id).toLowerCase();
+    const z = icons && id ? icons.get(key) : undefined;
+    return z || `thumbnail_${id}_${EXHIBIT_SPECIES.has(key) ? 'u' : 'm'}_normal`;
 }
 
 // one row. o: { species (its id), icon (portraitOf's file name), name, sub (the line under the name,

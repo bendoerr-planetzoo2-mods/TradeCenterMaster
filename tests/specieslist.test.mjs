@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { node } from './dom.mjs';
 import {
-    ALL_ICON, deskSpeciesColumn, iconName, NAME_EM, nameRoom, portraitOf, speciesRow, ZOOPEDIA_LIST, zoopediaIcons,
+    ALL_ICON, deskSpeciesColumn, EXHIBIT_SPECIES, iconName, NAME_EM, nameRoom, portraitOf, speciesRow, ZOOPEDIA_LIST, zoopediaIcons,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/specieslist.js';
 import { boldEm } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js';
 
@@ -38,11 +38,14 @@ test('zoopediaIcons: the game\'s Zoopedia list, "Animal_<species>" to its smallI
     assert.equal(zoopediaIcons(() => { throw new Error('no data'); }, read).size, 0, 'no Zoopedia: none');
 });
 
-test('a species\' picture: the Zoopedia\'s first, then the one a row showed, then its female picture\'s name', () => {
-    const icons = new Map([['cheetah', 'thumbnail_Cheetah_u_normal']]);
-    assert.equal(portraitOf('Cheetah', icons, 'thumbnail_Cheetah_juvenile_m'), 'thumbnail_Cheetah_u_normal', 'the Zoopedia\'s over a juvenile shown');
-    assert.equal(portraitOf('Okapi', icons, 'thumbnail_Okapi_m_normal'), 'thumbnail_Okapi_m_normal');
-    assert.equal(portraitOf('Okapi', null), 'thumbnail_Okapi_f_normal');
+test('a species\' picture: the one the game filled in, else by the Zoopedia\'s naming: the adult male in the usual coat, an exhibit animal\'s "u" (UI list item 100)', () => {
+    const icons = new Map([['cheetah', 'thumbnail_Cheetah_f_normal']]);
+    assert.equal(portraitOf('Cheetah', icons), 'thumbnail_Cheetah_f_normal', 'the game\'s own');
+    assert.equal(portraitOf('Lion', icons), 'thumbnail_Lion_m_normal', 'none filled in (the Zoopedia not opened yet)');
+    assert.equal(portraitOf('Okapi', null), 'thumbnail_Okapi_m_normal');
+    assert.equal(portraitOf('Centipede_AmazonianGiant', null), 'thumbnail_Centipede_AmazonianGiant_u_normal', 'an exhibit animal');
+    assert.equal(portraitOf('centipede_amazoniangiant', null), 'thumbnail_centipede_amazoniangiant_u_normal', 'in any case');
+    assert.equal(EXHIBIT_SPECIES.size, 46, 'the 46 the game\'s database names "u"');
 });
 
 test('a name keeps 9.3em beside any count up to three figures; a longer count takes its room from the name', () => {
@@ -90,7 +93,7 @@ test('a desk\'s column: the well, All species with the animals icon, then the de
     assert.equal(all(rows[0], 'TradeCenterMaster_spIcon')[0].style.backgroundImage, `url(/${ALL_ICON})`);
     assert.equal(all(rows[0], 'TradeCenterMaster_spArt').length, 0, 'no picture for All species');
     assert.equal(all(rows[1], 'TradeCenterMaster_spArt')[0].style.backgroundImage, 'url(/img/AnimalThumbnails/Textures/thumbnail_Cheetah_u_normal.png)');
-    assert.equal(all(rows[2], 'TradeCenterMaster_spArt')[0].style.backgroundImage, 'url(/img/AnimalThumbnails/Textures/thumbnail_Okapi_f_normal.png)');
+    assert.equal(all(rows[2], 'TradeCenterMaster_spArt')[0].style.backgroundImage, 'url(/img/AnimalThumbnails/Textures/thumbnail_Okapi_m_normal.png)');
     assert.deepEqual(rows.map(r => r.classList.contains('TradeCenterMaster_on')), [false, false, true], 'the chosen species pink');
     assert.equal(tips.get(all(rows[1], 'TradeCenterMaster_speciesCount')[0]), '1 sellable, 1 Quick trade only');
     rows[1].fire('click');
