@@ -123,13 +123,13 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
     // the game's search field (InputField.js in search mode, as on the Trading tab; UI list item 21): its magnifier,
     // its "Search..." prompt, its hover and focus looks, pink while it holds text, its X to clear. The desk's filter
     // follows the text SEARCH_MS after the last key (UI list item 23); set(text) redraws only the table, so the box
-    // keeps its caret. text() -> the filter's text now
-    function searchField(text, set) {
+    // keeps its caret. text() -> the filter's text now; prompt: the words shown while it's empty
+    function searchField(text, set, prompt = 'Search...') {
         const root = el('div', `TradeCenterMaster_searchField${text() ? ' TradeCenterMaster_hasText' : ''}`);
         root.appendChild(el('div', 'TradeCenterMaster_searchFill'));
         root.appendChild(el('div', 'TradeCenterMaster_searchFrame'));
         root.appendChild(el('div', 'TradeCenterMaster_searchIcon'));
-        root.appendChild(el('div', 'TradeCenterMaster_searchPrompt', 'Search...'));
+        root.appendChild(el('div', 'TradeCenterMaster_searchPrompt', prompt));
         const input = el('input', 'TradeCenterMaster_search');
         input.type = 'text';
         input.value = text();

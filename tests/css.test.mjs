@@ -335,7 +335,9 @@ test('the Animal pane\'s text: nothing under the rows\' 1em; the name at the pag
 // beside the Animal pane at its fixed width (UI list item 78)
 const MARKET_ROOM = () => {
     const L = '.TradeCenterMaster_ledger';
-    const room = 98 - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding') - rem(`${L} .TradeCenterMaster_species`, 'width')
+    // Market Insights' species list, 15rem (UI list item 99), not the desks' column
+    const room = 98 - 2 * rem(`${L}.TradeCenterMaster_desk`, 'padding')
+        - rem(`${L}.TradeCenterMaster_insights .TradeCenterMaster_species.TradeCenterMaster_spList`, 'width')
         - rem(`${L} .TradeCenterMaster_species`, 'margin-right');
     // the Animal pane at its own width, its padding inside it; the Market pane the rest, its padding round its content
     const animal = rem(`${L} .TradeCenterMaster_animalPane`, 'width');
@@ -474,4 +476,49 @@ test('Market Insights\' scrollbar: the game\'s track and thumb, hidden unless on
     for (const p of ['flex', 'min-height', 'overflow']) {
         assert.equal(valueOf('.TradeCenterMaster_scrollPane', p), valueOf('.TradeCenterMaster_viewport', p), `the wrapper fills and clips as the box: ${p}`);
     }
+});
+
+// UI list item 99: Market Insights' species list as the game's Zoopedia: 15rem, rows of the game's list-item height with
+// the small portrait (3.5556rem), the sticker's inner shape in the land green, the name bold
+test('the species list: 15rem, the Zoopedia\'s rows and small portrait, the sticker in the land green (UI list item 99)', () => {
+    const L = '.TradeCenterMaster_ledger';
+    assert.equal(rem(`${L}.TradeCenterMaster_insights .TradeCenterMaster_species.TradeCenterMaster_spList`, 'width'), 15);
+    assert.equal(rem('.TradeCenterMaster_spRow', 'height'), 3.5555555556);
+    assert.equal(rem('.TradeCenterMaster_spPortrait', 'width'), 3.5555555556);
+    assert.equal(rem('.TradeCenterMaster_spPortrait', 'height'), 3.5555555556);
+    assert.equal(valueOf('.TradeCenterMaster_spShape', 'background-image'), 'url(/img/shapes/shapes_StickerInner.svg)');
+    assert.equal(valueOf('.TradeCenterMaster_spShape', 'filter'), 'var(--land-filter)');
+    assert.equal(valueOf('.TradeCenterMaster_spName', 'font-weight'), 'bold');
+    assert.ok(rem('.TradeCenterMaster_spInner', 'left') >= rem('.TradeCenterMaster_spPortrait', 'width'), 'the text clear of the portrait');
+    assert.equal(valueOf('.TradeCenterMaster_spRow.TradeCenterMaster_on .TradeCenterMaster_spPill', 'background-color'), 'var(--pink)');
+});
+
+// S35: Gameface's divs are blocks, so the row of name and count stacked the count under "N in storage" at the left; and
+// the circle sat centred in the portrait's box, the animals low and right of it. The game's placement:
+// AnimalListButton_image (0.5556rem left of the pill, 0.3889rem up from its bottom), the pill the row's full height
+// (ListItemBackground), the circle at the box's lower right (AnimalPortrait_stickerContainer small, top and left 0.7778rem)
+test('the species row: the count at the right, the portrait placed as the game places it (S35)', () => {
+    for (const s of ['.TradeCenterMaster_spInner', '.TradeCenterMaster_spText']) {
+        assert.equal(valueOf(s, 'display'), 'flex', `${s} lays out as flex`);
+    }
+    assert.equal(valueOf('.TradeCenterMaster_spInner', 'flex-direction'), 'row', 'name and count side by side');
+    assert.equal(valueOf('.TradeCenterMaster_spText', 'flex'), '1', 'the text takes the room, the count goes to the right');
+    assert.equal(valueOf('.TradeCenterMaster_spInner .TradeCenterMaster_speciesCount', 'flex-shrink'), '0');
+    assert.equal(rem('.TradeCenterMaster_spInner', 'right'), 0.5555555556, 'the inset the names\' room (SPECIES_NAME_EM) was measured with');
+    // the pill fills the row's height; the portrait 0.5556rem left of it, 0.3889rem up from its bottom
+    assert.equal(rem('.TradeCenterMaster_spPill', 'top') ?? Number(valueOf('.TradeCenterMaster_spPill', 'top')), 0);
+    assert.equal(rem('.TradeCenterMaster_spPill', 'bottom') ?? Number(valueOf('.TradeCenterMaster_spPill', 'bottom')), 0);
+    assert.equal(rem('.TradeCenterMaster_spPill', 'left') - Number(valueOf('.TradeCenterMaster_spPortrait', 'left').replace('rem', '')), 0.5555555556);
+    assert.equal(rem('.TradeCenterMaster_spPortrait', 'bottom'), 0.3888888889);
+    assert.ok(rem('.TradeCenterMaster_spRow', 'margin-top') >= rem('.TradeCenterMaster_spPortrait', 'bottom'),
+        'room above each row for the portrait standing over its pill');
+    // the circle (2.7778rem, AnimalPortrait small) at the box's lower right, the shape filling it, the picture the box
+    assert.equal(rem('.TradeCenterMaster_spSticker', 'top'), 0.7777777778);
+    assert.equal(rem('.TradeCenterMaster_spSticker', 'left'), 0.7777777778);
+    for (const side of ['right', 'bottom']) assert.equal(valueOf('.TradeCenterMaster_spSticker', side), '0');
+    for (const side of ['left', 'right', 'top', 'bottom']) {
+        assert.equal(valueOf('.TradeCenterMaster_spShape', side), '0', `shape ${side}`);
+        assert.equal(valueOf('.TradeCenterMaster_spArt', side), '0', `picture ${side}`);
+    }
+    assert.equal(valueOf('.TradeCenterMaster_spPortrait', 'pointer-events'), 'none', 'the portrait passes clicks to the row');
 });

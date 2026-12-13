@@ -122,6 +122,38 @@ export function fitName(name, max) {
     return `${cut.replace(/[\s,:;–-]+$/, '')}…`;
 }
 
+// A name cut to a width, in ems of the game's bold font (S35b): counting characters can't fit a proportional font, so
+// the species list cut "Common Hippopotamus" past the room its count left and kept short names a column could hold.
+// The advance of each character of Noto Sans Bold, the game's font (ui/fonts/NotoSans-Bold.ttf), in thousandths of an
+// em, from " " to "~"; any other character counts as a wide letter. The cut follows fitName's: the last word when it
+// leaves two thirds of the room, else mid-word, then "…"
+const BOLD_ADVANCE = [
+    260, 286, 472, 646, 572, 901, 750, 266, 339, 339, 545, 572, 285, 322, 285, 413, 572, 572, 572, 572, 572, 572, 572, 572,
+    572, 572, 285, 285, 572, 572, 572, 477, 897, 690, 672, 637, 740, 560, 549, 724, 765, 389, 331, 664, 565, 943, 813, 796,
+    628, 796, 660, 551, 579, 756, 650, 967, 667, 624, 579, 331, 413, 331, 572, 411, 362, 604, 633, 514, 633, 591, 387, 633,
+    657, 305, 305, 620, 305, 982, 657, 619, 633, 633, 454, 497, 434, 657, 569, 856, 578, 569, 488, 394, 551, 394, 572,
+];
+const BOLD_OTHER = { '…': 855, '–': 500 };
+const BOLD_WIDE = 650;
+export function boldEm(text) {
+    let w = 0;
+    for (const ch of String(text == null ? '' : text)) {
+        const c = ch.charCodeAt(0);
+        w += c >= 32 && c < 127 ? BOLD_ADVANCE[c - 32] : (BOLD_OTHER[ch] ?? BOLD_WIDE);
+    }
+    return w / 1000;
+}
+export function fitNameEm(name, maxEm) {
+    const s = name == null ? '' : String(name);
+    if (!(maxEm > 0) || boldEm(s) <= maxEm) return s;
+    let n = s.length - 1;
+    while (n > 0 && boldEm(s.slice(0, n)) + boldEm('…') > maxEm) n -= 1;
+    const room = s.slice(0, n);
+    const space = room.lastIndexOf(' ');
+    const cut = space >= Math.ceil(((n + 1) * 2) / 3) ? room.slice(0, space) : room;
+    return `${cut.replace(/[\s,:;–-]+$/, '')}…`;
+}
+
 // A colour morph's short name (UI list item 92): the game names many "<name>: <coat>" ("King springbok: White pied coat
 // with dark flank markings"); the part before the colon, else the whole name
 export function morphShort(name) {
@@ -475,8 +507,38 @@ export function bargainOf(listing, listings, rule, pct = BARGAIN_PCT) {
 export function speciesRows(book) {
     return book.species().map(sp => {
         const list = priced(book.forSpecies(sp));
-        return { species: sp, count: list.length, median: median(list.map(l => l.price)), at: book.refreshedAt(sp) };
+        // icon: the portrait's file name a listing of it gave (UI list item 99), raw: a listing's species as the game names it
+        const withIcon = list.find(l => typeof l.icon === 'string' && l.icon);
+        return { species: sp, count: list.length, median: median(list.map(l => l.price)), at: book.refreshedAt(sp),
+            icon: withIcon ? withIcon.icon : undefined, raw: list.length ? list[0].species : undefined };
     }).sort((a, b) => b.count - a.count || String(a.species).localeCompare(String(b.species)));
+}
+
+// Market Insights' species list (UI list item 99): every species the game lists, the ones in Animal Storage first,
+// each group A to Z by its name. all: [{ id, raw }], the Market's species list (market.js speciesAll); stored: Map
+// id -> { raw, count, icon }, Animal Storage's animals by species; known: speciesRows(book); nameOf(raw) -> its name.
+// A species in storage or the book but not in the game's list is shown too. Each row { species, raw, stored, count,
+// median, at, icon } (count, median, at: the listings known, as speciesRows; icon: the portrait's file name when a
+// row of it gave one). { stored: [row], rest: [row] }
+export function speciesList(all, stored, known, nameOf) {
+    const byId = new Map();
+    const add = (id, raw) => {
+        if (id && !byId.has(id)) byId.set(id, raw);
+    };
+    for (const s of all || []) add(s.id, s.raw);
+    for (const [id, s] of stored || []) add(id, s.raw);
+    const facts = new Map((known || []).map(k => [k.species, k]));
+    for (const k of known || []) add(k.species, k.raw || k.species);
+    const name = raw => String(nameOf(raw) || '');
+    const rows = [...byId].map(([id, raw]) => {
+        const st = stored && stored.get(id);
+        const k = facts.get(id);
+        return {
+            species: id, raw, name: name(raw), stored: st ? st.count : 0, icon: (st && st.icon) || (k && k.icon) || undefined,
+            count: k ? k.count : 0, median: k ? k.median : null, at: k ? k.at : undefined,
+        };
+    }).sort((a, b) => a.name.localeCompare(b.name) || (a.species < b.species ? -1 : a.species > b.species ? 1 : 0));
+    return { stored: rows.filter(r => r.stored > 0), rest: rows.filter(r => !(r.stored > 0)) };
 }
 
 // A price as the panes show it: "3,450", or "–"
