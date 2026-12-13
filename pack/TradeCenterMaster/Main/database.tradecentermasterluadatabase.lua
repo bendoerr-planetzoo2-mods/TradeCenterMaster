@@ -1,5 +1,5 @@
 -----------------------------------------------------------------------
---  Database.TradeCenterMasterLuaDatabase: Trade Center Master 0.1.0.
+--  Database.TradeCenterMasterLuaDatabase: Trade Center Master 0.2.0.
 --  The Market mod: Quick List, the Sales Desk, the Trades Desk and
 --  Market Insights (docs/2026-12-07 Trade Center Master spec.md).
 --  Needs BEAST 0.1 and no other mod (spec 8.3).
@@ -53,7 +53,7 @@ local BEASTEntry = {
 	AddBEASTMod = function(fnAdd)
 		local handle = fnAdd({
 			name = "TradeCenterMaster",
-			version = "0.1.0",
+			version = "0.2.0",
 			needsBEAST = "0.1",
 			overlay = "TradeCenterMaster/UI/TradeCenterMasterUI",
 			hub = { css = { "css/mods/tcm.css" }, scripts = { "js/mods/tcm/engine.js", "js/mods/tcm/market.js", "js/mods/tcm/quicklist.js",
