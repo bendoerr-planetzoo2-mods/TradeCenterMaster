@@ -77,6 +77,9 @@ local function reset()
 	G.nPageRows = nil    -- the page's row count, when it isn't the list's
 	G.sPageId = nil      -- the reporting page's id, when it isn't the one that started the run
 	G.fnOnClear = nil    -- function(): what the game does when the selection is cleared
+	G.bSyncData = false  -- the game writes the selection's data during the select and clear calls (S37 test 4)
+	G.bIdsUnreadable = false -- with bSyncData: Lua can't read the list of selected ids
+	G.bSelectIgnored = false -- the select call changes nothing
 	package.loaded["tcm.engine"] = nil
 	package.loaded["BEAST.Log"] = { Append = function(sLevel, sSource, sText) G.tLog[#G.tLog + 1] = sLevel .. " " .. sText end }
 	TCMState = nil
@@ -145,6 +148,31 @@ function quickCall(sMode, tKeys)
 	end
 end
 
+-- the selection's data in the DataStore, as the game writes it during a select or a clear (bSyncData): the actions and
+-- listing limits of the animal selected alone, else the empty state S37 read after a clear
+function syncData()
+	if not G.bSyncData then
+		return
+	end
+	local a = #G.tSelected == 1 and G.tAllowed[G.tSelected[1]] or nil
+	if a then
+		G.DS["hubAnimalsData/animalStorageData/actions"] = { tradeAllowed = a.trade, tradeDisallowedReason = a.why,
+			quickTradeAllowed = a.qt, quickTradeDisallowedReason = a.qtWhy, quickTradeValue = a.qtValue,
+			quickReleaseAllowed = a.qr, quickReleaseDisallowedReason = a.qrWhy, quickReleaseValue = a.qrValue, rehomeAllowed = a.rehome }
+		G.DS["animalTradeListingData"] = { tradePriceMin = a.pmin, tradePriceMax = a.pmax, tradePriceDefault = a.pdef,
+			tradeDurationMin = a.hmin, tradeDurationMax = a.hmax, tradeDurationDefault = a.hdef, quickTradePrice = a.qtp, quickReleasePrice = a.qrp }
+	else
+		G.DS["hubAnimalsData/animalStorageData/actions"] = { quickTradeAllowed = true, quickTradeValue = "{0}",
+			quickReleaseAllowed = true, quickReleaseValue = "{0}", rehomeAllowed = true }
+		G.DS["animalTradeListingData"] = { tradePriceMin = 1, tradePriceMax = 0, quickTradePrice = 0, quickReleasePrice = 0 }
+	end
+	local tIds = {}
+	for i, k in ipairs(G.tSelected) do
+		tIds[i] = k
+	end
+	G.DS["hubAnimalsData/animalStorageData"] = G.bIdsUnreadable and {} or { selectedAnimalIDs = tIds }
+end
+
 api = {
 	time = {
 		GetPerformanceTimer = function() return G.nMs end,
@@ -197,10 +225,14 @@ api = {
 			if G.fnOnClear then
 				G.fnOnClear()
 			end
+			syncData()
 		end,
 		StorageUISelectItem = function(sId)
 			G.tCalls[#G.tCalls + 1] = "select " .. tostring(sId)
 			G.tCallAt[#G.tCalls] = G.nMs
+			if G.bSelectIgnored then
+				return
+			end
 			for k, t in pairs(G.DS) do
 				if t.id == sId and string.find(k, "^hubAnimalsData/animalStorageData/list/[%w_]+$") then
 					G.tSelected = { string.match(k, "([%w_]+)$") }
@@ -209,6 +241,7 @@ api = {
 			if G.bRequestsOnSelect then
 				G.vRequests = 3
 			end
+			syncData()
 			local sKey = G.tSelected[1]
 			if G.nLagMs > 0 then
 				G.tLater[#G.tLater + 1] = { at = G.nMs + G.nLagMs, fn = function() G.tShown = G.tAllowed[sKey] end }
@@ -481,6 +514,59 @@ end
 s = state()
 check(select(2, string.gsub(s, '"status":"checked"', "")) == 3 and count("select") == 3, "a check selects and records all three")
 check(has(s, '"quickRelease":false'), "with the game's own answer")
+
+-- the game writes a selected animal's values during the select itself (S37 test 4): a check reads them in that same
+-- call, without the page's report, an animal a frame
+local function syncCheck(tOver, nSeconds)
+	boot()
+	for i = 1, 3 do
+		animal("animal_" .. i)
+		G.tAllowed["animal_" .. i].qtValue = (i * 100) .. " $"
+	end
+	G.tAllowed.animal_2.qr = false
+	for k, v in pairs(tOver or {}) do
+		G[k] = v
+	end
+	G.bSyncData = true
+	syncData()
+	G.bPageAnswers = false
+	oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1"), line("animal_2"), line("animal_3") }))
+	run(nSeconds or 0.3)
+	return state()
+end
+s = syncCheck()
+check(select(2, string.gsub(s, '"status":"checked"', "")) == 3 and has(s, '"phase":"done"'), "read at the select: three checked in 0.3 s, no page report")
+check(has(s, '"quickTradeValue":"100 $"') and has(s, '"quickTradeValue":"200 $"') and has(s, '"quickTradeValue":"300 $"')
+	and has(s, '"quickRelease":false') and has(s, '"priceMax":5000'), "each with its own values, flags and limits")
+check(count("select") == 3, "one select an animal")
+local function logged(sPlain)
+	for _, l in ipairs(G.tLog) do
+		if string.find(l, sPlain, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+check(logged("checks: 3 read at the select (ids), 0 from the page"), "the run's line says how they were read")
+s = syncCheck({ bIdsUnreadable = true })
+check(select(2, string.gsub(s, '"status":"checked"', "")) == 3 and logged("3 read at the select (limits)"),
+	"the list of ids unreadable: the clear's empty limits, then the select's, tell the selection")
+-- a select that doesn't take: the last animal's data is never taken for this one; the page's path decides
+s = syncCheck({ bSelectIgnored = true }, 30)
+check(not has(s, '"status":"checked"') and has(s, '"kind":"unselectable"') and logged("0 read at the select, 3 from the page"),
+	"a select that changes nothing: nothing read at the select; the page's path ends it, as before")
+boot()
+animal("animal_1")
+animal("animal_2")
+G.bSyncData = true
+G.tSelected = { "animal_1" }
+syncData()
+G.fnOnClear = function() G.tSelected = { "animal_1" } end -- the clear doesn't take either
+G.bSelectIgnored = true
+G.bPageAnswers = false
+oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_2") }))
+run(0.3)
+check(not has(state(), '"status":"checked"'), "another animal's data still shown: not taken for this one")
 
 -- a fingerprint written with | for reading; the engine's separator is byte 31 (S26a 4.2)
 local function P(s)
