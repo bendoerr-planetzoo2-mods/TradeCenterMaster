@@ -919,14 +919,40 @@ local function probeValues(tItem, tData)
 	end
 	local bApis, tApis = pcall(function() return api.world.GetWorldAPIs() end)
 	local oAnimals = bApis and type(tApis) == "table" and tApis.animals or nil
+	local oPark = bApis and type(tApis) == "table" and tApis.park or nil
+	-- test 2 (S37's crash: a listing id passed as an entity id): the id's kind as Compare Mates reads it
+	-- (helpers.comparematesuiutils.lua:21-28: 0 entity, 1 listing, 2 GUID, ...), turned into a park entity only by
+	-- the game's own lookups; the value calls run only on an entity a lookup gave back
+	local nEntity, sHow = nil, "kind " .. show(nType) .. " not looked up"
+	local function entityFrom(o, sFn)
+		if o == nil or type(o[sFn]) ~= "function" then
+			return nil, sFn .. " nofn"
+		end
+		local bOk, e = pcall(o[sFn], o, nID)
+		if not bOk then
+			return nil, sFn .. " err:" .. tostring(e)
+		end
+		return (type(e) == "number" and e ~= 0) and e or nil, sFn .. "=" .. show(e)
+	end
+	if nType == 0 then
+		nEntity, sHow = nID, "kind 0 = entity"
+	elseif nType == 2 then
+		nEntity, sHow = entityFrom(oAnimals, "AnimalGUIDToEntityID")
+	elseif nType == 1 then
+		nEntity, sHow = entityFrom(oPark, "GetAnimalEntityFromListingID")
+	end
+	log("info", string.format("probe %s id %s -> %s kind %s: %s", tItem.sKey, tostring(sId), show(nID), show(nType), sHow))
+	if nEntity == nil then
+		return
+	end
 	local nStart = global.os and global.os.clock and global.os.clock() or 0
 	local tOut = {}
 	for _, sFn in ipairs({ "GetAnimalSellValue", "GetAnimalReleaseValue", "GetAnimalRehomeCost", "CanSellAnimal", "CanReleaseAnimal", "CanRehomeAnimal" }) do
-		tOut[#tOut + 1] = sFn .. "(id)=" .. try(oAnimals, sFn, nID) .. " (id,type)=" .. try(oAnimals, sFn, nID, nType)
+		tOut[#tOut + 1] = sFn .. "=" .. try(oAnimals, sFn, nEntity)
 	end
 	local nMs = ((global.os and global.os.clock and global.os.clock() or 0) - nStart) * 1000
-	log("info", string.format("probe %s id %s -> %s type %s: %s; check read: quick trade %s %s (%s), release %s %s (%s), rehome %s; %.3f ms",
-		tItem.sKey, tostring(sId), show(nID), show(nType), table.concat(tOut, "; "),
+	log("info", string.format("probe %s entity %s: %s; check read: quick trade %s %s (%s), release %s %s (%s), rehome %s; %.3f ms",
+		tItem.sKey, show(nEntity), table.concat(tOut, "; "),
 		tostring(tData.bQuickTrade), tostring(tData.sQuickTradeValue), show(tData.nQuickTradePrice),
 		tostring(tData.bQuickRelease), tostring(tData.sQuickReleaseValue), show(tData.nQuickReleasePrice),
 		tostring(tData.bRehome), nMs))
