@@ -887,6 +887,51 @@ local function finish(tRun, sPhase, sMessage)
 	log("info", "run " .. tRun.nId .. " " .. sPhase .. (sMessage and (": " .. sMessage) or ""))
 end
 
+-- TEST ONLY (probe/value-calls): the park animals API's own value calls on a storage animal, logged beside what
+-- the check read from the selection. Each call two ways: the storage id the game's Compare Mates uses
+-- (StorageGetIDAndAIDType) alone, and with its id type
+local function probeValues(tItem, tData)
+	local function show(v)
+		if type(v) == "number" then
+			return numText(v)
+		end
+		return type(v) .. ":" .. tostring(v)
+	end
+	local function try(o, sFn, ...)
+		if o == nil or type(o[sFn]) ~= "function" then
+			return "nofn"
+		end
+		local tR = { pcall(o[sFn], o, ...) }
+		if not tR[1] then
+			return "err:" .. tostring(tR[2])
+		end
+		local t = {}
+		for i = 2, #tR do
+			t[#t + 1] = show(tR[i])
+		end
+		return #t == 0 and "none" or table.concat(t, ",")
+	end
+	local sId = tItem.sGameId or tItem.sKey
+	local bIds, nID, nType = pcall(planetHub("StorageGetIDAndAIDType") or function() return nil end, sId)
+	if not bIds then
+		log("warn", "probe " .. tItem.sKey .. " id " .. tostring(sId) .. ": StorageGetIDAndAIDType failed: " .. tostring(nID))
+		return
+	end
+	local bApis, tApis = pcall(function() return api.world.GetWorldAPIs() end)
+	local oAnimals = bApis and type(tApis) == "table" and tApis.animals or nil
+	local nStart = global.os and global.os.clock and global.os.clock() or 0
+	local tOut = {}
+	for _, sFn in ipairs({ "GetAnimalSellValue", "GetAnimalReleaseValue", "GetAnimalRehomeCost", "CanSellAnimal", "CanReleaseAnimal", "CanRehomeAnimal" }) do
+		tOut[#tOut + 1] = sFn .. "(id)=" .. try(oAnimals, sFn, nID) .. " (id,type)=" .. try(oAnimals, sFn, nID, nType)
+	end
+	local nMs = ((global.os and global.os.clock and global.os.clock() or 0) - nStart) * 1000
+	log("info", string.format("probe %s id %s -> %s type %s: %s; check read: quick trade %s %s (%s), release %s %s (%s), rehome %s; %.3f ms",
+		tItem.sKey, tostring(sId), show(nID), show(nType), table.concat(tOut, "; "),
+		tostring(tData.bQuickTrade), tostring(tData.sQuickTradeValue), show(tData.nQuickTradePrice),
+		tostring(tData.bQuickRelease), tostring(tData.sQuickReleaseValue), show(tData.nQuickReleasePrice),
+		tostring(tData.bRehome), nMs))
+end
+
 -- the animal is done: a result, then the next (after the pause when it reached the server)
 local function result(tRun, sStatus, sKind, sDetail)
 	local tItem = tRun.tItems[tRun.nIndex]
@@ -1249,6 +1294,7 @@ tSteps.clear = function(tRun)
 		return
 	end
 	tItem.bSelected = true
+	tItem.sGameId = sId
 	watch(tItem.sKey)
 	tRun.nSelectAt = now()
 	step(tRun, "select")
@@ -1271,6 +1317,7 @@ tSteps.select = function(tRun)
 			tItem.tVerdict = tData
 			tItem.sDataPrint = tData.sPrint
 			tRun.nMiss = 0
+			probeValues(tItem, tData)
 			result(tRun, "checked")
 			return
 		end
