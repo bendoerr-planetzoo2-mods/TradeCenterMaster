@@ -887,10 +887,37 @@ local function finish(tRun, sPhase, sMessage)
 	log("info", "run " .. tRun.nId .. " " .. sPhase .. (sMessage and (": " .. sMessage) or ""))
 end
 
--- TEST ONLY (probe/value-calls): the park animals API's own value calls on a storage animal, logged beside what
--- the check read from the selection. Each call two ways: the storage id the game's Compare Mates uses
--- (StorageGetIDAndAIDType) alone, and with its id type
+-- TEST ONLY (probe/value-calls) test 4: when does the engine write a selected storage animal's values? Lua reads the
+-- game's own data (the Storage screen's actions, animalTradeListingData) right after StorageUISelectItem returns, in
+-- the same call, and on each frame after, beside what the page reported
+local function probeRead()
+	local a = { "hubAnimalsData", "animalStorageData", "actions" }
+	local l = { "animalTradeListingData" }
+	local function v(t, s)
+		local x = value(t, s)
+		return type(x) == "number" and numText(x) or tostring(x)
+	end
+	return string.format("qt %s %s | qr %s %s | rehome %s | trade %s | min %s max %s | qtp %s qrp %s",
+		v(a, "quickTradeAllowed"), v(a, "quickTradeValue"), v(a, "quickReleaseAllowed"), v(a, "quickReleaseValue"),
+		v(a, "rehomeAllowed"), v(a, "tradeAllowed"), v(l, "tradePriceMin"), v(l, "tradePriceMax"),
+		v(l, "quickTradePrice"), v(l, "quickReleasePrice"))
+end
+Engine.ProbeRead = probeRead
+
 local function probeValues(tItem, tData)
+	log("info", string.format("probe4 %s before select: %s", tItem.sKey, tostring(tItem.sProbePre)))
+	log("info", string.format("probe4 %s same call: %s", tItem.sKey, tostring(tItem.sProbeSync)))
+	for _, s in ipairs(tItem.tProbeTicks or {}) do
+		log("info", string.format("probe4 %s frame +%s", tItem.sKey, s))
+	end
+	log("info", string.format("probe4 %s page: qt %s %s | qr %s %s | rehome %s | trade %s | min %s max %s | qtp %s qrp %s",
+		tItem.sKey, tostring(tData.bQuickTrade), tostring(tData.sQuickTradeValue), tostring(tData.bQuickRelease),
+		tostring(tData.sQuickReleaseValue), tostring(tData.bRehome), tostring(tData.bTrade),
+		tostring(tData.tLimits.nPriceMin), tostring(tData.tLimits.nPriceMax),
+		tostring(tData.nQuickTradePrice), tostring(tData.nQuickReleasePrice)))
+	if true then
+		return
+	end
 	local function show(v)
 		if type(v) == "number" then
 			return numText(v)
@@ -1324,7 +1351,11 @@ tSteps.clear = function(tRun)
 		sId = tItem.sKey
 	end
 	local fnSelect = planetHub("StorageUISelectItem")
+	tItem.sProbePre = probeRead()
 	local bOk, sErr = pcall(fnSelect, sId)
+	tItem.sProbeSync = probeRead()
+	tItem.nProbeSelFrame = E.nProbeFrame or 0
+	tItem.tProbeTicks = {}
 	if not bOk then
 		skip(tRun, "unselectable", "select failed: " .. tostring(sErr))
 		return
@@ -1338,6 +1369,9 @@ end
 
 tSteps.select = function(tRun)
 	local tItem = tRun.tItems[tRun.nIndex]
+	if tItem.tProbeTicks ~= nil and #tItem.tProbeTicks < 8 then
+		tItem.tProbeTicks[#tItem.tProbeTicks + 1] = tostring((E.nProbeFrame or 0) - (tItem.nProbeSelFrame or 0)) .. ": " .. probeRead()
+	end
 	local tData = selectionData(tRun, tItem)
 	if tData ~= nil then
 		-- a check takes the data at once: the game changes the selection, its values and its limits in one frame,
@@ -1980,6 +2014,7 @@ end
 -- one frame of the run (the storage mode's Advance); a step that throws skips the animal, or stops a
 -- quick run (these actions never go on after the unexpected)
 Engine.Tick = function(oMode)
+	E.nProbeFrame = (E.nProbeFrame or 0) + 1
 	E.oStorage = oMode or E.oStorage
 	if E.nCheckClearAt ~= nil and now() >= E.nCheckClearAt then
 		E.nCheckClearAt = nil
