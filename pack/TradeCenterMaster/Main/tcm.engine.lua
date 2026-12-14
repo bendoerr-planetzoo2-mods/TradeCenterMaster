@@ -911,10 +911,20 @@ local function probeValues(tItem, tData)
 		end
 		return #t == 0 and "none" or table.concat(t, ",")
 	end
-	local sId = tItem.sGameId or tItem.sKey
-	local bIds, nID, nType = pcall(planetHub("StorageGetIDAndAIDType") or function() return nil end, sId)
-	if not bIds then
-		log("warn", "probe " .. tItem.sKey .. " id " .. tostring(sId) .. ": StorageGetIDAndAIDType failed: " .. tostring(nID))
+	-- test 3 (test 2: the row's id field, "46", gave nil): the list key first, as the game's own Compare button sends
+	-- it (AnimalStorageInfoPanel.js onSelectCompare: selectedAnimalIDs[0]), then the id field
+	local fnIds = planetHub("StorageGetIDAndAIDType") or function() return nil end
+	local sId, bIds, nID, nType = tItem.sKey, nil, nil, nil
+	for _, v in ipairs({ tItem.sKey, tItem.sGameId }) do
+		bIds, nID, nType = pcall(fnIds, v)
+		log("info", string.format("probe %s StorageGetIDAndAIDType(%s %s) -> %s %s %s", tItem.sKey, type(v), tostring(v),
+			tostring(bIds), show(nID), show(nType)))
+		if bIds and nID ~= nil then
+			sId = v
+			break
+		end
+	end
+	if not bIds or nID == nil then
 		return
 	end
 	local bApis, tApis = pcall(function() return api.world.GetWorldAPIs() end)
