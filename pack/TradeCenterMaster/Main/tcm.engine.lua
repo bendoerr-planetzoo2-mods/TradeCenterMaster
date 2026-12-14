@@ -127,7 +127,7 @@ local T = {
 	BUSY_LIMIT = 10, REQUESTS_GRACE = 2, QUIET_AFTER_TIMEOUT = 3,
 	CLEAR_WAIT = 1, SELECT_LIMIT = 5, SETTLE = 0.6, ACCEPT_SAME = 1.5, REPORT_FRESH = 0.6, RESETTLES = 3,
 	CONFIRM_POLL = 0.25, CONFIRM_TIMEOUT = 30, LATE_CONFIRM = 8, REFUSE_GRACE = 3,
-	CHECK_PACE = 0.15, CHECK_CLEAR_AGAIN = 0.5, WATCH_RESEND = 1, STATE_EVERY = 1,
+	CHECK_PACE = 0, CHECK_CLEAR_AGAIN = 0.5, WATCH_RESEND = 1, STATE_EVERY = 1,
 	REMOVE_QUIET = 1,        -- after the engine's own quick call or Cancel: no read (the first look, :98-102, :131)
 	GAME_REMOVE_QUIET = 10,  -- after the game's own quick trade, release and Rehome
 	BATCH_MAX = 40, BATCH_SETTLE = 1.5, BATCH_QUIET = 5, BATCH_TIMEOUT = 30, -- the quick calls (:104-115)
@@ -788,7 +788,8 @@ end
 -----------------------------------------------------------------------
 -- Runs
 -----------------------------------------------------------------------
--- seconds between animals: BEAST's action pause (never under 1), 0.15 for a check
+-- seconds between animals: BEAST's action pause (never under 1); none for a check, which sends nothing and reads
+-- each animal's data in its select's own call
 Engine.PaceSeconds = function(tRun)
 	if tRun ~= nil and tRun.sMode == "check" then
 		return T.CHECK_PACE
@@ -884,6 +885,10 @@ local function finish(tRun, sPhase, sMessage)
 	watch(nil)
 	emit()
 	E.tRun = nil
+	if tRun.sMode == "check" then
+		log("info", "run " .. tRun.nId .. " checks: " .. tostring(tRun.nNow or 0) .. " read at the select"
+			.. (tRun.sNowHow and (" (" .. tRun.sNowHow .. ")") or "") .. ", " .. tostring(tRun.nPaged or 0) .. " from the page")
+	end
 	log("info", "run " .. tRun.nId .. " " .. sPhase .. (sMessage and (": " .. sMessage) or ""))
 end
 
@@ -1044,16 +1049,9 @@ local function hoursFor(sHours, tLimits)
 end
 Engine.HoursFor = hoursFor
 
--- the page's report on the watched row: selection exactly this key, and what the job needs known
--- (list, check: tradeAllowed, the limits when allowed; a quick action: its own flag; unlist: nothing more)
-local function selectionData(tRun, tItem)
-	local tSeen = tRun.tSeen
-	if not fresh(tSeen, tRun.nSelectAt) or tSeen.sKey ~= tItem.sKey or tRun.sSeenWatch ~= tRun.sWatch then
-		return nil
-	end
-	if tSeen.tSel == nil or #tSeen.tSel ~= 1 or tSeen.tSel[1] ~= tItem.sKey then
-		return nil
-	end
+-- the data holds what the job needs known (list, check: tradeAllowed, the limits when allowed; a quick action: its
+-- own flag; unlist: nothing more); nil when it doesn't yet
+local function dataComplete(tRun, tItem, tSeen)
 	if tRun.sMode == "unlist" then
 		return tSeen
 	end
@@ -1064,9 +1062,9 @@ local function selectionData(tRun, tItem)
 	if tSeen.bTrade == nil then
 		return nil
 	end
-	-- a check takes the data at once (tSteps.select), so it waits for every flag its verdict carries: PZ2QoL settled
-	-- because "the native may write it in parts" (pz2qol.lister.lua nSettle), and a missing quick flag would read as
-	-- the game's no (Lilith, Kitten on #42)
+	-- a check takes the data at once, so it waits for every flag its verdict carries: PZ2QoL settled because "the
+	-- native may write it in parts" (pz2qol.lister.lua nSettle), and a missing quick flag would read as the game's no
+	-- (Lilith, Kitten on #42)
 	if tRun.sMode == "check" and (type(tSeen.bQuickTrade) ~= "boolean" or type(tSeen.bQuickRelease) ~= "boolean") then
 		return nil
 	end
@@ -1075,6 +1073,125 @@ local function selectionData(tRun, tItem)
 		return nil
 	end
 	return tSeen
+end
+
+-- the page's report on the watched row: selection exactly this key, and what the job needs known
+local function selectionData(tRun, tItem)
+	local tSeen = tRun.tSeen
+	if not fresh(tSeen, tRun.nSelectAt) or tSeen.sKey ~= tItem.sKey or tRun.sSeenWatch ~= tRun.sWatch then
+		return nil
+	end
+	if tSeen.tSel == nil or #tSeen.tSel ~= 1 or tSeen.tSel[1] ~= tItem.sKey then
+		return nil
+	end
+	return dataComplete(tRun, tItem, tSeen)
+end
+
+-- The game's own data for the selection, read by Lua: what the page reports (engine.js reportText), from the same
+-- places. The game writes a selected storage animal's values, flags and listing limits during StorageUISelectItem
+-- itself: read in the same call, they equal the page's later report (S37 test 4, 20 animals: 8 juvenile Cheetahs,
+-- 12 adult Cape Buffalo, 8 of them allowed to trade and release, 4 rehome only). A field as the game holds it: false
+-- stays false (value() turns it into nil)
+local SELECTION = { "hubAnimalsData", "animalStorageData" }
+local SELECTION_ACTIONS = { "hubAnimalsData", "animalStorageData", "actions" }
+local SELECTION_LISTING = { "animalTradeListingData" }
+
+local function gameValue(tPath, sField)
+	local c = context(tPath)
+	if c == nil then
+		return nil
+	end
+	local bOk, v = pcall(api.ui2.GetDataStoreElement, c, sField)
+	if bOk then
+		return v
+	end
+	return nil
+end
+
+local function flagText(v)
+	return v == true and "1" or v == false and "0" or "-"
+end
+
+-- the selection's data as parseSeen gives the page's report: { tSel (nil when the game's list of selected ids isn't a
+-- table), bTrade, tLimits, ..., sPrint }
+local function seenNow(sKey)
+	local function b(t, f)
+		local v = gameValue(t, f)
+		if type(v) == "boolean" then
+			return v
+		end
+		return nil
+	end
+	local function s(t, f)
+		local v = gameValue(t, f)
+		if type(v) == "number" then
+			return numText(v)
+		end
+		return v == nil and "" or tostring(v)
+	end
+	local function n(t, f)
+		local v = gameValue(t, f)
+		return (type(v) == "number" and v == v) and v or nil
+	end
+	local A, L = SELECTION_ACTIONS, SELECTION_LISTING
+	local vSel = gameValue(SELECTION, "selectedAnimalIDs")
+	local tSel = nil
+	if type(vSel) == "table" then
+		-- every value, whatever its index (an array may come 0-based)
+		tSel = {}
+		for _, k in pairs(vSel) do
+			tSel[#tSel + 1] = tostring(k)
+		end
+	end
+	local t = {
+		sKey = sKey, tSel = tSel, bTrade = b(A, "tradeAllowed"),
+		tLimits = { nPriceMin = n(L, "tradePriceMin"), nPriceMax = n(L, "tradePriceMax"), nPriceDefault = n(L, "tradePriceDefault"),
+			nHoursMin = n(L, "tradeDurationMin"), nHoursMax = n(L, "tradeDurationMax"), nHoursDefault = n(L, "tradeDurationDefault") },
+		sTradeWhy = s(A, "tradeDisallowedReason"),
+		bQuickTrade = b(A, "quickTradeAllowed"), sQuickTradeWhy = s(A, "quickTradeDisallowedReason"), sQuickTradeValue = s(A, "quickTradeValue"),
+		bQuickRelease = b(A, "quickReleaseAllowed"), sQuickReleaseWhy = s(A, "quickReleaseDisallowedReason"), sQuickReleaseValue = s(A, "quickReleaseValue"),
+		bRehome = b(A, "rehomeAllowed"), nQuickTradePrice = n(L, "quickTradePrice"), nQuickReleasePrice = n(L, "quickReleasePrice"),
+	}
+	local l = t.tLimits
+	t.sPrint = table.concat({ flagText(t.bTrade), table.concat({ numText(l.nPriceMin), numText(l.nPriceMax), numText(l.nPriceDefault),
+		numText(l.nHoursMin), numText(l.nHoursMax), numText(l.nHoursDefault) }, ","), t.sTradeWhy, flagText(t.bQuickTrade),
+		t.sQuickTradeValue, flagText(t.bQuickRelease), t.sQuickReleaseValue, flagText(t.bRehome),
+		numText(t.nQuickTradePrice) .. "," .. numText(t.nQuickReleasePrice) }, "|")
+	return t
+end
+Engine.SeenNow = seenNow
+
+-- A check without waiting: clear, select by the row's id, and read the selection's data in this same call. Taken only
+-- when the game shows this animal selected alone: its list of selected ids is exactly this key, or, when Lua can't
+-- read that list, the clear left the listing limits empty and the select filled them. Else nil, and the check waits
+-- for the page's report as before (and when the game has no selection data to read). how: "ids" or "limits"
+local function checkNow(tRun, tItem)
+	local fnClear, fnSelect = planetHub("StorageUIClearSelectedItems"), planetHub("StorageUISelectItem")
+	if fnClear == nil or fnSelect == nil or context(SELECTION_ACTIONS) == nil then
+		return nil
+	end
+	local sId = value(rowPath(tItem.sKey), "id")
+	if sId == nil or sId == "" then
+		sId = tItem.sKey
+	end
+	pcall(fnClear)
+	local tCleared = seenNow(tItem.sKey)
+	if not pcall(fnSelect, sId) then
+		return nil
+	end
+	local t = seenNow(tItem.sKey)
+	local sHow = nil
+	if t.tSel ~= nil then
+		if #t.tSel == 1 and t.tSel[1] == tItem.sKey then
+			sHow = "ids"
+		end
+	elseif not ((tCleared.tLimits.nPriceMax or 0) > 0) and (t.tLimits.nPriceMax or 0) > 0 then
+		sHow = "limits"
+	end
+	if sHow == nil or dataComplete(tRun, tItem, t) == nil then
+		return nil
+	end
+	return t, sHow
 end
 
 -- a fresh report that came after this step began, of the watched row selected alone; nil and why
@@ -1212,6 +1329,21 @@ tSteps.find = function(tRun)
 			skip(tRun, "juvenile")
 			return
 		end
+	end
+	-- a check reads the game's data in the select's own call; the page's report only when that isn't sure (checkNow)
+	if tRun.sMode == "check" then
+		local tNow, sHow = checkNow(tRun, tItem)
+		if tNow ~= nil then
+			tItem.bSelected = true
+			tItem.tVerdict = tNow
+			tItem.sDataPrint = tNow.sPrint
+			tRun.nMiss = 0
+			tRun.nNow = (tRun.nNow or 0) + 1
+			tRun.sNowHow = sHow
+			result(tRun, "checked")
+			return
+		end
+		tRun.nPaged = (tRun.nPaged or 0) + 1
 	end
 	local fnClear = planetHub("StorageUIClearSelectedItems")
 	pcall(fnClear)
