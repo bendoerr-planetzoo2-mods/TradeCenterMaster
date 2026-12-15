@@ -1,6 +1,6 @@
 # Agent guide: Trade Center Master
 
-Read this first. Updated: 2026-12-10.
+Read this first. Updated: 2026-12-15.
 
 ## 1. Bottom line
 
@@ -29,6 +29,19 @@ Read this first. Updated: 2026-12-10.
 2.8. **Every action is one click.** Buy, List, Quick trade, Quick release, Rehome, Reprice and Unlist run on their button's click, as the spec says (3.6, 6.5). No second-click confirm, no armed state, no confirm dialog. This is the owner's rule: second-click confirms were added on review (TradeCenterMaster#25, #29) and taken out again in the UI pass (UI list item 19). A reviewer who thinks an action needs a confirm raises it as a question to the owner, not a change.
 
 2.9. **The look follows the game.** TCM's pages follow BEAST's `DESIGN.md`: the game's own colours, sizes, icons, words and controls, with BEAST's shared classes (`fieldkit.css`). A departure from the game needs the owner's explicit approval; review advice is not approval.
+
+2.10. Commit subjects and PR titles are for readers who have never seen the plans. GitHub makes the PR title the commit subject on `main`, so write both the same way:
+
+| Rule | Detail |
+|---|---|
+| Say what it does | The subject completes "If applied, this commit will …": imperative, capitalised, no full stop, no scope or prefix |
+| Start with a gitmoji | The emoji itself, not its shortcode. Read the [whole list](https://raw.githubusercontent.com/carloscuesta/gitmoji/refs/heads/master/packages/gitmojis/src/gitmojis.json) and choose by intention |
+| Plain words | No plan, spec, session or step codes (`T7`, `S26`, `UI list item 30`). Mods by their full names |
+| Short | At most 72 characters, not counting the gitmoji but counting the PR number GitHub adds, such as ` (#102)` |
+| Body | Usually none: the PR has the detail. If there is one, it says what and why, with no manual line wrapping |
+| Attribution | No "Co-Authored-By: Claude" or "Generated with" lines, in commits or PRs |
+
+2.10.1. Example: `✨ Add a one-click Quick List button to the storage panel (#17)`, not `T7: Quick List in the game's storage panel (spec 5)`.
 
 ## 3. Environment
 
