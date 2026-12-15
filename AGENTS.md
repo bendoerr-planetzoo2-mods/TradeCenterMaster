@@ -39,7 +39,7 @@ Read this first. Updated: 2026-12-10.
 | cobra-tools and its Python | `C:\Users\Rowl\Projects\Helix\cache\tools` (`cobra-tools`, `venv`) |
 | Lua 5.3.6 | cobra-tools' `modules\formats\utils\luadec\lua.exe`; CI runs the same tests on every PR |
 | PZ2QoL reference checkout (parity, `PZ2QOL`) | `C:\Users\Rowl\Projects\Helix\cache\pz2qol-ref` (sparse: `mods/PZ2QoL/UI`, `mods/PZ2QoL/Main`; at `d9e56bf`) |
-| Gene Lens Master checkout (parity, `GENELENS`) | `C:\Users\Rowl\Projects\GeneLens` (at `e81445e`) |
+| Gene Lens Master checkout (parity, `GENELENS`) | `C:\Users\Rowl\Projects\GeneLens` (at `738ad2a`) |
 
 ## 4. Commands
 
@@ -47,7 +47,7 @@ Read this first. Updated: 2026-12-10.
 |---|---|
 | Build the pack | from a BEAST checkout: `C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe tools\build_pack.py --cobra-tools C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools --python <same python> --src <TradeCenterMaster>\pack\TradeCenterMaster --out <scratch>` |
 | Page tests (Node 22+) | `node --test "tests/**/*.test.mjs"` |
-| Parity (plan 3.10) | `GENELENS=<Gene Lens Master checkout at e81445e> node --test tests/genes.test.mjs`; `PZ2QOL=<PZ2QoL fork checkout at d9e56bf>` for the price book and prices. A missing checkout is a counted skip; one at another commit fails. `BEAST=<BEAST checkout> lua tests/lua/test_engine.lua` checks `needsBEAST` with BEAST's own `VersionProblem` (plan deviation 11) |
+| Parity (plan 3.10) | `GENELENS=<Gene Lens Master checkout at 738ad2a> node --test tests/genes.test.mjs`; `PZ2QOL=<PZ2QoL fork checkout at d9e56bf>` for the price book and prices. A missing checkout is a counted skip; one at another commit fails. `BEAST=<BEAST checkout> lua tests/lua/test_engine.lua` checks `needsBEAST` with BEAST's own `VersionProblem` (plan deviation 11) |
 | Lua tests (Lua 5.3) | `<cobra-tools>\modules\formats\utils\luadec\lua.exe tests/lua/test_<name>.lua`; in CI, `lua5.3` |
 
 ## 5. Layout

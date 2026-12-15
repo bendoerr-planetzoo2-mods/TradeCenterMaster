@@ -375,13 +375,13 @@ Each part is the game's inner panel (paper shade 20, its heading bold), its rows
 
 | TCM's own | Matching | Why |
 |---|---|---|
-| **The gene score:** the mean of the genes that count, × 100, rounded; V, L, F and I; L and F only for exhibit animals; none for shoals, which have no score | Gene Lens Master's numbers at `e81445e` (`scores.js:9-33`). **Not** PZ2QoL's other `geneScore` (`kincull.js:174`): 0 to 1, with no exhibit or shoal rule | 3.5, 3.9, 6.3, 6.8 |
+| **The gene score:** the mean of the genes that count, × 100, rounded; V, L, F and I; L and F only for exhibit animals; none for shoals, which have no score | Gene Lens Master's numbers at `738ad2a` (`scores.js:9-33`). **Not** PZ2QoL's other `geneScore` (`kincull.js:174`): 0 to 1, with no exhibit or shoal rule | 3.5, 3.9, 6.3, 6.8 |
 | **The gene read:** each gene is the row's `genetics.<id>.value`; a value outside 0 to 1 is unknown and left out of the mean | Gene Lens Master's `readAnimal` (`badge.js:29-44`; GeneLens#1) | With the formula, it gives an animal the same score as Gene Lens Master's badge |
 | The sex and age groups, and an elderly animal's fertility | PZ2QoL's `scores.js` | The desks' sex, age and fertility |
 | The tables' scrolling | PZ2QoL's `kinpanel.js` | The desks' tables |
 | **Species names:** the game's own, in the player's language; the internal name if the lookup fails. No setting: PZ2QoL's default (Kin's `gameSpeciesNames`, `kin.js:42`) | PZ2QoL's `speciesnamecore.js` lookup | The Species column (3.5) |
 
-TCM's tests pin the gene score on fixed raw rows, read through TCM's own read (most animals, an exhibit animal, a shoal, a gene missing, a gene outside 0 to 1), to the numbers Gene Lens Master gives the same rows at `e81445e`, so a change to either side, read or formula, shows.
+TCM's tests pin the gene score on fixed raw rows, read through TCM's own read (most animals, an exhibit animal, a shoal, a gene missing, a gene outside 0 to 1), to the numbers Gene Lens Master gives the same rows at `738ad2a`, so a change to either side, read or formula, shows.
 
 ## 9. Sessions
 
@@ -532,7 +532,7 @@ Made in BEAST when this spec merges:
 | Kitten, inline | The score matches the badge only if the gene read is copied too | 8.3: `readAnimal`'s rule, a value outside 0 to 1 left out |
 | Lilith 1 | Cite `relevantGenes` and `isNum` too; name `kincull.js:174` as the one not to copy | 8.3: `scores.js:9-33`; `kincull.js:174` named |
 | Lilith 2, Kitten | Two copies drift silently | 8.3: TCM's tests pin fixed animals to Gene Lens Master's numbers. Gene Lens Master's own tests already pin `readAnimal` (`tests/badge.test.mjs`); it isn't changed for TCM |
-| Old Man | Name the commit the copy comes from | 8.3: `e81445e` |
+| Old Man | Name the commit the copy comes from | 8.3: `738ad2a` |
 | Lilith, follow-up | The desks import Kin's page code too | 8.3: the `scores.js`, `kinpanel.js` and species-name helpers copied; species names are the game's, with no setting; `panelApi` not ported |
 
 14.10. **On `e33d4a9`:** approved by all three, with two notes:
