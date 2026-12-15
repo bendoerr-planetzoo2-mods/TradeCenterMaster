@@ -63,8 +63,8 @@ test('geneScore rounds the mean × 100', () => {
 });
 
 // Gene Lens Master scores the same rows: its badge is geneScore(readAnimal(row)) (spec 8.3).
-const GLM = parity('GENELENS', 'pack/GeneLensMaster/UI/UIGameface/js/mods/genelens', 'e81445e', PINNED.length);
-test('parity: the pinned rows give Gene Lens Master\'s scores at e81445e', { skip: GLM.skip }, async t => {
+const GLM = parity('GENELENS', 'pack/GeneLensMaster/UI/UIGameface/js/mods/genelens', '738ad2a', PINNED.length);
+test('parity: the pinned rows give Gene Lens Master\'s scores at 738ad2a', { skip: GLM.skip }, async t => {
     const head = GLM.check(assert);
     const badge = await GLM.load('badge.js');
     const scores = await GLM.load('scores.js');

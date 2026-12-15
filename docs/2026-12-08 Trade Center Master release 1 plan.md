@@ -35,7 +35,7 @@ Write, not port. TCM's code is written new, to the spec, in its own structure. P
 | 3.7 | The engine is written against BEAST from the start: `hooks` for its storage-mode patches, `onPage` for the hub view, E7 for refusals | BEAST already offers `hooks` (phase 2) and `onPage(oView, sWhere)`, once per view. A new engine needs no adapter |
 | 3.8 | Settings come from E4, the pace from the global pause | One reader per setting (spec 5.2, 8.2) |
 | 3.9 | **Write, not port** (owner, 2026-12-08; spec 11.1 aa). No PZ2QoL code, comments or tests are copied, in T steps or B steps: BEAST's new parts are written new too, with PZ2QoL as the reference. T1 first deletes the code ported in `0ae5ff4`; git history keeps it, as the repo is private | PZ2QoL has no licence, so its code isn't the owner's to license. The phase 4 decision was "reworks, not ports" (D1) |
-| 3.10 | **Parity** with PZ2QoL (or Gene Lens Master) is tested against a local clone named by `PZ2QOL` (or `GENELENS`). Without one the test is skipped with a counted line ("0 of N compared"); with one not at the pinned commit (`d9e56bf`, `e81445e`) it fails. Each T PR says whether parity ran, against which commit, and how many cases | CI has no clone, so a silent skip would look like a pass (Kitten, Lilith on draft 4) |
+| 3.10 | **Parity** with PZ2QoL (or Gene Lens Master) is tested against a local clone named by `PZ2QOL` (or `GENELENS`). Without one the test is skipped with a counted line ("0 of N compared"); with one not at the pinned commit (`d9e56bf`, `738ad2a`) it fails. Each T PR says whether parity ran, against which commit, and how many cases | CI has no clone, so a silent skip would look like a pass (Kitten, Lilith on draft 4) |
 
 ## 4. Traceability
 
@@ -60,7 +60,7 @@ Write, not port. TCM's code is written new, to the spec, in its own structure. P
 
 | Step | Reference | Facts kept |
 |---|---|---|
-| T1 | `game.js` (`readAnimal`); Gene Lens Master `badge.js:29-44`, `scores.js` at `e81445e`; `speciesnamecore.js` | Row paths, gene names, the 0-to-1 rule, the gene score's numbers, the species-name lookup |
+| T1 | `game.js` (`readAnimal`); Gene Lens Master `badge.js:29-44`, `scores.js` at `738ad2a`; `speciesnamecore.js` | Row paths, gene names, the 0-to-1 rule, the gene score's numbers, the species-name lookup |
 | T2 | `pricebook.js`; `pricing.js` `listingKey` (`:79-87`) | The key's fields |
 | T3 | `pricing.js` `recommendPrice` (`:443`), `confidenceOf` (`:524`), `nicePrice`; `repricecore.js` (`:108-127`) | 3.9's steps, groups and ratios; rounding; the game's limits; Suggested's cap and floor |
 | T4, T5 | `pz2qol.lister.lua`, `listerlua.js`, `listercore.js` | Game calls, event names, the job and report formats' content, confirmations, the guards' timings (spec 7.3), the quick wraps (`:3888-3892`) |
