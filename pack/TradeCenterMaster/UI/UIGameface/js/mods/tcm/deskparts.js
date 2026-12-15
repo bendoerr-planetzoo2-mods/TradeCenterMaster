@@ -111,6 +111,9 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         const go = () => commit(b.value);
         b.addEventListener('keydown', e => {
             if (e.key === 'Enter' || e.keyCode === 13) go();
+            // Esc drops what was typed, as the game's boxes do; BEAST then takes the caret out (its pages.js), and that
+            // blur has nothing to commit
+            if (e.key === 'Escape' || e.keyCode === 27) b.value = value == null ? '' : String(value);
         });
         // a blur commits only a changed value: a redraw for nothing would rebuild the band under the press that took
         // the box's focus, and that button's click would be lost (the Old Man on #33)
