@@ -421,6 +421,12 @@ test('Market Pricing: its menu has the five rules; the pill under it follows the
     price.value = '2000';
     price.fire('keydown', { key: 'Enter' });
     assert.deepEqual(listed(), ['2,000 CC', '2,000 CC'], 'the cards follow the price');
+    // Esc while typing: the number typed is dropped, and the caret leaving commits nothing
+    const again = s.q('.TradeCenterMaster_priceBox')[0];
+    again.value = '20';
+    again.fire('keydown', { key: 'Escape' });
+    again.fire('blur');
+    assert.deepEqual([s.q('.TradeCenterMaster_priceBox')[0].value, listed()], ['2000', ['2,000 CC', '2,000 CC']]);
     assert.equal(valueOf(go()), '4,000 CC', 'and List on market\'s total');
     go().fire('click');
     assert.deepEqual(s.runs.at(-1).items.map(i => i.price), [2000, 2000]);
