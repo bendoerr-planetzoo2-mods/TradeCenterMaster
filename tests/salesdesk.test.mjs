@@ -476,7 +476,7 @@ test('the actions: each ticked animal with what the quick actions pay; each butt
     assert.equal(s.runs[1].items.length, 2);
 });
 test('Quick release ×: each checked animal at so many times what releasing it pays; one not checked has no price', () => {
-    settings = { priceRule: 'release', releaseTimes: 10, duration: 'longest', ifRefused: 'leave' };
+    settings = { priceRule: 'releaseTimes', releaseTimes: 10, duration: 'longest', ifRefused: 'leave' };
     const s = setup([data(), data(), data()]);
     checked(s, i => [{ trade: true, quickRelease: true, quickReleasePrice: 185 }, { trade: true, quickRelease: true, quickReleasePrice: 90 }, null][i]);
     const price = i => s.rows()[i].all('.TradeCenterMaster_c_price')[0].textContent;

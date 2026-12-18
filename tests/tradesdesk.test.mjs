@@ -387,14 +387,14 @@ test('Bulk Actions: the title on the dark strip; a card for each selected listin
 
 test('Quick release ×: a listing the Sales Desk has checked, at so many times what releasing it pays; another keeps its price', () => {
     const w = data({ name: 'Ayo', auctionPrice: 2000 }), v = data({ name: 'Bisi', auctionPrice: 2000 });
-    const s = setup([w, v], { priceRule: 'release', releaseTimes: 10 }, { verdictOf: key => (key === w.key ? { quickReleasePrice: 128 } : undefined) });
+    const s = setup([w, v], { priceRule: 'releaseTimes', releaseTimes: 10 }, { verdictOf: key => (key === w.key ? { quickReleasePrice: 128 } : undefined) });
     const row = name => s.rows().find(r => r.textContent.includes(`n:${name}`) || r.all('.TradeCenterMaster_c_animal')[0].textContent === `n:${name}`);
     assert.deepEqual([s.cell(row('Ayo'), 'new'), s.cell(row('Bisi'), 'new')], ['1,280', '–']);
 });
 
-test('Market Pricing: the Trades Desk\'s six rules in the drop-down; the pill follows each; the cards, New price and Reprice follow the rule (UI list item 58)', () => {
+test('Market Pricing: the Trades Desk\'s seven rules in the drop-down; the pill follows each; the cards, New price and Reprice follow the rule (UI list item 58)', () => {
     const w = data({ name: 'Ayo', auctionPrice: 2000 });
-    const s = setup([w], { priceRule: 'recommended', recommendedPct: -3, cheapestPct: -5, fixedPrice: 1800 });
+    const s = setup([w], { priceRule: 'recommended', recommendedPct: -3, cheapestPct: -5, fixedPrice: 1800, placePct: 40, releaseTimes: 7 });
     s.rows()[0].fire('click');
     const strip = s.q('.TradeCenterMaster_paneStrip')[0];
     assert.equal(strip.children[0].className, 'TradeCenterMaster_pricing', 'Market Pricing at the top of the strip');
@@ -425,6 +425,10 @@ test('Market Pricing: the Trades Desk\'s six rules in the drop-down; the pill fo
     typed().value = '150';
     typed().fire('keydown', { key: 'Enter' });
     assert.equal(s.desk.state().opts.rule.pct, 100, 'Cheapest: at most twice it');
+    pick(4);
+    assert.equal(typed().value, '40%', 'Place in line from its setting');
+    pick(5);
+    assert.equal(typed().value, '7×', 'Quick release × from its setting');
     pick(6);
     assert.deepEqual(s.desk.state().opts.rule, { kind: 'cutMine', pct: 0, price: undefined }, 'Cut mine by starts at 0%: no setting holds it');
     assert.equal(pillLabel(), 'Cut mine by');

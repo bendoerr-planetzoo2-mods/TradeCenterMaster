@@ -218,7 +218,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 
 | Setting | Values | To start |
 |---|---|---|
-| Default price | A price rule (3.8), any but Cut mine by %, which needs a listing | Recommended −3% (3.9; 11.1 u) |
+| Default price | A price rule (3.8), any but Cut mine by %, which needs a listing. BEAST's settings page shows each choice by its key: Quick release ×'s is `releaseTimes`, apart from If refused's `release` | Recommended −3% (3.9; 11.1 u) |
 | Duration | Longest, Game default | Longest |
 | If refused | Leave it, Quick trade, Release | Leave it |
 

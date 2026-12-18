@@ -374,7 +374,7 @@ export function ruleText(rule) {
         case 'cheapest': return `Cheapest ${pct > 0 ? '+' : pct < 0 ? '−' : '±'}${Math.abs(pct)}%`;
         case 'fixed': return `Fixed ${Math.round(Number(rule.price) || 0)}`;
         case 'place': return `Place in line ${pct}%`;
-        case 'release': return `Quick release ×${Number(rule.times) || 0}`;
+        case 'release': return `Quick release ${Number(rule.times) || 0}×`;
         default: return String(rule.kind);
     }
 }

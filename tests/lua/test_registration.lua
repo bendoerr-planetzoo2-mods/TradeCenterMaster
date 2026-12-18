@@ -79,7 +79,7 @@ local tSet = {}
 for _, f in ipairs(tMod.settings or {}) do
 	tSet[f.key] = f
 end
-check(tSet.priceRule and tSet.priceRule.default == "recommended" and table.concat(tSet.priceRule.options, ",") == "recommended,suggested,cheapest,fixed,place,release",
+check(tSet.priceRule and tSet.priceRule.default == "recommended" and table.concat(tSet.priceRule.options, ",") == "recommended,suggested,cheapest,fixed,place,releaseTimes",
 	"default price: a rule, Recommended to start; Cut mine by % isn't one (it needs a listing)")
 check(tSet.recommendedPct and tSet.recommendedPct.default == -3, "Recommended -3% to start (spec 5.2, 11.1 u)")
 check(tSet.recommendedPct.min == -75 and tSet.recommendedPct.max == 75 and tSet.cheapestPct.min == -50 and tSet.cheapestPct.max == 100,

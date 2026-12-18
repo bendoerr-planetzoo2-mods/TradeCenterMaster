@@ -67,9 +67,10 @@ local BEASTEntry = {
 				{ name = "MarketInsights", title = "TCM Market Insights", icon = "img/icons/Icon_AnimalMarket.svg", width = 98 },
 			},
 			-- the global defaults every screen lists with (spec 5.2): the default price's rule and its value, Duration
-			-- and If refused; and Bargains' threshold (spec 6.5, 8.1). BEAST's settings page (release 1 plan B5) changes them
+			-- and If refused; and Bargains' threshold (spec 6.5, 8.1). BEAST's settings page (release 1 plan B5) changes them.
+			-- It shows a choice as it is: Quick release ×'s is releaseTimes, apart from If refused's release
 			settings = {
-				{ key = "priceRule", type = "choice", options = { "recommended", "suggested", "cheapest", "fixed", "place", "release" },
+				{ key = "priceRule", type = "choice", options = { "recommended", "suggested", "cheapest", "fixed", "place", "releaseTimes" },
 					default = "recommended", help = "Default price" },
 				{ key = "recommendedPct", type = "number", default = -3, min = -75, max = 75, help = "Recommended ±%" },
 				-- the cheapest comparable listing, moved: -5 is 5% under it, 100 twice it

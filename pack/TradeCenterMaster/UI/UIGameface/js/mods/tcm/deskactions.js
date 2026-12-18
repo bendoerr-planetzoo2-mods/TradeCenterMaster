@@ -11,12 +11,12 @@
 export const TABS = Object.freeze({ list: 'List on market', quicktrade: 'Quick trade', release: 'Quick release', rehome: 'Quick rehome' });
 // the price rules the Sales Desk offers (spec 3.8; Cut mine by % is the Trades Desk's)
 export const RULES = Object.freeze([
-    Object.freeze({ kind: 'recommended', label: 'Recommended ±%', pct: true }),
+    Object.freeze({ kind: 'recommended', label: 'Recommended ±%' }),
     Object.freeze({ kind: 'suggested', label: 'Suggested' }),
-    Object.freeze({ kind: 'cheapest', label: 'Cheapest ±%', pct: true }),
-    Object.freeze({ kind: 'fixed', label: 'Fixed', price: true }),
-    Object.freeze({ kind: 'place', label: 'Place in line %', pct: true }),
-    Object.freeze({ kind: 'release', label: 'Quick release ×', times: true }),
+    Object.freeze({ kind: 'cheapest', label: 'Cheapest ±%' }),
+    Object.freeze({ kind: 'fixed', label: 'Fixed' }),
+    Object.freeze({ kind: 'place', label: 'Place in line %' }),
+    Object.freeze({ kind: 'release', label: 'Quick release ×' }),
 ]);
 export const DURATIONS = Object.freeze({ max: 'Longest', default: 'Game default' });
 export const REFUSED = Object.freeze({ leave: 'Leave it', quicktrade: 'Quick trade', release: 'Release' });

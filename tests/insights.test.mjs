@@ -979,7 +979,7 @@ test('a storage animal\'s panels: Price steps, Prices with In line, Quick action
     assert.equal(steps[0].value, '6');
     assert.equal(animalPane(s).all('.TradeCenterMaster_colHead')[0].textContent, 'In line', 'Prices\' column heading');
     const prices = paneRows(s, 'Prices');
-    assert.deepEqual(prices.map(r => r.label), ['Recommended', 'Suggested', 'Cheapest ±0%', 'Place in line 25%', 'Quick release ×10', 'Default (Recommended −3%)', "Game's price"]);
+    assert.deepEqual(prices.map(r => r.label), ['Recommended', 'Suggested', 'Cheapest ±0%', 'Place in line 25%', 'Quick release 10×', 'Default (Recommended −3%)', "Game's price"]);
     assert.ok(prices.slice(0, 5).every(r => r.cc && /^\d+ of \d+$/.test(r.place)), 'each a CC amount with its place in line');
     const all = paneRows(s).map(r => r.label);
     for (const once of ['Recommended', 'Default (Recommended −3%)', 'Comparables', 'Group']) {
@@ -1069,7 +1069,7 @@ test('the Animal pane\'s tooltips on each row\'s label, and on the value where i
     assert.equal(tipOf('Prices', 'Suggested'), '2% under the cheapest listing, kept within 15% of Recommended.');
     assert.equal(tipOf('Prices', 'Cheapest ±0%'), 'The same as the cheapest listing.');
     assert.equal(tipOf('Prices', 'Place in line 25%'), 'About 25% of the listings are cheaper.');
-    assert.match(tipOf('Prices', 'Quick release ×10'), /^10 times what releasing .+ pays\.$/);
+    assert.match(tipOf('Prices', 'Quick release 10×'), /^10 times what releasing .+ pays\.$/);
     assert.equal(tipOf('Prices', 'Default (Recommended −3%)'), 'What List on market uses: Recommended −3%, your default in settings.');
     assert.equal(tipOf('Prices', 'Recommended', 'Value'), undefined, 'a price\'s value has none: its place and multiple have theirs');
     assert.equal(tipOf('Quick actions', 'Quick trade pays'), `The game buys ${name} for this at once.`);

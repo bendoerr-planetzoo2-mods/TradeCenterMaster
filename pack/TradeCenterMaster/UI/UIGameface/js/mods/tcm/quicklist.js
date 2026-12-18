@@ -35,14 +35,15 @@ const TRANSIENT = ['hover', 'down', 'focused', 'disabled', 'toggled'];
 
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
-// the default price rule (spec 5.2), from TCM's settings
+// the default price rule (spec 5.2), from TCM's settings. Quick release ×'s choice there is releaseTimes: BEAST's settings
+// page shows a choice as it is, and If refused has a release of its own (Kitten on #63)
 export function ruleOf(get) {
     switch (get('priceRule')) {
         case 'suggested': return { kind: 'suggested' };
         case 'cheapest': return { kind: 'cheapest', pct: num(get('cheapestPct'), 0) };
         case 'fixed': return { kind: 'fixed', price: num(get('fixedPrice'), 0) };
         case 'place': return { kind: 'place', pct: num(get('placePct'), 25) };
-        case 'release': return { kind: 'release', times: num(get('releaseTimes'), 10) };
+        case 'releaseTimes': return { kind: 'release', times: num(get('releaseTimes'), 10) };
         default: return { kind: 'recommended', pct: num(get('recommendedPct'), -3) };
     }
 }
@@ -97,10 +98,11 @@ export const WORKING = 'Listing';
 export const NOT_LISTED = 'Not listed';
 
 // the row's model, from plain inputs. run: { state: 'working' | 'done', status, detail } of this row's own run, or null.
-// ask: the rule's price unheld, which the job sends: the limits follow the selection a moment late, and the engine
-// holds the price to those it reads for the row it selected (tcm.engine.lua priceFor), both ways; a price held here to
-// the last animal's lower maximum it couldn't raise (Kitten on #17). price: the badge's, ask held the same way to the
-// limits as read now, so it is what the engine lists unless the limits are stale (Old Man on #17)
+// ask: the rule's price unheld, which the job sends: the engine holds the price to the limits it reads for the row it
+// selected (tcm.engine.lua priceFor), both ways. The game writes a selection's listing data, the limits and Quick
+// release's figure, during its own select call, in the same frame as the selected ID (plan row 31: S31, S37 test 4).
+// price: the badge's, ask held the same way to the limits as read now, so it is what the engine lists unless the limits
+// are stale (Old Man on #17)
 export function quickModel(i) {
     const animal = i.animal || null;
     const ask = animal ? priceBy(i.rule, animal, i.listings, { release: i.release }) : 0;

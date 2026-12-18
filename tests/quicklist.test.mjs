@@ -219,7 +219,7 @@ test('ruleOf: the default price rule from the settings; Recommended -3% when uns
     assert.deepEqual(ruleOf(get({ priceRule: 'fixed', fixedPrice: 'x' })), { kind: 'fixed', price: 0 });
     assert.deepEqual(ruleOf(get({ priceRule: 'cutMine', recommendedPct: NaN })), DEFAULT_RULE, 'Cut mine by % needs a listing: not a default');
     assert.deepEqual([ruleOf(get({ priceRule: 'place', placePct: 10 })), ruleOf(get({ priceRule: 'place' }))], [{ kind: 'place', pct: 10 }, { kind: 'place', pct: 25 }]);
-    assert.deepEqual([ruleOf(get({ priceRule: 'release', releaseTimes: 15 })), ruleOf(get({ priceRule: 'release' }))], [{ kind: 'release', times: 15 }, { kind: 'release', times: 10 }]);
+    assert.deepEqual([ruleOf(get({ priceRule: 'releaseTimes', releaseTimes: 15 })), ruleOf(get({ priceRule: 'releaseTimes' }))], [{ kind: 'release', times: 15 }, { kind: 'release', times: 10 }]);
     // what Quick release pays: the game's figure for the selected animal
     const read = v => (paths, f) => (paths[0] === 'animalTradeListingData' && f === 'quickReleasePrice' ? v : undefined);
     assert.deepEqual([releaseOf(read(128)), releaseOf(read(0)), releaseOf(read(undefined))], [128, undefined, undefined]);
@@ -348,7 +348,7 @@ test('the row: built from the panel\'s own buttons, last in its actions, with th
 });
 
 test('Quick release × as the default: the badge is what the game pays for releasing the selected animal, so many times', () => {
-    const s = setup({ settings: { priceRule: 'release', releaseTimes: 10 }, values: { 'animalTradeListingData/quickReleasePrice': 128 } });
+    const s = setup({ settings: { priceRule: 'releaseTimes', releaseTimes: 10 }, values: { 'animalTradeListingData/quickReleasePrice': 128 } });
     s.keep();
     assert.equal(rowOf(s.p.host).children[0].querySelector('.StatItem_value').textContent, priceText(1280));
 });

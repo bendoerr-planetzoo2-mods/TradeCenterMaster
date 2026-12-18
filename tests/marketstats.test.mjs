@@ -294,9 +294,11 @@ test('every price with the place in line it takes; the quick prices from Check s
     const rows = everyPrice(ANIMAL, BOOK, { rule: { kind: 'recommended', pct: -3 }, cheapestPct: -5, placePct: 50, releaseTimes: 10, quick: { tradeCash: 3563.05, releaseCC: 185 } });
     assert.deepEqual(rows.map(r => [r.label, r.price, r.place, r.of]), [
         ['Recommended', 1700, 3, 7], ['Suggested', 1470, 1, 7], ['Cheapest −5%', 1430, 1, 7],
-        ['Place in line 50%', 1750, 4, 7], ['Quick release ×10', 1850, 5, 7], ['Default', 1650, 3, 7], ['Quick trade pays', 3563.05, null, null], ['Quick release pays', 185, null, null],
+        ['Place in line 50%', 1750, 4, 7], ['Quick release 10×', 1850, 5, 7], ['Default', 1650, 3, 7], ['Quick trade pays', 3563.05, null, null], ['Quick release pays', 185, null, null],
     ]);
     assert.deepEqual(rows.map(r => r.key), ['recommended', 'suggested', 'cheapest', 'place', 'release', 'default', 'quickTrade', 'quickRelease']);
+    const byDefault = rule => everyPrice(ANIMAL, BOOK, { rule, quick: { releaseCC: 185 } }).find(r => r.key === 'default').price;
+    assert.deepEqual([byDefault({ kind: 'release', times: 10 }), byDefault({ kind: 'release', times: 4 })], [1850, 740], 'Default as Quick release × takes what releasing it pays');
     assert.deepEqual(placeOf(1600, { list: [{ price: 1500 }, { price: 1600 }, { price: 1700 }] }), { place: 2, of: 4 });
 });
 
