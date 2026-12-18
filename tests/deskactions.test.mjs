@@ -67,5 +67,6 @@ test('each % rule\'s range on the desks is its setting\'s range', async () => {
     const { PCT_RANGE } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js');
     const lua = readFileSync(new URL('../pack/TradeCenterMaster/Main/database.tradecentermasterluadatabase.lua', import.meta.url), 'utf8');
     const range = key => { const m = new RegExp(`key = "${key}",[^}]*min = (-?\\d+), max = (-?\\d+)`).exec(lua); return m ? [Number(m[1]), Number(m[2])] : null; };
-    assert.deepEqual([PCT_RANGE.recommended, PCT_RANGE.undercut], [range('recommendedPct'), range('undercutPct')]);
+    const { TIMES_RANGE } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js');
+    assert.deepEqual([PCT_RANGE.recommended, PCT_RANGE.undercut, PCT_RANGE.place, TIMES_RANGE], [range('recommendedPct'), range('undercutPct'), range('placePct'), range('releaseTimes')]);
 });
