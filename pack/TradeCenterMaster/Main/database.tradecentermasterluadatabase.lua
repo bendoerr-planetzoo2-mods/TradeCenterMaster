@@ -71,8 +71,9 @@ local BEASTEntry = {
 			settings = {
 				{ key = "priceRule", type = "choice", options = { "recommended", "suggested", "cheapest", "undercut", "fixed" },
 					default = "recommended", help = "Default price" },
-				{ key = "recommendedPct", type = "number", default = -3, min = -50, max = 50, help = "Recommended ±%" },
-				{ key = "undercutPct", type = "number", default = 0, min = 0, max = 50, help = "Undercut by %" },
+				{ key = "recommendedPct", type = "number", default = -3, min = -75, max = 75, help = "Recommended ±%" },
+				-- Undercut by % under 0 prices above the cheapest listing: up to twice it
+				{ key = "undercutPct", type = "number", default = 0, min = -100, max = 50, help = "Undercut by %" },
 				{ key = "fixedPrice", type = "number", default = 0, min = 0, max = 1000000, help = "Fixed price" },
 				{ key = "duration", type = "choice", options = { "longest", "default" }, default = "longest", help = "Duration" },
 				{ key = "ifRefused", type = "choice", options = { "leave", "quicktrade", "release" }, default = "leave", help = "If refused" },

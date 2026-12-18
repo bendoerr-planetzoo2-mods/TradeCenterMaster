@@ -402,7 +402,7 @@ test('Market Pricing: its menu has the five rules; the pill under it follows the
     const typed = s.q('.TradeCenterMaster_stepValue')[0];
     typed.value = '-80';
     typed.fire('keydown', { key: 'Enter' });
-    assert.equal(s.desk.state().opts.rule.pct, -50, 'typed, and held to the setting\'s range');
+    assert.equal(s.desk.state().opts.rule.pct, -75, 'typed, and held to the setting\'s range');
     s.q('.TradeCenterMaster_dropdown')[0].fire('click');
     assert.deepEqual(s.q('.TradeCenterMaster_menuItem').map(i => i.textContent), ['Recommended', 'Suggested', 'Match cheapest', 'Undercut by', 'Fixed']);
     s.q('.TradeCenterMaster_menuItem')[1].fire('click');
@@ -414,7 +414,11 @@ test('Market Pricing: its menu has the five rules; the pill under it follows the
     assert.equal(s.q('.TradeCenterMaster_adjust')[0].all('.TradeCenterMaster_controlLabel')[0].textContent, 'Undercut by');
     assert.equal(s.q('.TradeCenterMaster_stepValue')[0].value, '0%');
     s.q('.TradeCenterMaster_stepDown')[0].fire('click');
-    assert.equal(s.desk.state().opts.rule.pct, 0, 'Undercut by stays at 0 or more');
+    assert.equal(s.desk.state().opts.rule.pct, -1, 'under 0: over the cheapest listing');
+    const over = s.q('.TradeCenterMaster_stepValue')[0];
+    over.value = '-150';
+    over.fire('keydown', { key: 'Enter' });
+    assert.equal(s.desk.state().opts.rule.pct, -100, 'at most twice the cheapest');
     s.q('.TradeCenterMaster_dropdown')[0].fire('click');
     s.q('.TradeCenterMaster_menuItem')[4].fire('click');
     const price = s.q('.TradeCenterMaster_priceBox')[0];

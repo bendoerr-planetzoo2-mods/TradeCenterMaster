@@ -82,6 +82,8 @@ end
 check(tSet.priceRule and tSet.priceRule.default == "recommended" and table.concat(tSet.priceRule.options, ",") == "recommended,suggested,cheapest,undercut,fixed",
 	"default price: a rule, Recommended to start; Cut mine by % isn't one (it needs a listing)")
 check(tSet.recommendedPct and tSet.recommendedPct.default == -3, "Recommended -3% to start (spec 5.2, 11.1 u)")
+check(tSet.recommendedPct.min == -75 and tSet.recommendedPct.max == 75 and tSet.undercutPct.min == -100 and tSet.undercutPct.max == 50,
+	"Recommended -75% to 75%; Undercut by -100% (twice the cheapest) to 50% (owner)")
 check(tSet.undercutPct and tSet.undercutPct.default == 0 and tSet.fixedPrice and tSet.fixedPrice.default == 0, "Undercut and Fixed at 0 until set")
 check(tSet.duration and tSet.duration.default == "longest" and table.concat(tSet.duration.options, ",") == "longest,default", "Duration: Longest to start")
 check(tSet.ifRefused and tSet.ifRefused.default == "leave" and table.concat(tSet.ifRefused.options, ",") == "leave,quicktrade,release",

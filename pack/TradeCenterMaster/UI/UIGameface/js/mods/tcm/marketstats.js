@@ -372,7 +372,7 @@ export function ruleText(rule) {
         case 'recommended': return `Recommended ${pct > 0 ? '+' : pct < 0 ? '−' : '±'}${Math.abs(pct)}%`;
         case 'suggested': return 'Suggested';
         case 'cheapest': return 'Match cheapest';
-        case 'undercut': return `Undercut by ${pct}%`;
+        case 'undercut': return `Undercut by ${pct < 0 ? '−' : ''}${Math.abs(pct)}%`;
         case 'fixed': return `Fixed ${Math.round(Number(rule.price) || 0)}`;
         default: return String(rule.kind);
     }
@@ -388,7 +388,7 @@ export function everyPrice(animal, listings, opts = {}) {
         ['recommended', 'Recommended', recommend(animal, listings, limits).price],
         ['suggested', 'Suggested', suggested(animal, listings, limits)],
         ['cheapest', 'Match cheapest', priceBy({ kind: 'cheapest' }, animal, listings, { limits })],
-        ['undercut', `Undercut by ${Number(opts.undercutPct) || 0}%`, priceBy({ kind: 'undercut', pct: Number(opts.undercutPct) || 0 }, animal, listings, { limits })],
+        ['undercut', ruleText({ kind: 'undercut', pct: Number(opts.undercutPct) || 0 }), priceBy({ kind: 'undercut', pct: Number(opts.undercutPct) || 0 }, animal, listings, { limits })],
         ['default', 'Default', opts.rule ? priceBy(opts.rule, animal, listings, { limits }) : 0],
     ].map(([key, label, price]) => ({ key, label, price, ...(price > 0 ? placeOf(price, comps) : { place: null, of: null }) }));
     const q = opts.quick || {};
@@ -474,7 +474,7 @@ export function paneTips(animal, listings, opts = {}) {
         recommended: `The fitted price, rounded and kept inside the allowed range${limits.min > 0 || limits.max > 0 ? ' and the game\'s limits' : ''}.`,
         suggested: '2% under the cheapest listing, kept within 15% of Recommended.',
         cheapest: 'The same as the cheapest listing.',
-        undercut: `${pct}% under the cheapest listing.`,
+        undercut: pct < 0 ? `${-pct}% over the cheapest listing.` : `${pct}% under the cheapest listing.`,
         default: opts.rule ? `What List on market uses: ${ruleText(opts.rule)}, your default in settings.` : '',
         quickTrade: `The game buys ${name} for this at once.`,
         quickRelease: `The game gives you this in CC at once for releasing ${name}.`,

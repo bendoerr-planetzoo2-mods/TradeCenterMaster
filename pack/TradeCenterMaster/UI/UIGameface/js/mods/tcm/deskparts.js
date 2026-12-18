@@ -50,7 +50,7 @@ export function cellRem(text, weight) {
 
 // the % a rule takes, as its setting allows (database.tradecentermasterluadatabase.lua); Cut mine by % has no setting
 // and is "less X%" as Undercut by is (pricing.js priceBy); Fixed's highest price
-export const PCT_RANGE = Object.freeze({ recommended: [-50, 50], undercut: [0, 50], cutMine: [0, 50] });
+export const PCT_RANGE = Object.freeze({ recommended: [-75, 75], undercut: [-100, 50], cutMine: [0, 50] });
 export const FIXED_MAX = 1000000;
 // the traffic light's text colours (fieldkit.css)
 export const LEVEL_TEXT = Object.freeze({ good: 'BEAST_good', warn: 'BEAST_warn', bad: 'BEAST_bad' });
