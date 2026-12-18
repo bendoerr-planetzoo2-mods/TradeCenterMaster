@@ -59,3 +59,13 @@ test('List N: each sellable animal at its rule\'s price, by its slot and print n
     assert.equal(resultText([{ status: 'listed' }, { status: 'refused' }, { status: 'listed' }]), '2 listed, 1 refused');
     assert.deepEqual(RULES.map(x => x.kind), ['recommended', 'suggested', 'cheapest', 'undercut', 'fixed'], 'no Cut mine on the Sales Desk');
 });
+
+// the desks' stepper holds a rule's % to what its setting allows (deskparts.js PCT_RANGE): the two can't drift apart
+// (Lilith on #62)
+test('each % rule\'s range on the desks is its setting\'s range', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { PCT_RANGE } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js');
+    const lua = readFileSync(new URL('../pack/TradeCenterMaster/Main/database.tradecentermasterluadatabase.lua', import.meta.url), 'utf8');
+    const range = key => { const m = new RegExp(`key = "${key}",[^}]*min = (-?\\d+), max = (-?\\d+)`).exec(lua); return m ? [Number(m[1]), Number(m[2])] : null; };
+    assert.deepEqual([PCT_RANGE.recommended, PCT_RANGE.undercut], [range('recommendedPct'), range('undercutPct')]);
+});

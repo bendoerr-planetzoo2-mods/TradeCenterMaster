@@ -403,6 +403,14 @@ test('Market Pricing: its menu has the five rules; the pill under it follows the
     typed.value = '-80';
     typed.fire('keydown', { key: 'Enter' });
     assert.equal(s.desk.state().opts.rule.pct, -75, 'typed, and held to the setting\'s range');
+    const top = s.q('.TradeCenterMaster_stepValue')[0];
+    top.value = '90';
+    top.fire('keydown', { key: 'Enter' });
+    assert.equal(s.desk.state().opts.rule.pct, 75, 'and at the top');
+    const pasted = s.q('.TradeCenterMaster_stepValue')[0];
+    pasted.value = '−20';
+    pasted.fire('keydown', { key: 'Enter' });
+    assert.equal(s.desk.state().opts.rule.pct, -20, 'the minus Market Insights writes is a minus');
     s.q('.TradeCenterMaster_dropdown')[0].fire('click');
     assert.deepEqual(s.q('.TradeCenterMaster_menuItem').map(i => i.textContent), ['Recommended', 'Suggested', 'Match cheapest', 'Undercut by', 'Fixed']);
     s.q('.TradeCenterMaster_menuItem')[1].fire('click');

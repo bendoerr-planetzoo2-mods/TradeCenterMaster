@@ -318,7 +318,8 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
             };
             a.appendChild(stepButton('−', () => set(pct - 1), 'TradeCenterMaster_stepDown'));
             a.appendChild(box(`${pct}%`, v => {
-                const n = Number(String(v).replace(/[^\d.-]/g, ''));
+                // the minus Market Insights writes (U+2212) is a minus here too: a paste would else flip it (Kitten on #62)
+                const n = Number(String(v).replace(/\u2212/g, '-').replace(/[^\d.-]/g, ''));
                 set(Number.isFinite(n) ? n : pct);
             }, 'TradeCenterMaster_stepValue'));
             a.appendChild(stepButton('+', () => set(pct + 1), 'TradeCenterMaster_stepUp'));
