@@ -222,6 +222,26 @@ test('Match cheapest, Undercut by %, Fixed, Cut mine by %', () => {
     assert.equal(priceBy({ kind: 'fixed', price: 0 }, animal(), book), 0);
     assert.equal(priceBy({ kind: 'cutMine', pct: 5 }, animal(), book, { own: 2000 }), 1900);
     assert.equal(priceBy({ kind: 'cutMine', pct: 5 }, animal(), book), 0, 'a new listing has no price of its own');
+});
+
+test('Place in line %: that far up the comparables\' prices, 0% the cheapest, 50% the median, 100% the dearest', () => {
+    const book = [9000, 1400, 1000, 3000, 1200, 2000].flatMap((price, i) => entries(1, {}, price).map(e => Object.assign({}, e, { key: `p${i}` })));
+    const at = pct => priceBy({ kind: 'place', pct }, animal(), book);
+    assert.deepEqual([at(0), at(20), at(50), at(100)], [1000, 1200, 1700, 9000]);
+    assert.equal(at(0), priceBy({ kind: 'cheapest' }, animal(), book), '0%: Match cheapest');
+    assert.equal(at(10), 1100, 'between the two nearest');
+    assert.equal(at(150), 9000, 'held to 100%');
+    assert.equal(priceBy({ kind: 'place', pct: 50 }, animal(), book, { limits: { max: 1500 } }), 1500, 'the game\'s limits still apply');
+    assert.equal(priceBy({ kind: 'place', pct: 50 }, animal(), []), 0, 'no listings: no price');
+});
+
+test('Quick release ×: what releasing it pays, so many times; no price till a check knows that', () => {
+    const book = entries(6, {}, 1000);
+    assert.equal(priceBy({ kind: 'release', times: 10 }, animal(), book, { release: 128 }), 1280);
+    assert.equal(priceBy({ kind: 'release', times: 10 }, animal(), [], { release: 128 }), 1280, 'no market needed');
+    assert.equal(priceBy({ kind: 'release', times: 10 }, animal(), book), 0, 'not checked');
+    assert.equal(priceBy({ kind: 'release', times: 10 }, animal(), book, { limits: { min: 2000 } }), 0, 'not checked: no price, not the game\'s lowest');
+    assert.equal(priceBy({ kind: 'release', times: 10 }, animal(), book, { release: 128, limits: { min: 2000 } }), 2000);
     assert.equal(priceBy({ kind: 'cheapest' }, animal(), []), 0);
 });
 

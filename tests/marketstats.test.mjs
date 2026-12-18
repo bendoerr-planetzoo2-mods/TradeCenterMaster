@@ -291,12 +291,12 @@ test('the price steps, in 3.9\'s order, then the default\'s', () => {
 });
 
 test('every price with the place in line it takes; the quick prices from Check storage', () => {
-    const rows = everyPrice(ANIMAL, BOOK, { rule: { kind: 'recommended', pct: -3 }, undercutPct: 5, quick: { tradeCash: 3563.05, releaseCC: 185 } });
+    const rows = everyPrice(ANIMAL, BOOK, { rule: { kind: 'recommended', pct: -3 }, undercutPct: 5, placePct: 50, releaseTimes: 10, quick: { tradeCash: 3563.05, releaseCC: 185 } });
     assert.deepEqual(rows.map(r => [r.label, r.price, r.place, r.of]), [
         ['Recommended', 1700, 3, 7], ['Suggested', 1470, 1, 7], ['Match cheapest', 1500, 1, 7], ['Undercut by 5%', 1430, 1, 7],
-        ['Default', 1650, 3, 7], ['Quick trade pays', 3563.05, null, null], ['Quick release pays', 185, null, null],
+        ['Place in line 50%', 1750, 4, 7], ['Quick release ×10', 1850, 5, 7], ['Default', 1650, 3, 7], ['Quick trade pays', 3563.05, null, null], ['Quick release pays', 185, null, null],
     ]);
-    assert.deepEqual(rows.map(r => r.key), ['recommended', 'suggested', 'cheapest', 'undercut', 'default', 'quickTrade', 'quickRelease']);
+    assert.deepEqual(rows.map(r => r.key), ['recommended', 'suggested', 'cheapest', 'undercut', 'place', 'release', 'default', 'quickTrade', 'quickRelease']);
     assert.deepEqual(placeOf(1600, { list: [{ price: 1500 }, { price: 1600 }, { price: 1700 }] }), { place: 2, of: 4 });
 });
 

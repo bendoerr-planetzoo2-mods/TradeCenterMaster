@@ -374,13 +374,15 @@ export function ruleText(rule) {
         case 'cheapest': return 'Match cheapest';
         case 'undercut': return `Undercut by ${pct < 0 ? '−' : ''}${Math.abs(pct)}%`;
         case 'fixed': return `Fixed ${Math.round(Number(rule.price) || 0)}`;
+        case 'place': return `Place in line ${pct}%`;
+        case 'release': return `Quick release ×${Number(rule.times) || 0}`;
         default: return String(rule.kind);
     }
 }
 
 // Every price (6.4), each with the place in line it takes: [{ key, label, price, place, of, cash, quick }]; key names the
 // price (recommended, suggested, cheapest, undercut, default, quickTrade, quickRelease). opts: { rule (the default),
-// undercutPct, limits, quick: { tradeCash, releaseCC } from Check storage when known }
+// undercutPct, placePct, releaseTimes, limits, quick: { tradeCash, releaseCC } from Check storage when known }
 export function everyPrice(animal, listings, opts = {}) {
     const limits = opts.limits || {};
     const comps = comparables(animal, listings);
@@ -389,7 +391,9 @@ export function everyPrice(animal, listings, opts = {}) {
         ['suggested', 'Suggested', suggested(animal, listings, limits)],
         ['cheapest', 'Match cheapest', priceBy({ kind: 'cheapest' }, animal, listings, { limits })],
         ['undercut', ruleText({ kind: 'undercut', pct: Number(opts.undercutPct) || 0 }), priceBy({ kind: 'undercut', pct: Number(opts.undercutPct) || 0 }, animal, listings, { limits })],
-        ['default', 'Default', opts.rule ? priceBy(opts.rule, animal, listings, { limits }) : 0],
+        ['place', ruleText({ kind: 'place', pct: Number(opts.placePct) || 0 }), priceBy({ kind: 'place', pct: Number(opts.placePct) || 0 }, animal, listings, { limits })],
+        ['release', ruleText({ kind: 'release', times: Number(opts.releaseTimes) || 0 }), priceBy({ kind: 'release', times: Number(opts.releaseTimes) || 0 }, animal, listings, { limits, release: (opts.quick || {}).releaseCC })],
+        ['default', 'Default', opts.rule ? priceBy(opts.rule, animal, listings, { limits, release: (opts.quick || {}).releaseCC }) : 0],
     ].map(([key, label, price]) => ({ key, label, price, ...(price > 0 ? placeOf(price, comps) : { place: null, of: null }) }));
     const q = opts.quick || {};
     rows.push({ key: 'quickTrade', label: 'Quick trade pays', price: q.tradeCash ?? null, cash: true, place: null, of: null, quick: 'trade' });
@@ -413,7 +417,7 @@ export function confidenceDrivers(animal, listings) {
 // The Animal pane's tooltips (UI list item 89): one short sentence about this animal with its own numbers, by the row's
 // key: count, group, scaled, median, fitted, range, limits (Price steps); recommended, suggested, cheapest, undercut,
 // default, quickTrade, quickRelease (Prices, Quick actions); level, confScaled, guessed (Confidence). The comparables'
-// groups as pricing.js comparables builds them. opts: { rule, limits, undercutPct, name, species }: the default price
+// groups as pricing.js comparables builds them. opts: { rule, limits, undercutPct, placePct, releaseTimes, name, species }: the default price
 // rule, the game's limits when known, Undercut by's %, the animal's and its species' names in the game's words
 const SEX_LOWER = Object.freeze({ [Sex.male]: 'male', [Sex.female]: 'female' });
 const MEDAL_ADJ = Object.freeze({ none: 'no-medal', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' });
@@ -475,6 +479,8 @@ export function paneTips(animal, listings, opts = {}) {
         suggested: '2% under the cheapest listing, kept within 15% of Recommended.',
         cheapest: 'The same as the cheapest listing.',
         undercut: pct < 0 ? `${-pct}% over the cheapest listing.` : `${pct}% under the cheapest listing.`,
+        place: `About ${Number(opts.placePct) || 0}% of the listings are cheaper.`,
+        release: `${Number(opts.releaseTimes) || 0} times what releasing ${name} pays.`,
         default: opts.rule ? `What List on market uses: ${ruleText(opts.rule)}, your default in settings.` : '',
         quickTrade: `The game buys ${name} for this at once.`,
         quickRelease: `The game gives you this in CC at once for releasing ${name}.`,

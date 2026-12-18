@@ -16,6 +16,8 @@ export const RULES = Object.freeze([
     Object.freeze({ kind: 'cheapest', label: 'Match cheapest' }),
     Object.freeze({ kind: 'undercut', label: 'Undercut by %', pct: true }),
     Object.freeze({ kind: 'fixed', label: 'Fixed', price: true }),
+    Object.freeze({ kind: 'place', label: 'Place in line %', pct: true }),
+    Object.freeze({ kind: 'release', label: 'Quick release ×', times: true }),
 ]);
 export const DURATIONS = Object.freeze({ max: 'Longest', default: 'Game default' });
 export const REFUSED = Object.freeze({ leave: 'Leave it', quicktrade: 'Quick trade', release: 'Release' });

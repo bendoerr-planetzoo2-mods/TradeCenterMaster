@@ -50,26 +50,29 @@ export function cellRem(text, weight) {
 
 // the % a rule takes, as its setting allows (database.tradecentermasterluadatabase.lua); Cut mine by % has no setting
 // and is "less X%" as Undercut by is (pricing.js priceBy); Fixed's highest price
-export const PCT_RANGE = Object.freeze({ recommended: [-75, 75], undercut: [-100, 50], cutMine: [0, 50] });
+export const PCT_RANGE = Object.freeze({ recommended: [-75, 75], undercut: [-100, 50], cutMine: [0, 50], place: [0, 100] });
+// Quick release ×'s multiple, as its setting allows
+export const TIMES_RANGE = Object.freeze([1, 100]);
 export const FIXED_MAX = 1000000;
 // the traffic light's text colours (fieldkit.css)
 export const LEVEL_TEXT = Object.freeze({ good: 'BEAST_good', warn: 'BEAST_warn', bad: 'BEAST_bad' });
 // the price rules' words in Market Pricing (UI list item 46), and the pill's label for a rule's figure
 export const RULE_WORDS = Object.freeze({
     recommended: 'Recommended', suggested: 'Suggested', cheapest: 'Match cheapest', undercut: 'Undercut by', fixed: 'Fixed',
-    cutMine: 'Cut mine by',
+    cutMine: 'Cut mine by', place: 'Place in line', release: 'Quick release ×',
 });
-const FIGURE_WORDS = Object.freeze({ undercut: 'Undercut by', cutMine: 'Cut mine by', fixed: 'Price' });
+const FIGURE_WORDS = Object.freeze({ undercut: 'Undercut by', cutMine: 'Cut mine by', fixed: 'Price', place: 'Place in line', release: 'Times' });
 
 // The rule a Market Pricing pick starts on: its figure from the settings (spec 5.2); Cut mine by % at 0%, as no setting
 // holds it. setting(key) -> TCM's setting
 export function ruleFor(kind, setting) {
     const n = key => Number(typeof setting === 'function' ? setting(key) : 0) || 0;
-    return {
+    const rule = {
         kind,
-        pct: kind === 'recommended' ? n('recommendedPct') : kind === 'undercut' ? n('undercutPct') : kind === 'cutMine' ? 0 : undefined,
+        pct: kind === 'recommended' ? n('recommendedPct') : kind === 'undercut' ? n('undercutPct') : kind === 'cutMine' ? 0 : kind === 'place' ? n('placePct') : undefined,
         price: kind === 'fixed' ? n('fixedPrice') : undefined,
     };
+    return kind === 'release' ? Object.assign(rule, { times: n('releaseTimes') || 1 }) : rule;
 }
 
 // The parts. doc: the page's document; env: the desk's env (addTip, setTimeout); look: look.js createLook(doc);
@@ -323,6 +326,15 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
                 set(Number.isFinite(n) ? n : pct);
             }, 'TradeCenterMaster_stepValue'));
             a.appendChild(stepButton('+', () => set(pct + 1), 'TradeCenterMaster_stepUp'));
+        } else if (k === 'release') {
+            const times = Number(m.rule().times) || 1;
+            const set = n => m.update({ rule: { ...m.rule(), times: Math.max(TIMES_RANGE[0], Math.min(TIMES_RANGE[1], Math.round(n))) } });
+            a.appendChild(stepButton('−', () => set(times - 1), 'TradeCenterMaster_stepDown'));
+            a.appendChild(box(`${times}×`, v => {
+                const n = Number(String(v).replace(/[^\d.]/g, ''));
+                set(Number.isFinite(n) && n > 0 ? n : times);
+            }, 'TradeCenterMaster_stepValue'));
+            a.appendChild(stepButton('+', () => set(times + 1), 'TradeCenterMaster_stepUp'));
         } else if (k === 'fixed') {
             a.appendChild(box(m.rule().price || '', v => {
                 const n = Number(String(v).replace(/[^\d.]/g, ''));

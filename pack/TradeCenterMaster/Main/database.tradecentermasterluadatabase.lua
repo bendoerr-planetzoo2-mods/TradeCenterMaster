@@ -69,12 +69,15 @@ local BEASTEntry = {
 			-- the global defaults every screen lists with (spec 5.2): the default price's rule and its value, Duration
 			-- and If refused; and Bargains' threshold (spec 6.5, 8.1). BEAST's settings page (release 1 plan B5) changes them
 			settings = {
-				{ key = "priceRule", type = "choice", options = { "recommended", "suggested", "cheapest", "undercut", "fixed" },
+				{ key = "priceRule", type = "choice", options = { "recommended", "suggested", "cheapest", "undercut", "fixed", "place", "release" },
 					default = "recommended", help = "Default price" },
 				{ key = "recommendedPct", type = "number", default = -3, min = -75, max = 75, help = "Recommended ±%" },
 				-- Undercut by % under 0 prices above the cheapest listing: up to twice it
 				{ key = "undercutPct", type = "number", default = 0, min = -100, max = 50, help = "Undercut by %" },
 				{ key = "fixedPrice", type = "number", default = 0, min = 0, max = 1000000, help = "Fixed price" },
+				-- how far up the comparables' prices (0 the cheapest, 50 their median), and how many times what Quick release pays
+				{ key = "placePct", type = "number", default = 25, min = 0, max = 100, help = "Place in line %" },
+				{ key = "releaseTimes", type = "number", default = 10, min = 1, max = 100, help = "Quick release ×" },
 				{ key = "duration", type = "choice", options = { "longest", "default" }, default = "longest", help = "Duration" },
 				{ key = "ifRefused", type = "choice", options = { "leave", "quicktrade", "release" }, default = "leave", help = "If refused" },
 				-- Bargains (spec 6.5): at least this many percent under the listing's own Recommended

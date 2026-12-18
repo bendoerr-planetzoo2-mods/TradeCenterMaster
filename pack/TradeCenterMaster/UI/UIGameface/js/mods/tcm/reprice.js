@@ -37,6 +37,8 @@ export const RULES = Object.freeze([
     Object.freeze({ kind: 'cheapest', label: 'Match cheapest' }),
     Object.freeze({ kind: 'undercut', label: 'Undercut by %', pct: true }),
     Object.freeze({ kind: 'fixed', label: 'Fixed', price: true }),
+    Object.freeze({ kind: 'place', label: 'Place in line %', pct: true }),
+    Object.freeze({ kind: 'release', label: 'Quick release ×', times: true }),
     Object.freeze({ kind: 'cutMine', label: 'Cut mine by %', pct: true }),
 ]);
 // the staleness formula, the Staleness column's tooltip (spec 4.3)
@@ -105,8 +107,9 @@ export function assess(r, listings, hours) {
 
 // The new price of an assessed listing under a rule (spec 3.8), 0 for no price. Suggested on the Trades Desk keeps a
 // listing in line with the market (Healthy, or a Watch already at or under its suggestion) and raises an underpriced
-// one to Recommended; Cut mine by % moves the listing's own price.
-export function newPrice(rule, r, a, listings) {
+// one to Recommended; Cut mine by % moves the listing's own price. release: what Quick release pays for the animal,
+// when the Sales Desk has checked it since storage was last read (Quick release ×).
+export function newPrice(rule, r, a, listings, release) {
     if (rule.kind === 'suggested') {
         if (a.verdict === 'nodata') return 0;
         if (a.verdict === 'ok') return a.asking;
@@ -114,7 +117,7 @@ export function newPrice(rule, r, a, listings) {
         const s = suggested(r.animal, listings);
         return a.verdict === 'watch' && s >= a.asking ? a.asking : s;
     }
-    return priceBy(rule, r.animal, listings, { own: a.asking });
+    return priceBy(rule, r.animal, listings, { own: a.asking, release });
 }
 
 // Reprice N: the ticked listings with a new price that differs from their asking price. A new price of 0 is no price:

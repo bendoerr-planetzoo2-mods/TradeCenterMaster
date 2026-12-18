@@ -104,6 +104,8 @@ The table and the rest of the page follow BEAST's `DESIGN.md` through `look.js` 
 | Undercut by % | The cheapest comparable listing, less X%. Under 0 it is over the cheapest: −20% is 20% over, up to twice it | Trades Desk |
 | Fixed | One typed price for every ticked animal; the game's price limits still apply | Sales Desk (`d9e56bf`); new on the Trades Desk |
 | Cut mine by % | The listing's own price, less X%. Trades Desk only: a new listing has no price yet | Trades Desk |
+| Place in line % | That far up the comparables' prices: 0% the cheapest, 50% their median, 100% the dearest, between the two nearest prices. Supply sets the price; the player sets how far up the line to stand for the demand they see (owner) | New |
+| Quick release × | So many times what Quick release pays for the animal: a price with no market. Known only for an animal a check has selected (3.11): on the Trades Desk, one the Sales Desk has checked since storage was last read. Without it, no price (owner) | New |
 
 Both desks open on the global defaults: the price rule, Duration and If refused (5.2).
 
@@ -192,7 +194,7 @@ The game gives the quick prices only for the selected animal (`quickTradeValue`,
 |---|---|
 | Title | "Bulk Actions" on the darker strip across the panel's top (3.6) |
 | Cards | One for each selected listing: its name, its species at the right; under them, with Reprice's icon, its asking price, an arrow and the price Reprice lists it at ("1,500 → 1,420 CC"), the new price in the listing's confidence's colour (item 52). The cards scroll with the wheel; a click on one deselects that listing |
-| Market Pricing | The Sales Desk's drop-down and the pill under it, with all six rules (3.8): Recommended (−75 to 75%), Suggested, Match cheapest, Undercut by (−100 to 50%), Fixed (the price typed), Cut mine by (0 to 50%, opening at 0%: no setting holds it). The others open on the settings' defaults (5.2). Each change redraws the cards, the New price column and Reprice's value. At the top of the actions' strip |
+| Market Pricing | The Sales Desk's drop-down and the pill under it, with all six rules (3.8): Recommended (−75 to 75%), Suggested, Match cheapest, Undercut by (−100 to 50%), Place in line (0 to 100%), Quick release × (1 to 100), Fixed (the price typed), Cut mine by (0 to 50%, opening at 0%: no setting holds it). The others open on the settings' defaults (5.2). Each change redraws the cards, the New price column and Reprice's value. At the top of the actions' strip |
 | Duration | None on the panel: Reprice lists again for the settings' default (5.2), as List on market does on the Sales Desk |
 | Reprice | A stacked action button with the game's trade icon: takes each listing off, waits for it to settle, lists it again at the new price. Its value chip is the asking total and the total after ("4,500 → 4,200" with the CC icon, as the game's ButtonWithValue); its tooltip gives both in CC and the listings left out (unchanged, or with no price). Greyed with its reason when nothing selected has a new price |
 | Unlist | A stacked action button with the game's Cancel icon (`Icon_Close.svg`, its own on a listed storage animal): takes each listing off the market, back to storage. The engine's `unlist` job, Reprice's first phase. Its value chip is how many listings |

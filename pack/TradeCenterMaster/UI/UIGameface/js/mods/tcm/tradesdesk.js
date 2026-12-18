@@ -22,7 +22,7 @@
 import { cells, CONFIDENCE_LEVELS, deskRow } from './deskrows.js';
 import { byPlace, doneCount, moneyText, resultText } from './deskactions.js';
 import { hoursOf, ruleOf } from './quicklist.js';
-import { createTips, printOfRow, typingIn } from './salesdesk.js';
+import { createTips, deskVerdict, printOfRow, typingIn } from './salesdesk.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { COLUMN_LOOK, CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
 import { deskSpeciesColumn } from './specieslist.js';
@@ -133,7 +133,8 @@ export function createTradesDesk(env) {
         for (const k of [...ticked]) if (!keys.has(k)) ticked.delete(k);
     }
 
-    const priceOf = x => newPrice(opts.rule, x.row, x.a, listingsOf(x.row.species));
+    const releaseOf = r => { const v = typeof env.verdictOf === 'function' ? env.verdictOf(r.key) : null; return v && v.quickReleasePrice > 0 ? v.quickReleasePrice : undefined; };
+    const priceOf = x => newPrice(opts.rule, x.row, x.a, listingsOf(x.row.species), releaseOf(x.row));
     const tickedRows = () => rows.filter(x => ticked.has(x.row.key));
     const slotOf = r => r.context[r.context.length - 1];
 
@@ -606,6 +607,8 @@ export async function start(mod) {
         engine: engineMod.tcmEngine(),
         market: marketMod.tcmMarket(),
         printOf: printOfRow,
+        // the Sales Desk's check of an animal: what Quick release pays for it
+        verdictOf: rowKey => deskVerdict(rowKey),
         setting: key => (mod.settings ? mod.settings.get(key) : undefined),
         report: (level, text) => report('TradeCenterMaster', level, text),
         addTip,

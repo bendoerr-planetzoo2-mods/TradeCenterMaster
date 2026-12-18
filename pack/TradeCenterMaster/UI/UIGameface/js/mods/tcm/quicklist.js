@@ -42,6 +42,8 @@ export function ruleOf(get) {
         case 'cheapest': return { kind: 'cheapest' };
         case 'undercut': return { kind: 'undercut', pct: num(get('undercutPct'), 0) };
         case 'fixed': return { kind: 'fixed', price: num(get('fixedPrice'), 0) };
+        case 'place': return { kind: 'place', pct: num(get('placePct'), 25) };
+        case 'release': return { kind: 'release', times: num(get('releaseTimes'), 10) };
         default: return { kind: 'recommended', pct: num(get('recommendedPct'), -3) };
     }
 }
@@ -52,6 +54,12 @@ export const onRefusedOf = get => (get('ifRefused') === 'quicktrade' || get('ifR
 export function selectedKey(read) {
     const s = read(STORAGE, 'selectedAnimalIDs');
     return Array.isArray(s) && s.length === 1 && /^\w+$/.test(String(s[0])) ? String(s[0]) : null;
+}
+
+// what Quick release pays for the selected animal, or undefined: the game gives it for that one only (spec 3.11)
+export function releaseOf(read) {
+    const v = read(LISTING, 'quickReleasePrice');
+    return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
 }
 
 // the game's price limits for the selected animal, as pricing.js takes them
@@ -96,7 +104,7 @@ export const NOT_LISTED = 'Not listed';
 // limits as read now, so it is what the engine lists unless the limits are stale (Old Man on #17)
 export function quickModel(i) {
     const animal = i.animal || null;
-    const ask = animal ? priceBy(i.rule, animal, i.listings, {}) : 0;
+    const ask = animal ? priceBy(i.rule, animal, i.listings, { release: i.release }) : 0;
     const price = withinLimits(ask, i.limits);
     const confidence = animal ? recommend(animal, i.listings, i.limits).confidence : 'none';
     const working = !!(i.run && i.run.state === 'working');
@@ -262,6 +270,7 @@ export function createQuickList(env) {
             listings: species ? env.book.forSpecies(species) : [],
             rule: ruleOf(get),
             limits: limitsOf(env.read),
+            release: releaseOf(env.read),
             run: run && run.key === key && run.print === fingerprint(env.read, key) ? run : null,
             busy: busy(),
             refreshing: !!(env.market && env.market.busy()),

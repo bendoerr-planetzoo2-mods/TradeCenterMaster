@@ -80,7 +80,7 @@ export function checkItems(rows, species, printOf) {
 }
 
 // env: { document, page (BEAST page), data() -> BEAST's storage rows, priceFor(animal) -> { price, confidence, count },
-//        listPrice(rule, animal) -> the rule's price, setting(key) -> TCM's setting, names: { animal, species, morph },
+//        listPrice(rule, animal, release) -> the rule's price (release: what Quick release pays, when checked), setting(key) -> TCM's setting, names: { animal, species, morph },
 //        engine (tcmEngine), printOf(row) -> the print of the row's animal, report(level, text), addTip(el, text),
 //        setTimeout, now(), market (tcmMarket: refresh, busy), book() -> the price book (refreshedAt), checkOnTick (a
 //        tick checks the animal at once) }
@@ -426,7 +426,7 @@ export function createSalesDesk(env) {
 
     const nameOf = r => r.displayName ?? String(r.animal.name ?? '');
     // what an animal lists for at the price set, held to the game's cap once a check knows it (UI list item 51)
-    const rulePriceOf = r => Number(env.listPrice(opts.rule, r.animal)) || 0;
+    const rulePriceOf = r => Number(env.listPrice(opts.rule, r.animal, (quickValue(r, 'release') || {}).amount)) || 0;
     // what the panel shows a row listing at; the run sends the rule's own price, which the engine holds to the limits it
     // reads at the run (#17; Lilith and Kitten on #50)
     const listPriceOf = r => heldToCap(rulePriceOf(r), r.cap, r.floor);
@@ -816,9 +816,9 @@ export async function start(mod) {
             return { price: r.price, confidence: r.confidence, count: r.steps.count };
         },
         // the rule's price, with no limits: the engine holds it to the game's for the animal it selects
-        listPrice: (rule, animal) => {
+        listPrice: (rule, animal, release) => {
             const book = marketMod.priceBook();
-            return pricing.priceBy(rule, animal, book ? book.forSpecies(animal.species) : [], {});
+            return pricing.priceBy(rule, animal, book ? book.forSpecies(animal.species) : [], { release });
         },
         setting: key => (mod.settings ? mod.settings.get(key) : undefined),
         now: () => Date.now(),

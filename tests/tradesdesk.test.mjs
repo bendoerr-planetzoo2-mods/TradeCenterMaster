@@ -58,6 +58,7 @@ function setup(list, settings = {}, over = {}) {
         setTimeout: (fn, ms) => (fn.layoutRecheck ? undefined : (over.setTimeout || (f => f()))(fn, ms)),
         clearTimeout: () => {},
         now: over.now || (() => 0),
+        verdictOf: over.verdictOf,
     });
     desk.show();
     const q = sel => body.all(sel);
@@ -384,6 +385,13 @@ test('Bulk Actions: the title on the dark strip; a card for each selected listin
     assert.equal(s.q('.TradeCenterMaster_card').length, 1);
 });
 
+test('Quick release ×: a listing the Sales Desk has checked, at so many times what releasing it pays; another keeps its price', () => {
+    const w = data({ name: 'Ayo', auctionPrice: 2000 }), v = data({ name: 'Bisi', auctionPrice: 2000 });
+    const s = setup([w, v], { priceRule: 'release', releaseTimes: 10 }, { verdictOf: key => (key === w.key ? { quickReleasePrice: 128 } : undefined) });
+    const row = name => s.rows().find(r => r.textContent.includes(`n:${name}`) || r.all('.TradeCenterMaster_c_animal')[0].textContent === `n:${name}`);
+    assert.deepEqual([s.cell(row('Ayo'), 'new'), s.cell(row('Bisi'), 'new')], ['1,280', '–']);
+});
+
 test('Market Pricing: the Trades Desk\'s six rules in the drop-down; the pill follows each; the cards, New price and Reprice follow the rule (UI list item 58)', () => {
     const w = data({ name: 'Ayo', auctionPrice: 2000 });
     const s = setup([w], { priceRule: 'recommended', recommendedPct: -3, undercutPct: 5, fixedPrice: 1800 });
@@ -400,7 +408,7 @@ test('Market Pricing: the Trades Desk\'s six rules in the drop-down; the pill fo
     assert.equal(drop().all('.TradeCenterMaster_controlValue')[0].textContent, 'Recommended', 'the settings\' default');
     assert.equal(s.q('.TradeCenterMaster_stepValue')[0].value, '-3%');
     drop().fire('click');
-    assert.deepEqual(s.q('.TradeCenterMaster_menuItem').map(i => i.textContent), ['Recommended', 'Suggested', 'Match cheapest', 'Undercut by', 'Fixed', 'Cut mine by']);
+    assert.deepEqual(s.q('.TradeCenterMaster_menuItem').map(i => i.textContent), ['Recommended', 'Suggested', 'Match cheapest', 'Undercut by', 'Fixed', 'Place in line', 'Quick release ×', 'Cut mine by']);
     drop().fire('click');
     assert.equal(s.q('.TradeCenterMaster_menuItem').length, 0, 'a second press closes the menu');
     const typed = () => s.q('.TradeCenterMaster_stepValue')[0];
@@ -420,7 +428,7 @@ test('Market Pricing: the Trades Desk\'s six rules in the drop-down; the pill fo
     typed().value = '-150';
     typed().fire('keydown', { key: 'Enter' });
     assert.equal(s.desk.state().opts.rule.pct, -100, 'Undercut by: at most twice the cheapest');
-    pick(5);
+    pick(7);
     assert.deepEqual(s.desk.state().opts.rule, { kind: 'cutMine', pct: 0, price: undefined }, 'Cut mine by starts at 0%: no setting holds it');
     assert.equal(pillLabel(), 'Cut mine by');
     s.q('.TradeCenterMaster_stepDown')[0].fire('click');
