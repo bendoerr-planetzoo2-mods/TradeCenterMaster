@@ -39,8 +39,7 @@ const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 export function ruleOf(get) {
     switch (get('priceRule')) {
         case 'suggested': return { kind: 'suggested' };
-        case 'cheapest': return { kind: 'cheapest' };
-        case 'undercut': return { kind: 'undercut', pct: num(get('undercutPct'), 0) };
+        case 'cheapest': return { kind: 'cheapest', pct: num(get('cheapestPct'), 0) };
         case 'fixed': return { kind: 'fixed', price: num(get('fixedPrice'), 0) };
         case 'place': return { kind: 'place', pct: num(get('placePct'), 25) };
         case 'release': return { kind: 'release', times: num(get('releaseTimes'), 10) };

@@ -637,11 +637,11 @@ export function createInsights(env) {
         const slot = r.context[r.context.length - 1];
         const lim = (env.selectedSlot() === slot ? env.limits() : null) || {};
         const name = env.names.animal(animal.name);
-        const undercutPct = env.setting ? env.setting('undercutPct') : 0;
+        const cheapestPct = (env.setting && env.setting('cheapestPct')) ?? 0;
         const placePct = (env.setting && env.setting('placePct')) ?? 25, releaseTimes = (env.setting && env.setting('releaseTimes')) ?? 10;
         // each row's tooltip, one sentence about this animal with its own numbers (UI list item 89): on its label, and on
         // its value where the value is a word (Scaled, Level, Guessed step)
-        const tips = paneTips(animal, list, { rule: rule(), limits: lim, undercutPct, placePct, releaseTimes, name, species: env.names.species(animal.species) });
+        const tips = paneTips(animal, list, { rule: rule(), limits: lim, cheapestPct, placePct, releaseTimes, name, species: env.names.species(animal.species) });
         const tipped = (row, text, value = false) => {
             if (!text) return row;
             env.addTip(row.querySelector('.TradeCenterMaster_infoLabel'), text);
@@ -661,7 +661,7 @@ export function createInsights(env) {
             ? { quickTradePrice: lim.quickTrade, quickReleasePrice: lim.quickRelease } : null);
         const quick = v ? { tradeCash: typeof v.quickTradePrice === 'number' ? v.quickTradePrice / 100 : null,
             releaseCC: typeof v.quickReleasePrice === 'number' ? v.quickReleasePrice : null } : {};
-        const all = everyPrice(animal, list, { rule: rule(), undercutPct, placePct, releaseTimes, limits: lim, quick });
+        const all = everyPrice(animal, list, { rule: rule(), cheapestPct, placePct, releaseTimes, limits: lim, quick });
         // each price's place among the comparables (UI list item 87), then as a multiple of what Quick release pays, "–"
         // until that is known (item 88); each heading and value with its tooltip in words
         const release = quick.releaseCC > 0 ? quick.releaseCC : null;

@@ -57,7 +57,7 @@ test('List N: each sellable animal at its rule\'s price, by its slot and print n
     assert.deepEqual(q.items.map(i => i.key), ['animal_a', 'animal_b', 'animal_c']);
     assert.deepEqual(q.items.map(i => i.print), ['p-a', 'p-b', 'p-c'], 'the print of the row, not of its slot (Kitten on #25)');
     assert.equal(resultText([{ status: 'listed' }, { status: 'refused' }, { status: 'listed' }]), '2 listed, 1 refused');
-    assert.deepEqual(RULES.map(x => x.kind), ['recommended', 'suggested', 'cheapest', 'undercut', 'fixed', 'place', 'release'], 'no Cut mine on the Sales Desk');
+    assert.deepEqual(RULES.map(x => x.kind), ['recommended', 'suggested', 'cheapest', 'fixed', 'place', 'release'], 'no Cut mine on the Sales Desk');
 });
 
 // the desks' stepper holds a rule's % to what its setting allows (deskparts.js PCT_RANGE): the two can't drift apart
@@ -68,5 +68,5 @@ test('each % rule\'s range on the desks is its setting\'s range', async () => {
     const lua = readFileSync(new URL('../pack/TradeCenterMaster/Main/database.tradecentermasterluadatabase.lua', import.meta.url), 'utf8');
     const range = key => { const m = new RegExp(`key = "${key}",[^}]*min = (-?\\d+), max = (-?\\d+)`).exec(lua); return m ? [Number(m[1]), Number(m[2])] : null; };
     const { TIMES_RANGE } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js');
-    assert.deepEqual([PCT_RANGE.recommended, PCT_RANGE.undercut, PCT_RANGE.place, TIMES_RANGE], [range('recommendedPct'), range('undercutPct'), range('placePct'), range('releaseTimes')]);
+    assert.deepEqual([PCT_RANGE.recommended, PCT_RANGE.cheapest, PCT_RANGE.place, TIMES_RANGE], [range('recommendedPct'), range('cheapestPct'), range('placePct'), range('releaseTimes')]);
 });

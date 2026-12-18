@@ -383,14 +383,14 @@ export function recommend(animal, listings, limits = {}) {
 }
 
 // ------------------------------------------------------------------ the price rules (3.8)
-// rule: { kind: 'recommended', pct } | { kind: 'suggested' } | { kind: 'cheapest' }
-//     | { kind: 'undercut', pct } | { kind: 'fixed', price } | { kind: 'cutMine', pct } | { kind: 'place', pct }
+// rule: { kind: 'recommended', pct } | { kind: 'suggested' } | { kind: 'cheapest', pct }
+//     | { kind: 'fixed', price } | { kind: 'cutMine', pct } | { kind: 'place', pct }
 //     | { kind: 'release', times }
 // opts: { limits, own, release } (own: the listing's price now, for Cut mine by %; release: what Quick release pays
 // for the animal, when a check knows it, for Quick release ×). Returns a price, 0 for
 // no price. pct is in percent, and its sign depends on the rule, as spec 3.8 words them:
 //   - recommended: signed, Recommended ±%: -3 is 3% under, 10 is 10% over;
-//   - undercut: "less X%": 5 is 5% under, -20 is 20% over;
+//   - cheapest: signed, Cheapest ±%: -5 is 5% under the cheapest listing, 20 is 20% over, 0 matches it;
 //   - cutMine: positive, "less X%": 5 is 5% under;
 //   - place: 0 to 100, how far up the comparables' prices: 0 the cheapest, 50 their median, 100 the dearest.
 export function priceBy(rule, animal, listings, opts = {}) {
@@ -406,11 +406,7 @@ export function priceBy(rule, animal, listings, opts = {}) {
             return suggested(animal, listings, limits);
         case 'cheapest': {
             const c = cheapest(animal, listings);
-            return c > 0 ? round(c) : 0;
-        }
-        case 'undercut': {
-            const c = cheapest(animal, listings);
-            return c > 0 ? round(c * (1 - pct / 100)) : 0;
+            return c > 0 ? round(c * (1 + pct / 100)) : 0;
         }
         case 'fixed':
             return rule.price > 0 ? withinLimits(rule.price, limits) : 0;
@@ -418,7 +414,7 @@ export function priceBy(rule, animal, listings, opts = {}) {
             return opts.own > 0 ? round(opts.own * (1 - pct / 100)) : 0;
         case 'place': {
             // between the two prices nearest that point, as the Prices by group table's P25 and P75 (marketstats.js
-            // quantile); the comparables' prices as compared, so 0% is Match cheapest
+            // quantile); the comparables' prices as compared, so 0% is Cheapest ±0%
             const prices = comparables(animal, listings).list.map(l => l.price).sort((x, y) => x - y);
             if (!prices.length) return 0;
             const at = (prices.length - 1) * Math.max(0, Math.min(100, pct)) / 100, lo = Math.floor(at), hi = Math.ceil(at);

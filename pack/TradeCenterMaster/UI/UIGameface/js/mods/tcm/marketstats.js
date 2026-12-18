@@ -371,8 +371,7 @@ export function ruleText(rule) {
     switch (rule.kind) {
         case 'recommended': return `Recommended ${pct > 0 ? '+' : pct < 0 ? '−' : '±'}${Math.abs(pct)}%`;
         case 'suggested': return 'Suggested';
-        case 'cheapest': return 'Match cheapest';
-        case 'undercut': return `Undercut by ${pct < 0 ? '−' : ''}${Math.abs(pct)}%`;
+        case 'cheapest': return `Cheapest ${pct > 0 ? '+' : pct < 0 ? '−' : '±'}${Math.abs(pct)}%`;
         case 'fixed': return `Fixed ${Math.round(Number(rule.price) || 0)}`;
         case 'place': return `Place in line ${pct}%`;
         case 'release': return `Quick release ×${Number(rule.times) || 0}`;
@@ -381,16 +380,15 @@ export function ruleText(rule) {
 }
 
 // Every price (6.4), each with the place in line it takes: [{ key, label, price, place, of, cash, quick }]; key names the
-// price (recommended, suggested, cheapest, undercut, default, quickTrade, quickRelease). opts: { rule (the default),
-// undercutPct, placePct, releaseTimes, limits, quick: { tradeCash, releaseCC } from Check storage when known }
+// price (recommended, suggested, cheapest, place, release, default, quickTrade, quickRelease). opts: { rule (the default),
+// cheapestPct, placePct, releaseTimes, limits, quick: { tradeCash, releaseCC } from Check storage when known }
 export function everyPrice(animal, listings, opts = {}) {
     const limits = opts.limits || {};
     const comps = comparables(animal, listings);
     const rows = [
         ['recommended', 'Recommended', recommend(animal, listings, limits).price],
         ['suggested', 'Suggested', suggested(animal, listings, limits)],
-        ['cheapest', 'Match cheapest', priceBy({ kind: 'cheapest' }, animal, listings, { limits })],
-        ['undercut', ruleText({ kind: 'undercut', pct: Number(opts.undercutPct) || 0 }), priceBy({ kind: 'undercut', pct: Number(opts.undercutPct) || 0 }, animal, listings, { limits })],
+        ['cheapest', ruleText({ kind: 'cheapest', pct: Number(opts.cheapestPct) || 0 }), priceBy({ kind: 'cheapest', pct: Number(opts.cheapestPct) || 0 }, animal, listings, { limits })],
         ['place', ruleText({ kind: 'place', pct: Number(opts.placePct) || 0 }), priceBy({ kind: 'place', pct: Number(opts.placePct) || 0 }, animal, listings, { limits })],
         ['release', ruleText({ kind: 'release', times: Number(opts.releaseTimes) || 0 }), priceBy({ kind: 'release', times: Number(opts.releaseTimes) || 0 }, animal, listings, { limits, release: (opts.quick || {}).releaseCC })],
         ['default', 'Default', opts.rule ? priceBy(opts.rule, animal, listings, { limits, release: (opts.quick || {}).releaseCC }) : 0],
@@ -415,10 +413,10 @@ export function confidenceDrivers(animal, listings) {
 }
 
 // The Animal pane's tooltips (UI list item 89): one short sentence about this animal with its own numbers, by the row's
-// key: count, group, scaled, median, fitted, range, limits (Price steps); recommended, suggested, cheapest, undercut,
+// key: count, group, scaled, median, fitted, range, limits (Price steps); recommended, suggested, cheapest, place, release,
 // default, quickTrade, quickRelease (Prices, Quick actions); level, confScaled, guessed (Confidence). The comparables'
-// groups as pricing.js comparables builds them. opts: { rule, limits, undercutPct, placePct, releaseTimes, name, species }: the default price
-// rule, the game's limits when known, Undercut by's %, the animal's and its species' names in the game's words
+// groups as pricing.js comparables builds them. opts: { rule, limits, cheapestPct, placePct, releaseTimes, name, species }: the default price
+// rule, the game's limits when known, Cheapest's %, the animal's and its species' names in the game's words
 const SEX_LOWER = Object.freeze({ [Sex.male]: 'male', [Sex.female]: 'female' });
 const MEDAL_ADJ = Object.freeze({ none: 'no-medal', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' });
 const words = (...w) => w.filter(Boolean).join(' ');
@@ -466,7 +464,7 @@ export function paneTips(animal, listings, opts = {}) {
         low: 'Part of it is a guess: check the Market yourself.',
         none: 'Fewer than 6 listings, so there\'s no price.',
     }[rec.confidence] || '';
-    const pct = Number(opts.undercutPct) || 0;
+    const pct = Number(opts.cheapestPct) || 0;
     return {
         count: n >= MIN_COMPARABLES ? `${n} ${words(species)} listings were used to price ${name}.` : `Fewer than 6 ${words(species)} listings like ${name}, so there's no price.`,
         group,
@@ -477,8 +475,7 @@ export function paneTips(animal, listings, opts = {}) {
         limits: limits.min > 0 || limits.max > 0 ? `The game won't let you list ${name} below ${cc(limits.min)} CC or above ${cc(limits.max)} CC.` : '',
         recommended: `The fitted price, rounded and kept inside the allowed range${limits.min > 0 || limits.max > 0 ? ' and the game\'s limits' : ''}.`,
         suggested: '2% under the cheapest listing, kept within 15% of Recommended.',
-        cheapest: 'The same as the cheapest listing.',
-        undercut: pct < 0 ? `${-pct}% over the cheapest listing.` : `${pct}% under the cheapest listing.`,
+        cheapest: pct ? `${Math.abs(pct)}% ${pct < 0 ? 'under' : 'over'} the cheapest listing.` : 'The same as the cheapest listing.',
         place: `About ${Number(opts.placePct) || 0}% of the listings are cheaper.`,
         release: `${Number(opts.releaseTimes) || 0} times what releasing ${name} pays.`,
         default: opts.rule ? `What List on market uses: ${ruleText(opts.rule)}, your default in settings.` : '',

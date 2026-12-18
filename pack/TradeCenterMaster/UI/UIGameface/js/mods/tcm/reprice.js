@@ -34,8 +34,7 @@ export const TABS = Object.freeze({ reprice: 'Reprice', unlist: 'Unlist' });
 export const RULES = Object.freeze([
     Object.freeze({ kind: 'recommended', label: 'Recommended ±%', pct: true }),
     Object.freeze({ kind: 'suggested', label: 'Suggested' }),
-    Object.freeze({ kind: 'cheapest', label: 'Match cheapest' }),
-    Object.freeze({ kind: 'undercut', label: 'Undercut by %', pct: true }),
+    Object.freeze({ kind: 'cheapest', label: 'Cheapest ±%', pct: true }),
     Object.freeze({ kind: 'fixed', label: 'Fixed', price: true }),
     Object.freeze({ kind: 'place', label: 'Place in line %', pct: true }),
     Object.freeze({ kind: 'release', label: 'Quick release ×', times: true }),

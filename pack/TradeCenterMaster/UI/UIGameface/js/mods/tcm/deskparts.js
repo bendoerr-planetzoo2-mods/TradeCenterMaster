@@ -49,8 +49,8 @@ export function cellRem(text, weight) {
 }
 
 // the % a rule takes, as its setting allows (database.tradecentermasterluadatabase.lua); Cut mine by % has no setting
-// and is "less X%" as Undercut by is (pricing.js priceBy); Fixed's highest price
-export const PCT_RANGE = Object.freeze({ recommended: [-75, 75], undercut: [-100, 50], cutMine: [0, 50], place: [0, 100] });
+// is "less X%" (pricing.js priceBy); Fixed's highest price
+export const PCT_RANGE = Object.freeze({ recommended: [-75, 75], cheapest: [-50, 100], cutMine: [0, 50], place: [0, 100] });
 // Quick release ×'s multiple, as its setting allows
 export const TIMES_RANGE = Object.freeze([1, 100]);
 export const FIXED_MAX = 1000000;
@@ -58,10 +58,10 @@ export const FIXED_MAX = 1000000;
 export const LEVEL_TEXT = Object.freeze({ good: 'BEAST_good', warn: 'BEAST_warn', bad: 'BEAST_bad' });
 // the price rules' words in Market Pricing (UI list item 46), and the pill's label for a rule's figure
 export const RULE_WORDS = Object.freeze({
-    recommended: 'Recommended', suggested: 'Suggested', cheapest: 'Match cheapest', undercut: 'Undercut by', fixed: 'Fixed',
+    recommended: 'Recommended', suggested: 'Suggested', cheapest: 'Cheapest', fixed: 'Fixed',
     cutMine: 'Cut mine by', place: 'Place in line', release: 'Quick release ×',
 });
-const FIGURE_WORDS = Object.freeze({ undercut: 'Undercut by', cutMine: 'Cut mine by', fixed: 'Price', place: 'Place in line', release: 'Times' });
+const FIGURE_WORDS = Object.freeze({ cutMine: 'Cut mine by', fixed: 'Price', place: 'Place in line', release: 'Times' });
 
 // The rule a Market Pricing pick starts on: its figure from the settings (spec 5.2); Cut mine by % at 0%, as no setting
 // holds it. setting(key) -> TCM's setting
@@ -69,7 +69,7 @@ export function ruleFor(kind, setting) {
     const n = key => Number(typeof setting === 'function' ? setting(key) : 0) || 0;
     const rule = {
         kind,
-        pct: kind === 'recommended' ? n('recommendedPct') : kind === 'undercut' ? n('undercutPct') : kind === 'cutMine' ? 0 : kind === 'place' ? n('placePct') : undefined,
+        pct: kind === 'recommended' ? n('recommendedPct') : kind === 'cheapest' ? n('cheapestPct') : kind === 'cutMine' ? 0 : kind === 'place' ? n('placePct') : undefined,
         price: kind === 'fixed' ? n('fixedPrice') : undefined,
     };
     return kind === 'release' ? Object.assign(rule, { times: n('releaseTimes') || 1 }) : rule;
@@ -283,7 +283,7 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
     // Market Pricing (UI list item 46): the game's drop-down (DropDown.js: an icon, the label, the value and its caret,
     // the choices in a menu under it), with the $ icon; under it a pill for the rule's figure, the checkmark icon:
     // a % rule's % between − and + (the game's NumericStepper, its value typed too), Fixed's price typed, N/A for
-    // Suggested and Match cheapest. m: { rules (the desk's, each { kind }), rule() -> the rule now, open() -> the menu
+    // Suggested. m: { rules (the desk's, each { kind }), rule() -> the rule now, open() -> the menu
     // open, update({ rule, open }) -> the desk takes them and redraws }
     function pricing(m) {
         const g = el('div', 'TradeCenterMaster_pricing');

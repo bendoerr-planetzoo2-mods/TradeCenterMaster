@@ -213,9 +213,8 @@ test('ruleOf: the default price rule from the settings; Recommended -3% when uns
     assert.deepEqual(ruleOf(get({})), DEFAULT_RULE);
     assert.deepEqual(ruleOf(get({ priceRule: 'recommended', recommendedPct: 5 })), { kind: 'recommended', pct: 5 });
     assert.deepEqual(ruleOf(get({ priceRule: 'suggested' })), { kind: 'suggested' });
-    assert.deepEqual(ruleOf(get({ priceRule: 'cheapest' })), { kind: 'cheapest' });
-    assert.deepEqual(ruleOf(get({ priceRule: 'undercut', undercutPct: 4 })), { kind: 'undercut', pct: 4 });
-    assert.deepEqual(ruleOf(get({ priceRule: 'undercut' })), { kind: 'undercut', pct: 0 });
+    assert.deepEqual(ruleOf(get({ priceRule: 'cheapest' })), { kind: 'cheapest', pct: 0 });
+    assert.deepEqual(ruleOf(get({ priceRule: 'cheapest', cheapestPct: -4 })), { kind: 'cheapest', pct: -4 });
     assert.deepEqual(ruleOf(get({ priceRule: 'fixed', fixedPrice: 9000 })), { kind: 'fixed', price: 9000 });
     assert.deepEqual(ruleOf(get({ priceRule: 'fixed', fixedPrice: 'x' })), { kind: 'fixed', price: 0 });
     assert.deepEqual(ruleOf(get({ priceRule: 'cutMine', recommendedPct: NaN })), DEFAULT_RULE, 'Cut mine by % needs a listing: not a default');

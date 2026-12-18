@@ -291,12 +291,12 @@ test('the price steps, in 3.9\'s order, then the default\'s', () => {
 });
 
 test('every price with the place in line it takes; the quick prices from Check storage', () => {
-    const rows = everyPrice(ANIMAL, BOOK, { rule: { kind: 'recommended', pct: -3 }, undercutPct: 5, placePct: 50, releaseTimes: 10, quick: { tradeCash: 3563.05, releaseCC: 185 } });
+    const rows = everyPrice(ANIMAL, BOOK, { rule: { kind: 'recommended', pct: -3 }, cheapestPct: -5, placePct: 50, releaseTimes: 10, quick: { tradeCash: 3563.05, releaseCC: 185 } });
     assert.deepEqual(rows.map(r => [r.label, r.price, r.place, r.of]), [
-        ['Recommended', 1700, 3, 7], ['Suggested', 1470, 1, 7], ['Match cheapest', 1500, 1, 7], ['Undercut by 5%', 1430, 1, 7],
+        ['Recommended', 1700, 3, 7], ['Suggested', 1470, 1, 7], ['Cheapest −5%', 1430, 1, 7],
         ['Place in line 50%', 1750, 4, 7], ['Quick release ×10', 1850, 5, 7], ['Default', 1650, 3, 7], ['Quick trade pays', 3563.05, null, null], ['Quick release pays', 185, null, null],
     ]);
-    assert.deepEqual(rows.map(r => r.key), ['recommended', 'suggested', 'cheapest', 'undercut', 'place', 'release', 'default', 'quickTrade', 'quickRelease']);
+    assert.deepEqual(rows.map(r => r.key), ['recommended', 'suggested', 'cheapest', 'place', 'release', 'default', 'quickTrade', 'quickRelease']);
     assert.deepEqual(placeOf(1600, { list: [{ price: 1500 }, { price: 1600 }, { price: 1700 }] }), { place: 2, of: 4 });
 });
 
@@ -318,7 +318,7 @@ test('a place in line in words; a price as times what Quick release pays, one de
 
 // UI list item 89: the Animal pane's tooltips, one short sentence about this animal with its own numbers, filled in
 // from what priced it. The groups as pricing.js comparables builds them
-const TIPS = { rule: { kind: 'recommended', pct: -3 }, undercutPct: 5, name: 'Ayo', species: 'Warthog' };
+const TIPS = { rule: { kind: 'recommended', pct: -3 }, cheapestPct: -5, name: 'Ayo', species: 'Warthog' };
 const other = (medal, sex, maturity, price, score, over = {}) => {
     const e = { ...entry(medal, sex, price, score), maturity, ...over };
     return { ...e, key: listingKey({ ...e, isCC: true }) };
@@ -334,10 +334,10 @@ test('the tooltips: Ayo\'s own numbers in each Price steps, Prices, Quick action
     assert.equal(t.limits, '', 'the game\'s limits not known');
     assert.equal(t.recommended, 'The fitted price, rounded and kept inside the allowed range.');
     assert.equal(t.suggested, '2% under the cheapest listing, kept within 15% of Recommended.');
-    assert.equal(t.cheapest, 'The same as the cheapest listing.');
-    assert.equal(t.undercut, '5% under the cheapest listing.');
-    assert.equal(paneTips(ANIMAL, BOOK, Object.assign({}, TIPS, { undercutPct: -20 })).undercut, '20% over the cheapest listing.');
-    assert.equal(everyPrice(ANIMAL, BOOK, { undercutPct: -20 }).find(r => r.key === 'undercut').label, 'Undercut by −20%');
+    assert.equal(t.cheapest, '5% under the cheapest listing.');
+    assert.equal(paneTips(ANIMAL, BOOK, Object.assign({}, TIPS, { cheapestPct: 20 })).cheapest, '20% over the cheapest listing.');
+    assert.equal(paneTips(ANIMAL, BOOK, Object.assign({}, TIPS, { cheapestPct: 0 })).cheapest, 'The same as the cheapest listing.');
+    assert.deepEqual([20, 0, -5].map(pct => everyPrice(ANIMAL, BOOK, { cheapestPct: pct }).find(r => r.key === 'cheapest').label), ['Cheapest +20%', 'Cheapest ±0%', 'Cheapest −5%']);
     assert.equal(t.default, 'What List on market uses: Recommended −3%, your default in settings.');
     assert.equal(t.quickTrade, 'The game buys Ayo for this at once.');
     assert.equal(t.quickRelease, 'The game gives you this in CC at once for releasing Ayo.');
