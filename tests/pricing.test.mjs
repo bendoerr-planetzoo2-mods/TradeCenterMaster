@@ -215,6 +215,8 @@ test('Match cheapest, Undercut by %, Fixed, Cut mine by %', () => {
     assert.equal(cheapest(animal(), book), 1000);
     assert.equal(priceBy({ kind: 'cheapest' }, animal(), book), 1000);
     assert.equal(priceBy({ kind: 'undercut', pct: 10 }, animal(), book), 900);
+    assert.equal(priceBy({ kind: 'undercut', pct: -20 }, animal(), book), 1200, 'under 0: over the cheapest');
+    assert.equal(priceBy({ kind: 'undercut', pct: -100 }, animal(), book), 2000);
     assert.equal(priceBy({ kind: 'fixed', price: 777 }, animal(), book), 777);
     assert.equal(priceBy({ kind: 'fixed', price: 777 }, animal(), book, { limits: { min: 800 } }), 800);
     assert.equal(priceBy({ kind: 'fixed', price: 0 }, animal(), book), 0);

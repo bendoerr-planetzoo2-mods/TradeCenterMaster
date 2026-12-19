@@ -336,6 +336,8 @@ test('the tooltips: Ayo\'s own numbers in each Price steps, Prices, Quick action
     assert.equal(t.suggested, '2% under the cheapest listing, kept within 15% of Recommended.');
     assert.equal(t.cheapest, 'The same as the cheapest listing.');
     assert.equal(t.undercut, '5% under the cheapest listing.');
+    assert.equal(paneTips(ANIMAL, BOOK, Object.assign({}, TIPS, { undercutPct: -20 })).undercut, '20% over the cheapest listing.');
+    assert.equal(everyPrice(ANIMAL, BOOK, { undercutPct: -20 }).find(r => r.key === 'undercut').label, 'Undercut by −20%');
     assert.equal(t.default, 'What List on market uses: Recommended −3%, your default in settings.');
     assert.equal(t.quickTrade, 'The game buys Ayo for this at once.');
     assert.equal(t.quickRelease, 'The game gives you this in CC at once for releasing Ayo.');

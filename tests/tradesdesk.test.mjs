@@ -406,7 +406,7 @@ test('Market Pricing: the Trades Desk\'s six rules in the drop-down; the pill fo
     const typed = () => s.q('.TradeCenterMaster_stepValue')[0];
     typed().value = '-80';
     typed().fire('keydown', { key: 'Enter' });
-    assert.equal(s.desk.state().opts.rule.pct, -50, 'Recommended held to its setting\'s range');
+    assert.equal(s.desk.state().opts.rule.pct, -75, 'Recommended held to its setting\'s range');
     pick(1);
     assert.equal(s.desk.state().opts.rule.kind, 'suggested');
     assert.equal(pill().all('.TradeCenterMaster_controlValue')[0].textContent, 'N/A');
@@ -417,6 +417,9 @@ test('Market Pricing: the Trades Desk\'s six rules in the drop-down; the pill fo
     assert.equal(typed().value, '5%', 'Undercut by from its setting');
     s.q('.TradeCenterMaster_stepUp')[0].fire('click');
     assert.equal(s.desk.state().opts.rule.pct, 6);
+    typed().value = '-150';
+    typed().fire('keydown', { key: 'Enter' });
+    assert.equal(s.desk.state().opts.rule.pct, -100, 'Undercut by: at most twice the cheapest');
     pick(5);
     assert.deepEqual(s.desk.state().opts.rule, { kind: 'cutMine', pct: 0, price: undefined }, 'Cut mine by starts at 0%: no setting holds it');
     assert.equal(pillLabel(), 'Cut mine by');
