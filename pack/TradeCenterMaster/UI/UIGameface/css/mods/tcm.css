@@ -806,6 +806,18 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_popupGroups > .TradeCenterMaster_group {
     margin: 0.0694444444rem 0;
 }
+/* two short filters on one row (Pregnant, Colormorph): the second's label as wide as its words */
+.TradeCenterMaster_groupPair {
+    display: flex;
+    flex-direction: row;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_groupPair > .TradeCenterMaster_group + .TradeCenterMaster_group {
+    margin-left: 2.2222222222rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_groupPair > .TradeCenterMaster_group + .TradeCenterMaster_group > .TradeCenterMaster_groupLabel {
+    width: auto;
+    margin-right: 0.8333333333rem;
+}
 .TradeCenterMaster_popupInside > .BEAST_divider {
     margin-top: 0.2777777778rem;
     margin-bottom: 0.2777777778rem;

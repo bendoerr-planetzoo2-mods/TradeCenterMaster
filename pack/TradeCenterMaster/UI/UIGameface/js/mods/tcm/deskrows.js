@@ -51,6 +51,7 @@ export const FILTERS = Object.freeze({
     vMin: 0, vMax: 100, lMin: 0, lMax: 100, fMin: 0, fMax: 100, iMin: 0, iMax: 100,
     geneJoin: 'and',    // the gene ranges set (Genes, V, L, F, I): 'and' all of them, 'or' any one
     pregnant: 'any',    // 'any' | 'hide' | 'only'
+    morph: 'any',       // colour morphs (isColourMorph): 'any' | 'hide' | 'only'
     tags: Object.freeze([]),    // the game's storage tags picked (0 no tag ... 4 keep); none = any
     notTags: Object.freeze([]), // the storage tags left out; none = none left out
     keepBest: 0,        // over 0: only what is left after the best N of each species and sex
@@ -60,7 +61,7 @@ export const FILTERS = Object.freeze({
 });
 const GENE_LETTERS = Object.freeze({ v: 'size', l: 'longevity', f: 'fertility', i: 'immunity' });
 const MAIN = ['sex', 'ages', 'fertile', 'medals', 'gene', 'show'];
-const MORE = ['v', 'l', 'f', 'i', 'pregnant', 'tags', 'notTags', 'keepBest', 'price', 'text'];
+const MORE = ['v', 'l', 'f', 'i', 'pregnant', 'morph', 'tags', 'notTags', 'keepBest', 'price', 'text'];
 
 // years from the row's age: a number, or the game's text "[AnimalExchange_Animal_Age:Years=(4.8)]"; or null
 export function ageYears(raw) {
@@ -218,6 +219,7 @@ export function normalize(f) {
     o.geneJoin = oneOf(f.geneJoin, ['and', 'or'], 'and');
     o.show = oneOf(f.show, Object.keys(SHOW), 'all');
     o.pregnant = oneOf(f.pregnant, ['any', 'hide', 'only'], 'any');
+    o.morph = oneOf(f.morph, ['any', 'hide', 'only'], 'any');
     o.tags = listOf((Array.isArray(f.tags) ? f.tags : []).map(Number), [0, 1, 2, 3, 4]);
     o.notTags = listOf((Array.isArray(f.notTags) ? f.notTags : []).map(Number), [0, 1, 2, 3, 4]);
     o.keepBest = Math.max(0, Math.min(99, Math.round(Number(f.keepBest) || 0)));
@@ -308,6 +310,7 @@ export function filterRows(rows, filters) {
         if (f.show === 'blocked' && (!r.block || r.block === 'listed' || r.block === 'quick' || r.block === 'rehome')) return false;
         if (f.pregnant === 'hide' && a.isPregnant) return false;
         if (f.pregnant === 'only' && !a.isPregnant) return false;
+        if (f.morph !== 'any' && isColourMorph(a.colourMorph) !== (f.morph === 'only')) return false;
         if (f.tags.length && !f.tags.includes(r.tag)) return false;
         if (f.notTags.includes(r.tag)) return false;
         if (beyond && !beyond.has(r.key)) return false;
@@ -370,9 +373,12 @@ export function geneLevel(value) {
     if (typeof value !== 'number' || !Number.isFinite(value)) return null;
     return value < GENE_BAD ? 'bad' : value >= GENE_GOOD ? 'good' : 'warn';
 }
-// the species' common colouring: the game names it <species>_variation_default; a colour variant is ..._colourmorphN
-// (the game's English names; animals.fdb Visual_ColourmorphData gives each variant its probability)
-export const isCommonMorph = raw => /_variation_default\]?$/i.test(String(raw == null ? '' : raw).trim());
+// a colour morph: the game names each <species>_variation_colourmorphN, with a shade (_value333) or a sex after it in
+// some species; animals.fdb Visual_ColourVariationData gives each its morph type (Leucistic, DarkVariant...). Every other
+// <species>_variation_ label is the species' usual coat: _default, its shades (_default_value000, 333, 666), _male,
+// _female. A label in no such form is neither
+export const isColourMorph = raw => /_variation_colou?rmorph\d/i.test(String(raw == null ? '' : raw));
+export const isCommonMorph = raw => /_variation_/i.test(String(raw == null ? '' : raw)) && !isColourMorph(raw);
 // confidence on the same three colours (UI list item 10)
 export const CONFIDENCE_LEVELS = Object.freeze({ high: 'good', medium: 'warn', low: 'bad', none: null });
 

@@ -114,7 +114,8 @@ test('Filters opens the game-style pop-up: its header and X, the well with Genes
     assert.equal(pop.all('.TradeCenterMaster_popupTitle')[0].textContent, 'Filters');
     assert.equal(pop.all('.TradeCenterMaster_popupWell').length, 1, 'the filters in a well');
     assert.deepEqual(s.q('.TradeCenterMaster_rangeLabel').map(l => l.textContent), ['Genes', 'Vitality', 'Longevity', 'Fertility', 'Immunity']);
-    assert.deepEqual(pop.all('.TradeCenterMaster_popupGroups')[0].all('.TradeCenterMaster_groupLabel').map(l => l.textContent).slice(-3), ['Pregnant', 'Storage tag', 'Exclude storage tag']);
+    assert.deepEqual(pop.all('.TradeCenterMaster_popupGroups')[0].all('.TradeCenterMaster_groupLabel').map(l => l.textContent).slice(-4), ['Pregnant', 'Colormorph', 'Storage tag', 'Exclude storage tag']);
+    assert.deepEqual(pop.all('.TradeCenterMaster_groupPair')[0].all('.TradeCenterMaster_groupLabel').map(l => l.textContent), ['Pregnant', 'Colormorph'], 'on one row');
     s.chips('Male')[0].fire('click');
     assert.equal(s.desk.state().filters.sex, 'male', 'a pick takes at once');
     s.q('.TradeCenterMaster_popupApply')[0].fire('click');
@@ -145,6 +146,18 @@ test('the pop-up\'s Show has Rehome, and Blocked says what it holds; Exclude sto
     assert.deepEqual(s.desk.state().filters.notTags, [4]);
     assert.deepEqual(s.rows().map(r => r.all('.TradeCenterMaster_c_animal')[0].textContent), ['n:Ayo', 'n:Chidi'], 'Keep left out');
     assert.deepEqual(group('Storage tag').all('.TradeCenterMaster_on').length, 0, 'Storage tag stays as it was');
+});
+
+test('Colormorph: Only shows the colour morphs, Hide the usual coats, a shade of one included', () => {
+    const s = setup([data({ name: 'Ayo', colormorphLabel: '[Cheetah_Variation_ColourMorph1]' }), data({ name: 'Bisi', colormorphLabel: '[Cheetah_Variation_Default_Value666]' })]);
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    const morph = s.q('.TradeCenterMaster_groupPair')[0].all('.TradeCenterMaster_group')[1];
+    const names = () => s.rows().map(r => r.all('.TradeCenterMaster_c_animal')[0].textContent);
+    morph.all('.TradeCenterMaster_pick').find(c => c.textContent === 'Only').fire('click');
+    assert.deepEqual([s.desk.state().filters.morph, names()], ['only', ['n:Ayo']]);
+    s.q('.TradeCenterMaster_groupPair')[0].all('.TradeCenterMaster_group')[1].all('.TradeCenterMaster_pick').find(c => c.textContent === 'Hide').fire('click');
+    assert.deepEqual(names(), ['n:Bisi']);
+    assert.equal(s.desk.state().filters.pregnant, 'any', 'Pregnant\'s own chips untouched');
 });
 
 test('the gene ranges\' And and Or: beside the sliders, each with its tooltip; Or shows an animal in any range set', () => {

@@ -298,8 +298,12 @@ export function createSalesDesk(env) {
             if (SHOW_TIPS[k]) env.addTip(c, SHOW_TIPS[k]);
             return c;
         })));
-        grid.appendChild(group('Pregnant', ...['any', 'hide', 'only'].map(v => chip(v === 'any' ? 'Any' : v === 'hide' ? 'Hide' : 'Only',
-            filters.pregnant === v, () => setFilters({ pregnant: v })))));
+        // Pregnant and Colormorph (the game's filter's name) share a row, so the pop-up stays within the page
+        const anyHideOnly = key => ['any', 'hide', 'only'].map(v => chip(v === 'any' ? 'Any' : v === 'hide' ? 'Hide' : 'Only', filters[key] === v, () => setFilters({ [key]: v })));
+        const flags = el('div', 'TradeCenterMaster_groupPair');
+        flags.appendChild(group('Pregnant', ...anyHideOnly('pregnant')));
+        flags.appendChild(group('Colormorph', ...anyHideOnly('morph')));
+        grid.appendChild(flags);
         grid.appendChild(group('Storage tag', ...TAG_LABELS.map((t, i) => chip(t, filters.tags.includes(i), () => setFilters({ tags: toggleIn(filters.tags, i) })))));
         grid.appendChild(group('Exclude storage tag', ...TAG_LABELS.map((t, i) => chip(t, filters.notTags.includes(i), () => setFilters({ notTags: toggleIn(filters.notTags, i) })))));
         inside.appendChild(grid);
