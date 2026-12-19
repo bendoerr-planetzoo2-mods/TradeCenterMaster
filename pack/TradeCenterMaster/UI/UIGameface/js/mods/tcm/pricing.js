@@ -65,9 +65,13 @@ export function withinLimits(p, limits = {}) {
 // A row's colour morph is what the info panel shows under Colour morph: empty for a normal
 // animal, or a label, maybe a text token. A species' usual label (3 or more listings and at least
 // 60% of all its listings) counts as normal, as do words like "Normal"; a variation token is a
-// morph whatever else holds.
+// morph whatever else holds. TCM: any other of the game's variation labels is normal too, the
+// species' usual coat in its shades and, where the sexes differ, its male and female coats
+// (animals.fdb Visual_ColourVariationData; PZ2QoL counts a male or female coat as a morph when
+// neither is the usual label, as in 8 species whose sexes are near even on the market)
 const NORMAL_WORDS = /\b(normal|default|standard|regular|none|no colou?r ?morph|no colou?r ?variant)\b/i;
 const MORPH_TOKEN = /_variation_colou?rmorph\d/i;
+const GAME_LABEL = /_variation_/i;
 
 function label(x) {
     return typeof x.colourMorph === 'string' ? x.colourMorph.trim() : '';
@@ -101,7 +105,7 @@ export function morphOf(x, usual = '') {
     if (MORPH_TOKEN.test(t)) {
         return t;
     }
-    if ((usual && t === usual) || NORMAL_WORDS.test(t.replace(/[[\]_|]/g, ' '))) {
+    if (GAME_LABEL.test(t) || (usual && t === usual) || NORMAL_WORDS.test(t.replace(/[[\]_|]/g, ' '))) {
         return '';
     }
     return t;

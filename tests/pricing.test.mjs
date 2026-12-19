@@ -67,6 +67,11 @@ test('colour morphs: the usual label and normal words are normal; a token or ano
     assert.equal(morphOf({ colourMorph: 'Albino' }, 'Common'), 'Albino');
     assert.equal(morphOf({ colourMorph: '[Warthog_Variation_ColourMorph1]' }, '[Warthog_Variation_ColourMorph1]'), '[Warthog_Variation_ColourMorph1]', 'a token is a morph');
     assert.equal(usualMorph(entries(2, { colourMorph: 'Common' })), '', 'fewer than 3 is no usual label');
+    // the game's labels: every one but a colourmorph is the usual coat, its shades and a sex's coat too, the usual or not
+    for (const coat of ['[Lion_African_Variation_Male]', '[Lion_African_Variation_Female_Value333]', '[Warthog_Common_Variation_Default_Value666]']) {
+        assert.equal(morphOf({ colourMorph: coat }, ''), '', coat);
+    }
+    assert.equal(morphOf({ colourMorph: '[Wolf_Grey_Variation_ColourMorph0_Value000]' }, ''), '[Wolf_Grey_Variation_ColourMorph0_Value000]');
 });
 
 test('comparables: 6 of the medal in the same sex and age group first', () => {
@@ -124,6 +129,12 @@ test('a Market row has no ID: a listing never drops out because its place on its
     const me = animal({ id: '1' });
     const book = entries(8, { listingId: '1' });
     assert.equal(comparables(me, book).list.length, 8);
+});
+
+test('a lion\'s male and female coats are both the usual coat: each prices from the other\'s listings, not as a morph', () => {
+    const book = [...entries(4, { colourMorph: '[Lion_African_Variation_Male]' }), ...entries(4, { colourMorph: '[Lion_African_Variation_Female]' })];
+    const c = comparables(animal({ colourMorph: '[Lion_African_Variation_Male]' }), book);
+    assert.deepEqual([c.morphMode, c.list.length], ['normal', 8], 'all eight listings, both coats, as normal animals');
 });
 
 test('comparables: a normal animal ignores colour-morph listings; a morph uses its own, any morph, or scaled normal ones', () => {
