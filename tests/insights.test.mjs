@@ -58,7 +58,7 @@ function setup(rows, over = {}) {
             zoopediaIcons: () => over.zooIcons || new Map(),
         },
         iconOf: over.iconOf,
-        setting: key => ({ priceRule: 'recommended', recommendedPct: -3, undercutPct: 5, ...(over.settings || {}) })[key],
+        setting: key => ({ priceRule: 'recommended', recommendedPct: -3, cheapestPct: 0, ...(over.settings || {}) })[key],
         buy: over.buy,
         running: over.running,
         engine: over.engine,
@@ -124,7 +124,14 @@ test('opens on the storage panel\'s selected animal: its species, the chart, the
     assert.equal(paneValue(s, "Game's price"), '1,234', 'the selected animal: the game\'s price');
     assert.ok(paneRows(s).some(r => r.label === 'Default (Recommended −3%)'));
     assert.equal(paneValue(s, 'Quick trade pays'), '$3,563.05');
-    assert.ok(paneRows(s).some(r => r.label === 'Undercut by 5%'));
+    assert.ok(paneRows(s).some(r => r.label === 'Cheapest ±0%'));
+});
+
+test('Prices: Cheapest at the % its setting holds', () => {
+    const a = data();
+    const s = setup([a], { selected: a.context.at(-1), settings: { cheapestPct: 20 } });
+    s.ins.open();
+    assert.ok(paneRows(s).some(r => r.label === 'Cheapest +20%'));
 });
 
 test('each scrolling box measures its bar again as the game lays the page out, not only at once (S33f: the list\'s bar showed only after a wheel)', () => {
@@ -972,7 +979,7 @@ test('a storage animal\'s panels: Price steps, Prices with In line, Quick action
     assert.equal(steps[0].value, '6');
     assert.equal(animalPane(s).all('.TradeCenterMaster_colHead')[0].textContent, 'In line', 'Prices\' column heading');
     const prices = paneRows(s, 'Prices');
-    assert.deepEqual(prices.map(r => r.label), ['Recommended', 'Suggested', 'Match cheapest', 'Undercut by 5%', 'Default (Recommended −3%)', "Game's price"]);
+    assert.deepEqual(prices.map(r => r.label), ['Recommended', 'Suggested', 'Cheapest ±0%', 'Place in line 25%', 'Quick release 10×', 'Default (Recommended −3%)', "Game's price"]);
     assert.ok(prices.slice(0, 5).every(r => r.cc && /^\d+ of \d+$/.test(r.place)), 'each a CC amount with its place in line');
     const all = paneRows(s).map(r => r.label);
     for (const once of ['Recommended', 'Default (Recommended −3%)', 'Comparables', 'Group']) {
@@ -1018,11 +1025,11 @@ test('Prices: In line and × Release, each heading and value with a tooltip in w
     assert.equal(heads[1].tip, `Each price as a multiple of what Quick release pays for n:${a.values.name} (185 CC).`);
     const rows = paneRows(s, 'Prices');
     const of = label => rows.find(r => r.label === label);
-    // Match cheapest, 1,500: the cheapest; 1,500 / 185 = 8.1. The game's price, 1,234: 6.7 times
-    assert.equal(of('Match cheapest').place, '1 of 7');
-    assert.equal(cellOfRow(of('Match cheapest'), 'Place').tip, 'None of the 6 listings are cheaper.');
-    assert.equal(cellOfRow(of('Match cheapest'), 'Times').textContent, '8.1×');
-    assert.equal(cellOfRow(of('Match cheapest'), 'Times').tip, '1,500 CC is 8.1 times what Quick release pays (185 CC).');
+    // Cheapest ±0%, 1,500: the cheapest; 1,500 / 185 = 8.1. The game's price, 1,234: 6.7 times
+    assert.equal(of('Cheapest ±0%').place, '1 of 7');
+    assert.equal(cellOfRow(of('Cheapest ±0%'), 'Place').tip, 'None of the 6 listings are cheaper.');
+    assert.equal(cellOfRow(of('Cheapest ±0%'), 'Times').textContent, '8.1×');
+    assert.equal(cellOfRow(of('Cheapest ±0%'), 'Times').tip, '1,500 CC is 8.1 times what Quick release pays (185 CC).');
     assert.equal(cellOfRow(of("Game's price"), 'Times').textContent, '6.7×');
     assert.equal(cellOfRow(of("Game's price"), 'Place').tip, undefined, 'the game\'s price has no place: no tooltip');
     for (const r of rows.filter(x => x.place)) {
@@ -1060,8 +1067,9 @@ test('the Animal pane\'s tooltips on each row\'s label, and on the value where i
     assert.equal(tipOf('Price steps', "Game's limits"), `The game won't let you list ${name} below 100 CC or above 10,000 CC.`);
     assert.equal(tipOf('Prices', 'Recommended'), 'The fitted price, rounded and kept inside the allowed range and the game\'s limits.');
     assert.equal(tipOf('Prices', 'Suggested'), '2% under the cheapest listing, kept within 15% of Recommended.');
-    assert.equal(tipOf('Prices', 'Match cheapest'), 'The same as the cheapest listing.');
-    assert.equal(tipOf('Prices', 'Undercut by 5%'), '5% under the cheapest listing.');
+    assert.equal(tipOf('Prices', 'Cheapest ±0%'), 'The same as the cheapest listing.');
+    assert.equal(tipOf('Prices', 'Place in line 25%'), 'About 25% of the listings are cheaper.');
+    assert.match(tipOf('Prices', 'Quick release 10×'), /^10 times what releasing .+ pays\.$/);
     assert.equal(tipOf('Prices', 'Default (Recommended −3%)'), 'What List on market uses: Recommended −3%, your default in settings.');
     assert.equal(tipOf('Prices', 'Recommended', 'Value'), undefined, 'a price\'s value has none: its place and multiple have theirs');
     assert.equal(tipOf('Quick actions', 'Quick trade pays'), `The game buys ${name} for this at once.`);

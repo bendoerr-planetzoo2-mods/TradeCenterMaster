@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     ROOT, ACTIONS, ROW_CLASS, ICON_LIST, ICON_CC, ICON_REFRESH, HELLO_MS, TIP_MS, RECHECK_MS, LABEL, WORKING, NOT_LISTED,
-    ruleOf, hoursOf, onRefusedOf, selectedKey, limitsOf, priceText, ago, clickLine, redrawLine, quickModel, createQuickList,
+    ruleOf, hoursOf, onRefusedOf, selectedKey, limitsOf, releaseOf, priceText, ago, clickLine, redrawLine, quickModel, createQuickList,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/quicklist.js';
 import { fingerprint } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js';
 import { createPriceBook } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
@@ -213,12 +213,16 @@ test('ruleOf: the default price rule from the settings; Recommended -3% when uns
     assert.deepEqual(ruleOf(get({})), DEFAULT_RULE);
     assert.deepEqual(ruleOf(get({ priceRule: 'recommended', recommendedPct: 5 })), { kind: 'recommended', pct: 5 });
     assert.deepEqual(ruleOf(get({ priceRule: 'suggested' })), { kind: 'suggested' });
-    assert.deepEqual(ruleOf(get({ priceRule: 'cheapest' })), { kind: 'cheapest' });
-    assert.deepEqual(ruleOf(get({ priceRule: 'undercut', undercutPct: 4 })), { kind: 'undercut', pct: 4 });
-    assert.deepEqual(ruleOf(get({ priceRule: 'undercut' })), { kind: 'undercut', pct: 0 });
+    assert.deepEqual(ruleOf(get({ priceRule: 'cheapest' })), { kind: 'cheapest', pct: 0 });
+    assert.deepEqual(ruleOf(get({ priceRule: 'cheapest', cheapestPct: -4 })), { kind: 'cheapest', pct: -4 });
     assert.deepEqual(ruleOf(get({ priceRule: 'fixed', fixedPrice: 9000 })), { kind: 'fixed', price: 9000 });
     assert.deepEqual(ruleOf(get({ priceRule: 'fixed', fixedPrice: 'x' })), { kind: 'fixed', price: 0 });
     assert.deepEqual(ruleOf(get({ priceRule: 'cutMine', recommendedPct: NaN })), DEFAULT_RULE, 'Cut mine by % needs a listing: not a default');
+    assert.deepEqual([ruleOf(get({ priceRule: 'place', placePct: 10 })), ruleOf(get({ priceRule: 'place' }))], [{ kind: 'place', pct: 10 }, { kind: 'place', pct: 25 }]);
+    assert.deepEqual([ruleOf(get({ priceRule: 'releaseTimes', releaseTimes: 15 })), ruleOf(get({ priceRule: 'releaseTimes' }))], [{ kind: 'release', times: 15 }, { kind: 'release', times: 10 }]);
+    // what Quick release pays: the game's figure for the selected animal
+    const read = v => (paths, f) => (paths[0] === 'animalTradeListingData' && f === 'quickReleasePrice' ? v : undefined);
+    assert.deepEqual([releaseOf(read(128)), releaseOf(read(0)), releaseOf(read(undefined))], [128, undefined, undefined]);
 });
 
 test('hoursOf and onRefusedOf: Longest unless Game default; If refused leaves it unless Quick trade or Release', () => {
@@ -264,6 +268,8 @@ const base = over => quickModel({ animal: ANIMAL, listings: LISTINGS, rule: DEFA
     busy: false, refreshing: false, online: true, refreshedAt: 0, now: 120_000, ...over });
 
 test('quickModel: the default rule\'s price and the confidence; enabled when it can list', () => {
+    // Quick release ×: what the game pays for the selected animal, so many times; nothing while the game hasn't said
+    assert.deepEqual([base({ rule: { kind: 'release', times: 10 }, release: 128 }).price, base({ rule: { kind: 'release', times: 10 } }).price], [1280, 0]);
     const m = base();
     assert.ok(m.price > 0);
     assert.equal(m.price, priceBy(DEFAULT_RULE, ANIMAL, LISTINGS, { limits: {} }));
@@ -339,6 +345,12 @@ test('the row: built from the panel\'s own buttons, last in its actions, with th
     assert.ok(!list.classList.contains('disabled'));
     assert.equal(refresh.title, 'Refreshed just now');
     assert.equal(s.p.host.querySelectorAll(`.${ROW_CLASS}`).length, 1);
+});
+
+test('Quick release × as the default: the badge is what the game pays for releasing the selected animal, so many times', () => {
+    const s = setup({ settings: { priceRule: 'releaseTimes', releaseTimes: 10 }, values: { 'animalTradeListingData/quickReleasePrice': 128 } });
+    s.keep();
+    assert.equal(rowOf(s.p.host).children[0].querySelector('.StatItem_value').textContent, priceText(1280));
 });
 
 test('the row stays last and is built once; it hides beside no trade actions and shows again', () => {

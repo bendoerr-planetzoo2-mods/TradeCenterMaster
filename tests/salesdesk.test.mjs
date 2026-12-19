@@ -49,7 +49,7 @@ function setup(list, opts = {}) {
         // the species list's layout rechecks (look.js scrollWell) left out: the desk's own timers are what these count
         setTimeout: (fn, ms) => (fn.layoutRecheck ? undefined : (opts.setTimeout || (f => f()))(fn, ms)),
         typing: () => typingNow,
-        listPrice: (rule, a) => (rule.kind === 'fixed' ? rule.price : a.name === 'A1' ? 1500 : 0),
+        listPrice: (rule, a, release) => (rule.kind === 'fixed' ? rule.price : rule.kind === 'release' ? (release > 0 ? release * rule.times : 0) : a.name === 'A1' ? 1500 : 0),
         setting: key => settings[key],
         now: () => clock.now,
         market: opts.market,
@@ -412,23 +412,23 @@ test('Market Pricing: its menu has the five rules; the pill under it follows the
     pasted.fire('keydown', { key: 'Enter' });
     assert.equal(s.desk.state().opts.rule.pct, -20, 'the minus Market Insights writes is a minus');
     s.q('.TradeCenterMaster_dropdown')[0].fire('click');
-    assert.deepEqual(s.q('.TradeCenterMaster_menuItem').map(i => i.textContent), ['Recommended', 'Suggested', 'Match cheapest', 'Undercut by', 'Fixed']);
+    assert.deepEqual(s.q('.TradeCenterMaster_menuItem').map(i => i.textContent), ['Recommended', 'Suggested', 'Cheapest', 'Fixed', 'Place in line', 'Quick release ×']);
     s.q('.TradeCenterMaster_menuItem')[1].fire('click');
     assert.equal(s.desk.state().opts.rule.kind, 'suggested');
     assert.equal(s.q('.TradeCenterMaster_menuItem').length, 0, 'the menu closes');
     assert.equal(s.q('.TradeCenterMaster_adjust')[0].all('.TradeCenterMaster_controlValue')[0].textContent, 'N/A');
     s.q('.TradeCenterMaster_dropdown')[0].fire('click');
-    s.q('.TradeCenterMaster_menuItem')[3].fire('click');
-    assert.equal(s.q('.TradeCenterMaster_adjust')[0].all('.TradeCenterMaster_controlLabel')[0].textContent, 'Undercut by');
+    s.q('.TradeCenterMaster_menuItem')[2].fire('click');
+    assert.deepEqual(s.desk.state().opts.rule, { kind: 'cheapest', pct: 0, price: undefined }, 'Cheapest from its setting: unset, it matches the cheapest');
     assert.equal(s.q('.TradeCenterMaster_stepValue')[0].value, '0%');
     s.q('.TradeCenterMaster_stepDown')[0].fire('click');
-    assert.equal(s.desk.state().opts.rule.pct, -1, 'under 0: over the cheapest listing');
+    assert.equal(s.desk.state().opts.rule.pct, -1, 'under the cheapest listing');
     const over = s.q('.TradeCenterMaster_stepValue')[0];
-    over.value = '-150';
+    over.value = '150';
     over.fire('keydown', { key: 'Enter' });
-    assert.equal(s.desk.state().opts.rule.pct, -100, 'at most twice the cheapest');
+    assert.equal(s.desk.state().opts.rule.pct, 100, 'at most twice the cheapest');
     s.q('.TradeCenterMaster_dropdown')[0].fire('click');
-    s.q('.TradeCenterMaster_menuItem')[4].fire('click');
+    s.q('.TradeCenterMaster_menuItem')[3].fire('click');
     const price = s.q('.TradeCenterMaster_priceBox')[0];
     price.value = '2000';
     price.fire('keydown', { key: 'Enter' });
@@ -475,6 +475,28 @@ test('the actions: each ticked animal with what the quick actions pay; each butt
     assert.equal(s.runs[1].mode, 'quicktrade');
     assert.equal(s.runs[1].items.length, 2);
 });
+test('Quick release ×: each checked animal at so many times what releasing it pays; one not checked has no price', () => {
+    settings = { priceRule: 'releaseTimes', releaseTimes: 10, duration: 'longest', ifRefused: 'leave' };
+    const s = setup([data(), data(), data()]);
+    checked(s, i => [{ trade: true, quickRelease: true, quickReleasePrice: 185 }, { trade: true, quickRelease: true, quickReleasePrice: 90 }, null][i]);
+    const price = i => s.rows()[i].all('.TradeCenterMaster_c_price')[0].textContent;
+    assert.deepEqual([0, 1, 2].map(price), ['1,850', '900', '–']);
+    const pill = s.q('.TradeCenterMaster_adjust')[0];
+    assert.deepEqual([pill.all('.TradeCenterMaster_controlLabel')[0].textContent, s.q('.TradeCenterMaster_stepValue')[0].value], ['Times', '10×']);
+    s.q('.TradeCenterMaster_stepUp')[0].fire('click');
+    assert.deepEqual([s.desk.state().opts.rule, price(0)], [{ kind: 'release', times: 11 }, '2,035']);
+    const typed = s.q('.TradeCenterMaster_stepValue')[0];
+    typed.value = '500';
+    typed.fire('keydown', { key: 'Enter' });
+    assert.equal(s.desk.state().opts.rule.times, 100, 'held to its setting\'s range');
+    s.q('.TradeCenterMaster_stepDown')[0].fire('click');
+    const again = s.q('.TradeCenterMaster_stepValue')[0];
+    again.value = '0';
+    again.fire('keydown', { key: 'Enter' });
+    assert.equal(s.desk.state().opts.rule.times, 99, 'nothing typed that is no multiple');
+    settings = { priceRule: 'recommended', recommendedPct: -3, duration: 'longest', ifRefused: 'leave' };
+});
+
 test('every quick action runs on one click, for the rows ticked at the click (agent notes 2.8)', () => {
     for (const mode of ['quicktrade', 'release', 'rehome']) {
         const s = setup([data(), data(), data(), data()]);
@@ -819,7 +841,7 @@ test('the Price column follows Market Pricing, held to each cap with the lock; a
     assert.equal(priceText(0), '1,000', 'Recommended 1,500, held to A1\'s cap');
     assert.equal(priceText(1), '–', 'no price for B2 at Recommended');
     s.q('.TradeCenterMaster_dropdown')[0].fire('click');
-    s.q('.TradeCenterMaster_menuItem')[4].fire('click');
+    s.q('.TradeCenterMaster_menuItem')[3].fire('click');
     const box = s.q('.TradeCenterMaster_priceBox')[0];
     box.value = '2000';
     box.fire('keydown', { key: 'Enter' });
