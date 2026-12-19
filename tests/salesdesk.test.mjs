@@ -114,7 +114,7 @@ test('Filters opens the game-style pop-up: its header and X, the well with Genes
     assert.equal(pop.all('.TradeCenterMaster_popupTitle')[0].textContent, 'Filters');
     assert.equal(pop.all('.TradeCenterMaster_popupWell').length, 1, 'the filters in a well');
     assert.deepEqual(s.q('.TradeCenterMaster_rangeLabel').map(l => l.textContent), ['Genes', 'Vitality', 'Longevity', 'Fertility', 'Immunity']);
-    assert.deepEqual(pop.all('.TradeCenterMaster_groupLabel').map(l => l.textContent).slice(-5, -2), ['Pregnant', 'Storage tag', 'Exclude storage tag']);
+    assert.deepEqual(pop.all('.TradeCenterMaster_popupGroups')[0].all('.TradeCenterMaster_groupLabel').map(l => l.textContent).slice(-3), ['Pregnant', 'Storage tag', 'Exclude storage tag']);
     s.chips('Male')[0].fire('click');
     assert.equal(s.desk.state().filters.sex, 'male', 'a pick takes at once');
     s.q('.TradeCenterMaster_popupApply')[0].fire('click');
@@ -145,6 +145,21 @@ test('the pop-up\'s Show has Rehome, and Blocked says what it holds; Exclude sto
     assert.deepEqual(s.desk.state().filters.notTags, [4]);
     assert.deepEqual(s.rows().map(r => r.all('.TradeCenterMaster_c_animal')[0].textContent), ['n:Ayo', 'n:Chidi'], 'Keep left out');
     assert.deepEqual(group('Storage tag').all('.TradeCenterMaster_on').length, 0, 'Storage tag stays as it was');
+});
+
+test('the gene ranges\' And and Or: beside the sliders, each with its tooltip; Or shows an animal in any range set', () => {
+    const tips = new Map();
+    const s = setup([data({ name: 'Ayo', ...genesOf(0.9, 0.3, 0.6, 0.6) }), data({ name: 'Bisi', ...genesOf(0.3, 0.9, 0.6, 0.6) }), data({ name: 'Chidi', ...genesOf(0.3, 0.3, 0.6, 0.6) })], { tips });
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    const join = s.q('.TradeCenterMaster_geneJoin')[0];
+    assert.equal(join.parentNode, s.q('.TradeCenterMaster_popupRanges')[0].parentNode, 'beside the sliders');
+    assert.deepEqual(join.all('.TradeCenterMaster_pick').map(c => [c.textContent, tips.get(c), c.className.includes('BEAST_on')]),
+        [['And', 'In all the ranges you set', true], ['Or', 'In any range you set', false]]);
+    const names = () => s.rows().map(r => r.all('.TradeCenterMaster_c_animal')[0].textContent);
+    s.desk.setFilters({ vMin: 80, lMin: 80 });
+    assert.deepEqual(names(), [], 'And: both');
+    s.chips('Or')[0].fire('click');
+    assert.deepEqual([s.desk.state().filters.geneJoin, names()], ['or', ['n:Ayo', 'n:Bisi']]);
 });
 
 test('the pop-up\'s Reset Filters clears its filters and keeps the name; the band\'s Reset clears both; the species stays', () => {

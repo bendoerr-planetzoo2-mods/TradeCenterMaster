@@ -134,6 +134,12 @@ test('More filters: one gene, pregnancy, tags, the best N kept out, Recommended,
     assert.deepEqual(keys({ pregnant: 'hide' }), ['Ayo', 'Bisi', 'Chidi']);
     assert.deepEqual(keys({ tags: [1] }), ['Ayo']);
     assert.deepEqual(keys({ notTags: [1] }), ['Bisi', 'Chidi', 'Dayo'], 'Exclude storage tag: every tag but those');
+    // the gene ranges set: all of them, or any one; a range at 0-100 isn't set
+    assert.deepEqual(keys({ vMin: 90, lMin: 50 }), []);
+    assert.deepEqual(keys({ vMin: 90, lMin: 50, geneJoin: 'or' }), ['Ayo', 'Bisi', 'Dayo']);
+    assert.deepEqual(keys({ vMin: 90, geneJoin: 'or' }), ['Ayo'], 'one range: the same either way');
+    assert.deepEqual(keys({ geneJoin: 'or' }).length, 4, 'none set: every animal');
+    assert.deepEqual(keys({ geneMax: 40, iMin: 65, geneJoin: 'or' }), ['Ayo', 'Chidi'], 'Genes counts as a range too');
     assert.deepEqual([keys({ notTags: [0, 1] }), keys({ tags: [1], notTags: [1] })], [[], []]);
     assert.deepEqual(keys({ keepBest: 1 }), ['Bisi', 'Chidi'], 'the best male is kept out; the pregnant female takes no place');
     assert.deepEqual([...beyondBest(rows, 2)].length, 1);
@@ -145,6 +151,8 @@ test('More filters: one gene, pregnancy, tags, the best N kept out, Recommended,
 test('filters: normalised, counted, reset keeping the species', () => {
     assert.deepEqual(normalize(null), { ...FILTERS, ages: [], medals: [], tags: [], notTags: [] });
     assert.deepEqual(normalize({ notTags: ['4', 9, 4] }).notTags, [4]);
+    assert.deepEqual([normalize({ geneJoin: 'or' }).geneJoin, normalize({ geneJoin: 'xor' }).geneJoin], ['or', 'and']);
+    assert.deepEqual(activeCount({ geneJoin: 'or' }).total, 0, 'Or alone filters nothing');
     const f = normalize({ sex: 'robot', ages: ['adult', 'nope', 'adult'], geneMin: 80, geneMax: 20, vMin: 150, priceMin: 500, priceMax: 100 });
     assert.equal(f.sex, 'any');
     assert.deepEqual(f.ages, ['adult']);

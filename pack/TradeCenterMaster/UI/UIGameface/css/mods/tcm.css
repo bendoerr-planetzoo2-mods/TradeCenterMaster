@@ -810,6 +810,20 @@
     margin-top: 0.2777777778rem;
     margin-bottom: 0.2777777778rem;
 }
+/* the gene ranges with And and Or beside them, at the top */
+.TradeCenterMaster_popupGenes {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+}
+.TradeCenterMaster_geneJoin {
+    display: flex;
+    flex-direction: column;
+    margin-left: 1.6666666667rem;
+}
+.TradeCenterMaster_geneJoin > .TradeCenterMaster_groupLabel {
+    margin-bottom: 0.2777777778rem;
+}
 .TradeCenterMaster_popupRanges > .TradeCenterMaster_range {
     width: 28rem;
     margin: 0.0694444444rem 0;

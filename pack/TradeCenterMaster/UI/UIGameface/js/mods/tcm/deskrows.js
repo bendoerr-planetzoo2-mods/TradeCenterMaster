@@ -49,6 +49,7 @@ export const FILTERS = Object.freeze({
     show: 'all',        // SHOW
     // More filters
     vMin: 0, vMax: 100, lMin: 0, lMax: 100, fMin: 0, fMax: 100, iMin: 0, iMax: 100,
+    geneJoin: 'and',    // the gene ranges set (Genes, V, L, F, I): 'and' all of them, 'or' any one
     pregnant: 'any',    // 'any' | 'hide' | 'only'
     tags: Object.freeze([]),    // the game's storage tags picked (0 no tag ... 4 keep); none = any
     notTags: Object.freeze([]), // the storage tags left out; none = none left out
@@ -214,6 +215,7 @@ export function normalize(f) {
         o[`${k}Min`] = Math.min(lo, hi);
         o[`${k}Max`] = Math.max(lo, hi);
     }
+    o.geneJoin = oneOf(f.geneJoin, ['and', 'or'], 'and');
     o.show = oneOf(f.show, Object.keys(SHOW), 'all');
     o.pregnant = oneOf(f.pregnant, ['any', 'hide', 'only'], 'any');
     o.tags = listOf((Array.isArray(f.tags) ? f.tags : []).map(Number), [0, 1, 2, 3, 4]);
@@ -289,16 +291,16 @@ export function filterRows(rows, filters) {
         if (f.fertile === 'yes' && !isFertile(a)) return false;
         if (f.fertile === 'no' && isFertile(a)) return false;
         if (f.medals.length && !(r.medal !== undefined && f.medals.includes(r.medal))) return false;
-        if (f.geneMin > 0 || f.geneMax < 100) {
-            if (a.score == null || a.score < f.geneMin || a.score > f.geneMax) return false;
-        }
-        for (const [letter, id] of Object.entries(GENE_LETTERS)) {
-            const lo = f[`${letter}Min`];
-            const hi = f[`${letter}Max`];
+        // the gene ranges moved off 0-100, each held or not; an unknown value holds none
+        const held = [];
+        for (const [k, value] of [['gene', () => a.score], ...Object.entries(GENE_LETTERS).map(([letter, id]) => [letter, () => geneOf(a, id)])]) {
+            const lo = f[`${k}Min`];
+            const hi = f[`${k}Max`];
             if (lo === 0 && hi === 100) continue;
-            const g = geneOf(a, id);
-            if (g == null || g < lo || g > hi) return false;
+            const g = value();
+            held.push(g != null && g >= lo && g <= hi);
         }
+        if (held.length && !(f.geneJoin === 'or' ? held.some(Boolean) : held.every(Boolean))) return false;
         if (f.show === 'sellable' && r.block) return false;
         if (f.show === 'quick' && r.block !== 'quick') return false;
         if (f.show === 'rehome' && r.block !== 'rehome') return false;

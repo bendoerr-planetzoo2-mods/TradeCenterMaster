@@ -61,6 +61,8 @@ const CHECK_SKIPS = new Set(['listed', 'moving']);
 const AGE_LABELS = { juvenile: 'Juvenile', young: 'Young', adult: 'Adult', elderly: 'Elderly' };
 const MEDAL_LABELS = { none: 'None', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
 const TAG_LABELS = ['No tag', 'Sell', 'Release', 'Move', 'Keep'];
+// the gene ranges' And and Or: each choice's words and tooltip
+const GENE_JOIN = Object.freeze({ and: ['And', 'In all the ranges you set'], or: ['Or', 'In any range you set'] });
 // the table's columns, in order (spec 3.5; UI list items 8, 9, 12-15, 22): their look is look.js's; a small gap
 // before the medal and after the colour morph (tcm.css)
 export const COLUMNS = ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'v', 'l', 'f', 'i', 'morph', 'price', 'confidence', 'state'];
@@ -308,7 +310,18 @@ export function createSalesDesk(env) {
         genes.appendChild(range('l', 'Longevity'));
         genes.appendChild(range('f', 'Fertility'));
         genes.appendChild(range('i', 'Immunity'));
-        inside.appendChild(genes);
+        // beside them, whether an animal must be in all the ranges set or in any one (the owner)
+        const join = el('div', 'TradeCenterMaster_geneJoin');
+        join.appendChild(el('div', 'TradeCenterMaster_groupLabel BEAST_label BEAST_soft', 'Ranges'));
+        join.appendChild(toggle(Object.entries(GENE_JOIN).map(([k, [label, tip]]) => {
+            const c = chip(label, filters.geneJoin === k, () => setFilters({ geneJoin: k }));
+            env.addTip(c, tip);
+            return c;
+        })));
+        const ranges = el('div', 'TradeCenterMaster_popupGenes');
+        ranges.appendChild(genes);
+        ranges.appendChild(join);
+        inside.appendChild(ranges);
         inside.appendChild(divider());
         const rest = el('div', 'TradeCenterMaster_popupGroups');
         const best = el('div', 'TradeCenterMaster_group');
