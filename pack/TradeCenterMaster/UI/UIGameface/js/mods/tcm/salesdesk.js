@@ -17,7 +17,7 @@
 // - No explanations (spec 1.3): labels, numbers and tooltips.
 // No game imports at the top, so Node tests it.
 import {
-    activeCount, AGES, cells, CONFIDENCE_LEVELS, deskRow, filterRows, heldToCap, normalize, reset, SHOW, sortRows,
+    activeCount, AGES, cells, CONFIDENCE_LEVELS, deskRow, filterRows, heldToCap, normalize, reset, SHOW, SHOW_TIPS, sortRows,
     speciesCounts, TAG_KEEP,
 } from './deskrows.js';
 import { MEDALS } from './animal.js';
@@ -291,10 +291,15 @@ export function createSalesDesk(env) {
         grid.appendChild(group('Fertility', ...['any', 'yes', 'no'].map(v => chip(v === 'any' ? 'Any' : v === 'yes' ? 'Fertile' : 'Infertile',
             filters.fertile === v, () => setFilters({ fertile: v })))));
         grid.appendChild(group('Genetic rating', ...MEDALS.map(m => chip(MEDAL_LABELS[m], filters.medals.includes(m), () => setFilters({ medals: toggleIn(filters.medals, m) })))));
-        grid.appendChild(group('Show', ...Object.entries(SHOW).map(([k, label]) => chip(label, filters.show === k, () => setFilters({ show: k })))));
+        grid.appendChild(group('Show', ...Object.entries(SHOW).map(([k, label]) => {
+            const c = chip(label, filters.show === k, () => setFilters({ show: k }));
+            if (SHOW_TIPS[k]) env.addTip(c, SHOW_TIPS[k]);
+            return c;
+        })));
         grid.appendChild(group('Pregnant', ...['any', 'hide', 'only'].map(v => chip(v === 'any' ? 'Any' : v === 'hide' ? 'Hide' : 'Only',
             filters.pregnant === v, () => setFilters({ pregnant: v })))));
         grid.appendChild(group('Storage tag', ...TAG_LABELS.map((t, i) => chip(t, filters.tags.includes(i), () => setFilters({ tags: toggleIn(filters.tags, i) })))));
+        grid.appendChild(group('Exclude storage tag', ...TAG_LABELS.map((t, i) => chip(t, filters.notTags.includes(i), () => setFilters({ notTags: toggleIn(filters.notTags, i) })))));
         inside.appendChild(grid);
         inside.appendChild(divider());
         const genes = el('div', 'TradeCenterMaster_popupRanges');

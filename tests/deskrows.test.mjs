@@ -93,26 +93,30 @@ test('species counts: total, sellable, quick only; most sellable first', () => {
 });
 
 test('the main filters: species, sex, age, fertile, rating, genes, show', () => {
+    const rehomed = data({ maturity: Maturity.adult });
     const rows = [
         row({ gender: Sex.male, maturity: Maturity.adult, ratings: 'Gold', ...genesOf(0.9, 0.9, 0.9, 0.9) }),
         row({ gender: Sex.female, maturity: Maturity.youngAdultInfertile, ratings: 'Bronze', ...genesOf(0.3, 0.3, 0.3, 0.3) }),
         row({ gender: Sex.female, maturity: Maturity.elderly, ratings: 'None', ...genesOf(0.5, 0.5, 0.5, 0.5), auctionTimerSeconds: 100 }),
         row({ species: '[Animal_Warthog]', gender: Sex.male, maturity: Maturity.infant }),
+        // a check found the game takes it only to rehome
+        deskRow(rehomed, { verdicts: new Map([[rehomed.key, { trade: false, quickTrade: false, quickRelease: false, rehome: true }]]) }),
     ];
     const names = f => filterRows(rows, f).map(r => r.key);
-    const [a, b, c, d] = rows.map(r => r.key);
-    assert.deepEqual(names({}), [a, b, c, d]);
+    const [a, b, c, d, e] = rows.map(r => r.key);
+    assert.deepEqual(names({}), [a, b, c, d, e]);
     assert.deepEqual(names({ species: '[Animal_Warthog]' }), [d]);
     assert.deepEqual(names({ sex: 'male' }), [a, d]);
     assert.deepEqual(names({ ages: ['young', 'elderly'] }), [b, c]);
-    assert.deepEqual(names({ fertile: 'yes' }), [a, c]);
+    assert.deepEqual(names({ fertile: 'yes' }), [a, c, e]);
     assert.deepEqual(names({ fertile: 'no' }), [b, d]);
     assert.deepEqual(names({ medals: ['gold', 'bronze'] }), [a, b]);
     assert.deepEqual(names({ geneMin: 70, geneMax: 100 }), [a]);
     assert.deepEqual(names({ geneMax: 40 }), [b]);
     assert.deepEqual(names({ show: 'sellable' }), [a, b]);
     assert.deepEqual(names({ show: 'listed' }), [c]);
-    assert.deepEqual(names({ show: 'blocked' }), [d]);
+    assert.deepEqual(names({ show: 'rehome' }), [e]);
+    assert.deepEqual(names({ show: 'blocked' }), [d], 'not a rehome-only one: Rehome shows those');
 });
 
 test('More filters: one gene, pregnancy, tags, the best N kept out, Recommended, the name', () => {
@@ -129,6 +133,8 @@ test('More filters: one gene, pregnancy, tags, the best N kept out, Recommended,
     assert.deepEqual(keys({ pregnant: 'only' }), ['Dayo']);
     assert.deepEqual(keys({ pregnant: 'hide' }), ['Ayo', 'Bisi', 'Chidi']);
     assert.deepEqual(keys({ tags: [1] }), ['Ayo']);
+    assert.deepEqual(keys({ notTags: [1] }), ['Bisi', 'Chidi', 'Dayo'], 'Exclude storage tag: every tag but those');
+    assert.deepEqual([keys({ notTags: [0, 1] }), keys({ tags: [1], notTags: [1] })], [[], []]);
     assert.deepEqual(keys({ keepBest: 1 }), ['Bisi', 'Chidi'], 'the best male is kept out; the pregnant female takes no place');
     assert.deepEqual([...beyondBest(rows, 2)].length, 1);
     assert.deepEqual(keys({ priceMin: 1000 }), ['Chidi']);
@@ -137,7 +143,8 @@ test('More filters: one gene, pregnancy, tags, the best N kept out, Recommended,
 });
 
 test('filters: normalised, counted, reset keeping the species', () => {
-    assert.deepEqual(normalize(null), { ...FILTERS, ages: [], medals: [], tags: [] });
+    assert.deepEqual(normalize(null), { ...FILTERS, ages: [], medals: [], tags: [], notTags: [] });
+    assert.deepEqual(normalize({ notTags: ['4', 9, 4] }).notTags, [4]);
     const f = normalize({ sex: 'robot', ages: ['adult', 'nope', 'adult'], geneMin: 80, geneMax: 20, vMin: 150, priceMin: 500, priceMax: 100 });
     assert.equal(f.sex, 'any');
     assert.deepEqual(f.ages, ['adult']);
@@ -146,6 +153,7 @@ test('filters: normalised, counted, reset keeping the species', () => {
     assert.equal(f.vMin, 100);
     assert.equal(f.priceMax, 500);
     assert.deepEqual(activeCount({ sex: 'male', geneMin: 10, vMax: 50, text: ' x ', keepBest: 2 }), { main: 2, more: 3, total: 5 });
+    assert.deepEqual(activeCount({ notTags: [4] }), { main: 0, more: 1, total: 1 });
     assert.deepEqual(activeCount({}), { main: 0, more: 0, total: 0 });
     assert.deepEqual(reset({ species: '[Animal_Cheetah]', sex: 'male' }), { ...normalize(null), species: '[Animal_Cheetah]' });
 });

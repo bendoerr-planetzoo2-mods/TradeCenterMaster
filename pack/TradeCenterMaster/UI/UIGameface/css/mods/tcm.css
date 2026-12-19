@@ -801,9 +801,18 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_group > .TradeCenterMaster_toggle {
     flex-wrap: nowrap;
 }
+/* the pop-up's rows and dividers a little closer than elsewhere, so all of it fits under the band on a 1080 screen
+   (with Exclude storage tag it was 21px past the page's foot) */
+.TradeCenterMaster_ledger .TradeCenterMaster_popupGroups > .TradeCenterMaster_group {
+    margin: 0.0694444444rem 0;
+}
+.TradeCenterMaster_popupInside > .BEAST_divider {
+    margin-top: 0.2777777778rem;
+    margin-bottom: 0.2777777778rem;
+}
 .TradeCenterMaster_popupRanges > .TradeCenterMaster_range {
     width: 28rem;
-    margin: 0.1388888889rem 0;
+    margin: 0.0694444444rem 0;
 }
 /* the min-max range: a label, the low value, the track with the chosen span filled Rose Pink and two cream handles
    with the game's raised edge, the high value */

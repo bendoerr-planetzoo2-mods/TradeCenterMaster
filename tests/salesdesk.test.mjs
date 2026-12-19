@@ -114,6 +114,7 @@ test('Filters opens the game-style pop-up: its header and X, the well with Genes
     assert.equal(pop.all('.TradeCenterMaster_popupTitle')[0].textContent, 'Filters');
     assert.equal(pop.all('.TradeCenterMaster_popupWell').length, 1, 'the filters in a well');
     assert.deepEqual(s.q('.TradeCenterMaster_rangeLabel').map(l => l.textContent), ['Genes', 'Vitality', 'Longevity', 'Fertility', 'Immunity']);
+    assert.deepEqual(pop.all('.TradeCenterMaster_groupLabel').map(l => l.textContent).slice(-5, -2), ['Pregnant', 'Storage tag', 'Exclude storage tag']);
     s.chips('Male')[0].fire('click');
     assert.equal(s.desk.state().filters.sex, 'male', 'a pick takes at once');
     s.q('.TradeCenterMaster_popupApply')[0].fire('click');
@@ -125,6 +126,25 @@ test('Filters opens the game-style pop-up: its header and X, the well with Genes
     s.q('.TradeCenterMaster_filterButton')[0].fire('click');
     s.q('.TradeCenterMaster_filterButton')[0].fire('click');
     assert.equal(s.q('.TradeCenterMaster_filterPopup').length, 0, 'a second press of Filters closes it');
+});
+
+test('the pop-up\'s Show has Rehome, and Blocked says what it holds; Exclude storage tag leaves the picked tags out', () => {
+    const tips = new Map();
+    const s = setup([data({ name: 'Ayo', storageTag: 1 }), data({ name: 'Bisi', storageTag: 4 }), data({ name: 'Chidi' })], { tips });
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    const group = label => s.q('.TradeCenterMaster_group').find(g => g.all('.TradeCenterMaster_groupLabel')[0].textContent === label);
+    assert.deepEqual(group('Show').all('.TradeCenterMaster_pick').map(c => c.textContent), ['All', 'Sellable', 'Quick trade', 'Rehome', 'On the market', 'Blocked']);
+    const blocked = s.chips('Blocked')[0];
+    assert.equal(tips.get(blocked), 'Being moved, pregnant, juvenile, elderly and infertile, or refused everything by the game');
+    s.chips('Rehome')[0].fire('click');
+    assert.equal(s.desk.state().filters.show, 'rehome');
+    s.chips('All')[0].fire('click');
+    const exclude = group('Exclude storage tag');
+    assert.deepEqual(exclude.all('.TradeCenterMaster_pick').map(c => c.textContent), ['No tag', 'Sell', 'Release', 'Move', 'Keep']);
+    exclude.all('.TradeCenterMaster_pick')[4].fire('click');
+    assert.deepEqual(s.desk.state().filters.notTags, [4]);
+    assert.deepEqual(s.rows().map(r => r.all('.TradeCenterMaster_c_animal')[0].textContent), ['n:Ayo', 'n:Chidi'], 'Keep left out');
+    assert.deepEqual(group('Storage tag').all('.TradeCenterMaster_on').length, 0, 'Storage tag stays as it was');
 });
 
 test('the pop-up\'s Reset Filters clears its filters and keeps the name; the band\'s Reset clears both; the species stays', () => {
