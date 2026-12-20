@@ -728,7 +728,8 @@ test('after a search, Refresh prices refreshes only the species shown now (Lilit
 
 test('the table: the owner\'s column order, the colour morph as the game\'s icon with its name as a tooltip, faint for the common colouring (UI list item 22)', () => {
     const tips = new Map();
-    const s = setup([data({ colormorphLabel: '[Cheetah_colourmorph1]' }), data({ colormorphLabel: '[Cheetah_variation_default]' }), data()], { tips });
+    // named, so the rows' order (sellable, genes, then name) doesn't hang on the generated names' counter
+    const s = setup([data({ name: 'Ayo', colormorphLabel: '[Cheetah_colourmorph1]' }), data({ name: 'Bisi', colormorphLabel: '[Cheetah_variation_default]' }), data({ name: 'Chidi' })], { tips });
     assert.deepEqual(COLUMNS, ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'v', 'l', 'f', 'i', 'morph', 'price', 'confidence', 'state']);
     const head = s.q('.TradeCenterMaster_head')[0];
     assert.deepEqual(head.children.map(c => c.className.match(/TradeCenterMaster_c_(\w+)/)[1]), COLUMNS, 'the headings in that order');
