@@ -8,6 +8,7 @@ import { NO_ENGINE } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/d
 import { genesOf } from './rows.mjs';
 import { node } from './dom.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
+import { createPriceBook, listingKey } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
 
 let k = 0;
 function data(over = {}) {
@@ -104,6 +105,24 @@ test('filters in the pop-up; Tick all shown takes only what can be sold; a row c
     s.q('.TradeCenterMaster_reset')[0].fire('click');
     assert.equal(s.desk.state().filters.sex, 'any');
     assert.equal(s.desk.state().filters.species, '[Animal_Cheetah]');
+});
+
+test('the species list: under each name its market\'s size, the listings its last refresh read, as Market Insights counts them', () => {
+    const tips = new Map();
+    const book = createPriceBook({ now: () => 0 });
+    const listing = (price, i) => {
+        const e = { species: '[Animal_Cheetah]', name: `C${i}`, sex: Sex.female, maturity: Maturity.adult, isShoal: false, isExhibit: false, medal: 'silver',
+            colourMorph: undefined, genes: { size: 0.6, longevity: 0.6, fertility: 0.6, immunity: 0.6 }, score: 60, price };
+        return { key: listingKey({ ...e, isCC: true }), ...e };
+    };
+    book.replace('[Animal_Cheetah]', [1000, 1200, 1400].map(listing));
+    clock.now = 2 * 3600000;
+    const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi', species: '[Animal_Warthog]' })], { tips, book: () => book });
+    const subs = s.q('.TradeCenterMaster_spSub');
+    assert.deepEqual(subs.map(e => [e.textContent, e.className.includes('TradeCenterMaster_spNever')]), [['3 listings', false], ['Not refreshed', true]]);
+    assert.equal(tips.get(subs[0]), '3 listings, median 1,200 CC, 2 h ago');
+    assert.equal(tips.get(subs[1]), 'Refresh prices reads its listings');
+    clock.now = 0;
 });
 
 test('Filters opens the game-style pop-up: its header and X, the well with Genes first, its footer; Apply only closes (UI list items 27, 28)', () => {
@@ -779,7 +798,8 @@ test('Deep Market Refresh in the panel: the Fertility read going, of four; a rea
     const tips = new Map();
     let progress = null;
     let release = null;
-    const s = setup([data(), data({ species: '[Animal_Warthog]' })], {
+    // named, so the table's order (sellable, genes, then name) doesn't hang on the generated names' counter
+    const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi', species: '[Animal_Warthog]' })], {
         tips,
         market: {
             refresh: (sp, onProgress) => {
