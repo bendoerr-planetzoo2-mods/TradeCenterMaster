@@ -373,8 +373,8 @@ export function geneLevel(value) {
     if (typeof value !== 'number' || !Number.isFinite(value)) return null;
     return value < GENE_BAD ? 'bad' : value >= GENE_GOOD ? 'good' : 'warn';
 }
-// a colour morph: the game names each <species>_variation_colourmorphN, with a shade (_value333) or a sex after it in
-// some species; animals.fdb Visual_ColourVariationData gives each its morph type (Leucistic, DarkVariant...). Every other
+// a colour morph, by its label: the game names each <species>_variation_colourmorphN, with a shade (_value333) or a sex
+// after it in some species (animals.fdb Visual_ColourVariationData gives a habitat species' morphs their type). Every other
 // <species>_variation_ label is the species' usual coat: _default, its shades (_default_value000, 333, 666), _male,
 // _female. A label in no such form is neither
 export const isColourMorph = raw => /_variation_colou?rmorph\d/i.test(String(raw == null ? '' : raw));

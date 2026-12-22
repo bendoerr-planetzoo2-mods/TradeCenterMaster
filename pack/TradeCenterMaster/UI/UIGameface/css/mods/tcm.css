@@ -803,7 +803,8 @@
 }
 /* the pop-up's rows and dividers a little closer than elsewhere, so all of it fits under the band on a 1080 screen
    (with Exclude storage tag it was 21px past the page's foot) */
-.TradeCenterMaster_ledger .TradeCenterMaster_popupGroups > .TradeCenterMaster_group {
+.TradeCenterMaster_ledger .TradeCenterMaster_popupGroups > .TradeCenterMaster_group,
+.TradeCenterMaster_ledger .TradeCenterMaster_groupPair > .TradeCenterMaster_group {
     margin: 0.0694444444rem 0;
 }
 /* two short filters on one row (Pregnant, Colormorph): the second's label as wide as its words */

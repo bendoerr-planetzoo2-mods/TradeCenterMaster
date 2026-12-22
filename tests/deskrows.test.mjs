@@ -141,6 +141,9 @@ test('More filters: one gene, pregnancy, colour morphs, tags, the best N kept ou
     assert.deepEqual(keys({ vMin: 90, geneJoin: 'or' }), ['Ayo'], 'one range: the same either way');
     assert.deepEqual(keys({ geneJoin: 'or' }).length, 4, 'none set: every animal');
     assert.deepEqual(keys({ geneMax: 40, iMin: 65, geneJoin: 'or' }), ['Ayo', 'Chidi'], 'Genes counts as a range too');
+    assert.deepEqual([keys({ vMin: 95, vMax: 95 }), keys({ vMin: 30, vMax: 30 })], [['Ayo'], ['Chidi']], 'a range holds both its ends');
+    const unknown = row({ name: 'Efe', ...genesOf(undefined, undefined, undefined, undefined) });
+    for (const geneJoin of ['and', 'or']) assert.deepEqual(filterRows([unknown], { vMax: 50, geneJoin }), [], `an unknown gene is in no range, not even one from 0 (${geneJoin})`);
     assert.deepEqual([keys({ notTags: [0, 1] }), keys({ tags: [1], notTags: [1] })], [[], []]);
     assert.deepEqual(keys({ keepBest: 1 }), ['Bisi', 'Chidi'], 'the best male is kept out; the pregnant female takes no place');
     assert.deepEqual([...beyondBest(rows, 2)].length, 1);
@@ -151,7 +154,7 @@ test('More filters: one gene, pregnancy, colour morphs, tags, the best N kept ou
 
 test('filters: normalised, counted, reset keeping the species', () => {
     assert.deepEqual(normalize(null), { ...FILTERS, ages: [], medals: [], tags: [], notTags: [] });
-    assert.deepEqual(normalize({ notTags: ['4', 9, 4] }).notTags, [4]);
+    assert.deepEqual([normalize({ notTags: ['4', 9, 4] }).notTags, normalize({ notTags: ['4', 9] }).notTags], [[4], [4]]);
     assert.deepEqual([normalize({ geneJoin: 'or' }).geneJoin, normalize({ geneJoin: 'xor' }).geneJoin], ['or', 'and']);
     assert.deepEqual(activeCount({ geneJoin: 'or' }).total, 0, 'Or alone filters nothing');
     const f = normalize({ sex: 'robot', ages: ['adult', 'nope', 'adult'], geneMin: 80, geneMax: 20, vMin: 150, priceMin: 500, priceMax: 100 });

@@ -148,6 +148,20 @@ test('the pop-up\'s Show has Rehome, and Blocked says what it holds; Exclude sto
     assert.deepEqual(group('Storage tag').all('.TradeCenterMaster_on').length, 0, 'Storage tag stays as it was');
 });
 
+test('the pop-up: the choice picked is the one lit, in Colormorph, And/Or and Exclude storage tag', () => {
+    const s = setup([data({ name: 'Ayo', storageTag: 4, colormorphLabel: '[Cheetah_Variation_ColourMorph1]' })]);
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    const lit = g => g.all('.TradeCenterMaster_pick').map(c => c.className.includes('BEAST_on'));
+    const pair = () => s.q('.TradeCenterMaster_groupPair')[0].all('.TradeCenterMaster_group');
+    pair()[1].all('.TradeCenterMaster_pick')[2].fire('click');
+    assert.deepEqual(pair().map(lit), [[true, false, false], [false, false, true]], 'Colormorph Only lit, Pregnant still Any');
+    s.chips('Or')[0].fire('click');
+    assert.deepEqual(lit(s.q('.TradeCenterMaster_geneJoin')[0]), [false, true], 'Or lit');
+    const exclude = () => s.q('.TradeCenterMaster_group').find(g => g.all('.TradeCenterMaster_groupLabel')[0].textContent === 'Exclude storage tag');
+    exclude().all('.TradeCenterMaster_pick')[4].fire('click');
+    assert.deepEqual(lit(exclude()), [false, false, false, false, true], 'Exclude Keep lit');
+});
+
 test('Colormorph: Only shows the colour morphs, Hide the usual coats, a shade of one included', () => {
     const s = setup([data({ name: 'Ayo', colormorphLabel: '[Cheetah_Variation_ColourMorph1]' }), data({ name: 'Bisi', colormorphLabel: '[Cheetah_Variation_Default_Value666]' })]);
     s.q('.TradeCenterMaster_filterButton')[0].fire('click');
@@ -757,7 +771,8 @@ test('after a search, Refresh prices refreshes only the species shown now (Lilit
 
 test('the table: the owner\'s column order, the colour morph as the game\'s icon with its name as a tooltip, faint for the common colouring (UI list item 22)', () => {
     const tips = new Map();
-    const s = setup([data({ colormorphLabel: '[Cheetah_colourmorph1]' }), data({ colormorphLabel: '[Cheetah_variation_default]' }), data()], { tips });
+    // named, so the rows' order (sellable, genes, then name) doesn't hang on the generated names' counter
+    const s = setup([data({ name: 'Ayo', colormorphLabel: '[Cheetah_colourmorph1]' }), data({ name: 'Bisi', colormorphLabel: '[Cheetah_variation_default]' }), data({ name: 'Chidi' })], { tips });
     assert.deepEqual(COLUMNS, ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'v', 'l', 'f', 'i', 'morph', 'price', 'confidence', 'state']);
     const head = s.q('.TradeCenterMaster_head')[0];
     assert.deepEqual(head.children.map(c => c.className.match(/TradeCenterMaster_c_(\w+)/)[1]), COLUMNS, 'the headings in that order');
