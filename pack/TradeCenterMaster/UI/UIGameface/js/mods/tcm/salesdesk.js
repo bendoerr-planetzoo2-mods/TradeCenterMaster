@@ -17,7 +17,7 @@
 // - No explanations (spec 1.3): labels, numbers and tooltips.
 // No game imports at the top, so Node tests it.
 import {
-    activeCount, AGES, cells, CONFIDENCE_LEVELS, deskRow, filterRows, heldToCap, normalize, reset, SHOW, sortRows,
+    activeCount, AGES, cells, CONFIDENCE_LEVELS, deskRow, filterRows, heldToCap, normalize, reset, SHOW, SHOW_TIPS, sortRows,
     speciesCounts, TAG_KEEP,
 } from './deskrows.js';
 import { MEDALS } from './animal.js';
@@ -25,7 +25,8 @@ import {
     byPlace, doneCount, eligible, listJob, moneyText, quickJob, quickSheet, quickValue, resultText,
     RULES, RUN_WORDS, TABS,
 } from './deskactions.js';
-import { hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
+import { ago, hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
+import { cc, listingsText, speciesRows } from './marketstats.js';
 import { printOfValues } from './engine.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
@@ -61,6 +62,8 @@ const CHECK_SKIPS = new Set(['listed', 'moving']);
 const AGE_LABELS = { juvenile: 'Juvenile', young: 'Young', adult: 'Adult', elderly: 'Elderly' };
 const MEDAL_LABELS = { none: 'None', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
 const TAG_LABELS = ['No tag', 'Sell', 'Release', 'Move', 'Keep'];
+// the gene ranges' And and Or: each choice's words and tooltip
+const GENE_JOIN = Object.freeze({ and: ['And', 'In all the ranges you set'], or: ['Or', 'In any range you set'] });
 // the table's columns, in order (spec 3.5; UI list items 8, 9, 12-15, 22): their look is look.js's; a small gap
 // before the medal and after the colour morph (tcm.css)
 export const COLUMNS = ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'v', 'l', 'f', 'i', 'morph', 'price', 'confidence', 'state'];
@@ -173,13 +176,21 @@ export function createSalesDesk(env) {
     // the species list, Market Insights' (specieslist.js; S35d): All species on top, then the species in storage, most
     // sellable first; each its count of sellable animals and the Quick trade only ones ("6 · 2"), told in its tooltip
     const zooIcons = () => (env.market && typeof env.market.zoopediaIcons === 'function' ? env.market.zoopediaIcons() : null);
+    // under a species' name, its market's size: the listings its last Refresh prices read, as Market Insights counts them
+    function marketLine(k) {
+        if (!k) return { sub: 'Not refreshed', subNever: true, subTip: 'Refresh prices reads its listings' };
+        return { sub: listingsText(k.count), subTip: `${listingsText(k.count)}, median ${cc(k.median)} CC, ${ago(env.now() - k.at)}` };
+    }
     function speciesColumn() {
+        const book = typeof env.book === 'function' ? env.book() : null;
+        const known = new Map(book ? speciesRows(book).map(k => [k.species, k]) : []);
         return deskSpeciesColumn(doc, env, {
             all: { count: rows.filter(r => !r.block).length },
             items: speciesCounts(rows).map(c => ({
                 species: c.species,
                 count: c.quick > 0 ? `${c.sellable} · ${c.quick}` : c.sellable,
                 countTip: c.quick > 0 ? `${c.sellable} sellable, ${c.quick} Quick trade only` : `${c.sellable} sellable`,
+                ...marketLine(known.get(speciesId(c.species))),
             })),
             chosen: filters.species,
             pick: sp => setFilters({ species: sp }),
@@ -291,10 +302,19 @@ export function createSalesDesk(env) {
         grid.appendChild(group('Fertility', ...['any', 'yes', 'no'].map(v => chip(v === 'any' ? 'Any' : v === 'yes' ? 'Fertile' : 'Infertile',
             filters.fertile === v, () => setFilters({ fertile: v })))));
         grid.appendChild(group('Genetic rating', ...MEDALS.map(m => chip(MEDAL_LABELS[m], filters.medals.includes(m), () => setFilters({ medals: toggleIn(filters.medals, m) })))));
-        grid.appendChild(group('Show', ...Object.entries(SHOW).map(([k, label]) => chip(label, filters.show === k, () => setFilters({ show: k })))));
-        grid.appendChild(group('Pregnant', ...['any', 'hide', 'only'].map(v => chip(v === 'any' ? 'Any' : v === 'hide' ? 'Hide' : 'Only',
-            filters.pregnant === v, () => setFilters({ pregnant: v })))));
+        grid.appendChild(group('Show', ...Object.entries(SHOW).map(([k, label]) => {
+            const c = chip(label, filters.show === k, () => setFilters({ show: k }));
+            if (SHOW_TIPS[k]) env.addTip(c, SHOW_TIPS[k]);
+            return c;
+        })));
+        // Pregnant and Colormorph (the game's filter's name) share a row, so the pop-up stays within the page
+        const anyHideOnly = key => ['any', 'hide', 'only'].map(v => chip(v === 'any' ? 'Any' : v === 'hide' ? 'Hide' : 'Only', filters[key] === v, () => setFilters({ [key]: v })));
+        const flags = el('div', 'TradeCenterMaster_groupPair');
+        flags.appendChild(group('Pregnant', ...anyHideOnly('pregnant')));
+        flags.appendChild(group('Colormorph', ...anyHideOnly('morph')));
+        grid.appendChild(flags);
         grid.appendChild(group('Storage tag', ...TAG_LABELS.map((t, i) => chip(t, filters.tags.includes(i), () => setFilters({ tags: toggleIn(filters.tags, i) })))));
+        grid.appendChild(group('Exclude storage tag', ...TAG_LABELS.map((t, i) => chip(t, filters.notTags.includes(i), () => setFilters({ notTags: toggleIn(filters.notTags, i) })))));
         inside.appendChild(grid);
         inside.appendChild(divider());
         const genes = el('div', 'TradeCenterMaster_popupRanges');
@@ -303,7 +323,18 @@ export function createSalesDesk(env) {
         genes.appendChild(range('l', 'Longevity'));
         genes.appendChild(range('f', 'Fertility'));
         genes.appendChild(range('i', 'Immunity'));
-        inside.appendChild(genes);
+        // beside them, whether an animal must be in all the ranges set or in any one (the owner)
+        const join = el('div', 'TradeCenterMaster_geneJoin');
+        join.appendChild(el('div', 'TradeCenterMaster_groupLabel BEAST_label BEAST_soft', 'Ranges'));
+        join.appendChild(toggle(Object.entries(GENE_JOIN).map(([k, [label, tip]]) => {
+            const c = chip(label, filters.geneJoin === k, () => setFilters({ geneJoin: k }));
+            env.addTip(c, tip);
+            return c;
+        })));
+        const ranges = el('div', 'TradeCenterMaster_popupGenes');
+        ranges.appendChild(genes);
+        ranges.appendChild(join);
+        inside.appendChild(ranges);
         inside.appendChild(divider());
         const rest = el('div', 'TradeCenterMaster_popupGroups');
         const best = el('div', 'TradeCenterMaster_group');

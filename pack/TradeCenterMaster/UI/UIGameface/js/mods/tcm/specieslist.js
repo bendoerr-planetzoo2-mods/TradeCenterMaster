@@ -104,7 +104,11 @@ export function speciesRow(doc, env, o) {
     const name = div('TradeCenterMaster_spName BEAST_text', shown);
     if (shown !== o.name) env.addTip(name, o.name);
     text.appendChild(name);
-    if (o.sub) text.appendChild(div('TradeCenterMaster_spSub BEAST_text', o.sub));
+    if (o.sub) {
+        const sub = div(`TradeCenterMaster_spSub BEAST_text${o.subNever ? ' TradeCenterMaster_spNever' : ''}`, o.sub);
+        if (o.subTip) env.addTip(sub, o.subTip);
+        text.appendChild(sub);
+    }
     inner.appendChild(text);
     const c = div(`TradeCenterMaster_speciesCount BEAST_text${o.count == null ? ' TradeCenterMaster_spNever' : ''}`, count);
     if (o.countTip) env.addTip(c, o.countTip);
@@ -115,7 +119,7 @@ export function speciesRow(doc, env, o) {
 }
 
 // a desk's column: the list's well with the game's scrollbar, an All species row on top, then the desk's species.
-// o: { all: { count, countTip }, items: [{ species (raw), count, countTip }], chosen (raw or null), pick(raw | null),
+// o: { all: { count, countTip }, items: [{ species (raw), count, countTip, sub, subTip, subNever }], chosen (raw or null), pick(raw | null),
 // names (raw -> name), id (raw -> species id), icons (zoopediaIcons' map), keep: { get(), set(top) } }.
 // env: { addTip, setTimeout, hideTip? }
 export function deskSpeciesColumn(doc, env, o) {
@@ -130,7 +134,7 @@ export function deskSpeciesColumn(doc, env, o) {
         const id = o.id(c.species);
         well.content.appendChild(speciesRow(doc, env, {
             species: id, icon: portraitOf(id, o.icons), name: o.names(c.species), count: c.count, countTip: c.countTip,
-            on: o.chosen === c.species, onClick: () => o.pick(c.species),
+            sub: c.sub, subTip: c.subTip, subNever: c.subNever, on: o.chosen === c.species, onClick: () => o.pick(c.species),
         }));
     }
     return col;
