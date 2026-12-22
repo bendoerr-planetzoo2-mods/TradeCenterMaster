@@ -25,8 +25,8 @@ The three pages open from buttons at the right of the Storage and Trading tabs' 
 
 **AI agents wrote most of Trade Center Master's code and documentation.** Ben Doerr decides what it does and merges every change.
 
-- After the first commit, every change on the main branch came in through a pull request that Ben merged: 60 so far.
-- AI agents reviewed 56 of those 60 before he merged them.
+- After the first commit, every change came in through a pull request.
+- Ben merged pull requests #1 to #63: all 60 of them that went into the main branch. AI agents reviewed 56 of those 60 before he merged them.
 - The automated tests run outside the game. They check the mod's own logic, not how the game responds.
 
 ## Install
