@@ -34,7 +34,9 @@ export const STATE_WORDS = Object.freeze({
     untradeable: "The game won't trade it",
 });
 
-export const SHOW = Object.freeze({ all: 'All', sellable: 'Sellable', quick: 'Quick trade', listed: 'On the market', blocked: 'Blocked' });
+export const SHOW = Object.freeze({ all: 'All', sellable: 'Sellable', quick: 'Quick trade', rehome: 'Rehome', listed: 'On the market', blocked: 'Blocked' });
+// Show's choices that need saying: Blocked is every block the others leave out (STATE_WORDS)
+export const SHOW_TIPS = Object.freeze({ blocked: 'Being moved, pregnant, juvenile, elderly and infertile, or refused everything by the game' });
 
 export const FILTERS = Object.freeze({
     species: null,      // the left column's species id, or null for all
@@ -47,8 +49,11 @@ export const FILTERS = Object.freeze({
     show: 'all',        // SHOW
     // More filters
     vMin: 0, vMax: 100, lMin: 0, lMax: 100, fMin: 0, fMax: 100, iMin: 0, iMax: 100,
+    geneJoin: 'and',    // the gene ranges set (Genes, V, L, F, I): 'and' all of them, 'or' any one
     pregnant: 'any',    // 'any' | 'hide' | 'only'
+    morph: 'any',       // colour morphs (isColourMorph): 'any' | 'hide' | 'only'
     tags: Object.freeze([]),    // the game's storage tags picked (0 no tag ... 4 keep); none = any
+    notTags: Object.freeze([]), // the storage tags left out; none = none left out
     keepBest: 0,        // over 0: only what is left after the best N of each species and sex
     priceMin: 0,        // Recommended, CC; 0: no bound
     priceMax: 0,
@@ -56,7 +61,7 @@ export const FILTERS = Object.freeze({
 });
 const GENE_LETTERS = Object.freeze({ v: 'size', l: 'longevity', f: 'fertility', i: 'immunity' });
 const MAIN = ['sex', 'ages', 'fertile', 'medals', 'gene', 'show'];
-const MORE = ['v', 'l', 'f', 'i', 'pregnant', 'tags', 'keepBest', 'price', 'text'];
+const MORE = ['v', 'l', 'f', 'i', 'pregnant', 'morph', 'tags', 'notTags', 'keepBest', 'price', 'text'];
 
 // years from the row's age: a number, or the game's text "[AnimalExchange_Animal_Age:Years=(4.8)]"; or null
 export function ageYears(raw) {
@@ -198,7 +203,7 @@ const listOf = (v, list) => (Array.isArray(v) ? [...new Set(v.filter(x => list.i
 
 // any filter object, complete and valid
 export function normalize(f) {
-    const o = { ...FILTERS, ages: [], medals: [], tags: [] };
+    const o = { ...FILTERS, ages: [], medals: [], tags: [], notTags: [] };
     if (!f || typeof f !== 'object') return o;
     o.species = typeof f.species === 'string' && f.species ? f.species : null;
     o.sex = oneOf(f.sex, ['any', 'male', 'female'], 'any');
@@ -211,9 +216,12 @@ export function normalize(f) {
         o[`${k}Min`] = Math.min(lo, hi);
         o[`${k}Max`] = Math.max(lo, hi);
     }
+    o.geneJoin = oneOf(f.geneJoin, ['and', 'or'], 'and');
     o.show = oneOf(f.show, Object.keys(SHOW), 'all');
     o.pregnant = oneOf(f.pregnant, ['any', 'hide', 'only'], 'any');
+    o.morph = oneOf(f.morph, ['any', 'hide', 'only'], 'any');
     o.tags = listOf((Array.isArray(f.tags) ? f.tags : []).map(Number), [0, 1, 2, 3, 4]);
+    o.notTags = listOf((Array.isArray(f.notTags) ? f.notTags : []).map(Number), [0, 1, 2, 3, 4]);
     o.keepBest = Math.max(0, Math.min(99, Math.round(Number(f.keepBest) || 0)));
     o.priceMin = Math.max(0, Math.round(Number(f.priceMin) || 0));
     o.priceMax = Math.max(0, Math.round(Number(f.priceMax) || 0));
@@ -285,23 +293,26 @@ export function filterRows(rows, filters) {
         if (f.fertile === 'yes' && !isFertile(a)) return false;
         if (f.fertile === 'no' && isFertile(a)) return false;
         if (f.medals.length && !(r.medal !== undefined && f.medals.includes(r.medal))) return false;
-        if (f.geneMin > 0 || f.geneMax < 100) {
-            if (a.score == null || a.score < f.geneMin || a.score > f.geneMax) return false;
-        }
-        for (const [letter, id] of Object.entries(GENE_LETTERS)) {
-            const lo = f[`${letter}Min`];
-            const hi = f[`${letter}Max`];
+        // the gene ranges moved off 0-100, each held or not; an unknown value holds none
+        const held = [];
+        for (const [k, value] of [['gene', () => a.score], ...Object.entries(GENE_LETTERS).map(([letter, id]) => [letter, () => geneOf(a, id)])]) {
+            const lo = f[`${k}Min`];
+            const hi = f[`${k}Max`];
             if (lo === 0 && hi === 100) continue;
-            const g = geneOf(a, id);
-            if (g == null || g < lo || g > hi) return false;
+            const g = value();
+            held.push(g != null && g >= lo && g <= hi);
         }
+        if (held.length && !(f.geneJoin === 'or' ? held.some(Boolean) : held.every(Boolean))) return false;
         if (f.show === 'sellable' && r.block) return false;
         if (f.show === 'quick' && r.block !== 'quick') return false;
+        if (f.show === 'rehome' && r.block !== 'rehome') return false;
         if (f.show === 'listed' && r.block !== 'listed') return false;
-        if (f.show === 'blocked' && (!r.block || r.block === 'listed' || r.block === 'quick')) return false;
+        if (f.show === 'blocked' && (!r.block || r.block === 'listed' || r.block === 'quick' || r.block === 'rehome')) return false;
         if (f.pregnant === 'hide' && a.isPregnant) return false;
         if (f.pregnant === 'only' && !a.isPregnant) return false;
+        if (f.morph !== 'any' && isColourMorph(a.colourMorph) !== (f.morph === 'only')) return false;
         if (f.tags.length && !f.tags.includes(r.tag)) return false;
+        if (f.notTags.includes(r.tag)) return false;
         if (beyond && !beyond.has(r.key)) return false;
         if (f.priceMin > 0 && r.price < f.priceMin) return false;
         if (f.priceMax > 0 && !(r.price > 0 && r.price <= f.priceMax)) return false;
@@ -362,9 +373,12 @@ export function geneLevel(value) {
     if (typeof value !== 'number' || !Number.isFinite(value)) return null;
     return value < GENE_BAD ? 'bad' : value >= GENE_GOOD ? 'good' : 'warn';
 }
-// the species' common colouring: the game names it <species>_variation_default; a colour variant is ..._colourmorphN
-// (the game's English names; animals.fdb Visual_ColourmorphData gives each variant its probability)
-export const isCommonMorph = raw => /_variation_default\]?$/i.test(String(raw == null ? '' : raw).trim());
+// a colour morph, by its label: the game names each <species>_variation_colourmorphN, with a shade (_value333) or a sex
+// after it in some species (animals.fdb Visual_ColourVariationData gives a habitat species' morphs their type). Every other
+// <species>_variation_ label is the species' usual coat: _default, its shades (_default_value000, 333, 666), _male,
+// _female. A label in no such form is neither
+export const isColourMorph = raw => /_variation_colou?rmorph\d/i.test(String(raw == null ? '' : raw));
+export const isCommonMorph = raw => /_variation_/i.test(String(raw == null ? '' : raw)) && !isColourMorph(raw);
 // confidence on the same three colours (UI list item 10)
 export const CONFIDENCE_LEVELS = Object.freeze({ high: 'good', medium: 'warn', low: 'bad', none: null });
 

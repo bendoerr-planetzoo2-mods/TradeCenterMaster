@@ -801,9 +801,45 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_group > .TradeCenterMaster_toggle {
     flex-wrap: nowrap;
 }
+/* the pop-up's rows and dividers a little closer than elsewhere, so all of it fits under the band on a 1080 screen
+   (with Exclude storage tag it was 21px past the page's foot) */
+.TradeCenterMaster_ledger .TradeCenterMaster_popupGroups > .TradeCenterMaster_group,
+.TradeCenterMaster_ledger .TradeCenterMaster_groupPair > .TradeCenterMaster_group {
+    margin: 0.0694444444rem 0;
+}
+/* two short filters on one row (Pregnant, Colormorph): the second's label as wide as its words */
+.TradeCenterMaster_groupPair {
+    display: flex;
+    flex-direction: row;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_groupPair > .TradeCenterMaster_group + .TradeCenterMaster_group {
+    margin-left: 2.2222222222rem;
+}
+.TradeCenterMaster_ledger .TradeCenterMaster_groupPair > .TradeCenterMaster_group + .TradeCenterMaster_group > .TradeCenterMaster_groupLabel {
+    width: auto;
+    margin-right: 0.8333333333rem;
+}
+.TradeCenterMaster_popupInside > .BEAST_divider {
+    margin-top: 0.2777777778rem;
+    margin-bottom: 0.2777777778rem;
+}
+/* the gene ranges with And and Or beside them, at the top */
+.TradeCenterMaster_popupGenes {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+}
+.TradeCenterMaster_geneJoin {
+    display: flex;
+    flex-direction: column;
+    margin-left: 1.6666666667rem;
+}
+.TradeCenterMaster_geneJoin > .TradeCenterMaster_groupLabel {
+    margin-bottom: 0.2777777778rem;
+}
 .TradeCenterMaster_popupRanges > .TradeCenterMaster_range {
     width: 28rem;
-    margin: 0.1388888889rem 0;
+    margin: 0.0694444444rem 0;
 }
 /* the min-max range: a label, the low value, the track with the chosen span filled Rose Pink and two cream handles
    with the game's raised edge, the high value */

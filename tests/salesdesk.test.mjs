@@ -114,6 +114,8 @@ test('Filters opens the game-style pop-up: its header and X, the well with Genes
     assert.equal(pop.all('.TradeCenterMaster_popupTitle')[0].textContent, 'Filters');
     assert.equal(pop.all('.TradeCenterMaster_popupWell').length, 1, 'the filters in a well');
     assert.deepEqual(s.q('.TradeCenterMaster_rangeLabel').map(l => l.textContent), ['Genes', 'Vitality', 'Longevity', 'Fertility', 'Immunity']);
+    assert.deepEqual(pop.all('.TradeCenterMaster_popupGroups')[0].all('.TradeCenterMaster_groupLabel').map(l => l.textContent).slice(-4), ['Pregnant', 'Colormorph', 'Storage tag', 'Exclude storage tag']);
+    assert.deepEqual(pop.all('.TradeCenterMaster_groupPair')[0].all('.TradeCenterMaster_groupLabel').map(l => l.textContent), ['Pregnant', 'Colormorph'], 'on one row');
     s.chips('Male')[0].fire('click');
     assert.equal(s.desk.state().filters.sex, 'male', 'a pick takes at once');
     s.q('.TradeCenterMaster_popupApply')[0].fire('click');
@@ -125,6 +127,66 @@ test('Filters opens the game-style pop-up: its header and X, the well with Genes
     s.q('.TradeCenterMaster_filterButton')[0].fire('click');
     s.q('.TradeCenterMaster_filterButton')[0].fire('click');
     assert.equal(s.q('.TradeCenterMaster_filterPopup').length, 0, 'a second press of Filters closes it');
+});
+
+test('the pop-up\'s Show has Rehome, and Blocked says what it holds; Exclude storage tag leaves the picked tags out', () => {
+    const tips = new Map();
+    const s = setup([data({ name: 'Ayo', storageTag: 1 }), data({ name: 'Bisi', storageTag: 4 }), data({ name: 'Chidi' })], { tips });
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    const group = label => s.q('.TradeCenterMaster_group').find(g => g.all('.TradeCenterMaster_groupLabel')[0].textContent === label);
+    assert.deepEqual(group('Show').all('.TradeCenterMaster_pick').map(c => c.textContent), ['All', 'Sellable', 'Quick trade', 'Rehome', 'On the market', 'Blocked']);
+    const blocked = s.chips('Blocked')[0];
+    assert.equal(tips.get(blocked), 'Being moved, pregnant, juvenile, elderly and infertile, or refused everything by the game');
+    s.chips('Rehome')[0].fire('click');
+    assert.equal(s.desk.state().filters.show, 'rehome');
+    s.chips('All')[0].fire('click');
+    const exclude = group('Exclude storage tag');
+    assert.deepEqual(exclude.all('.TradeCenterMaster_pick').map(c => c.textContent), ['No tag', 'Sell', 'Release', 'Move', 'Keep']);
+    exclude.all('.TradeCenterMaster_pick')[4].fire('click');
+    assert.deepEqual(s.desk.state().filters.notTags, [4]);
+    assert.deepEqual(s.rows().map(r => r.all('.TradeCenterMaster_c_animal')[0].textContent), ['n:Ayo', 'n:Chidi'], 'Keep left out');
+    assert.deepEqual(group('Storage tag').all('.TradeCenterMaster_on').length, 0, 'Storage tag stays as it was');
+});
+
+test('the pop-up: the choice picked is the one lit, in Colormorph, And/Or and Exclude storage tag', () => {
+    const s = setup([data({ name: 'Ayo', storageTag: 4, colormorphLabel: '[Cheetah_Variation_ColourMorph1]' })]);
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    const lit = g => g.all('.TradeCenterMaster_pick').map(c => c.className.includes('BEAST_on'));
+    const pair = () => s.q('.TradeCenterMaster_groupPair')[0].all('.TradeCenterMaster_group');
+    pair()[1].all('.TradeCenterMaster_pick')[2].fire('click');
+    assert.deepEqual(pair().map(lit), [[true, false, false], [false, false, true]], 'Colormorph Only lit, Pregnant still Any');
+    s.chips('Or')[0].fire('click');
+    assert.deepEqual(lit(s.q('.TradeCenterMaster_geneJoin')[0]), [false, true], 'Or lit');
+    const exclude = () => s.q('.TradeCenterMaster_group').find(g => g.all('.TradeCenterMaster_groupLabel')[0].textContent === 'Exclude storage tag');
+    exclude().all('.TradeCenterMaster_pick')[4].fire('click');
+    assert.deepEqual(lit(exclude()), [false, false, false, false, true], 'Exclude Keep lit');
+});
+
+test('Colormorph: Only shows the colour morphs, Hide the usual coats, a shade of one included', () => {
+    const s = setup([data({ name: 'Ayo', colormorphLabel: '[Cheetah_Variation_ColourMorph1]' }), data({ name: 'Bisi', colormorphLabel: '[Cheetah_Variation_Default_Value666]' })]);
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    const morph = s.q('.TradeCenterMaster_groupPair')[0].all('.TradeCenterMaster_group')[1];
+    const names = () => s.rows().map(r => r.all('.TradeCenterMaster_c_animal')[0].textContent);
+    morph.all('.TradeCenterMaster_pick').find(c => c.textContent === 'Only').fire('click');
+    assert.deepEqual([s.desk.state().filters.morph, names()], ['only', ['n:Ayo']]);
+    s.q('.TradeCenterMaster_groupPair')[0].all('.TradeCenterMaster_group')[1].all('.TradeCenterMaster_pick').find(c => c.textContent === 'Hide').fire('click');
+    assert.deepEqual(names(), ['n:Bisi']);
+    assert.equal(s.desk.state().filters.pregnant, 'any', 'Pregnant\'s own chips untouched');
+});
+
+test('the gene ranges\' And and Or: beside the sliders, each with its tooltip; Or shows an animal in any range set', () => {
+    const tips = new Map();
+    const s = setup([data({ name: 'Ayo', ...genesOf(0.9, 0.3, 0.6, 0.6) }), data({ name: 'Bisi', ...genesOf(0.3, 0.9, 0.6, 0.6) }), data({ name: 'Chidi', ...genesOf(0.3, 0.3, 0.6, 0.6) })], { tips });
+    s.q('.TradeCenterMaster_filterButton')[0].fire('click');
+    const join = s.q('.TradeCenterMaster_geneJoin')[0];
+    assert.equal(join.parentNode, s.q('.TradeCenterMaster_popupRanges')[0].parentNode, 'beside the sliders');
+    assert.deepEqual(join.all('.TradeCenterMaster_pick').map(c => [c.textContent, tips.get(c), c.className.includes('BEAST_on')]),
+        [['And', 'In all the ranges you set', true], ['Or', 'In any range you set', false]]);
+    const names = () => s.rows().map(r => r.all('.TradeCenterMaster_c_animal')[0].textContent);
+    s.desk.setFilters({ vMin: 80, lMin: 80 });
+    assert.deepEqual(names(), [], 'And: both');
+    s.chips('Or')[0].fire('click');
+    assert.deepEqual([s.desk.state().filters.geneJoin, names()], ['or', ['n:Ayo', 'n:Bisi']]);
 });
 
 test('the pop-up\'s Reset Filters clears its filters and keeps the name; the band\'s Reset clears both; the species stays', () => {
@@ -709,7 +771,8 @@ test('after a search, Refresh prices refreshes only the species shown now (Lilit
 
 test('the table: the owner\'s column order, the colour morph as the game\'s icon with its name as a tooltip, faint for the common colouring (UI list item 22)', () => {
     const tips = new Map();
-    const s = setup([data({ colormorphLabel: '[Cheetah_colourmorph1]' }), data({ colormorphLabel: '[Cheetah_variation_default]' }), data()], { tips });
+    // named, so the rows' order (sellable, genes, then name) doesn't hang on the generated names' counter
+    const s = setup([data({ name: 'Ayo', colormorphLabel: '[Cheetah_colourmorph1]' }), data({ name: 'Bisi', colormorphLabel: '[Cheetah_variation_default]' }), data({ name: 'Chidi' })], { tips });
     assert.deepEqual(COLUMNS, ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'v', 'l', 'f', 'i', 'morph', 'price', 'confidence', 'state']);
     const head = s.q('.TradeCenterMaster_head')[0];
     assert.deepEqual(head.children.map(c => c.className.match(/TradeCenterMaster_c_(\w+)/)[1]), COLUMNS, 'the headings in that order');
