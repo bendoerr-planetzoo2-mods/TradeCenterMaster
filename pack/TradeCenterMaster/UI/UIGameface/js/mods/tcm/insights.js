@@ -46,7 +46,7 @@ import { buyListing } from './buy.js';
 import { createDeskParts, createPriceRefresh } from './deskparts.js';
 import {
     AXES, axisValue, BARGAIN_PCT, bargainOf, cc, CHART_GROUPS, confidenceDrivers, everyPrice, fitName, inGroup,
-    listsForMore, morphShort, paneTips, placeTip, priceGroups, priceLine, priceSteps, ruleText, speciesList, speciesRows,
+    listingsText, listsForMore, morphShort, paneTips, placeTip, priceGroups, priceLine, priceSteps, ruleText, speciesList, speciesRows,
     STAT_TIPS, timesOf,
 } from './marketstats.js';
 
@@ -340,7 +340,7 @@ export function createInsights(env) {
         return speciesListRow(doc, env, {
             species: s.species, icon: portraitOf(s.species, icons), name: s.name,
             sub: s.stored > 0 ? `${s.stored} in storage` : null, count: known ? s.count : null,
-            countTip: known ? `${s.count} listings, median ${cc(s.median)} CC, ${ago(env.now() - s.at)}` : 'Not refreshed',
+            countTip: known ? `${listingsText(s.count)}, median ${cc(s.median)} CC, ${ago(env.now() - s.at)}` : 'Not refreshed',
             on: species === s.species,
             onClick: () => {
                 species = s.species;

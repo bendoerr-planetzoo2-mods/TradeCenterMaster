@@ -526,6 +526,9 @@ export function bargainOf(listing, listings, rule, pct = BARGAIN_PCT) {
     };
 }
 
+// a species' listings in words, on both species lists: "1 listing", "38 listings"
+export const listingsText = n => `${n} listing${n === 1 ? '' : 's'}`;
+
 // The left column (6.1): each species in the book with its listings known, median price and when it was checked.
 // book: the price book. [{ species, count, median, at }], most listings first
 export function speciesRows(book) {

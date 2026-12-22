@@ -25,7 +25,8 @@ import {
     byPlace, doneCount, eligible, listJob, moneyText, quickJob, quickSheet, quickValue, resultText,
     RULES, RUN_WORDS, TABS,
 } from './deskactions.js';
-import { hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
+import { ago, hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
+import { cc, listingsText, speciesRows } from './marketstats.js';
 import { printOfValues } from './engine.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
@@ -175,13 +176,21 @@ export function createSalesDesk(env) {
     // the species list, Market Insights' (specieslist.js; S35d): All species on top, then the species in storage, most
     // sellable first; each its count of sellable animals and the Quick trade only ones ("6 · 2"), told in its tooltip
     const zooIcons = () => (env.market && typeof env.market.zoopediaIcons === 'function' ? env.market.zoopediaIcons() : null);
+    // under a species' name, its market's size: the listings its last Refresh prices read, as Market Insights counts them
+    function marketLine(k) {
+        if (!k) return { sub: 'Not refreshed', subNever: true, subTip: 'Refresh prices reads its listings' };
+        return { sub: listingsText(k.count), subTip: `${listingsText(k.count)}, median ${cc(k.median)} CC, ${ago(env.now() - k.at)}` };
+    }
     function speciesColumn() {
+        const book = typeof env.book === 'function' ? env.book() : null;
+        const known = new Map(book ? speciesRows(book).map(k => [k.species, k]) : []);
         return deskSpeciesColumn(doc, env, {
             all: { count: rows.filter(r => !r.block).length },
             items: speciesCounts(rows).map(c => ({
                 species: c.species,
                 count: c.quick > 0 ? `${c.sellable} · ${c.quick}` : c.sellable,
                 countTip: c.quick > 0 ? `${c.sellable} sellable, ${c.quick} Quick trade only` : `${c.sellable} sellable`,
+                ...marketLine(known.get(speciesId(c.species))),
             })),
             chosen: filters.species,
             pick: sp => setFilters({ species: sp }),
