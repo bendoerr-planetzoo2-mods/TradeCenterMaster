@@ -109,19 +109,22 @@ test('filters in the pop-up; Tick all shown takes only what can be sold; a row c
 
 test('the species list: under each name its market\'s size, the listings its last refresh read, as Market Insights counts them', () => {
     const tips = new Map();
-    const book = createPriceBook({ now: () => 0 });
+    const book = createPriceBook({ now: () => 3600000 });     // read an hour in, looked at three hours in
     const listing = (price, i) => {
         const e = { species: '[Animal_Cheetah]', name: `C${i}`, sex: Sex.female, maturity: Maturity.adult, isShoal: false, isExhibit: false, medal: 'silver',
             colourMorph: undefined, genes: { size: 0.6, longevity: 0.6, fertility: 0.6, immunity: 0.6 }, score: 60, price };
         return { key: listingKey({ ...e, isCC: true }), ...e };
     };
     book.replace('[Animal_Cheetah]', [1000, 1200, 1400].map(listing));
-    clock.now = 2 * 3600000;
-    const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi', species: '[Animal_Warthog]' })], { tips, book: () => book });
+    const zebra = { ...listing(900, 9), species: '[Animal_Zebra]' };
+    book.replace('[Animal_Zebra]', [{ ...zebra, key: listingKey({ ...zebra, isCC: true }) }]);
+    clock.now = 3 * 3600000;
+    const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi', species: '[Animal_Warthog]' }), data({ name: 'Cora', species: '[Animal_Zebra]' })], { tips, book: () => book });
     const subs = s.q('.TradeCenterMaster_spSub');
-    assert.deepEqual(subs.map(e => [e.textContent, e.className.includes('TradeCenterMaster_spNever')]), [['3 listings', false], ['Not refreshed', true]]);
+    assert.deepEqual(subs.map(e => [e.textContent, e.className.includes('TradeCenterMaster_spNever')]), [['3 listings', false], ['Not refreshed', true], ['1 listing', false]]);
     assert.equal(tips.get(subs[0]), '3 listings, median 1,200 CC, 2 h ago');
     assert.equal(tips.get(subs[1]), 'Refresh prices reads its listings');
+    assert.equal(tips.get(subs[2]), '1 listing, median 900 CC, 2 h ago');
     clock.now = 0;
 });
 

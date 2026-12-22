@@ -26,7 +26,7 @@ import {
     RULES, RUN_WORDS, TABS,
 } from './deskactions.js';
 import { ago, hoursOf, onRefusedOf, ruleOf } from './quicklist.js';
-import { cc, speciesRows } from './marketstats.js';
+import { cc, listingsText, speciesRows } from './marketstats.js';
 import { printOfValues } from './engine.js';
 import { KINDS, MARKET_ROOT, STORAGE_ROOT, toolbarOf } from './toolbar.js';
 import { CONFIDENCE_WORDS, createLook, wheelRows } from './look.js';
@@ -177,7 +177,7 @@ export function createSalesDesk(env) {
     // under a species' name, its market's size: the listings its last Refresh prices read, as Market Insights counts them
     function marketLine(k) {
         if (!k) return { sub: 'Not refreshed', subNever: true, subTip: 'Refresh prices reads its listings' };
-        return { sub: `${k.count} listing${k.count === 1 ? '' : 's'}`, subTip: `${k.count} listings, median ${cc(k.median)} CC, ${ago(env.now() - k.at)}` };
+        return { sub: listingsText(k.count), subTip: `${listingsText(k.count)}, median ${cc(k.median)} CC, ${ago(env.now() - k.at)}` };
     }
     function speciesColumn() {
         const book = typeof env.book === 'function' ? env.book() : null;
