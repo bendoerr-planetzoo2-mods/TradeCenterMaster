@@ -15,7 +15,7 @@
 --       by the column the page names (Time Remaining, most left first:
 --       the order a fresh visit shows), and asks for the data (MarketUIRequestData), as the
 --       Market tab does. The Market holds at most 120 listings a species,
---       which ones following its sort (measured in the game), and the game keeps the
+--       which ones following its sort (the cap measured in the game), and the game keeps the
 --       player's last Trading-tab sort, so a refresh sets its own; step 5
 --       puts the player's back with the filters;
 --    3. once the request is answered (no request pending for 10 frames;
@@ -146,7 +146,7 @@ end
 -- the engine's run, through its module (loaded beside this one)
 local function engineRunning()
 	-- through require, as the registration reaches it: the game keeps a module in package.loaded under its name
-	-- lower-cased (BEAST's lab), so a look-up of the name as written found nothing in the game (Lilith on #29)
+	-- lower-cased (BEAST's lab), so the engine's look-up of this module as written found nothing in the game. This look-up of the engine is untried there (Lilith on #29)
 	local bReq, Engine = pcall(global.require, "TCM.Engine")
 	if not bReq then
 		return false
@@ -194,7 +194,7 @@ local function settle(tRun)
 		if not bRestored then
 			pcall(h.MarketUIResetFiltersToDefault)
 		end
-		-- the player's sort back: the settings above don't hold it (measured in the game). None sorted before: the game
+		-- the player's sort back: the settings above don't hold it (inferred, never measured). None sorted before: the game
 		-- has no call to clear a sort, so the refresh's stays
 		if tRun.sPrevSort ~= nil and type(h.MarketUISetSortCategory) == "function" then
 			pcall(sortBy, h, tRun.sPrevSort, tRun.bPrevUp)
