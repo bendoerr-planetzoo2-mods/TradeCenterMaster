@@ -1,6 +1,6 @@
 name: CI
 
-# As BEAST's (release 1 plan 3.5): Lua 5.3 compile and tests, Node 22 and 24.
+# As BEAST's: Lua 5.3 compile and tests, Node 22 and 24.
 
 on:
   pull_request:
@@ -40,9 +40,9 @@ jobs:
           git ls-files -z '*.lua' | xargs -0 -n1 luac5.3 -p
           echo "compiled $(git ls-files '*.lua' | wc -l) file(s)"
 
-      # luac -p passes a file that reads any global; in the game a bare name after module(...) is nil
-      # (BEAST spec 2.56). The checker's own test plants one first, so it is seen going red.
-      - name: Bare globals (BEAST spec 2.55, 2.56)
+      # luac -p passes a file that reads any global; in the game a bare name after module(...) is nil.
+      # The checker's own test plants one first, so it is seen going red.
+      - name: Bare globals
         run: |
           python3 tests/test_check_globals.py luac5.3
           python3 tools/check_globals.py --luac luac5.3 $(git ls-files 'pack/*/Main/*.lua')
@@ -78,7 +78,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       # `node --test` exits 0 when the glob matches nothing, so once there is page code an
-      # empty test set fails. Until then (T0) there is nothing to test. The quoted glob is
+      # empty test set fails. Until then there is nothing to test. The quoted glob is
       # required: `node --test tests/` fails on Node 24.
       - run: |
           code=$(git ls-files 'pack/*.js' | wc -l)

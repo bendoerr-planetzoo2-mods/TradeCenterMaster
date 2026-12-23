@@ -1,7 +1,7 @@
 -----------------------------------------------------------------------
---  TCM.MarketPeek: Refresh prices (spec 6.8; release 1 plan T6). Written
---  new; PZ2QoL's market peek (pz2qol.marketpeek.lua, d9e56bf) is the
---  reference for the game facts only (plan 3.9, 5.2).
+--  TCM.MarketPeek: Refresh prices. Written new; PZ2QoL's market peek
+--  (pz2qol.marketpeek.lua, d9e56bf) is the reference for the game facts
+--  only.
 --
 --  Reads one species' market listings without leaving Animal Storage.
 --  The game's Market data (api.planetHub.MarketUI*) fills
@@ -15,25 +15,25 @@
 --       by the column the page names (Time Remaining, most left first:
 --       the order a fresh visit shows), and asks for the data (MarketUIRequestData), as the
 --       Market tab does. The Market holds at most 120 listings a species,
---       which ones following its sort (S26b), and the game keeps the
+--       which ones following its sort (measured in the game), and the game keeps the
 --       player's last Trading-tab sort, so a refresh sets its own; step 5
 --       puts the player's back with the filters;
 --    3. once the request is answered (no request pending for 10 frames;
 --       when the game can't say, 3 s), tells the page "ready": the page
 --       reads the rows;
 --    4. turns to a page the page asks for, 1 to 9 (the Market's data
---       holds at most 10 pages, S26b; its paginator's 20 is a display
+--       holds at most 10 pages, as measured; its paginator's 20 is a display
 --       limit), the same way;
 --    5. at the end (the page's Release, or 8 s without a word from it):
 --       page 0 again if it paged; once that request is answered (at
 --       most 5 s), the settings back and the display None. Paging asks
 --       the server itself, and the display None with that request
---       pending left Animal Storage's list "Loading…" for good (S26a
---       4.4). Animal Storage closing ends it at once, without page 0,
+--       pending left Animal Storage's list "Loading…" for good in the
+--       game. Animal Storage closing ends it at once, without page 0,
 --       as the game's own Market tab leaves.
 --  One at a time and 3 s apart; never during an engine run, and no
 --  engine run starts while one goes: one server request at a time. The
---  one exception is Buy (spec 6.5): the page finds the listing on a page
+--  one exception is Buy: the page finds the listing on a page
 --  shown and starts the engine's buy there (Shown); while it runs the
 --  page stays, and the refresh waits for its end. Only
 --  started by the page; Animal Storage closing ends it first. Each answer
@@ -41,7 +41,7 @@
 --  be taken for the next one's.
 --
 --  The rows are read by the page, never by Lua (the market list, not
---  Animal Storage's). State lives in the global TCMState (BEAST spec 2.46).
+--  Animal Storage's). State lives in the global TCMState.
 -----------------------------------------------------------------------
 local global       = _G
 local api          = global.api
@@ -63,17 +63,17 @@ local T = {
 	SETTLE_FRAMES = 10,   -- frames with nothing pending before "ready"
 	UNKNOWN_WAIT = 3,     -- when the game can't say whether a request is pending
 	COOLDOWN = 3,         -- between two refreshes
-	MAX_PAGES = 10,       -- the Market's data holds at most 10 pages (0-based; S26b 4.1)
-	CLOSE_TIMEOUT = 5,    -- for page 0's request at the end (S26a 4.4)
+	MAX_PAGES = 10,       -- the Market's data holds at most 10 pages (0-based; measured in the game)
+	CLOSE_TIMEOUT = 5,    -- for page 0's request at the end
 }
 Peek.T = T
--- The sort, as measured in game (S26c, build 1.0.14.1067620): the Market shows isUp true for highest
+-- The sort, as measured in game (build 1.0.14.1067620): the Market shows isUp true for highest
 -- first. MarketUISetSortCategory(id, b) on the column already sorted shows isUp `not b`, as the game's
 -- header passes it (startscreen.globe.animalmarkethubmode.lua:314-319); on a column newly sorted it
 -- ignores b and sorts lowest first. So a sort is set with two calls of `not isUp`: the first selects the
 -- column, the second sets the direction (sortBy). The page keeps a capped species only when the Market
 -- shows this isUp (market.js SORT_IS_UP). On the time column isUp true is most time left first, the order a
--- fresh visit shows (BEAST S30b: the Trading tab after a refresh read timeCategory isUp true, rows 11:59:51 down)
+-- fresh visit shows (measured in the game: the Trading tab after a refresh read timeCategory isUp true, rows 11:59:51 down)
 Peek.SORT_IS_UP = true
 
 -- sort the Market by column sId with the header showing bIsUp: two calls (see SORT_IS_UP)
@@ -146,7 +146,7 @@ end
 -- the engine's run, through its module (loaded beside this one)
 local function engineRunning()
 	-- through require, as the registration reaches it: the game keeps a module in package.loaded under its name
-	-- lower-cased (BEAST's lab, S6), so a look-up of the name as written found nothing (BEAST S28; Lilith on #29)
+	-- lower-cased (BEAST's lab), so a look-up of the name as written found nothing in the game (Lilith on #29)
 	local bReq, Engine = pcall(global.require, "TCM.Engine")
 	if not bReq then
 		return false
@@ -163,8 +163,8 @@ Peek.Busy = function()
 	return P.tRun ~= nil
 end
 
--- the Market shows a page and its request is answered: the engine's buy runs then, and only then (spec 6.5;
--- plan deviation 30). While it runs the page waits: no other page, and no end for want of a word from the page
+-- the Market shows a page and its request is answered: the engine's buy runs then, and only then.
+-- While it runs the page waits: no other page, and no end for want of a word from the page
 Peek.Shown = function()
 	return P.tRun ~= nil and P.tRun.sState == "ready"
 end
@@ -194,7 +194,7 @@ local function settle(tRun)
 		if not bRestored then
 			pcall(h.MarketUIResetFiltersToDefault)
 		end
-		-- the player's sort back: the settings above don't hold it (S26c). None sorted before: the game
+		-- the player's sort back: the settings above don't hold it (measured in the game). None sorted before: the game
 		-- has no call to clear a sort, so the refresh's stays
 		if tRun.sPrevSort ~= nil and type(h.MarketUISetSortCategory) == "function" then
 			pcall(sortBy, h, tRun.sPrevSort, tRun.bPrevUp)
@@ -209,7 +209,7 @@ end
 -- put the Market back as it was, and tell the page how it ended. A refresh that paged turns to page 0
 -- first and ends once that request is answered (Tick): MarketUISetPage asks the server itself (the
 -- Market tab's own paging calls only it), and the display None with the request pending left Animal
--- Storage's list "Loading…" (S26a 4.4). bNow: Animal Storage is closing, and its Advance (Tick) stops,
+-- Storage's list "Loading…" in the game. bNow: Animal Storage is closing, and its Advance (Tick) stops,
 -- so the run ends now, without page 0, as the game's own Market tab leaves (its TransitionOut). An end
 -- asked for while closing changes nothing, except bNow, which says page 0 was cut short (Kitten on #15)
 local function finish(sState, sDetail, bNow)
@@ -253,7 +253,7 @@ local function fertilityRange(vMin, vMax)
 	return { math.floor(nMin), math.floor(nMax) }
 end
 
--- Deep Market Refresh: the page names a read's Fertility range in its own event just before the read's Start (S34:
+-- Deep Market Refresh: the page names a read's Fertility range in its own event just before the read's Start (in the game,
 -- a Start event of 7 arguments never reached Lua, so every refresh went unanswered; the game's own events take at
 -- most 5). Kept for that request's Start only
 Peek.Range = function(sReq, vMin, vMax)
