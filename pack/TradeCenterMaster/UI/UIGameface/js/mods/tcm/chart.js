@@ -1,16 +1,16 @@
-// Trade Center Master: Market Insights' chart (spec 6.3; release 1 plan T11; UI list items 81-86, 90), drawn as the game's
+// Trade Center Master: Market Insights' chart, drawn as the game's
 // Management graphs draw theirs (LineChartGraph.js, build 27123509) on the tan "Market prices" panel insights.js puts it
 // in: an L of axis lines on the left and along zero, a line at each price step, black at 20%, 2px; the values bold, each
 // price after the game's CC leaf; no axis names. Every listing a dot in its medal's colour with the cream rim of the
-// game's medal coins; on the gene score the medal bands shaded at the game's fixed edges (marketstats.js MEDAL_EDGES, UI
-// list item 86), each dot at its medal score. The whole market's typical price (UI list item 90): a soft ribbon over the
+// game's medal coins; on the gene score the medal bands shaded at the game's fixed edges (marketstats.js MEDAL_EDGES),
+// each dot at its medal score. The whole market's typical price: a soft ribbon over the
 // middle half of the prices and a line through the median, in each medal's band on the gene score (its jump shows), a
 // faint mark for a band too thin for them; the Animal pane's animal ringed, its comparables rimmed in brown and its own
-// price line in the ring's pink. A click on a dot hands its listing to the page. No medal names and no key (UI list item
-// 82): a dot's and a band's colour say the medal; a dot's tooltip is its price and its place across (item 83).
-// The axes (UI list item 74): across from a whole ten to 100, a value every 10; up from 0 to the dearest listing rounded
+// price line in the ring's pink. A click on a dot hands its listing to the page. No medal names and no key:
+// a dot's and a band's colour say the medal; a dot's tooltip is its price and its place across.
+// The axes: across from a whole ten to 100, a value every 10; up from 0 to the dearest listing rounded
 // up to a round step, a value at each step, unless a few far-out asks would squash the rest: then they are pinned on the
-// top edge (priceTop, UI list item 85), each with the game's up caret above it (item 95). Inside the box a margin on
+// top edge (priceTop), each with the game's up caret above it. Inside the box a margin on
 // every side as wide as the ring's radius, so a dot or the ring at an edge is drawn whole, and at the top room for a
 // pinned dot and its caret: the plot is a layer inset by PAD (PAD_TOP at the top, PAD_TOP_PINNED with a pinned dot),
 // and the axes' values sit in boxes inset the same, so each value stands at its step.
@@ -24,7 +24,7 @@ import { AXES, axisValue, cc, MEDAL_EDGES, typicalPrices } from './marketstats.j
 
 export const X_STEP = 10;          // a value across every 10 points; the axis ends at 100
 export const Y_STEPS = 5;          // at most this many steps up the price axis
-// the marks, in rem so they follow the player's UI scale. A dot 10px across at 1080p (UI list item 84: 2px under the
+// the marks, in rem so they follow the player's UI scale. A dot 10px across at 1080p (2px under the
 // mock-up's 12); its rim, a comparable's rim and the ring keep the mock-up's proportions to it
 export const DOT = 0.5555555556;
 export const DOT_RIM = DOT / 8;         // the cream rim of the game's medal coins
@@ -33,9 +33,9 @@ export const RING = (DOT * 5) / 3;      // the Animal pane's animal
 export const RING_RIM = DOT / 4;
 // rem inside the box on every side: the ring, the widest mark, whole at an edge
 export const PAD = RING / 2;
-// a pinned dot (UI list items 85, 95), in rem: its centre PIN_LIFT over the top line, in a strip of its own, so a
-// listing at the top price, on the line, is never on the same spot (S33i: a 4,000 dot hid a pinned 4,500 one); the
-// game's up caret over it, 16px wide at 1080p (12px was hard to see in S33i), 2px above it. With a pinned dot the
+// a pinned dot, in rem: its centre PIN_LIFT over the top line, in a strip of its own, so a
+// listing at the top price, on the line, is never on the same spot (in the game, #52: a 4,000 dot hid a pinned 4,500 one); the
+// game's up caret over it, 16px wide at 1080p (12px was hard to see in the game), 2px above it. With a pinned dot the
 // plot's top margin is PAD_TOP_PINNED, holding the dot, the gap and the caret whole; else PAD_TOP
 export const PIN_LIFT = 0.6666666667;
 export const OVER_CARET = Object.freeze({ width: 0.8888888889, height: 0.5925925926, gap: 0.1111111111 });
@@ -70,7 +70,7 @@ export function niceScale(max, most = Y_STEPS) {
     }
 }
 
-// The price axis's top (UI list item 85, "Cap and pin them"): a few far-out asks (two wolves at 10,000 among listings
+// The price axis's top: a few far-out asks (two wolves at 10,000 among listings
 // under 3,000) mustn't squash the rest into the chart's foot. The top is the round value over CAP_SHARE of the listings
 // (and the ring, always in view), used only when the dearest is over CAP_SLACK times that top; a listing over it is
 // pinned on the top edge, marked, its own price in its tooltip. Under 20 listings 95% of them is all of them, so
@@ -87,7 +87,7 @@ export function priceTop(prices, ringY = 0) {
     return { ...niceScale(Math.max(max, ring)), capped: false };
 }
 
-// a typical-price step's tooltip (UI list item 90), short and concrete: "Typical 1,300 CC (half between 900 and 2,400) ·
+// a typical-price step's tooltip, short and concrete: "Typical 1,300 CC (half between 900 and 2,400) ·
 // Average genetics 85–90 · 14 listings"; a faint mark's without the half, as it has too few for one
 export function typicalTip(step, axis, priceText = v => cc(v)) {
     const a = Math.round(step.from);
@@ -97,7 +97,7 @@ export function typicalTip(step, axis, priceText = v => cc(v)) {
     return `Typical ${priceText(step.median)} CC${half} · ${across} · ${step.count} listing${step.count === 1 ? '' : 's'}`;
 }
 
-// the Animal pane's animal's own price line's tooltip (UI list item 90): "Xiaofan's price line from its 6 comparables:
+// the Animal pane's animal's own price line's tooltip: "Xiaofan's price line from its 6 comparables:
 // +353 CC per point"
 export function ownTip(name, line) {
     const n = Math.round(Math.abs(line.slope));
@@ -105,7 +105,7 @@ export function ownTip(name, line) {
     return `${name}'s price line from its ${line.count} comparables: ${slope} CC per point`;
 }
 
-// a dot's tooltip, its price and its place across (UI list item 83): "2,450 CC · Average genetics 85"; the ring's has
+// a dot's tooltip, its price and its place across: "2,450 CC · Average genetics 85"; the ring's has
 // the animal's name first
 export function pointTip(priceText, x, axis, name) {
     return `${name ? `${name} · ` : ''}${priceText} CC · ${X_WORDS[axis] || AXES[axis] || axis} ${Math.round(x)}`;
@@ -152,10 +152,10 @@ export function layout(listings, axis, ring = null, own = null) {
     const pts = (listings || []).filter(l => l && l.price > 0).map(l => ({ listing: l, x: axisValue(l, axis), y: l.price }))
         .filter(p => p.x != null);
     const xs = pts.map(p => p.x).concat(ring && ring.x != null ? [ring.x] : [], own ? [own.from.x, own.to.x] : []);
-    // across: from the whole ten at or under the least value to 100, always (UI list item 74)
+    // across: from the whole ten at or under the least value to 100, always
     const hi = 100;
     const lo = xs.length ? Math.max(0, Math.min(hi - X_STEP, Math.floor(Math.min(...xs) / X_STEP) * X_STEP)) : 0;
-    // up: from 0 to a round top over the listings and the ring (item 74); far-out asks over it are pinned on the top
+    // up: from 0 to a round top over the listings and the ring; far-out asks over it are pinned on the top
     // edge (priceTop)
     const y = priceTop(pts.map(p => p.y), ring && ring.y > 0 ? ring.y : 0);
     const left = x => ((x - lo) / (hi - lo)) * 100;
@@ -200,8 +200,8 @@ export function layout(listings, axis, ring = null, own = null) {
         }
     }
     if (own) cut('own', at(own.from.x, own.from.y), at(own.to.x, own.to.y), { own });
-    // the medal bands at the game's fixed edges, the same for every species, drawn whether or not a medal has a listing
-    // (UI list item 86): None from the plot's left edge, Gold to 100; a band left of the plot isn't drawn
+    // the medal bands at the game's fixed edges, the same for every species, drawn whether or not a medal has a listing:
+    // None from the plot's left edge, Gold to 100; a band left of the plot isn't drawn
     const edges = [['none', lo, MEDAL_EDGES.bronze], ['bronze', MEDAL_EDGES.bronze, MEDAL_EDGES.silver],
         ['silver', MEDAL_EDGES.silver, MEDAL_EDGES.gold], ['gold', MEDAL_EDGES.gold, hi]];
     const bands = axis !== 'score' ? [] : edges
@@ -287,7 +287,7 @@ export function buildChart(doc, opts) {
     axisLeft.style.top = rem(-padTop);
     plot.appendChild(axisLeft);
     plot.appendChild(el('TradeCenterMaster_axisBottom'));
-    // the typical price (UI list item 90): the ribbons over each step's middle half, then the lines, each a strip a dot
+    // the typical price: the ribbons over each step's middle half, then the lines, each a strip a dot
     // tall with the line drawn through its middle (the typical line's lets the mouse through to the ribbons and points;
     // a faint mark and the animal's line take it for their tooltips), then the points at each step's median
     for (const r of g.ribbons) {
@@ -331,7 +331,7 @@ export function buildChart(doc, opts) {
         const dot = el(`TradeCenterMaster_point TradeCenterMaster_m_${d.medal}${marked.has(d.listing.key) ? ' TradeCenterMaster_comp' : ''}${d.over ? ' TradeCenterMaster_pointOver' : ''}`);
         dot.style.left = pct(d.left);
         dot.style.top = pct(d.top);
-        // pinned on the top edge: the game's up caret above the dot, in the plot's top margin (UI list item 95); its own
+        // pinned on the top edge: the game's up caret above the dot, in the plot's top margin; its own
         // price in the tooltip, on the caret too
         const text = `${pointTip(priceText(d.listing.price), d.x, opts.axis)}${d.over ? ' · above the chart' : ''}`;
         if (d.over) {

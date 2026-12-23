@@ -1,7 +1,7 @@
 // Trade Center Master: an animal as TCM sees it, read from a row of the game's storage or market
 // list. No game imports.
 //
-// row: BEAST's row (BEAST spec 4.7): row.get(field) and row.getAt(path, field).
+// row: BEAST's row: row.get(field) and row.getAt(path, field).
 import { GENE_IDS, geneScore, readGenes, toNumber } from './genes.js';
 
 // The game's values for a row's `gender` and `maturity`.
@@ -44,7 +44,7 @@ export function isInfertileElderly(animal) {
     return animal.maturity === Maturity.elderlyInfertile;
 }
 
-// The row fields readAnimal reads, for BEAST's data layer to read with the row (BEAST spec 4.7).
+// The row fields readAnimal reads, for BEAST's data layer to read with the row.
 export const ANIMAL_FIELDS = Object.freeze([
     'id', 'name', 'species', 'gender', 'maturity', 'isShoal', 'isExhibit', 'isPregnant',
     'ratings', 'colormorphLabel', 'auctionPrice', 'auctionIsConservationCredits',

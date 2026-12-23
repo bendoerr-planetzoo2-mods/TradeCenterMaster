@@ -1,4 +1,4 @@
-// Trade Center Master: a min-max range slider (UI list items 17, 18): a track, the chosen span filled, two handles,
+// Trade Center Master: a min-max range slider: a track, the chosen span filled, two handles,
 // the values beside it. Dragging a handle moves it at once; letting go commits the range. No game imports, so Node
 // tests it.
 

@@ -1,6 +1,6 @@
-// Trade Center Master: Market Insights' numbers (spec 6.2-6.4, 6.6; release 1 plan T11). Written new; PZ2QoL's market
-// lister (d9e56bf) is the reference for the game facts only (plan 3.9). Everything here works on one species' price
-// book entries (pricebook.js readListing): CC listings from players only, the player's own never among them (6.2).
+// Trade Center Master: Market Insights' numbers. Written new; PZ2QoL's market
+// lister (d9e56bf) is the reference for the game facts only. Everything here works on one species' price
+// book entries (pricebook.js readListing): CC listings from players only, the player's own never among them.
 // No game imports, so Node tests it.
 import { medalOf, MEDALS, Sex, stageOf } from './animal.js';
 import { comparables, fitToScore, median, MIN_COMPARABLES, morphOf, priceBy, recommend, suggested, usualMorph } from './pricing.js';
@@ -71,11 +71,11 @@ export function axisValue(l, axis) {
     return typeof g === 'number' && Number.isFinite(g) ? Math.round(g * 100) : null;
 }
 
-// Prices by group (6.2, UI list item 92): the table's rows in their groups, each row statsOf its listings. listings:
+// Prices by group: the table's rows in their groups, each row statsOf its listings. listings:
 // the species' shown (the chart's group); mine: the player's own live listings of it, as { price, score }. First All and
 // Yours (title null), then Sex and age, Medal and Colour morph, each row with what its icon needs (sex, medal, morph); a
 // group without listings is left out. Colour morph shows when a morph is listed: each morph, then Normal coat (the
-// species' usual coat, morph ''), the base What lists for more sets the morphs against (S33i: it was missing here).
+// species' usual coat, morph ''), the base What lists for more sets the morphs against (in the game, #52: it was missing here).
 // [{ title, rows: [{ key, label, ...statsOf, sex?, medal?, morph? }] }]
 export function priceGroups(listings, mine = []) {
     const list = priced(listings);
@@ -110,7 +110,7 @@ export function priceGroups(listings, mine = []) {
     return out;
 }
 
-// A name cut to fit a fixed column (S33i): the game's UI draws no "…" for text-overflow, so a long colour morph's name
+// A name cut to fit a fixed column: the game's UI draws no "…" for text-overflow, so a long colour morph's name
 // stopped mid-letter at the column's edge. Over max characters, cut at the last word that leaves room for "…" (or
 // mid-word when that word would leave under two thirds of max) and add "…"; the whole name stays in the row's tooltip
 export function fitName(name, max) {
@@ -122,9 +122,9 @@ export function fitName(name, max) {
     return `${cut.replace(/[\s,:;–-]+$/, '')}…`;
 }
 
-// A name cut to a width, in ems of the game's font (S35b): counting characters can't fit a proportional font, so the
+// A name cut to a width, in ems of the game's font: counting characters can't fit a proportional font, so the
 // species list cut "Common Hippopotamus" past the room its count left and kept short names a column could hold; the
-// desks' tables cut names mid-letter at their columns' edges (S36b; Gameface draws no "…"). The advance of each
+// desks' tables cut names mid-letter at their columns' edges (in the game; Gameface draws no "…"). The advance of each
 // character of Noto Sans, the game's font (ui/fonts/NotoSans-Bold.ttf and -Regular.ttf), in thousandths of an em, from
 // " " to "~"; any other character counts as a wide letter. The cut follows fitName's: the last word when it leaves two
 // thirds of the room, else mid-word, then "…"
@@ -158,7 +158,7 @@ export function textEm(text, weight = 'bold') {
     return w / 1000;
 }
 // a text exactly as wide as its room fits: a column sized to its widest text (deskparts.js layoutColumns) gives back a
-// room that floating point can put a hair under the text (S36e: every column's widest cell was cut), so widths within
+// room that floating point can put a hair under the text (in the game: every column's widest cell was cut), so widths within
 // FIT_SLACK_EM count as equal
 const FIT_SLACK_EM = 1e-6;
 export function fitTextEm(name, maxEm, weight = 'bold') {
@@ -175,7 +175,7 @@ export function fitTextEm(name, maxEm, weight = 'bold') {
 export const boldEm = text => textEm(text, 'bold');
 export const fitNameEm = (name, maxEm) => fitTextEm(name, maxEm, 'bold');
 
-// A colour morph's short name (UI list item 92): the game names many "<name>: <coat>" ("King springbok: White pied coat
+// A colour morph's short name: the game names many "<name>: <coat>" ("King springbok: White pied coat
 // with dark flank markings"); the part before the colon, else the whole name
 export function morphShort(name) {
     const s = name == null ? '' : String(name);
@@ -183,7 +183,7 @@ export function morphShort(name) {
     return at > 0 ? s.slice(0, at) : s;
 }
 
-// What lists for more (6.2, UI list item 93): each group's rows against one base row, the base last: Medal (Gold,
+// What lists for more: each group's rows against one base row, the base last: Medal (Gold,
 // Silver, Bronze) against No medal; Colour morph (each, dearest first) against the species' usual coat, Normal coat;
 // Sex: Female against Male; Age: Juvenile against Adult, only when juveniles are listed. Each row its count and median;
 // share: its median over the dearest median of all the rows (the bars share one scale); times: its median as a multiple
@@ -222,13 +222,13 @@ export function listsForMore(listings) {
     }));
 }
 
-// The chart's typical price (6.3, UI list items 90, 96): for the whole market shown, the median asking price and the
+// The chart's typical price: for the whole market shown, the median asking price and the
 // middle half (P25 to P75) along the axis. On the gene score in each medal's band (MEDAL_EDGES, x the medal score), so a
 // medal's jump shows; on a gene one band across. A band's listings, in order across, are cut by count into steps of
 // STEP_MIN or more, at most STEPS_MAX to a band, listings at one value never split (the cut moves past them; a step
 // left thin joins its nearer neighbour). A band with fewer than BAND_MIN in all is one faint mark (faint: true).
 // Steps about 5 points wide with 4 or more listings zigzagged: medians of 10 to 20 asks wander more than the market
-// rises (S33h's Grey Wolf Gold, 900 → 1,450 → 700 → 1,950 across 75-95). [{ band, faint, from, to, x, count, median,
+// rises (Grey Wolf Gold in the game, #52: 900 → 1,450 → 700 → 1,950 across 75-95). [{ band, faint, from, to, x, count, median,
 // p25, p75 }]: band the medal ('none' .. 'gold') or null on a gene, from and to the step's listings' least and greatest
 // value across, x their median, in band order then across
 export const BAND_MIN = 4;
@@ -289,7 +289,7 @@ export function typicalPrices(listings, axis) {
     return out;
 }
 
-// The chart's groups (UI list item 90): the listings shown, by sex and age as Prices by group's rows. key -> label
+// The chart's groups: the listings shown, by sex and age as Prices by group's rows. key -> label
 export const CHART_GROUPS = Object.freeze({ all: 'All', femaleAdult: 'Female adult', maleAdult: 'Male adult', elderly: 'Elderly' });
 export function inGroup(l, group) {
     const stage = stageOf(l.maturity);
@@ -299,7 +299,7 @@ export function inGroup(l, group) {
     return true;
 }
 
-// The Animal pane's animal's own price line (UI list item 90): the fit Recommended uses (pricing.js fitToScore, the
+// The Animal pane's animal's own price line: the fit Recommended uses (pricing.js fitToScore, the
 // Theil-Sen median line) on its comparables, across the axis shown, from the least to the greatest of their values and
 // the animal's own. { slope, count, from: { x, y }, to: { x, y } }, or null without a fit (fewer than 4 comparables with
 // a value across, or 3 pairs 3 points apart)
@@ -322,14 +322,14 @@ export function placeOf(price, comps) {
     return { place: ladderPrices.filter(p => p < price).length + 1, of: ladderPrices.length + 1 };
 }
 
-// a place in line in words, the In line value's tooltip (UI list item 87): "3 of the 6 listings are cheaper." for 4 of 7
+// a place in line in words, the In line value's tooltip: "3 of the 6 listings are cheaper." for 4 of 7
 // (the place counts the price itself, so 6 listings)
 export function placeTip(place, of) {
     const n = of - 1;
     return place > 1 ? `${place - 1} of the ${n} listings ${place === 2 ? 'is' : 'are'} cheaper.` : `None of the ${n} listings are cheaper.`;
 }
 
-// a price as a multiple of what Quick release pays (UI list item 88): one decimal under 10 ("4.5"), whole from 10
+// a price as a multiple of what Quick release pays: one decimal under 10 ("4.5"), whole from 10
 // ("48", "1,200"); null without both above 0
 export function timesOf(price, release) {
     if (!(price > 0) || !(release > 0)) return null;
@@ -337,16 +337,16 @@ export function timesOf(price, release) {
     return r < 10 ? r.toFixed(1) : cc(Math.round(price / release));
 }
 
-// The price steps (6.4), as numbers in 3.9's order, then the default's: [{ key, label, value }] with value a number or
+// The price steps, as numbers in PZ2QoL's order, then the default's: [{ key, label, value }] with value a number or
 // text; key names the step (count, group, scaled, median, fitted, range, limits, recommended, default). rule: the default
-// price rule (5.2); limits: the game's for this animal when known
+// price rule; limits: the game's for this animal when known
 export function priceSteps(animal, listings, rule, limits = {}) {
     const rec = recommend(animal, listings, limits);
     const s = rec.steps;
     const scaled = [s.medalMode === 'scaled' ? 'medals scaled' : '', s.morphMode === 'scaled' ? 'colour morph scaled' : '',
         s.morphMode === 'any morph' ? 'any colour morph' : ''].filter(Boolean).join(', ');
     const steps = [{ key: 'count', label: 'Comparables', value: s.count }];
-    // with none, nothing else holds a figure (S28a)
+    // with none, nothing else holds a figure (seen in the game)
     if (!s.count) return steps.concat([{ key: 'recommended', label: 'Recommended', value: 0 }]);
     steps.push({ key: 'group', label: 'Group', value: TIER_WORDS[s.tier] || '–' });
     if (scaled) steps.push({ key: 'scaled', label: 'Scaled', value: scaled });
@@ -379,7 +379,7 @@ export function ruleText(rule) {
     }
 }
 
-// Every price (6.4), each with the place in line it takes: [{ key, label, price, place, of, cash, quick }]; key names the
+// Every price, each with the place in line it takes: [{ key, label, price, place, of, cash, quick }]; key names the
 // price (recommended, suggested, cheapest, place, release, default, quickTrade, quickRelease). opts: { rule (the default),
 // cheapestPct, placePct, releaseTimes, limits, quick: { tradeCash, releaseCC } from Check storage when known }
 export function everyPrice(animal, listings, opts = {}) {
@@ -399,7 +399,7 @@ export function everyPrice(animal, listings, opts = {}) {
     return rows;
 }
 
-// The confidence and its drivers (6.4, 3.10): { level, count, closeness, scaled, guessed }
+// The confidence and its drivers: { level, count, closeness, scaled, guessed }
 export function confidenceDrivers(animal, listings) {
     const rec = recommend(animal, listings);
     const s = rec.steps;
@@ -412,7 +412,7 @@ export function confidenceDrivers(animal, listings) {
     };
 }
 
-// The Animal pane's tooltips (UI list item 89): one short sentence about this animal with its own numbers, by the row's
+// The Animal pane's tooltips: one short sentence about this animal with its own numbers, by the row's
 // key: count, group, scaled, median, fitted, range, limits (Price steps); recommended, suggested, cheapest, place, release,
 // default, quickTrade, quickRelease (Prices, Quick actions); level, confScaled, guessed (Confidence). The comparables'
 // groups as pricing.js comparables builds them. opts: { rule, limits, cheapestPct, placePct, releaseTimes, name, species }: the default price
@@ -487,11 +487,11 @@ export function paneTips(animal, listings, opts = {}) {
     };
 }
 
-// Prices by group's headings in words (UI list items 89, 92), in its column order after the name
+// Prices by group's headings in words, in its column order after the name
 export const STAT_TIPS = Object.freeze(['Listings', 'Cheapest', 'A quarter are cheaper', 'Half are cheaper', 'Average price',
     'Three quarters are cheaper', 'Dearest', 'Average genetics']);
 
-// A market listing against the curve (6.4): its asking price over its own Recommended, the listing itself left out of
+// A market listing against the curve: its asking price over its own Recommended, the listing itself left out of
 // its comparables (comparables leaves out a listing whose key is the animal's; a book entry is a CC listing, which its
 // key holds). A fraction, or null without one
 export function vsCurve(listing, listings) {
@@ -499,20 +499,20 @@ export function vsCurve(listing, listings) {
     return r > 0 && listing.price > 0 ? listing.price / r - 1 : null;
 }
 
-// Bargains (6.5): a listing at least this many percent under its own Recommended, a TCM setting (bargainPct)
+// Bargains: a listing at least this many percent under its own Recommended, a TCM setting (bargainPct)
 export const BARGAIN_PCT = 30;
 // The game's listing cap a market animal's Recommended and margin are held to: the game gives an animal's own limits only once it is the
-// storage panel's selection, and 10,000 is the cap the owner knows across animals (owner, 2026-12-09; BEAST S28 5 a)
+// storage panel's selection, and 10,000 is the cap the owner knows across animals (owner, 2026-12-09)
 export const LISTING_CAP = 10000;
 
-// A market listing as a buy (6.5): its own Recommended and confidence, with itself left out of its comparables (as
+// A market listing as a buy: its own Recommended and confidence, with itself left out of its comparables (as
 // vsCurve); its price against it; a bargain when that is at least pct% under, with Medium or High confidence, and never
-// the player's own; its margin: what it would list at under the default price (rule; 5.2), held to LISTING_CAP, less its
+// the player's own; its margin: what it would list at under the default price rule, held to LISTING_CAP, less its
 // asking price, in CC and as a fraction of the asking price. { recommended, confidence, vs, bargain, price, margin,
 // marginPct }
 export function bargainOf(listing, listings, rule, pct = BARGAIN_PCT) {
     const animal = { ...listing, isCC: true };
-    // Recommended held to the same cap, as 3.9 holds it to the limits it knows: a bargain and its margin side by side
+    // Recommended held to the same cap, as pricing.js holds it to the limits it knows: a bargain and its margin side by side
     // agree (Old Man on #30)
     const rec = recommend(animal, listings, { max: LISTING_CAP });
     const vs = rec.price > 0 && listing.price > 0 ? listing.price / rec.price - 1 : null;
@@ -529,19 +529,19 @@ export function bargainOf(listing, listings, rule, pct = BARGAIN_PCT) {
 // a species' listings in words, on both species lists: "1 listing", "38 listings"
 export const listingsText = n => `${n} listing${n === 1 ? '' : 's'}`;
 
-// The left column (6.1): each species in the book with its listings known, median price and when it was checked.
+// The left column: each species in the book with its listings known, median price and when it was checked.
 // book: the price book. [{ species, count, median, at }], most listings first
 export function speciesRows(book) {
     return book.species().map(sp => {
         const list = priced(book.forSpecies(sp));
-        // icon: the portrait's file name a listing of it gave (UI list item 99), raw: a listing's species as the game names it
+        // icon: the portrait's file name a listing of it gave, raw: a listing's species as the game names it
         const withIcon = list.find(l => typeof l.icon === 'string' && l.icon);
         return { species: sp, count: list.length, median: median(list.map(l => l.price)), at: book.refreshedAt(sp),
             icon: withIcon ? withIcon.icon : undefined, raw: list.length ? list[0].species : undefined };
     }).sort((a, b) => b.count - a.count || String(a.species).localeCompare(String(b.species)));
 }
 
-// Market Insights' species list (UI list item 99): every species the game lists, the ones in Animal Storage first,
+// Market Insights' species list: every species the game lists, the ones in Animal Storage first,
 // each group A to Z by its name. all: [{ id, raw }], the Market's species list (market.js speciesAll); stored: Map
 // id -> { raw, count, icon }, Animal Storage's animals by species; known: speciesRows(book); nameOf(raw) -> its name.
 // A species in storage or the book but not in the game's list is shown too. Each row { species, raw, stored, count,

@@ -1,5 +1,5 @@
-// Trade Center Master: the page side of the listing engine (spec 7; release 1 plan T4). Written new;
-// PZ2QoL's lister (d9e56bf) is the reference for the game facts only (plan 3.9).
+// Trade Center Master: the page side of the listing engine. Written new;
+// PZ2QoL's lister (d9e56bf) is the reference for the game facts only.
 //
 // The engine runs in Lua (tcm.engine.lua). In game Lua never sees the storage selection, so while the engine
 // watches a row (TCM_EngineWatch id, key) this page reports, every 100 ms, the selection, what the game allows
@@ -40,7 +40,7 @@ const num = v => (typeof v === 'number' && Number.isFinite(v) ? String(v) : '-')
 const enc = v => encodeURIComponent(text(v));
 
 // The fingerprint's separator: byte 31, the unit separator. Player names carry "|" ("[STRING_LITERAL:Value=|Zeinab|]",
-// S26a 4.2), which split such a name into more fields. A byte 31 in a field becomes a space, as in Lua
+// seen in the game), which split such a name into more fields. A byte 31 in a field becomes a space, as in Lua
 // (tcm.engine.lua PRINT_SEP).
 export const PRINT_SEP = '\x1f';
 const printField = v => text(v).replace(/\x1f/g, ' ');
@@ -73,7 +73,7 @@ export const marketPrint = (read, key) => fingerprint(read, key, marketPath);
 
 // The job: "tcm1 <mode>[ onrefused=quicktrade|release]", then "<key> <fingerprint%> <price|-> <hours>" per
 // animal. mode: list, check, quicktrade, release, rehome, unlist. items: [{ key, print, price, hours }]; price
-// 0 or none is "-" (spec 3.8: the engine never lists without a price). opts.onRefused (a list only, spec 5.2
+// 0 or none is "-" (the engine never lists without a price). opts.onRefused (a list only,
 // If refused): 'quicktrade' or 'release'. A key the engine can't take is left out and named in skipped; items are the
 // ones sent, in the job's order: the run's results come back in that order (tcm.engine.lua stateJson), each under the
 // slot the engine found the animal at, which may not be the slot sent (locate; Old Man on #26).
@@ -153,7 +153,7 @@ export function createEngine(env) {
     const stateFns = new Set();
     const asks = new Map(); // req -> resolve
     // the length of each listing this page's list runs made, by its animal's print: the Trades Desk's time up. The
-    // game's default listing is 6 h, its longest 12 h (BEAST S27, S26a); a listing TCM didn't make is taken as 12 h.
+    // game's default listing is 6 h, its longest 12 h (seen in the game); a listing TCM didn't make is taken as 12 h.
     // In memory, for this run of the game; an unlist this page made drops the animal's entry (Old Man on #27), as does
     // the Trades Desk seeing the animal back in storage, so an expired listing listed again by the game's own Trade
     // doesn't inherit it (Lilith on #27)

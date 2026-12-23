@@ -1,6 +1,6 @@
-/* Trade Center Master (spec 5.1): Quick List's confidence dot (3.10), left of its badge (at its right, the button's
-   round end cut it, S26), and the place of its tooltip. Everything else on the game's storage panel is the game's own
-   buttons and tooltip classes, copied (spec 1.3). Gameface needs display set on each element. */
+/* Trade Center Master: Quick List's confidence dot, left of its badge (at its right, the button's
+   round end cut it in the game), and the place of its tooltip. Everything else on the game's storage panel is the game's own
+   buttons and tooltip classes, copied. Gameface needs display set on each element. */
 .TradeCenterMaster_dot {
     display: block;
     width: 0.5rem;
@@ -15,7 +15,7 @@
 .TradeCenterMaster_dot_none { background-color: #8a8a8a; }
 
 /* the tooltip's place: above the hovered button, its right edge on the button's (quicklist.js sets left and top), as
-   the storage panel sits at the screen's right edge: centred, it ran off the screen (S26) */
+   the storage panel sits at the screen's right edge: centred, it ran off the screen in the game */
 .TradeCenterMaster_tip {
     display: flex;
     position: absolute;
@@ -24,7 +24,7 @@
     transform: translate(-100%, -100%);
 }
 
-/* TCM's toolbar (toolbar.js; spec 2.1): copies of the game's own round header button, in a group with the header
+/* TCM's toolbar (toolbar.js): copies of the game's own round header button, in a group with the header
    filters' spacing (AnimalMarketStorage.css). On the Storage tab it sits first in the header's right side, before the
    location toggle; on the Trading tab, which has no right side, it takes the header's free width and sits at its end */
 .TradeCenterMaster_toolbar {
@@ -40,7 +40,7 @@
     justify-content: flex-end;
 }
 
-/* the Sales Desk (salesdesk.js; spec 3; release 1 plan T8): a BEAST page, so its own styles (spec 1.3) */
+/* the Sales Desk (salesdesk.js): a BEAST page, so its own styles */
 .TradeCenterMaster_deskTip {
     display: none;
     position: fixed;
@@ -69,7 +69,7 @@
 .TradeCenterMaster_speciesName { flex-grow: 1; white-space: nowrap; overflow: hidden; }
 .TradeCenterMaster_speciesCount { margin-left: 0.4rem; color: #6b5844; white-space: nowrap; }
 /* flex: 1 (a basis of 0): Gameface doesn't shrink a flex box below its content, min-width 0 or not, so a box that
-   grows from its content pushed the right panel off the card and the table past the page (S27c, measured; PZ2QoL's
+   grows from its content pushed the right panel off the card and the table past the page (measured in the game; PZ2QoL's
    viewport, d9e56bf, is flex: 1) */
 .TradeCenterMaster_middle { flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .TradeCenterMaster_filters { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 0.3rem 0.6rem; border-bottom: 0.08rem solid #cbbda5; }
@@ -100,7 +100,7 @@
 .TradeCenterMaster_c_price { width: 5.5rem; justify-content: flex-end; }
 .TradeCenterMaster_c_confidence { width: 5.5rem; justify-content: center; }
 .TradeCenterMaster_c_state { flex-grow: 1; }
-/* the Trades Desk's columns (spec 4.4): its 18 fit the table, narrower than the Sales Desk's (BEAST S27 follow-up b) */
+/* the Trades Desk's columns: its 18 fit the table, narrower than the Sales Desk's */
 .TradeCenterMaster_trades .TradeCenterMaster_c_animal { width: 8rem; }
 .TradeCenterMaster_trades .TradeCenterMaster_c_species { width: 7rem; }
 .TradeCenterMaster_trades .TradeCenterMaster_c_age, .TradeCenterMaster_trades .TradeCenterMaster_c_v,
@@ -128,7 +128,7 @@
 .TradeCenterMaster_icon { width: 2.2rem; height: 2.2rem; margin-right: 0.5rem; border-radius: 1.1rem; background-color: #3c2d1e; background-size: 1.4rem 1.4rem; background-position: center; background-repeat: no-repeat; cursor: pointer; }
 .TradeCenterMaster_icon.TradeCenterMaster_disabled { opacity: 0.4; cursor: default; }
 
-/* the Sales Desk's actions (deskactions.js; release 1 plan T9): the right panel's tabs, options, quick preview and
+/* the Sales Desk's actions (deskactions.js): the right panel's tabs, options, quick preview and
    its one button */
 .TradeCenterMaster_sideGroup, .TradeCenterMaster_sideLine, .TradeCenterMaster_sideWrap, .TradeCenterMaster_sideTotal,
 .TradeCenterMaster_sheet, .TradeCenterMaster_sheetLine, .TradeCenterMaster_sheetName, .TradeCenterMaster_sheetValue,
@@ -147,34 +147,32 @@
 .TradeCenterMaster_go { align-items: center; justify-content: center; height: 2.2rem; border-radius: 1.1rem; background-color: #3c2d1e; color: #f7f1e6; font-weight: bold; cursor: pointer; }
 .TradeCenterMaster_go.TradeCenterMaster_disabled { opacity: 0.4; cursor: default; }
 
-/* Market Insights (insights.js, chart.js; release 1 plan T11): the species, the Market and Animal panes, the list. Boxes
-   that fill grow from 0 (flex: 1), as Gameface doesn't shrink a flex box below its content (S27c) */
+/* Market Insights (insights.js, chart.js): the species, the Market and Animal panes, the list. Boxes
+   that fill grow from 0 (flex: 1), as Gameface doesn't shrink a flex box below its content, as seen in the game */
 .TradeCenterMaster_insRight, .TradeCenterMaster_insTop, .TradeCenterMaster_insBottom, .TradeCenterMaster_pane,
 .TradeCenterMaster_paneHead, .TradeCenterMaster_paneTitle, .TradeCenterMaster_paneNote, .TradeCenterMaster_chartWrap,
 .TradeCenterMaster_axisX {
     display: flex;
 }
-/* overflow: hidden, as the desks' middle column: a long list otherwise grew the bottom over the panes (S28a) */
+/* overflow: hidden, as the desks' middle column: a long list otherwise grew the bottom over the panes in the game */
 .TradeCenterMaster_insRight { flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 /* the list a fixed height, the panes the rest: Gameface grew the list's box to its content, a long Market tab
-   squeezing the panes to a strip (S28, tried live). About 8 rows high: its tabs, its headings and 5 rows with part of a
-   sixth, its own scroll for more; 40% of the page left 3 rows in a tall box while the panes ran off their foot (UI
-   list item 63) */
+   squeezing the panes to a strip (tried live in the game). About 8 rows high: its tabs, its headings and 5 rows with part of a
+   sixth, its own scroll for more; 40% of the page left 3 rows in a tall box while the panes ran off their foot */
 .TradeCenterMaster_insTop { flex-direction: row; flex: 1; min-height: 0; overflow: hidden; }
 .TradeCenterMaster_insBottom { flex-direction: column; flex: 0 0 auto; height: 16.6666666667rem; min-height: 0; overflow: hidden; border-top: 0.08rem solid #cbbda5; padding-top: 0.3rem; }
 .TradeCenterMaster_pane { flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; padding: 0.3rem 0.6rem; }
 .TradeCenterMaster_marketPane { flex: 1; }
-/* a fixed width too: an empty or short pane gave its width to the chart (S28); the game's info panel's width (UI list
-   item 78, below) */
+/* a fixed width too: an empty or short pane gave its width to the chart in the game; the game's info panel's width (below) */
 .TradeCenterMaster_animalPane { flex: 0 0 auto; border-left: 0.08rem solid #cbbda5; }
 .TradeCenterMaster_paneHead { flex-direction: row; align-items: center; flex-shrink: 0; margin-bottom: 0.3rem; }
 .TradeCenterMaster_paneTitle { font-weight: bold; margin-right: 0.6rem; white-space: nowrap; }
 .TradeCenterMaster_paneNote { color: #6b5844; white-space: nowrap; margin: 0.2rem 0; }
 .TradeCenterMaster_icon.TradeCenterMaster_small { width: 1.6rem; height: 1.6rem; border-radius: 0.8rem; background-size: 1rem 1rem; }
-/* the chart (chart.js; UI list items 81-84), on the tan "Market prices" panel as the game's Management graphs draw
+/* the chart (chart.js), on the tan "Market prices" panel as the game's Management graphs draw
    theirs (LineChartGraph.js): no ground of its own, the price column left of the box, the values across under it. The
    box 16rem high, its plot a layer inset by chart.js (PAD, the ring's radius, inside every side) so a dot or the ring at
-   an edge is drawn whole (UI list item 74) */
+   an edge is drawn whole */
 .TradeCenterMaster_chartWrap { flex-direction: column; flex-shrink: 0; }
 .TradeCenterMaster_chart { position: relative; height: 16rem; flex: 1; overflow: hidden; }
 .TradeCenterMaster_chartLayer { display: flex; position: absolute; }
@@ -205,7 +203,7 @@
 /* the chart's lines (LineChartGraph.js drawLayer: 2px, round ends): a strip a dot tall, placed and turned by chart.js,
    the line through its middle and past each end by half its width, as a round cap. The typical price's line in the
    panel's brown, letting the mouse through to its ribbons and points; a band too thin for one its faint mark; the Animal
-   pane's animal's price line in the ring's pink (UI list item 90) */
+   pane's animal's price line in the ring's pink */
 .TradeCenterMaster_medianLine { height: 0.5555555556rem; }
 .TradeCenterMaster_medianBar { left: -0.0555555556rem; right: -0.0555555556rem; top: 50%; height: 0.1111111111rem; margin-top: -0.0555555556rem; border-radius: 0.0555555556rem; }
 .TradeCenterMaster_medianLine.TradeCenterMaster_s_typical { pointer-events: none; }
@@ -216,7 +214,7 @@
    dot, in the line's brown, its tooltip the step's prices */
 .TradeCenterMaster_ribbon { background-color: rgba(var(--brown-triplet), 0.15); }
 .TradeCenterMaster_typicalPoint { width: 0.3333333333rem; height: 0.3333333333rem; margin-left: -0.1666666667rem; margin-top: -0.1666666667rem; border-radius: 0.1666666667rem; background-color: var(--brown); }
-/* the chart's groups (UI list item 90): a row of the game's toggle chips under the panel's heading */
+/* the chart's groups: a row of the game's toggle chips under the panel's heading */
 .TradeCenterMaster_chartGroups { display: flex; flex-direction: row; flex-shrink: 0; padding: 0 0.3333333333rem 0.2777777778rem 0.3333333333rem; }
 /* the axes' values (LineChartGraph.css: bold), full brown, sized by BEAST_text on the elements that hold them (chart.js),
    none here; each price after the game's CC leaf. The prices in the column left of the box, each at its step; under the
@@ -244,7 +242,7 @@
 .TradeCenterMaster_m_none { background-color: #77706a; }
 .TradeCenterMaster_insights .TradeCenterMaster_c_price { width: 7rem; justify-content: flex-end; }
 .TradeCenterMaster_c_quick { width: 7rem; justify-content: flex-end; }
-/* T12 (spec 6.5): the Market tab's margin; Buy in the Animal pane, the desks' button */
+/* the Market tab's margin; Buy in the Animal pane, the desks' button */
 .TradeCenterMaster_c_margin { width: 8rem; justify-content: flex-end; }
 .TradeCenterMaster_buy { margin-top: 0.4rem; flex-shrink: 0; padding: 0 1rem; }
 
@@ -297,7 +295,7 @@
     color: rgba(var(--brown-triplet), 0.72);
 }
 /* a ticked row is pink with cream text, also when it is blocked: after the blocked rule, at its weight, so the
-   pale fill and brown text don't leave the ticked row's cream text on cream (S31, BEAST#91 2.13) */
+   pale fill and brown text don't leave the ticked row's cream text on cream (seen in the game, BEAST#91) */
 .TradeCenterMaster_ledger .TradeCenterMaster_row.TradeCenterMaster_ticked {
     background-color: var(--pink);
     color: var(--white);
@@ -477,7 +475,7 @@
     background-color: var(--pinkLight);
 }
 /* an "on" round button (Filters while its pop-up is open or a filter is set, Reset while a filter is set): BEAST's
-   pink fill, which the white above would cover, so its white icon shows (S31, BEAST#91 2.5) */
+   pink fill, which the white above would cover, so its white icon shows (seen in the game, BEAST#91) */
 .TradeCenterMaster_ledger .TradeCenterMaster_icon.BEAST_on {
     background-color: var(--pink);
 }
@@ -530,7 +528,7 @@
     opacity: 0.5;
 }
 /* the band above the table: Filters, the name box, the Genes range, then the shown count and the commands. What
-   doesn't fit the band's width starts a second row (owner, S36c: with the 15rem species list the Trades Desk's band ran
+   doesn't fit the band's width starts a second row (owner, in the game: with the 15rem species list the Trades Desk's band ran
    "Select stale" past the panel): the grow spacer fills the first row, so a second row's pieces sit at the right,
    under where they were; the game's row-gap between the rows */
 .TradeCenterMaster_ledger .TradeCenterMaster_middle {
@@ -927,13 +925,13 @@
 }
 /* the Trades Desk in the Ledger (UI pass step 4): its columns and the tick fit the table on the 98rem page (its 16:9
    width, BEAST#93; tests/css.test.mjs sums them); the text columns take what is left and cut their text short. The
-   species list and the panel as the Sales Desk's (UI list item 58); V, L, F, I gone (item 56), so Name and Species
+   species list and the panel as the Sales Desk's; V, L, F, I gone, so Name and Species
    are wider */
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_species { width: 15rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_side { width: 20rem; }
-/* S33d: room for the headings and values cut in the game (Confidence, New price, On market's two times, the species)
+/* room for the headings and values cut in the game (Confidence, New price, On market's two times, the species)
    from Name, vs Rec. and In line, which had more than they show */
-/* S35d: the species list Market Insights' (15rem, was 12rem, owner's pick). S36f (the owner): In line "X/N", Staleness a
+/* the species list Market Insights' (15rem, was 12rem, owner's pick). The owner: In line "X/N", Staleness a
    dot, Remaining the time left; each of the listing's columns holds its longest text or its bold heading
    (tests/css.test.mjs measures them), Species and Name take the rest, cut with "…" (tradesdesk.js NAME_CELLS) */
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_animal { width: 8.13rem; flex-grow: 1; }
@@ -950,7 +948,7 @@
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_line { width: 3.7rem; justify-content: flex-end; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_market { width: 4.9rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_c_stale { width: 4.4rem; justify-content: center; }
-/* Staleness's dot in the game's traffic-light colours (S36f): Stale bad, Watch and Underpriced a warning, Healthy good */
+/* Staleness's dot in the game's traffic-light colours: Stale bad, Watch and Underpriced a warning, Healthy good */
 .TradeCenterMaster_staleDot {
     display: flex;
     width: 0.7777777778rem;
@@ -960,9 +958,9 @@
 .TradeCenterMaster_staleDot.TradeCenterMaster_stale_good { background-color: var(--positive); }
 .TradeCenterMaster_staleDot.TradeCenterMaster_stale_warn { background-color: var(--warning); }
 .TradeCenterMaster_staleDot.TradeCenterMaster_stale_bad { background-color: var(--negative); }
-/* UI list item 59: the band as the Sales Desk's. Refresh prices, the search field, Show's six options, Expiring, the
-   counts and Select stale take about 65rem with the Sales Desk's 14.2rem field (measured on S33's screenshots); the
-   field here is narrower. With the 15rem species list (S35d) the middle is 61rem at 16:9, so what doesn't fit starts a
+/* the band as the Sales Desk's. Refresh prices, the search field, Show's six options, Expiring, the
+   counts and Select stale take about 65rem with the Sales Desk's 14.2rem field (measured on screenshots from the game); the
+   field here is narrower. With the 15rem species list the middle is 61rem at 16:9, so what doesn't fit starts a
    second row (the Ledger's band wraps) */
 .TradeCenterMaster_ledger.TradeCenterMaster_trades .TradeCenterMaster_searchField { width: 10.5rem; }
 .TradeCenterMaster_ledger .TradeCenterMaster_cell {
@@ -1007,7 +1005,7 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_paneTools > div + div {
     margin-left: 0.5555555556rem;
 }
-/* the chart's panel heading (UI list item 81): "Market prices", then its controls at the right, centred in the row;
+/* the chart's panel heading: "Market prices", then its controls at the right, centred in the row;
    Bargains a step after the axis choice */
 .TradeCenterMaster_panelHead.TradeCenterMaster_chartHead {
     align-items: center;
@@ -1042,7 +1040,7 @@
     border-bottom-color: var(--pink);
     border-left-color: var(--pink);
 }
-/* the list's widths (UI list item 65), as the Sales Desk's: Name at its width, not growing; the animal's columns at the
+/* the list's widths, as the Sales Desk's: Name at its width, not growing; the animal's columns at the
    desks' widths; the tab's own columns (Price, Confidence, Quick trade; Asking, vs Recommended or vs curve, Margin) each
    from a width that holds its heading whole, sharing the width left between them. tests/css.test.mjs sums each tab's
    against the 98rem page */
@@ -1057,7 +1055,7 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_buy {
     margin-top: 0.5555555556rem;
 }
-/* UI list item 22: the columns in the owner's order, a small gap before the medal and after the colour morph; the
+/* the columns in the owner's order, a small gap before the medal and after the colour morph; the
    colour morph as the game's icon (look.js MORPH_ICON), faint for the species' common colouring, its name in a
    tooltip; Maturity's dial at the column's left so the dials line up down the table */
 .TradeCenterMaster_ledger .TradeCenterMaster_c_rating {
@@ -1076,7 +1074,7 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_faintIcon {
     opacity: 0.45;
 }
-/* UI list item 24: a line holds the tick box outside the row's pill, as the game's Storage list; the heading's box
+/* a line holds the tick box outside the row's pill, as the game's Storage list; the heading's box
    (select all) sits the same way before the headings */
 .TradeCenterMaster_line {
     display: flex;
@@ -1097,7 +1095,7 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_line > .TradeCenterMaster_tick .TradeCenterMaster_tickFill {
     filter: var(--pink-filter);
 }
-/* UI list item 30: the actions pane as the game's right panel for a selected storage animal (AnimalStorageInfoPanel.css):
+/* the actions pane as the game's right panel for a selected storage animal (AnimalStorageInfoPanel.css):
    the ticked animals in a well; the tools in their own row; the actions stacked at the foot in a strip of brown at 10%
    (FiltersPopup.css .FiltersPopup_footer's colour), each a full-width button with its icon and its value at the right */
 .TradeCenterMaster_paneWell {
@@ -1219,7 +1217,7 @@
     margin-left: 0.2777777778rem;
 }
 
-/* UI list items 34-38, 42-44: the owner's second look (S32) */
+/* the owner's second look */
 /* 42: the headings as the game's list headings (ManagementListHeadingTab.css): on the page's cream, not the rows' paper
    shade; each 2rem tall, underlined in brown at 20%; the sorted one pink at 20%, as .toggled. Its words at the rows' 1em,
    a little larger than the label size they had (the owner's "a smidge larger"; the game's 1.1111em leaves Confidence no
@@ -1305,7 +1303,7 @@
    wider screen: Species and Name don't grow, State takes what is left. A narrower species list and a wider panel; the
    Confidence column wide enough for its heading; Species narrower (the species list names them in full). State, last,
    takes the rest, about 7rem, its words in a tooltip too. tests/css.test.mjs sums them against 98rem */
-/* S35d: the species list Market Insights' (15rem, was 12rem, owner's pick): 2rem of it from Species (7.5rem), 1rem from
+/* the species list Market Insights' (15rem, was 12rem, owner's pick): 2rem of it from Species (7.5rem), 1rem from
    State's share of the rest */
 .TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_species { width: 15rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_side { width: 20rem; }
@@ -1313,7 +1311,7 @@
 .TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_species { width: 5.5rem; flex-grow: 0; }
 .TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_confidence { width: 5rem; }
 .TradeCenterMaster_ledger.TradeCenterMaster_sales .TradeCenterMaster_c_state { width: 5.5rem; flex-grow: 1; }
-/* UI list items 39-41, 45, 46: the Bulk Actions panel (the owner's mock-up) */
+/* the Bulk Actions panel (the owner's mock-up) */
 /* the cards: one per selected animal on a darker step of the paper shade, rounded; Blush on hover, as a click deselects
    it; the wheel scrolls them */
 .TradeCenterMaster_cards {
@@ -1366,7 +1364,7 @@
     margin-right: 0.2222222222rem;
     filter: var(--brown-filter);
 }
-/* UI list item 58: a Trades Desk card's value is its asking price, an arrow in the quieter ink, the new price */
+/* a Trades Desk card's value is its asking price, an arrow in the quieter ink, the new price */
 .TradeCenterMaster_cardArrow {
     display: flex;
     margin-left: 0.2777777778rem;
@@ -1487,7 +1485,7 @@
 .TradeCenterMaster_paneStrip > .TradeCenterMaster_paneTools {
     margin: 0.2777777778rem 0 0 0;
 }
-/* UI list item 33: the panel while Refresh prices runs: lines of a name and its figure at the right, two bars (the
+/* the panel while Refresh prices runs: lines of a name and its figure at the right, two bars (the
    species' pages, the species), the game's tick beside each species done; Stop in the strip */
 .TradeCenterMaster_refreshLine {
     display: flex;
@@ -1533,7 +1531,7 @@
     overflow: hidden;
     margin-top: 0.2777777778rem;
 }
-/* UI list items 47-52: the owner's look at S33 */
+/* the owner's look at screenshots from the game (#50) */
 /* 47: a little room between the headings and the rows' well */
 .TradeCenterMaster_ledger .TradeCenterMaster_headLine {
     margin-bottom: 0.2777777778rem;
@@ -1565,7 +1563,7 @@
 .TradeCenterMaster_ledger .TradeCenterMaster_ticked .TradeCenterMaster_capIcon {
     filter: var(--white-filter);
 }
-/* UI list items 61-70: Market Insights as the owner saw it (screenshot 61-market-insights) */
+/* Market Insights as the owner saw it (screenshot 61-market-insights) */
 /* 61: a gap between the Market pane's title and its note; the list view's title rule above (its margin shorthand) took
    the title's right margin, so "Grey Wolf" ran into "120 listings" */
 .TradeCenterMaster_ledger .TradeCenterMaster_paneHead > .TradeCenterMaster_paneTitle {
@@ -1623,10 +1621,10 @@
     background-color: var(--brown);
     opacity: 0.6;
 }
-/* UI list items 78, 79: the Animal pane as the game's animal panel (the owner's approved mock-up, 2026-12-11; the
+/* the Animal pane as the game's animal panel (the owner's approved mock-up, 2026-12-11; the
    game's InfoPanelContainer.css, InnerPanel.css, ListItem.css, ListItemBackground.css, AnimalOverviewCard.css,
    NeedsBar.css, AnimalLifeTime.css). The pane at the game's info panel width, cream as its panel, its header band in the
-   game's land green, its body scrolling with the game's scrollbar (item 75) in its right padding. tests/css.test.mjs
+   game's land green, its body scrolling with the game's scrollbar in its right padding. tests/css.test.mjs
    checks the Market pane's stats table still fits beside it on a 98rem page */
 .TradeCenterMaster_ledger .TradeCenterMaster_animalPane {
     width: 26.5rem;
@@ -1728,7 +1726,7 @@
     white-space: nowrap;
 }
 /* the game's on/off toggle (ToggleButton.css; look.js toggleSwitch): its label, then the switch, the game's frame at
-   20% brown and the thumb, brown at the left, pink at the right when on (the chart's Bargains, UI list item 81) */
+   20% brown and the thumb, brown at the left, pink at the right when on (the chart's Bargains) */
 .TradeCenterMaster_switch, .TradeCenterMaster_switchLabel, .TradeCenterMaster_switchToggler, .TradeCenterMaster_switchFrame,
 .TradeCenterMaster_switchThumb {
     display: flex;
@@ -1834,7 +1832,7 @@
     margin-left: 0.4444444444rem;
     white-space: nowrap;
 }
-/* × Release (UI list item 88): each price as a multiple of what Quick release pays, a fixed width right of In line, so
+/* × Release: each price as a multiple of what Quick release pays, a fixed width right of In line, so
    both columns stand in line down the panel; its heading as wide over it. A heading before the last has no margin, so
    In line's stands over its column */
 .TradeCenterMaster_infoTimes {
@@ -2015,11 +2013,11 @@
     filter: var(--brown-filter);
 }
 
-/* a listing over the price axis's top (chart.js priceTop, UI list items 85, 95): its dot pinned in a strip above the top
+/* a listing over the price axis's top (chart.js priceTop): its dot pinned in a strip above the top
    line, its centre 12px over it (chart.js PIN_LIFT), so a listing at the top price, on the line, is never the same spot
-   (S33i: a 4,000 dot hid a pinned 4,500 one); the game's up caret (ArrowComponent.css arrowDirection_up) above the dot,
+   (in the game, #52: a 4,000 dot hid a pinned 4,500 one); the game's up caret (ArrowComponent.css arrowDirection_up) above the dot,
    2px clear of its rim, in the plot's taller top margin (chart.js PAD_TOP_PINNED, OVER_CARET), in its arrows' brown,
-   16px wide at 1080p (12px was hard to see in S33i) */
+   16px wide at 1080p (12px was hard to see in the game) */
 .TradeCenterMaster_ledger .TradeCenterMaster_point.TradeCenterMaster_pointOver {
     margin-top: -0.9444444444rem;
 }
@@ -2037,7 +2035,7 @@
     filter: var(--brown-filter);
 }
 
-/* UI list items 91, 92: a row that opens (look.js fold), as the game's ListItem with expanded (ListItem.css,
+/* a row that opens (look.js fold), as the game's ListItem with expanded (ListItem.css,
    ButtonOutline.css listItem, ArrowComponent.css; the Market filter's Genetics row, SpeciesHabitatFilterModal.js): a
    cream pill with the list item's outline, Outline Light at 90%, 0.1111rem and 0.2222rem at the foot; Rose Pink round
    its fill on hover, Rose Pink Dark while pressed; the caret before the icon, 1.5556rem, brown, down while closed and
@@ -2157,10 +2155,10 @@
     margin-top: 0.2777777778rem;
 }
 
-/* UI list item 92: Prices by group, open (insights.js groupTable): the headings over the columns; the rows on cream,
+/* Prices by group, open (insights.js groupTable): the headings over the columns; the rows on cream,
    rounded, in their groups, each group's heading over it with a gap above. Every value column a fixed 4.4rem,
    right-aligned; the name takes the rest and is cut if it must be (Gameface never shrinks a flex item below its text:
-   flex 1 and overflow hidden), so each column's values stand in one line whatever the row's name (item 71). Only Median
+   flex 1 and overflow hidden), so each column's values stand in one line whatever the row's name. Only Median
    bold; the names in full ink, All's bold; Yours faint while you list none. tests/css.test.mjs sums the columns against
    the Market pane on the 98rem page */
 .TradeCenterMaster_groupTable, .TradeCenterMaster_gtHead, .TradeCenterMaster_gtRow, .TradeCenterMaster_gtLabel,
@@ -2254,7 +2252,7 @@
     height: 1.2222222222rem;
 }
 
-/* UI list item 93: What lists for more (insights.js listsPanel): each group's heading, then its rows on cream,
+/* What lists for more (insights.js listsPanel): each group's heading, then its rows on cream,
    indented: the icon, the name (9.4rem with the gap after it, cut if it must be), "100 listed" in full ink (5.4rem), a bar for the median
    taking the rest (every bar on one scale, the base's fainter), the median after the CC leaf (5.2rem, bold), then the
    multiple of the base's median, the figure bold (9.6rem) */
@@ -2286,7 +2284,7 @@
 .TradeCenterMaster_moreRow + .TradeCenterMaster_moreRow {
     margin-top: 0.1666666667rem;
 }
-/* S33i: 192px at 1080p, room for insights.js's 27 characters (fitName) with a wide letter or two; the game draws no "…"
+/* 192px at 1080p, room for insights.js's 27 characters (fitName) with a wide letter or two; the game draws no "…"
    for text-overflow, so the name is cut in insights.js */
 .TradeCenterMaster_moreName {
     flex-shrink: 0;
@@ -2341,8 +2339,8 @@
     margin-right: 0.2777777778rem;
 }
 
-/* UI list item 99: Market Insights' species list, every species as the game's Zoopedia lists them, 15rem wide (52 of
-   136 names cut with "…" to their width beside a three-figure count, the whole name in the tooltip; S35b), the 2rem taken from the Market pane. Species Search on top
+/* Market Insights' species list, every species as the game's Zoopedia lists them, 15rem wide (52 of
+   136 names cut with "…" to their width beside a three-figure count, the whole name in the tooltip; seen in the game), the 2rem taken from the Market pane. Species Search on top
    (the desks' search field, the column's width), then the list's well with the game's scrollbar. A row is the
    Zoopedia's (AnimalListButton.css: ListItem animalListButton hasIcon boldLabel truncateLabel): 3.5556rem, a white
    pill with a white rim, Rose Pink at the rim on hover, Rose Pink filled when chosen; the small portrait
@@ -2353,9 +2351,9 @@
    pill fills the row's 3.5556rem (ListItemBackground.css), the portrait's box 0.5556rem left of the pill and 0.3889rem
    up from its bottom, so it stands 0.3889rem over the pill's top; in the box the 2.7778rem circle sits at the lower
    right (AnimalPortrait_stickerContainer small: top and left 0.7778rem), the picture fills the whole box, so the
-   animal stands in its circle and its head rises out of it at the top left (S35: the circle was centred in the box, the
+   animal stands in its circle and its head rises out of it at the top left (in the game: the circle was centred in the box, the
    animals low and right of their circles).
-   Gameface's divs are blocks: a box laid out as a flex row says display: flex (S35: without it the count fell under
+   Gameface's divs are blocks: a box laid out as a flex row says display: flex (in the game: without it the count fell under
    "N in storage" at the left) */
 .TradeCenterMaster_ledger .TradeCenterMaster_species.TradeCenterMaster_spList {
     width: 15rem;

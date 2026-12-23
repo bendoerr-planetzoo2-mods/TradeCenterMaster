@@ -1,10 +1,10 @@
-// Trade Center Master: species names as the game shows them, in the player's language (spec 8.3).
+// Trade Center Master: species names as the game shows them, in the player's language.
 // No setting: always the game's own name, or the internal one when the game has none. No game
 // imports: the game's text lookup is passed in, so Node tests it.
 //
 // A row's species comes as "[Animal_Warthog_Common]", "Animal_Warthog_Common" or
 // "Warthog_Common". The game's species list adds text after the brackets ("[Animal_Cheetah]n",
-// S26a 4.1): the key is what the first brackets hold, whatever follows. The game's name for it is
+// seen in the game): the key is what the first brackets hold, whatever follows. The game's name for it is
 // the row's own symbol when it sends one in brackets, else the text symbol Animal_<id>.
 const BRACKETED = /^\[([^\]]*)\]/;
 
@@ -78,7 +78,7 @@ export function createSpeciesNames(text, onFail = () => {}) {
 // 27123509), [SexualMaturityAge, AdultPrimeAge, ElderlyAge, Min, Max]: the ages a young adult, an adult and an elderly
 // animal start at, and the shortest and longest life. The game's Timeline puts its stage marks at the first three (a
 // meerkat's, measured on the game's own: 3, 5 and 11 years of a 14.8-year bar) and ends its bar at the animal's own
-// life, which lies between Min and Max. Market Insights' Animal pane draws its timeline from these (UI list item 79). A
+// life, which lies between Min and Max. Market Insights' Animal pane draws its timeline from these. A
 // species added by a game update is missing until the table is read again
 const LIFE_STAGES = Object.freeze({
     Aardvark: [2, 5, 16, 18, 28], Antelope_Nyala: [1.5, 5, 14, 15, 23], Antelope_Sable: [1.5, 5, 15, 16, 22],

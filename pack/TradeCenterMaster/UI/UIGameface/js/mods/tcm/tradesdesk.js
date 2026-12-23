@@ -1,23 +1,23 @@
-// Trade Center Master: the Trades Desk page (spec 4; release 1 plan T10). A BEAST page (E1) opened from the second
+// Trade Center Master: the Trades Desk page. A BEAST page opened from the second
 // of TCM's buttons in the Storage and Trading tabs' headers (toolbar.js). BEAST draws the frame: the title "Trade Center
 // Master - Trades Desk", the gear and the X; Esc closes the desk only.
 //
 // The player's own live listings: the storage rows on the market (reprice.js). On the left the species with their
 // listing count, the stale, watch and expiring counts in its tooltip; in the middle the band as the Sales Desk's
-// (deskparts.js; UI list item 59): Refresh prices, the search field, Show, Expiring < 1h, the shown and selected counts
-// and Select stale; then the table with its heading's tick box for all shown (spec 4.4); on the right Bulk Actions as
-// the Sales Desk's (UI list item 58): a card for each selected listing with its asking price and its new one, Market
+// (deskparts.js): Refresh prices, the search field, Show, Expiring < 1h, the shown and selected counts
+// and Select stale; then the table with its heading's tick box for all shown; on the right Bulk Actions as
+// the Sales Desk's: a card for each selected listing with its asking price and its new one, Market
 // Pricing with all six rules, Reprice and Unlist as stacked buttons with their values. Each action is one click
-// (agent notes 2.8); Reprice lists again for the settings' Duration. While Refresh prices runs the panel shows its
+// (agent notes); Reprice lists again for the settings' Duration. While Refresh prices runs the panel shows its
 // progress, as the Sales Desk's.
 // - Reprice takes each listing off (the engine's unlist job), waits SETTLE_MS at the least and then until each reads
 //   back in storage (BACK_WAIT_MS at most), finds each again by its row key, else by its print, and lists it at its new
-//   price (the list job). A new price of 0 never takes a listing off (spec 3.8); one equal to its asking price isn't
+//   price (the list job). A new price of 0 never takes a listing off; one equal to its asking price isn't
 //   taken off either. A Stop, or an unlist that didn't finish, lists nothing again. A run's results are matched to its
 //   animals by their place in the job, never by key (Old Man on #26).
 // - Ticks are kept by BEAST's row key, as the Sales Desk's; a job takes each animal's slot from the desk's last read
 //   and its print from the row (Kitten on #25).
-// - No explanations (spec 1.3): labels, numbers and tooltips; the staleness formula is the Staleness column's tooltip.
+// - No explanations: labels, numbers and tooltips; the staleness formula is the Staleness column's tooltip.
 // No game imports at the top, so Node tests it.
 import { cells, CONFIDENCE_LEVELS, deskRow } from './deskrows.js';
 import { byPlace, doneCount, moneyText, resultText } from './deskactions.js';
@@ -37,23 +37,23 @@ export const PAGE = 'TradesDesk';
 export const REDRAW_MS = 250;
 // the actions' icons, the game's: Reprice lists again, as the Sales Desk's List on market (IconTrade); Unlist is the
 // game's own Cancel on a listed storage animal (AnimalStorageInfoPanel.js, onSelectCancelMoveOrTrade). They mark the
-// cards' values too, as the Sales Desk's (UI list item 45)
+// cards' values too, as the Sales Desk's
 export const ACTION_ICONS = Object.freeze({ reprice: 'img/icons/IconTrade.svg', unlist: 'img/icons/Icon_Close.svg' });
-// the table's columns (spec 4.4): the animal's in the shared look (look.js), the listing's own after them, with their
+// the table's columns: the animal's in the shared look (look.js), the listing's own after them, with their
 // heading word and weight (UI pass step 4)
-// the Sales Desk's order for the animal's columns (UI list item 22), then the listing's own
-// no V, L, F, I: the room goes to the listing's own (UI list item 56)
+// the Sales Desk's order for the animal's columns, then the listing's own
+// no V, L, F, I: the room goes to the listing's own
 export const COLUMNS = [
     ['species', 'Species'], ['animal', 'Animal'], ['sex', 'Sex'], ['age', 'Maturity'], ['rating', 'Rating'], ['genes', 'Genes'],
     ['morph', 'Colour morph'], ['asking', 'Asking'],
     ['vs', 'vs Rec.'], ['confidence', 'Confidence'], ['line', 'In line'], ['market', 'Remaining'],
     ['stale', 'Staleness'], ['new', 'New price'],
 ];
-// the name columns' widths (tcm.css) and weights, their names cut to them with "…" (deskparts.js fitCell; S36b). The
-// listing's own columns hold their longest text at fixed widths (S36f, the owner: In line "X/N", Staleness a dot,
+// the name columns' widths (tcm.css) and weights, their names cut to them with "…" (deskparts.js fitCell). The
+// listing's own columns hold their longest text at fixed widths (the owner: In line "X/N", Staleness a dot,
 // Remaining the time left), so tcm.css sizes them; tests/css.test.mjs measures each against its longest text
 export const NAME_CELLS = Object.freeze({ animal: Object.freeze([8.13, 'bold']), species: Object.freeze([5, 'regular']) });
-// Staleness as a dot in the game's traffic-light colours (S36f, the owner): Stale bad, Watch a warning, Healthy good;
+// Staleness as a dot in the game's traffic-light colours (the owner): Stale bad, Watch a warning, Healthy good;
 // Underpriced a warning too (its asking price can go up); No data the dash
 export const STALE_LEVEL = Object.freeze({ stale: 'bad', watch: 'warn', under: 'warn', ok: 'good' });
 const OWN_WEIGHT = Object.freeze({ asking: 'BEAST_strong', vs: 'BEAST_soft', line: 'BEAST_soft', market: 'BEAST_soft', stale: 'BEAST_soft', new: 'BEAST_strong' });
@@ -98,7 +98,7 @@ export function createTradesDesk(env) {
         },
     });
     const { el, chip, action, toggle } = parts;
-    // Refresh prices as the Sales Desk's (UI list item 59): the species shown, one after another; its progress in the panel
+    // Refresh prices as the Sales Desk's: the species shown, one after another; its progress in the panel
     const refresher = createPriceRefresh({
         env, parts, look, who: 'Trades Desk',
         idle: () => !run,
@@ -148,8 +148,8 @@ export function createTradesDesk(env) {
     const shownRows = () => filterRows(rows, filters);
     const shownSpecies = () => [...new Set(shownRows().map(x => x.row.species))];
 
-    // the species list, Market Insights' (specieslist.js; S35d): All species on top, then the species listed; one count,
-    // the listings, as the Sales Desk's; the rest in its tooltip (UI list item 57)
+    // the species list, Market Insights' (specieslist.js): All species on top, then the species listed; one count,
+    // the listings, as the Sales Desk's; the rest in its tooltip
     const zooIcons = () => (env.market && typeof env.market.zoopediaIcons === 'function' ? env.market.zoopediaIcons() : null);
     function speciesColumn() {
         return deskSpeciesColumn(doc, env, {
@@ -176,11 +176,11 @@ export function createTradesDesk(env) {
     }
 
     // Select stale and the heading's box take only listings with a new price under the rule: a 0 is never ticked for
-    // Reprice (3.8); a row click selects any listing, for Unlist
+    // Reprice; a row click selects any listing, for Unlist
     const tickable = x => priceOf(x) > 0;
 
-    // the band (UI list item 59): Refresh prices first and the search field, as the Sales Desk's; Show and Expiring;
-    // at the right the shown count with the selected count under it (as the Sales Desk's, UI list item 43), then
+    // the band: Refresh prices first and the search field, as the Sales Desk's; Show and Expiring;
+    // at the right the shown count with the selected count under it (as the Sales Desk's), then
     // Select stale
     function filterBar(shown) {
         const bar = el('div', 'TradeCenterMaster_filters');
@@ -249,7 +249,7 @@ export function createTradesDesk(env) {
 
     // the table in the shared look (look.js): the animal's columns as on the Sales Desk, the listing's own as words
     // each line: its tick box outside the row's pill, as the game's Storage list; the heading's box ticks every shown
-    // listing that can be ticked, or unticks the shown ones when they all are (UI list item 24)
+    // listing that can be ticked, or unticks the shown ones when they all are
     function table(shown) {
         const t = el('div', 'TradeCenterMaster_table');
         const can = shown.filter(tickable);
@@ -272,7 +272,7 @@ export function createTradesDesk(env) {
                 if (made.tip) env.addTip(h, made.tip);
             } else h = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_label`, label);
             if (k === 'stale') env.addTip(h, FORMULA);
-            // the full name where the heading is cut to fit the column (S29d: it ran over Asking)
+            // the full name where the heading is cut to fit the column (in the game: it ran over Asking)
             if (k === 'vs') env.addTip(h, 'vs Recommended');
             head.appendChild(h);
         }
@@ -294,7 +294,7 @@ export function createTradesDesk(env) {
                 else cell = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_text ${OWN_WEIGHT[k] || ''}`, c[k]);
                 if (NAME_CELLS[k]) fitCell(cell, NAME_CELLS[k][0], NAME_CELLS[k][1], env.addTip);
                 if (k === 'confidence') env.addTip(cell, `${CONFIDENCE_WORDS[x.a.confidence] || 'None'}: ${x.a.count} comparable listings`);
-                // the time up and the length only where this page made the listing; else the time left alone (S36f)
+                // the time up and the length only where this page made the listing; else the time left alone
                 if (k === 'market') env.addTip(cell, x.a.clock.up == null ? `${spanText(x.a.clock.left)} left`
                     : `${spanText(x.a.clock.up)} up, ${spanText(x.a.clock.left)} left of ${Math.round(x.a.clock.duration / 3600)} h`);
                 if (k === 'morph' && c.morph && c.morph !== '–') env.addTip(cell, c.morph);
@@ -320,7 +320,7 @@ export function createTradesDesk(env) {
     const nameOf = r => r.displayName ?? String(r.animal.name ?? '');
     const planOf = list => planReprice(list.map(x => ({ row: x.row, a: x.a, next: priceOf(x) })));
 
-    // Market Pricing and its pill (deskparts.js), as the Sales Desk's, with this desk's six rules (spec 3.8): each
+    // Market Pricing and its pill (deskparts.js), as the Sales Desk's, with this desk's six rules: each
     // change redraws the cards, the New price column and Reprice's value; a rule picked starts on its global default
     const pricingModel = {
         rules: RULES,
@@ -333,7 +333,7 @@ export function createTradesDesk(env) {
         },
     };
 
-    // the right panel (UI list item 58): Bulk Actions as the Sales Desk's. While Refresh prices runs, its progress instead
+    // the right panel: Bulk Actions as the Sales Desk's. While Refresh prices runs, its progress instead
     function rightPanel() {
         const p = el('div', 'TradeCenterMaster_side');
         if (refresher.going()) refresher.view(p);
@@ -369,7 +369,7 @@ export function createTradesDesk(env) {
     }
 
     // a selected listing's card: its name, its species at the right; under them its asking price and the price Reprice
-    // lists it at, in the listing's confidence's colour (as the Sales Desk's, UI list item 52)
+    // lists it at, in the listing's confidence's colour (as the Sales Desk's)
     function card(x) {
         const next = priceOf(x);
         const level = next > 0 ? CONFIDENCE_LEVELS[x.a.confidence] : null;
@@ -542,7 +542,7 @@ export function createTradesDesk(env) {
         }, ms);
     }
 
-    // the desk opens on the global defaults (spec 4.5, 5.2)
+    // the desk opens on the global defaults
     function show() {
         if (typeof env.hideTip === 'function') env.hideTip();
         if (typeof env.setting === 'function') opts = { rule: ruleOf(env.setting), hours: hoursOf(env.setting) };

@@ -1,10 +1,10 @@
-// Trade Center Master: prices (spec 3.8-3.10). No game imports.
+// Trade Center Master: prices. No game imports.
 //
-// Recommended is the fitted market price of comparable listings (3.9 steps 1-3 and 6): the
+// Recommended is the fitted market price of comparable listings (PZ2QoL's pricing, d9e56bf, less two steps): the
 // listings like this animal, scaled to its medal and colour morph where needed; their median
 // fitted to its gene score; kept within 0.75 x the cheapest and 1.25 x the dearest; rounded and
-// held to the game's limits. It needs 6 comparables: fewer, and it is 0, which is no price (3.8).
-// No hidden discount and no blend with the game's own price (11.1 u, y).
+// held to the game's limits. It needs 6 comparables: fewer, and it is 0, which is no price.
+// No hidden discount and no blend with the game's own price: the two steps left out (owner).
 //
 // listings: price book entries (pricebook.js readListing). animal: readAnimal's shape.
 import { medalOf, MEDALS, stageOf } from './animal.js';
@@ -15,7 +15,7 @@ export const MIN_COMPARABLES = 6;
 
 // A medal step's price ratio when the book has none for it: guesses, as the reference's (Silver
 // about 1.6 x Bronze, Gold about 3 x, Unranked a little under Bronze). A price that uses one is
-// Low confidence (3.10).
+// Low confidence.
 export const DEFAULT_MEDAL_VALUE = Object.freeze({ none: 0.8, bronze: 1, silver: 1.6, gold: 3 });
 // A colour morph's price over a normal animal's, when the book has none: a guess.
 export const DEFAULT_MORPH_PREMIUM = 2;
@@ -24,7 +24,7 @@ export const DEFAULT_MORPH_PREMIUM = 2;
 export const SUGGEST_UNDERCUT = 0.02;
 export const SUGGEST_FLOOR = 0.85;
 
-// The global default price to start (5.2; 11.1 u): Recommended -3%.
+// The global default price to start: Recommended -3%.
 export const DEFAULT_RULE = Object.freeze({ kind: 'recommended', pct: -3 });
 
 export function median(values) {
@@ -216,7 +216,7 @@ function medalRatio(from, to, groups, listings) {
 // ------------------------------------------------------------------ comparables
 // The listings this animal's price stands on. Always the same species, shoal or not, never the
 // animal itself (a listing its key matches: a Market row has no ID, its `id` is its place on its
-// page, S26e) nor the player's own live listings; one colour-morph class (3.9). Within that,
+// page, seen in the game) nor the player's own live listings; one colour-morph class. Within that,
 // the narrowest group holding 6:
 //   - medals known: 6 of the animal's medal in the same sex and age group, then the same age
 //     group, then the whole species ('same'); else the narrowest group with 6 rated listings, the
@@ -331,7 +331,7 @@ const atMost = (c, cap) => (CONFIDENCE.indexOf(c) > CONFIDENCE.indexOf(cap) ? ca
 
 // High: 6 or more close to the animal (tier 1 or 2); Medium: 6 or more from the whole species;
 // a price scaled from other medals or morphs at most Medium, and Low when a step was a guess;
-// None: fewer than 6 (3.10).
+// None: fewer than 6.
 export function confidenceOf(comps) {
     if (comps.list.length < MIN_COMPARABLES) {
         return 'none';
@@ -346,7 +346,7 @@ export function confidenceOf(comps) {
     return c;
 }
 
-// The Recommended price, with how it was reached (the Animal pane's price steps, 6.4).
+// The Recommended price, with how it was reached (the Animal pane's price steps).
 // limits: the game's { min, max } when known.
 export function recommend(animal, listings, limits = {}) {
     const comps = comparables(animal, listings);
@@ -386,13 +386,13 @@ export function recommend(animal, listings, limits = {}) {
     return { price, market: bounded, confidence, comps, steps: { ...steps, method, fitted: market, lowest, highest } };
 }
 
-// ------------------------------------------------------------------ the price rules (3.8)
+// ------------------------------------------------------------------ the price rules
 // rule: { kind: 'recommended', pct } | { kind: 'suggested' } | { kind: 'cheapest', pct }
 //     | { kind: 'fixed', price } | { kind: 'cutMine', pct } | { kind: 'place', pct }
 //     | { kind: 'release', times }
 // opts: { limits, own, release } (own: the listing's price now, for Cut mine by %; release: what Quick release pays
 // for the animal, when a check knows it, for Quick release ×). Returns a price, 0 for
-// no price. pct is in percent, and its sign depends on the rule, as spec 3.8 words them:
+// no price. pct is in percent, and its sign depends on the rule, as the spec words them:
 //   - recommended: signed, Recommended ±%: -3 is 3% under, 10 is 10% over;
 //   - cheapest: signed, Cheapest ±%: -5 is 5% under the cheapest listing, 20 is 20% over, 0 matches it;
 //   - cutMine: positive, "less X%": 5 is 5% under;
@@ -441,7 +441,7 @@ export function cheapest(animal, listings) {
 }
 
 // 2% under the cheapest comparable, to be first in line; never above Recommended, never under 85%
-// of it; 0 when Recommended is. The Trades Desk's keep and raise come with its verdicts (spec 4).
+// of it; 0 when Recommended is. The Trades Desk's keep and raise come with its verdicts.
 export function suggested(animal, listings, limits = {}) {
     const r = recommend(animal, listings, limits).price;
     if (!(r > 0)) {
