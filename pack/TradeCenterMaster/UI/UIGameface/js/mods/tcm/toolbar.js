@@ -1,4 +1,4 @@
-// Trade Center Master: the toolbar buttons that open its pages (spec 2.1; UI list items 2-4). Sales Desk, Trades Desk
+// Trade Center Master: the toolbar buttons that open its pages. Sales Desk, Trades Desk
 // and Market Insights, in that order, at the right of the Storage and Trading tabs' headers:
 // - Storage: first in the header's right side (AnimalMarketStorage_rightSideHeader), before the location toggle.
 // - Trading: the header has no right side, so after its filters, pushed to its right end.
@@ -175,7 +175,7 @@ export function createToolbar(env) {
         b.title = kind.tip;
         b.addEventListener('mouseenter', () => hover(b, true));
         b.addEventListener('mouseleave', () => hover(b, false));
-        // the page covers the button, so its mouseleave never comes: the look and the tip go with the click (S27c)
+        // the page covers the button, so its mouseleave never comes: the look and the tip go with the click (seen in the game)
         const onTrading = place === PLACES[MARKET_ROOT];
         b.addEventListener('click', () => {
             hover(b, false);

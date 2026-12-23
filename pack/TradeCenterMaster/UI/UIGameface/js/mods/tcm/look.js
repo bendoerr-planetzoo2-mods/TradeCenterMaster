@@ -2,8 +2,8 @@
 // headings and cells as the game's trade centre draws the same facts: its checkbox (Tick.css), the sex badge
 // (IconBadge.css genderColors), the age dial, the medal icon, each gene's icon in the heading and its value in the
 // game's traffic light, BEAST's Ledger text weights. deskrows.js cells() gives the values and the look; this file
-// turns them into elements. Also the game's info panel pieces (UI list items 78, 79): a panel with its heading, the
-// information row, the gene pill, the life-stage Timeline, the row that opens (items 91, 92). No game imports, so Node
+// turns them into elements. Also the game's info panel pieces: a panel with its heading, the
+// information row, the gene pill, the life-stage Timeline, the row that opens. No game imports, so Node
 // tests it.
 import { Maturity } from './animal.js';
 
@@ -22,8 +22,7 @@ export const COLUMN_LOOK = Object.freeze({
     f: Object.freeze({ headIcon: 'img/icons/IconFertility.svg', tip: 'Fertility' }),
     i: Object.freeze({ headIcon: 'img/icons/IconImmunity.svg', tip: 'Immunity' }),
     // the colour morph as the game's icon for it (the Trading filter's Colour morph, AppealFilterModal.js:34; the info
-    // panel's, HabitatAndExhibitInfo.js:41), its name in a tooltip; the species' common colouring faint (UI list
-    // items 16, 22)
+    // panel's, HabitatAndExhibitInfo.js:41), its name in a tooltip; the species' common colouring faint
     morph: Object.freeze({ headIcon: 'img/icons/Icon_ColourVariant.svg', tip: 'Colour morph' }),
     price: Object.freeze({ head: 'Price', weight: 'BEAST_strong' }),
     confidence: Object.freeze({ head: 'Confidence' }),
@@ -33,7 +32,7 @@ const LEVEL_CLASS = Object.freeze({ good: 'BEAST_good', warn: 'BEAST_warn', bad:
 export const CONFIDENCE_BARS = Object.freeze({ high: 3, medium: 2, low: 1, none: 0 });
 export const CONFIDENCE_WORDS = Object.freeze({ high: 'High', medium: 'Medium', low: 'Low', none: 'None' });
 export const MORPH_ICON = 'img/icons/Icon_ColourVariant.svg';
-// a price held to the game's cap: the game's lock before it (UI list item 51)
+// a price held to the game's cap: the game's lock before it
 export const CAP_ICON = 'img/icons/IconLock.svg';
 // a CC amount: the game's CC leaf before it (AnimalStorageInfoPanel.js listItemInfoIcon)
 export const CC_ICON = 'img/icons/Icon_ConservationCredits.svg';
@@ -57,7 +56,7 @@ const LIFE_OF_MATURITY = Object.freeze({
 const share = v => Math.max(0, Math.min(1, v));
 const years = v => String(Math.round(v * 10) / 10);
 
-// The Timeline (UI list item 79), as the game's AnimalLifeTime draws it without its children: the stages' parts, the
+// The Timeline, as the game's AnimalLifeTime draws it without its children: the stages' parts, the
 // fill up to the animal's place, an arrow there, a mark at each stage's start and one at the end. maturity: the row's
 // (its stage, as the game says it); age: years, or null; stages: the species' (species.js lifeStagesOf), or null.
 // With the species' stage ages the bar is in years, from 0 to the species' longest life: the game's own bar ends at
@@ -191,7 +190,7 @@ export function createLook(doc) {
         return t;
     }
 
-    // ----- the game's info panel pieces (UI list items 78, 79)
+    // ----- the game's info panel pieces
     // a panel as the game's InnerPanel: paper shade 20, rounded, its heading bold at the title size; colHeads: the
     // headings of the columns at its right, in order ("In line", { text: '× Release', cls: 'TradeCenterMaster_colTimes' })
     function panel(title, ...colHeads) {
@@ -213,7 +212,7 @@ export function createLook(doc) {
     // an information row as the game's ListItem: cream, rounded, no outline (an outlined pill means "click me" in the
     // game); its icon, its label taking the room left, its value bold at the right, a CC amount after the game's CC leaf;
     // place: the column at its right ("4 of 7"), '' for an empty one, undefined for none; times: the column after it
-    // ("48×", UI list item 88), the same. valueCls: the value's colour
+    // ("48×"), the same. valueCls: the value's colour
     function infoRow({ icon: src, label, value, cc, place, times, valueCls, cls }) {
         const row = el('div', `TradeCenterMaster_infoRow${cls ? ` ${cls}` : ''}`);
         if (src) row.appendChild(icon(src, 'TradeCenterMaster_infoIcon'));
@@ -272,7 +271,7 @@ export function createLook(doc) {
         return { row, card };
     }
 
-    // a row that opens (UI list items 91, 92), as the game's ListItem with expanded (ListItem.js; the Market filter's
+    // a row that opens, as the game's ListItem with expanded (ListItem.js; the Market filter's
     // Genetics row, SpeciesHabitatFilterModal.js): a cream pill with the list item's outline, the outline that says
     // "click me" (ButtonOutline.css listItem), Rose Pink at its edge on hover; inside it the caret (ArrowComponent:
     // shapes_caretfill.svg, down while closed, up while open) before the icon, the label, the value bold at the right.
@@ -305,7 +304,7 @@ export function createLook(doc) {
     return { el, icon, headCell, tickBox, bodyCell, toggleSwitch, panel, infoRow, geneRow, timeline, fold };
 }
 
-// The game's scrollbar (ScrollBar.js, ScrollPane.js; UI list item 75): a slim track and a thumb at a scrolling box's
+// The game's scrollbar (ScrollBar.js, ScrollPane.js): a slim track and a thumb at a scrolling box's
 // right edge, shown only while its content is taller than the box (the game's OnDemand); the thumb's size the share of
 // the content in view, never under a fifth of the track (minScrollBarThumbProp 0.2), its place following the scroll.
 // The look only: the wheel scrolls, the thumb shows where. thumbOf is the arithmetic: view and total in pixels (the
@@ -351,15 +350,15 @@ export function scrollPane(doc, vp) {
     return { root, bar };
 }
 
-// when a scrolling box measures itself again after a draw, ms (S33f: its bar showed only after the first wheel)
+// when a scrolling box measures itself again after a draw, ms (in the game, #52: its bar showed only after the first wheel)
 export const LAYOUT_RECHECK_MS = Object.freeze([0, 60, 250, 800]);
 export const WELL_WHEEL_PX = 90;
 
 // a box whose content scrolls by the wheel (Gameface scrolls an overflow: hidden box by scrollTop), with the game's
-// scrollbar at its right edge while its content is taller than it (UI list item 75): Market Insights' panes and the
+// scrollbar at its right edge while its content is taller than it: Market Insights' panes and the
 // species list on every page. root takes the box's place in the pane; keep: { get(), set(top) }, the place kept for
 // the next draw. A tooltip shown goes when the box scrolls: its element moves away under it and never gets its
-// mouseleave (UI list item 94). env: { setTimeout, hideTip? }
+// mouseleave. env: { setTimeout, hideTip? }
 export function scrollWell(doc, env, cls, keep) {
     const vp = doc.createElement('div');
     vp.className = `TradeCenterMaster_viewport ${cls}`;
@@ -378,7 +377,7 @@ export function scrollWell(doc, env, cls, keep) {
         bar.update();
     });
     // measured again as the game lays the page out: drawn at once the box can read 0 high, and the bar stayed hidden
-    // until the first wheel (S33f)
+    // until the first wheel (in the game, #52)
     const recheck = () => {
         vp.scrollTop = keep.get();
         bar.update();
@@ -390,7 +389,7 @@ export function scrollWell(doc, env, cls, keep) {
 
 // a viewport's wheel: whole rows at a time, measured from a row (rem-sized, so its pixels follow the player's screen
 // and UI scale), as the game's ScrollPane scrolls by script. onScroll(top) keeps the place for the next redraw; hide()
-// takes down a tooltip shown, as its element moves away under it and never gets its mouseleave (UI list item 94)
+// takes down a tooltip shown, as its element moves away under it and never gets its mouseleave
 export function wheelRows(vp, rows, onScroll, { fallbackPx = 30, hide } = {}) {
     vp.addEventListener('wheel', e => {
         e.preventDefault();

@@ -1,5 +1,5 @@
-// Trade Center Master: Buy, the page side (spec 6.5; release 1 plan T12, deviation 30). No listing ID exists (plan
-// deviation 25), so Buy finds the listing again: the Market shown as Refresh prices shows it, paged until a row reads as
+// Trade Center Master: Buy, the page side. No listing ID exists, so Buy
+// finds the listing again: the Market shown as Refresh prices shows it, paged until a row reads as
 // the listing (market.js find); then, with that page held, the engine's buy job on that row (tcm.engine.lua: select, the
 // game's answer within 10 s, the game's own gate, the game's Adopt, confirmed when the row shows adopted).
 // No game imports, so Node tests it.

@@ -1,9 +1,9 @@
-// Trade Center Master: an animal's genes and its gene score (spec 8.3).
+// Trade Center Master: an animal's genes and its gene score.
 //
 // The score is the one Gene Lens Master's badges show, so a price fitted to it agrees with
 // the badge the player sees: the same read rule and the same formula. No game imports.
 
-// The four genes as the game names them in a row. The game shows `size` as Vitality (spec 6.8).
+// The four genes as the game names them in a row. The game shows `size` as Vitality.
 export const GENE_IDS = Object.freeze(['size', 'longevity', 'fertility', 'immunity']);
 
 // A number from a row. The game may send display text ("1,250"), so text is read for its digits.
@@ -26,7 +26,7 @@ export function geneValue(raw) {
 }
 
 // The four genes of a row: { size, longevity, fertility, immunity }, each 0 to 1 or undefined.
-// row: BEAST's row (BEAST spec 4.7), row.getAt(path, field).
+// row: BEAST's row, row.getAt(path, field).
 export function readGenes(row) {
     const genes = {};
     for (const id of GENE_IDS) {

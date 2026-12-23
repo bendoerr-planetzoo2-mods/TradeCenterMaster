@@ -1,4 +1,4 @@
-// The species list (UI list item 99; on the Sales Desk and the Trades Desk too since S35d): the game's Zoopedia list
+// The species list (on the Sales Desk and the Trades Desk too): the game's Zoopedia list
 // (AnimalListButton): for each species a white pill, its small portrait at the pill's left end, its name bold, a line
 // under it, a count at the right; Rose Pink when chosen. Market Insights lists every species the game lists; the desks
 // list theirs under an All species row. The rows' look is tcm.css's TradeCenterMaster_sp* block.
@@ -9,10 +9,10 @@ import { scrollWell } from './look.js';
 // the Zoopedia's species, as the game's SpeciesDataUtil reads them (ContextUtil ZOOPEDIA_ANIMALS_CONTEXT): each with
 // id "Animal_<species>" (the game looks one up as `Animal_${id}`, in any case) and smallIcon, the picture its list shows:
 // the adult in the usual coat, where a storage row or a listing shows its own animal, a juvenile or a colour morph. The
-// game fills smallIcon only once the Zoopedia has been opened (S36: before that every species read none)
+// game fills smallIcon only once the Zoopedia has been opened (in the game: before that every species read none)
 export const ZOOPEDIA_LIST = Object.freeze(['Zoopedia', 'Animals']);
 // until then the Zoopedia's picture by the game's naming: the adult male in the usual coat, thumbnail_<species>_m_normal
-// (S36: the Zoopedia's Lion has his mane, its Red Deer antlers, its Asian Elephant tusks), and for the exhibit animals
+// (in the game: the Zoopedia's Lion has his mane, its Red Deer antlers, its Asian Elephant tusks), and for the exhibit animals
 // thumbnail_<species>_u_normal: the game's database names all 46 so (c0exhibits.fdb ExhibitAnimalUIData.SpeciesIcon)
 export const EXHIBIT_SPECIES = Object.freeze(new Set([
     'Anemonefish_Clown', 'Bannerfish_Schooling', 'Beetle_Goliath', 'Beetle_SacredScarab', 'Butterfly_CloudlessSulphur',
@@ -28,7 +28,7 @@ export const EXHIBIT_SPECIES = Object.freeze(new Set([
 ].map(id => id.toLowerCase())));
 // the All species row's portrait: the game's animals icon in the sticker, where a species has its picture
 export const ALL_ICON = 'img/icons/IconAnimals.svg';
-// the name and the count share a row's text room, in ems of the bold font (S35b, measured in the game at 15rem: the
+// the name and the count share a row's text room, in ems of the bold font (measured in the game at 15rem: the
 // name at 14.7px, its room 9.5em beside "888", less 0.2em to spare). A name keeps 9.3em at most, whatever its count, so
 // it doesn't change when its count arrives; a longer count ("12 · 3", the Sales Desk's) takes its room from the name
 export const NAME_EM = 9.3;
@@ -61,7 +61,7 @@ export function zoopediaIcons(children, read) {
     return out;
 }
 
-// a species' picture, the Zoopedia's (UI list item 100: never a storage animal's or a listing's, a juvenile or a colour
+// a species' picture, the Zoopedia's (never a storage animal's or a listing's, a juvenile or a colour
 // morph): the one the game filled in, else by the game's naming. icons: zoopediaIcons' map
 export function portraitOf(id, icons) {
     const key = String(id).toLowerCase();

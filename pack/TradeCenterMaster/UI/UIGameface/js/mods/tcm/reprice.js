@@ -1,10 +1,10 @@
-// Trade Center Master: the Trades Desk's listings, their staleness, the new prices and the jobs (spec 4, 3.8;
-// release 1 plan T10). Written new; PZ2QoL's My listings (d9e56bf: marketreprice.js, repricecore.js, repricerun.js) is
-// the reference for the game facts only (plan 3.9):
+// Trade Center Master: the Trades Desk's listings, their staleness, the new prices and the jobs.
+// Written new; PZ2QoL's My listings (d9e56bf: marketreprice.js, repricecore.js, repricerun.js) is
+// the reference for the game facts only:
 //  - the player's own listings are the storage rows on the market (auctionTimerSeconds over 0), asking the row's
-//    auctionPrice; the game's Market never shows them (S26b), so the price book holds none of them;
-//  - the game's longest listing is 12 h (S26a), its default 6 h (BEAST S27). A listing this page's engine made has its
-//    length on record (engine.js listedHours); any other is taken as 12 h, the desks' default (spec 5.2);
+//    auctionPrice; the game's Market never shows them (seen in the game), so the price book holds none of them;
+//  - the game's longest listing is 12 h, its default 6 h (both seen in the game). A listing this page's engine made has its
+//    length on record (engine.js listedHours); any other is taken as 12 h, the desks' default;
 //  - the game has no "change price": a reprice takes a listing off the market and lists it again, after a short wait
 //    (5 s) for the game to have it back in storage;
 //  - staleness: the price's premium over Recommended (0 at 5% under, 1 at 30% over) and its place in line among the
@@ -16,7 +16,7 @@ import { nameMatch } from './deskrows.js';
 
 export const MAX_HOURS = 12;
 export const DEFAULT_HOURS = 6;
-export const EXPIRING_S = 3600;        // Expiring < 1h (spec 4.3)
+export const EXPIRING_S = 3600;        // Expiring < 1h
 export const STALE_AT = 50;
 export const WATCH_AT = 25;
 export const PREMIUM_FROM = -0.05;
@@ -30,7 +30,7 @@ export const BACK_WAIT_MS = 30000;     // and for how long, before it lists thos
 export const VERDICTS = Object.freeze({ stale: 'Stale', watch: 'Watch', under: 'Underpriced', ok: 'Healthy', nodata: 'No data' });
 export const SHOW = Object.freeze({ all: 'All', ...VERDICTS });
 export const TABS = Object.freeze({ reprice: 'Reprice', unlist: 'Unlist' });
-// the Trades Desk's price rules: the Sales Desk's six and Cut mine by % (spec 3.8, 4.5)
+// the Trades Desk's price rules: the Sales Desk's six and Cut mine by %
 export const RULES = Object.freeze([
     Object.freeze({ kind: 'recommended', label: 'Recommended ±%' }),
     Object.freeze({ kind: 'suggested', label: 'Suggested' }),
@@ -40,7 +40,7 @@ export const RULES = Object.freeze([
     Object.freeze({ kind: 'release', label: 'Quick release ×' }),
     Object.freeze({ kind: 'cutMine', label: 'Cut mine by %' }),
 ]);
-// the staleness formula, the Staleness column's tooltip (spec 4.3)
+// the staleness formula, the Staleness column's tooltip
 export const FORMULA = 'Staleness = 100 × (½ premium + ½ place in line) × (½ + ½ time up). Premium: 0 at 5% under Recommended, 1 at 30% over. Stale ≥ 50, Watch ≥ 25. Underpriced: 15% under Recommended and the cheapest. Time up not known (a listing made in the game\'s own dialog): counted as none';
 
 const clamp01 = x => Math.max(0, Math.min(1, x));
@@ -49,8 +49,8 @@ const clamp01 = x => Math.max(0, Math.min(1, x));
 export const isListing = r => r.timer > 0;
 
 // how long it has been up: { left, duration, up, frac } in seconds. hours: its length when known, a listing this page's
-// engine made (S27 follow-up a). The game gives a listing's time left but not its length or start (auctionDate is the
-// History screen's), so for one made in the game's own dialog duration, up and frac are null, never guessed (S36f: taken
+// engine made. The game gives a listing's time left but not its length or start (auctionDate is the
+// History screen's), so for one made in the game's own dialog duration, up and frac are null, never guessed (in the game: taken
 // as 12 h, Cheetahs listed 20 minutes before read "6h 20m up")
 export function clockOf(left, hours) {
     const l = Math.max(0, Number(left) || 0);
@@ -104,7 +104,7 @@ export function assess(r, listings, hours) {
     };
 }
 
-// The new price of an assessed listing under a rule (spec 3.8), 0 for no price. Suggested on the Trades Desk keeps a
+// The new price of an assessed listing under a rule, 0 for no price. Suggested on the Trades Desk keeps a
 // listing in line with the market (Healthy, or a Watch already at or under its suggestion) and raises an underpriced
 // one to Recommended; Cut mine by % moves the listing's own price. release: what Quick release pays for the animal,
 // when the Sales Desk has checked it since storage was last read (Quick release ×).
@@ -120,7 +120,7 @@ export function newPrice(rule, r, a, listings, release) {
 }
 
 // Reprice N: the ticked listings with a new price that differs from their asking price. A new price of 0 is no price:
-// the listing stays on the market as it is, never taken off (spec 3.8). One at its own price isn't taken off either:
+// the listing stays on the market as it is, never taken off. One at its own price isn't taken off either:
 // it would go back unchanged. rows: [{ row, a, next }]
 export function planReprice(rows) {
     const ready = rows.filter(x => x.next > 0 && x.next !== x.a.asking);
@@ -197,7 +197,7 @@ export function relistJob(off, rows, hours, slotOf, printOf) {
     return { items, missing };
 }
 
-// "+12%", "−8%", "±0%", "–" with no Recommended (spec 4.4)
+// "+12%", "−8%", "±0%", "–" with no Recommended
 export function vsText(a) {
     if (a.premium == null) return '–';
     const p = Math.round(a.premium * 100);

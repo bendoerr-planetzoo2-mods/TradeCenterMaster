@@ -1,13 +1,13 @@
-// Trade Center Master: Quick List (spec 5; release 1 plan T7). One row in the game's storage panel, after its last action
-// button (Send to Trading): Quick List lists the selected animal at the default price (5.2), with the default Duration
-// and If refused; its badge is that price with the CC icon, and the Recommended price's confidence as a dot (3.10); a
+// Trade Center Master: Quick List. One row in the game's storage panel, after its last action
+// button (Send to Trading): Quick List lists the selected animal at the default price, with the default Duration
+// and If refused; its badge is that price with the CC icon, and the Recommended price's confidence as a dot; a
 // round button is Refresh prices for the animal's species, its tooltip how long ago. The magnifier comes with Market
-// Insights (T11).
+// Insights.
 //
-// The row goes in through BEAST's component hooks (E8) and is made of clones of the panel's own buttons (its Quick trade
-// button and a round one), so it looks native (spec 1.3). It shows only beside the game's own trade actions: not in the
-// rehome-only view, nor while the panel shows its trade options. Disabled (5.3): no single animal selected, a price of 0
-// (3.8), a run or a refresh going, not in an online Franchise, or while the game greys out its own Send to Trading. The
+// The row goes in through BEAST's component hooks and is made of clones of the panel's own buttons (its Quick trade
+// button and a round one), so it looks native. It shows only beside the game's own trade actions: not in the
+// rehome-only view, nor while the panel shows its trade options. Disabled: no single animal selected, a price of 0,
+// a run or a refresh going, not in an online Franchise, or while the game greys out its own Send to Trading. The
 // button shows its own run: working, then the result. Its tooltips are drawn as the game's, as Gameface draws no `title`.
 // No status panel, no explanations. No game imports at the top, so Node tests it.
 import { readAnimal } from './animal.js';
@@ -22,20 +22,20 @@ export const ROW_CLASS = 'TradeCenterMaster_quickList';
 export const ICON_LIST = 'img/icons/IconTrade.svg';
 export const ICON_CC = 'img/icons/Icon_ConservationCutout.svg';
 export const ICON_REFRESH = 'img/icons/Icon_Cycle.svg';
-export const ICON_LENS = 'img/icons/IconInspect.svg';   // the magnifier: Market Insights for the animal (spec 5.1; T11)
+export const ICON_LENS = 'img/icons/IconInspect.svg';   // the magnifier: Market Insights for the animal
 export const TRADE_ICON = 'IconTrade.svg';   // the game's Send to Trading, known by its icon
 export const HELLO_MS = 60000;      // how long the engine's "online" holds before it's asked again
 export const TIP_MS = 3000;         // a tooltip hides after this, as the game's (Tooltip.js TooltipAutoHide): a panel
                                     // closed under the mouse sends no mouseleave
 export const RECHECK_MS = 250;      // while the row is in the panel, it looks at the panel's actions again this often:
-                                    // the hook misses some of the game's changes there (S26e)
+                                    // the hook misses some of the game's changes there (seen in the game)
 const STORAGE = ['hubAnimalsData', 'animalStorageData'];
 const LISTING = ['animalTradeListingData'];
 const TRANSIENT = ['hover', 'down', 'focused', 'disabled', 'toggled'];
 
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
-// the default price rule (spec 5.2), from TCM's settings. Quick release ×'s choice there is releaseTimes: BEAST's settings
+// the default price rule, from TCM's settings. Quick release ×'s choice there is releaseTimes: BEAST's settings
 // page shows a choice as it is, and If refused has a release of its own (Kitten on #63)
 export function ruleOf(get) {
     switch (get('priceRule')) {
@@ -56,7 +56,7 @@ export function selectedKey(read) {
     return Array.isArray(s) && s.length === 1 && /^\w+$/.test(String(s[0])) ? String(s[0]) : null;
 }
 
-// what Quick release pays for the selected animal, or undefined: the game gives it for that one only (spec 3.11)
+// what Quick release pays for the selected animal, or undefined: the game gives it for that one only
 export function releaseOf(read) {
     const v = read(LISTING, 'quickReleasePrice');
     return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
@@ -83,7 +83,7 @@ export function ago(ms) {
 
 // BEAST's log line for a click: the badge and the price sent, and the limits the badge was worked out from (the
 // model's own reading), so a session can see whether a click came while the page still held the last animal's limits
-// (BEAST#73, S26d a0)
+// (BEAST#73)
 export function clickLine(key, m, req) {
     const n = v => (typeof v === 'number' ? String(v) : '-');
     return `Quick List ${key} (${req}): badge ${n(m.price)}, sent ${n(m.ask)}, limits ${n(m.limits.min)} to ${n(m.limits.max)}`;
@@ -100,7 +100,7 @@ export const NOT_LISTED = 'Not listed';
 // the row's model, from plain inputs. run: { state: 'working' | 'done', status, detail } of this row's own run, or null.
 // ask: the rule's price unheld, which the job sends: the engine holds the price to the limits it reads for the row it
 // selected (tcm.engine.lua priceFor), both ways. The game writes a selection's listing data, the limits and Quick
-// release's figure, during its own select call, in the same frame as the selected ID (plan row 31: S31, S37 test 4).
+// release's figure, during its own select call, in the same frame as the selected ID (measured in the game: BEAST#91, #58).
 // price: the badge's, ask held the same way to the limits as read now, so it is what the engine lists unless the limits
 // are stale (Old Man on #17)
 export function quickModel(i) {
@@ -116,7 +116,7 @@ export function quickModel(i) {
         label = RESULT_LABEL[i.run.status] || NOT_LISTED;
         title = i.run.detail || '';
     }
-    // tradeOff: the game greys out its own Send to Trading (an infant, S26)
+    // tradeOff: the game greys out its own Send to Trading (an infant, in the game)
     const disabled = !animal || !(price > 0) || working || !!i.busy || !!i.refreshing || i.online === false || !!i.tradeOff;
     const refreshTitle = typeof i.refreshedAt === 'number' ? `Refreshed ${ago(i.now - i.refreshedAt)}` : 'Not refreshed';
     return {
@@ -135,7 +135,7 @@ function each(el, fn) {
 }
 
 // the panel's own buttons to copy: its first button with a value (Quick trade), and a round one; null when absent.
-// Quick trade's value comes a moment after the panel opens, so it is copied only once it holds its value (S26)
+// Quick trade's value comes a moment after the panel opens, so it is copied only once it holds its value (seen in the game)
 export function templates(host) {
     const buttons = Array.from(host.querySelectorAll('.Button_root'));
     const value = buttons.find(b => b.querySelector('.ButtonWithValue_buttonValue'));
@@ -175,7 +175,7 @@ export function buildRow(doc, t) {
     if (value) setIcon(value, '.StatItem_icon', ICON_CC);
     const valueText = value ? value.querySelector('.StatItem_value') : null;
     // the dot left of the value, in the button's info row: inside the value's box it didn't show, and at its right the
-    // button's round end cut it (S26)
+    // button's round end cut it in the game
     const dot = doc.createElement('div');
     dot.className = 'TradeCenterMaster_dot';
     const info = list.querySelector('.ButtonWithValue_buttonInfo');
@@ -241,7 +241,7 @@ export function createQuickList(env) {
     let run = null;             // this row's run: { req, state, status, detail, key, print, away }; away: the row was
                                 // out of view for any reason (the listed view, trade options, a move, a rebuild). It
                                 // belongs to the animal it listed, its key and print: row keys change hands when the
-                                // game rebuilds the list (S26e, animal_39), so a key alone would hand "Refused" to the
+                                // game rebuilds the list (in the game, animal_39), so a key alone would hand "Refused" to the
                                 // next animal at it (follow-up i, Lilith on BEAST#74)
     let online;                 // the engine's last "online"
     let helloAt = -Infinity;
@@ -367,7 +367,7 @@ export function createQuickList(env) {
         ui = buildRow(env.doc, t);
         ui.list.addEventListener('click', list);
         ui.refresh.addEventListener('click', refresh);
-        // the magnifier opens Market Insights on this animal (spec 5.1)
+        // the magnifier opens Market Insights on this animal
         ui.lens.addEventListener('click', () => {
             if (key && animalOf(key) && typeof env.openInsights === 'function') env.openInsights(key);
         });
@@ -378,7 +378,7 @@ export function createQuickList(env) {
         return true;
     }
 
-    // a hovered button: the game's hover look, and its tooltip (the game draws no `title`, S26)
+    // a hovered button: the game's hover look, and its tooltip (the game draws no `title`)
     let tip = null;
     let tipSeq = 0;
     function hover(b, on) {
@@ -414,7 +414,7 @@ export function createQuickList(env) {
         return Array.from(host.querySelectorAll('.ButtonWithValue_buttonInfo')).some(b => !inside(b, host, own));
     }
 
-    // the game's own Send to Trading is greyed out: Quick List is too (S26: an infant)
+    // the game's own Send to Trading is greyed out: Quick List is too (in the game: an infant)
     function gameTradeOff(host, own) {
         for (const b of Array.from(host.querySelectorAll('.Button_root'))) {
             const icon = inside(b, host, own) ? null : b.querySelector('.Button_icon');
@@ -424,14 +424,14 @@ export function createQuickList(env) {
     }
 
     // The hook doesn't hear every change of the panel's actions: the game draws "Connecting" during its rename, and the
-    // Quick trade confirm, in their place, and its buttons again after, with no update the hook runs on (S26e: the row
+    // Quick trade confirm, in their place, and its buttons again after, with no update the hook runs on (in the game: the row
     // stayed hidden after a rename until another selection, and stayed shown under the confirm). So while the panel's
     // actions container is there, row or not yet, keep runs again every RECHECK_MS: the same few DOM reads. It stops
     // once the panel goes: the container is a component (FDiv, AnimalStorageInfoPanel.js:127), whose base preact takes
     // out of the panel on unmount (preact.js:711, build 27123509), so keep finds none and returns before it looks again.
-    // A look runs outside E8's guard, so any throw from keep, on either path, ends the looks for good (keep): a fault
-    // can't repeat every RECHECK_MS, nor leave looks running once E8 switches the hook off. A timed throw is reported
-    // once; a hook one still goes to E8, which counts it (Old Man, Lilith on #22)
+    // A look runs outside the hooks' guard, so any throw from keep, on either path, ends the looks for good (keep): a fault
+    // can't repeat every RECHECK_MS, nor leave looks running once BEAST switches the hook off. A timed throw is reported
+    // once; a hook one still goes to BEAST's hooks, which count it (Old Man, Lilith on #22)
     function recheck() {
         if (rechecking || lookFailed) return;
         rechecking = true;
@@ -471,8 +471,8 @@ export function createQuickList(env) {
             if (run) run.away = true;
         }
         const actions = !!host && gameActions(host, ui ? ui.row : null);
-        // after a listing the panel shows the game's listed view, with no trade actions, until Cancel Trade (S26). Its
-        // storage view back, "Listed" is no longer true: the button reads Quick List again (S26 follow-up b). A refusal
+        // after a listing the panel shows the game's listed view, with no trade actions, until Cancel Trade (seen in the game). Its
+        // storage view back, "Listed" is no longer true: the button reads Quick List again (seen in the game). A refusal
         // never leaves the storage view, so "Refused" stays
         if (run && !actions) run.away = true;
         else if (run && run.away && run.status === 'listed') {
@@ -523,7 +523,7 @@ export async function start(mod) {
     try {
         hooks = await import('/js/beast/hooks.js');
     } catch (e) {
-        report('TradeCenterMaster', 'warn', 'Quick List needs BEAST\'s component hooks (E8)');
+        report('TradeCenterMaster', 'warn', 'Quick List needs BEAST\'s component hooks');
         return null;
     }
     const DS = await import('/js/common/core/DataStore.js');

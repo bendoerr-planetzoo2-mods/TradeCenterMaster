@@ -1,16 +1,16 @@
-// Trade Center Master: the price book (spec 6.8). Each species' listings as its last Refresh
-// prices read them: CC listings from players only. Filled only by refreshes (11.1 bb), each one
-// replacing its species; nothing is recorded from browsing. Kept in memory only (11.1 x): empty
+// Trade Center Master: the price book. Each species' listings as its last Refresh
+// prices read them: CC listings from players only. Filled only by refreshes, each one
+// replacing its species; nothing is recorded from browsing. Kept in memory only: empty
 // after a restart. No game imports: the refresh reads the rows and hands them over.
 import { medalOf, readAnimal } from './animal.js';
 import { ageYears } from './deskrows.js';
 import { speciesId } from './species.js';
 
-// The row fields readListing reads besides the animal's (BEAST spec 4.7).
+// The row fields readListing reads besides the animal's.
 export const LISTING_FIELDS = Object.freeze(['age', 'auctionSource', 'auctionSourcePlayerContext']);
 
 // A listing's key: what the row shows, so a listing read twice in one refresh is one entry. Its
-// fields are the reference's (spec 6.8): species, name, sex, maturity, shoal, exhibit, the four
+// fields are the reference's: species, name, sex, maturity, shoal, exhibit, the four
 // genes × 10,000, price, CC. Undefined without a species or a price above 0.
 export function listingKey(animal) {
     if (!animal.species || !(animal.price > 0)) {
@@ -32,7 +32,7 @@ export function listingKey(animal) {
 }
 
 // Frontier Zoo's own listing (its starter animals): the source names Frontier Zoo and no seller
-// player is attached. The exact source text is a first-session check (spec 11.4).
+// player is attached. The exact source text is a first-session check.
 export function isFrontierZoo(row) {
     const player = row.get('auctionSourcePlayerContext');
     const hasPlayer = !!player && player.length > 0;   // the game's own test (AnimalMarketInfoPanel.js:158)
@@ -56,7 +56,7 @@ const nameText = v => {
 
 // Whether the player is the listing's seller. The seller's profile, a DataStore path the row names
 // (auctionSourcePlayerContext), says isOwnProfile (the game's AnimalMarketInfoPanel.js:162); in game it
-// read null on other players' profiles (S26a 4.3). Without it, the seller's name against the player's own
+// read null on other players' profiles in the game. Without it, the seller's name against the player's own
 // (OWN_PLAYER): the same name is the player's, another name another player's. read(path, field) reads the
 // game's DataStore; true or false, or undefined when neither can be read. Undefined counts as another
 // player's (pricing.js leaves out only isOwn === true), and a refresh counts it (ownUnknown).
@@ -90,10 +90,10 @@ const iconOf = row => {
 };
 
 // The book's entry for a market row, or null when the book doesn't keep it: a cash listing,
-// Frontier Zoo's own, or a row without a species or a price above 0 (spec 6.2, 6.8). opts.read, the
-// game's DataStore read, gives isOwn: the player's own live listing (spec 3.8 leaves those out).
+// Frontier Zoo's own, or a row without a species or a price above 0. opts.read, the
+// game's DataStore read, gives isOwn: the player's own live listing (the spec leaves those out).
 // No listing ID: the page has none. A Market row's `id` is its place on its page, 0 to 11 on every
-// page (S26e), so the book keeps none (release 1 plan deviation 25).
+// page (seen in the game), so the book keeps none.
 export function readListing(row, opts = {}) {
     const animal = readAnimal(row);
     const key = listingKey(animal);
@@ -108,7 +108,7 @@ export function readListing(row, opts = {}) {
         sex: animal.sex,
         maturity: animal.maturity,
         stage: animal.stage,
-        // its age in years when the refresh read it (the Animal pane's timeline, UI list item 79), or null
+        // its age in years when the refresh read it (the Animal pane's timeline), or null
         age: ageYears(row.get('age')),
         isShoal: animal.isShoal,
         isExhibit: animal.isExhibit,
@@ -119,7 +119,7 @@ export function readListing(row, opts = {}) {
         price: animal.price,
         isOwn: isOwnListing(row, opts.read),
         // the portrait's file name (img/AnimalThumbnails/Textures/<it>.png), as the Market's own row draws it, for Market
-        // Insights' species list (UI list item 99); not in the key
+        // Insights' species list; not in the key
         icon: iconOf(row),
     };
 }
@@ -143,7 +143,7 @@ export function createPriceBook({ now = () => Date.now() } = {}) {
     return {
         // A refresh that read every page: the species' listings become what it read (entries from
         // readListing; nulls are skipped). Call it only for a complete refresh: one that stopped
-        // early changes nothing (spec 6.8). An entry of another species is dropped and counted,
+        // early changes nothing. An entry of another species is dropped and counted,
         // so a stray row can't be priced as this species. Returns { kept, dropped }.
         replace(species, entries) {
             const id = speciesId(species);

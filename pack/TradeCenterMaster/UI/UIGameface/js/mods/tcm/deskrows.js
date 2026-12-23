@@ -1,5 +1,5 @@
-// Trade Center Master: the Sales Desk's rows, species counts, filters and columns (spec 3.3-3.5, 3.10; release 1
-// plan T8). Written new; PZ2QoL's market desk (d9e56bf) is the reference for the game facts only (plan 3.9):
+// Trade Center Master: the Sales Desk's rows, species counts, filters and columns.
+// Written new; PZ2QoL's market desk (d9e56bf) is the reference for the game facts only:
 //  - a storage row is on the market while its auctionTimerSeconds is over 0;
 //  - its age is the text "[AnimalExchange_Animal_Age:Years=(4.8)]" (or a number of years);
 //  - the market takes no pregnant, moving, juvenile or infertile elderly animal (the game's sell flow);
@@ -104,7 +104,7 @@ export function verdictBlock(v) {
 
 
 // the game's own reason a checked animal is refused everything: the first problem it names, as '[symbol]'
-// (AnimalList_Problem_SeriouslyInjured for an injured animal, S31, BEAST#91 2.12), or null
+// (AnimalList_Problem_SeriouslyInjured for an injured animal, seen in the game, BEAST#91), or null
 export function problemOf(v) {
     if (!v || typeof v !== 'object') return null;
     for (const why of [v.tradeWhy, v.quickTradeWhy, v.quickReleaseWhy]) {
@@ -125,7 +125,7 @@ function stateText(r, translate) {
     }
     return STATE_WORDS[r.block];
 }
-// the game's cap on an animal's listing price, from its check (the verdict's price limits), or null (UI list item 51)
+// the game's cap on an animal's listing price, from its check (the verdict's price limits), or null
 export function capOf(v) {
     const max = v && typeof v === 'object' ? Number(v.priceMax) : NaN;
     return Number.isFinite(max) && max > 0 ? max : null;
@@ -379,10 +379,10 @@ export function geneLevel(value) {
 // _female. A label in no such form is neither
 export const isColourMorph = raw => /_variation_colou?rmorph\d/i.test(String(raw == null ? '' : raw));
 export const isCommonMorph = raw => /_variation_/i.test(String(raw == null ? '' : raw)) && !isColourMorph(raw);
-// confidence on the same three colours (UI list item 10)
+// confidence on the same three colours
 export const CONFIDENCE_LEVELS = Object.freeze({ high: 'good', medium: 'warn', low: 'bad', none: null });
 
-// the table's cells (spec 3.5): Animal, Species, Age, Rating, Genes, V, L, F, I, Colour morph, Price, Confidence,
+// the table's cells: Animal, Species, Age, Rating, Genes, V, L, F, I, Colour morph, Price, Confidence,
 // State. names: { animal(raw), species(raw), morph(raw), problem(symbol) }, the game's text. look: the icons and traffic-light levels
 // the game would show for them
 export function cells(r, names = {}) {
@@ -396,7 +396,7 @@ export function cells(r, names = {}) {
             age: MATURITY_ICONS[a.maturity] || null,
             medal: r.medal === undefined ? null : MEDAL_ICONS[r.medal],
             v: level('size'), l: level('longevity'), f: level('fertility'), i: level('immunity'),
-            // a price held to the game's cap shows its confidence in red (UI list item 55)
+            // a price held to the game's cap shows its confidence in red
             confidence: capped ? 'bad' : CONFIDENCE_LEVELS[r.confidence] ?? null,
             capped,
             commonMorph: isCommonMorph(a.colourMorph),
@@ -411,9 +411,9 @@ export function cells(r, names = {}) {
         f: pctText(geneOf(a, 'fertility')),
         i: pctText(geneOf(a, 'immunity')),
         morph: a.colourMorph ? t(names.morph, a.colourMorph) : '',
-        // the price the market would take: held to the game's cap once a check knows it (UI list item 51)
+        // the price the market would take: held to the game's cap once a check knows it
         price: r.price > 0 ? String(Math.round(heldToCap(r.price, r.cap, r.floor))).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '–',
-        // a price held to the cap: one bar, in red (UI list items 55, 60)
+        // a price held to the cap: one bar, in red
         confidence: capped ? 'low' : r.confidence,
         state: stateText(r, names.problem),
     };
