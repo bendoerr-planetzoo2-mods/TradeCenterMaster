@@ -54,12 +54,6 @@ If the past year of AI has taught me anything, it's that the value of my work is
 
 The Market actions work only in an online Franchise.
 
-> [!CAUTION]
-> Every action runs on one click, with no confirmation. A quick trade, release or rehome can't be undone.
-
-> [!CAUTION]
-> The **If refused** setting can quick trade or release an animal the Market refuses. Its default, **leave**, does neither.
-
 **Updating?** Replace the old `TradeCenterMaster` folder with the new one. Don't keep both.
 
 **Removing it?** Close the game and delete the `TradeCenterMaster` folder. Settings you changed stay in your player profile, unused.
