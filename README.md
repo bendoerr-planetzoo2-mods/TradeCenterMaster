@@ -1,8 +1,18 @@
-# Trade Center Master
+<p align="center">
+  <img src="docs/brand/tcm-wordmark.svg" width="500" alt="Trade Center Master: animal market toolkit, a Planet Zoo 2 BEAST mod">
+</p>
+
+<h3 align="center">Master the market.</h3>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#if-something-looks-wrong">Something wrong?</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="#how-ai-is-used-here">AI use</a> ·
+  <a href="#for-developers">For developers</a>
+</p>
 
 A Planet Zoo 2 mod for the animal Market: list, trade, release and reprice your animals in bulk, and see what a species is listed for.
-
-[Install](#install) · [Something wrong?](#if-something-looks-wrong) · [AI use](#how-ai-is-used-here) · [For developers](#for-developers)
 
 It adds four tools to Animal Trading & Storage:
 
@@ -12,14 +22,6 @@ It adds four tools to Animal Trading & Storage:
 - **Market Insights:** a species' market and one animal's price in detail, with Bargains and Buy.
 
 The three pages open from buttons at the right of the Storage and Trading tabs' headers.
-
-## Is it safe to install?
-
-- **It acts only when you click.** Stop ends a run before its next step, and so does opening or closing Animal Storage. Stop can't recall animals already sent: a quick trade, release or rehome sends up to 40 at once.
-- **It never writes your save file.** It changes your zoo only through the game's own Market actions, the ones you would click by hand. Those changes are real, and the game saves them as usual.
-- **It is gentle with the game's servers.** Between the actions it sends for you, it waits 1.5 seconds by default, never less than 1; change it on BEAST's settings page. Refreshing prices turns Market pages 0.4 seconds apart, and refreshes at least 3 seconds apart.
-- **It opens no connections of its own.**
-- **It is easy to remove.** It is one folder. Its settings are kept in your player profile, not your save.
 
 ## How AI is used here
 
@@ -36,10 +38,13 @@ If the past year of AI has taught me anything, it's that the value of my work is
 ## Install
 
 > [!NOTE]
+> **Questions or trouble?** Come and ask on [Discord](https://discord.gg/xZvnJqwAX9).
+
+> [!NOTE]
 > There is no download yet. Trade Center Master 0.2.0 is not released.
 
 > [!CAUTION]
-> **Compatibility:** don't install it with Mike's QoL Toolbox (PZ2QoL), or another mod that replaces the Storage or Trading screens. Trade Center Master doesn't work on a screen another mod has replaced.
+> **Compatibility:** Don't use it with other mods that change the game's interface, unless they're BEAST mods too. Those mods take over a whole game screen, and Trade Center Master won't show up on a screen another mod has taken.
 
 1. Install the newest [BEAST](https://github.com/bendoerr/BEAST). Trade Center Master needs it, and early test builds of BEAST 0.1 lack the settings and buttons it uses.
 2. Close the game.
@@ -49,22 +54,32 @@ If the past year of AI has taught me anything, it's that the value of my work is
 
 The Market actions work only in an online Franchise.
 
-> [!CAUTION]
-> Every action runs on one click, with no confirmation. A quick trade, release or rehome can't be undone.
-
-> [!CAUTION]
-> The **If refused** setting can quick trade or release an animal the Market refuses. Its default, **leave**, does neither.
-
 **Updating?** Replace the old `TradeCenterMaster` folder with the new one. Don't keep both.
 
 **Removing it?** Close the game and delete the `TradeCenterMaster` folder. Settings you changed stay in your player profile, unused.
 
 ## If something looks wrong
 
+> [!NOTE]
+> **Questions or trouble?** Come and ask on [Discord](https://discord.gg/xZvnJqwAX9).
+
 - **The buttons don't show.** The line at the bottom left of the main menu also names mods that were skipped or failed, and why. Another mod may have replaced the Storage or Trading screen.
 - **A row says "The game won't trade it".** The game doesn't allow that animal on the Market.
-- **A run won't stop.** Press Stop, or close Animal Storage.
-- **Anything else:** ask where you got the mod.
+- **Found a bug?** You can also [open an issue](https://github.com/bendoerr/TradeCenterMaster/issues) or talk to me on [Discord](https://discord.gg/xZvnJqwAX9).
+
+## FAQ
+
+**Will it sell my animals on its own?**<br>
+No. Nothing happens until you click a button.
+
+**Can I stop it halfway?**<br>
+Yes. Press Stop or close Animal Storage. Quick trades, releases and rehomes go out in groups of up to 40, and you can't get back a group that's already gone.
+
+**Does it change my save?**<br>
+It doesn't edit the file. It uses the game's own Market, so the trades are real and the game saves them like any other.
+
+**Why does it wait between animals?**<br>
+So it doesn't hammer the game's servers. The wait is 1.5 seconds. You can change it on BEAST's settings page, down to 1 second.
 
 That's all you need to play. Everything below is for developers.
 
@@ -107,6 +122,7 @@ node --test "tests/**/*.test.mjs"
 
 - [`AGENTS.md`](AGENTS.md): the rules for working in this repo.
 - [`docs/`](docs): what Trade Center Master does, and how release 1 is built.
+- [`docs/brand/`](docs/brand): the logo, colours and typefaces.
 - [`ACKNOWLEDGMENTS.md`](ACKNOWLEDGMENTS.md): the work it builds on.
 
 ## Licence

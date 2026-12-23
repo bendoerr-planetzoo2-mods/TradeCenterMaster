@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="200" viewBox="0 0 340 200">
+  <title>Trade Center Master — The Credit Exchange</title>
+  <rect id="background" width="340" height="200" fill="#25231F" />
+  <g id="credit-exchange" transform="translate(134 0) scale(0.6)">
+    <g id="exchange-arrows" fill="none" stroke="#E4BA70" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M23 39 A43 43 0 0 1 101 47 M86 39 L101 47 104 30" />
+      <path d="M97 81 A43 43 0 0 1 19 73 M34 81 L19 73 16 90" />
+    </g>
+    <path id="credit" fill="#E4BA70" fill-rule="evenodd" transform="rotate(48 60 60)" d="M60 34.8a25.2 25.2 0 1 0 0 50.4a25.2 25.2 0 1 0 0-50.4ZM60 38C68.6 44.6 73.4 52 73.4 59.4C73.4 66.8 68.6 71.8 61.9 72.7V79A1.9 1.9 0 0 1 58.1 79V72.7C51.4 71.8 46.6 66.8 46.6 59.4C46.6 52 51.4 44.6 60 38ZM60 47.5L61.7 66.5A1.7 1.7 0 0 1 58.3 66.5Z" />
+  </g>
+  <g id="typography" text-anchor="middle">
+    <text id="trade-center" x="170" y="100" fill="#EDF0E4" font-size="29" font-weight="700" font-family="Montserrat" letter-spacing="2">TRADE CENTER</text>
+    <text id="master" x="170" y="133" fill="#EDF0E4" font-size="27" font-weight="700" font-family="Montserrat" letter-spacing="7">MASTER</text>
+    <text id="functional-subtitle" x="170" y="162" fill="#E4BA70" font-size="10" font-weight="400" font-family="Inter" letter-spacing="2">ANIMAL MARKET TOOLKIT</text>
+    <text id="ecosystem-descriptor" x="170" y="181" fill="#EDF0E4" font-size="9" font-weight="400" font-family="Inter" letter-spacing="1.4">A PLANET ZOO 2 "BEAST" MOD</text>
+  </g>
+</svg>
