@@ -22,7 +22,7 @@ local function check(bOk, sWhat)
 	end
 end
 
--- The game's module(...) and require, as BEAST's lab measured them (BEAST S6 logged "ui.controllers.frontendui";
+-- The game's module(...) and require, as BEAST's lab measured them (in the game it logged "ui.controllers.frontendui";
 -- BEAST tests/standins.lua, beast.core.lua): a module's table is kept in package.loaded under its name lower-cased,
 -- and require finds it so. A look-up of the name as written, package.loaded["TCM.MarketPeek"], misses, as it did in
 -- the game (Lilith, Kitten, Old Man on #29)
