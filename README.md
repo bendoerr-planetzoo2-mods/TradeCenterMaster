@@ -23,11 +23,15 @@ The three pages open from buttons at the right of the Storage and Trading tabs' 
 
 ## How AI is used here
 
-**AI agents wrote most of Trade Center Master's code and documentation.** Ben Doerr decides what it does.
+**AI wrote most of the code and documentation in Trade Center Master. I directed all of it.**
 
-- Ben merged pull requests #1 to #63: all 60 of them that went into the main branch. Apart from the first commit, they are everything on the main branch up to #63.
-- AI agents reviewed 56 of those 60 before he merged them.
-- The automated tests run outside the game. They check the mod's own logic, not how the game responds.
+I've been a software engineer for 20 years, and software craftsmanship is what I've built my name on. I won't put that name on anything that doesn't meet the standards I've held my whole career. That includes Trade Center Master.
+
+So no, it isn't vibe coded. Vibe coding tends to chase one thing, "it works", at the cost of everything else. I hold Trade Center Master to four: it has to work, perform well, be good to use and be maintainable.
+
+I work with AI the way a principal engineer works with junior engineers. I'm involved in every part of the project: I set the direction, make the calls and decide when something is good enough. I leave the typing to the AI, and it's very fast at it.
+
+If the past year of AI has taught me anything, it's that the value of my work is in the outcome, and for me the outcome is more than "it works".
 
 ## Install
 
