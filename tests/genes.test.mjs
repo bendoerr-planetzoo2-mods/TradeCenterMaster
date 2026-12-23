@@ -1,4 +1,4 @@
-// The gene read and the gene score (spec 8.3): node --test tests/genes.test.mjs
+// The gene read and the gene score: node --test tests/genes.test.mjs
 // With GENELENS set to a Gene Lens Master checkout, the same rows are scored by Gene Lens Master
 // too, and the two must agree. Without it, that test is skipped.
 import test from 'node:test';
@@ -8,7 +8,7 @@ import { readAnimal } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/
 import { row, genesOf } from './rows.mjs';
 import { parity } from './parity.mjs';
 
-// The pinned rows (spec 8.3) and the score each must give.
+// The pinned rows and the score each must give.
 export const PINNED = [
     { what: 'most animals: all four genes', values: genesOf(0.5, 0.75, 1, 0.25), score: 63 },
     { what: 'an exhibit animal: Longevity and Fertility only', values: { ...genesOf(0.9, 0.4, 0.6, 0.1), isExhibit: true }, score: 50 },
@@ -62,7 +62,7 @@ test('geneScore rounds the mean × 100', () => {
     assert.equal(geneScore({ genes: { size: 0.005, longevity: 0.005, fertility: 0.005, immunity: 0.005 } }), 1);
 });
 
-// Gene Lens Master scores the same rows: its badge is geneScore(readAnimal(row)) (spec 8.3).
+// Gene Lens Master scores the same rows: its badge is geneScore(readAnimal(row)).
 const GLM = parity('GENELENS', 'pack/GeneLensMaster/UI/UIGameface/js/mods/genelens', '738ad2a', PINNED.length);
 test('parity: the pinned rows give Gene Lens Master\'s scores at 738ad2a', { skip: GLM.skip }, async t => {
     const head = GLM.check(assert);

@@ -1,4 +1,4 @@
-// The Sales Desk's rows, counts, filters and cells (deskrows.js; spec 3.3-3.5; release 1 plan T8).
+// The Sales Desk's rows, counts, filters and cells (deskrows.js).
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -57,7 +57,7 @@ test('the State: the row\'s own blocks first, then Check storage\'s verdict', ()
     assert.equal(cells(deskRow(d, { verdicts })).state, STATE_WORDS.quick);
 });
 
-// the game's refusal of an injured animal, as S31 read it (BEAST#91 2.12)
+// the game's refusal of an injured animal, as the game gave it (BEAST#91)
 const INJURED = {
     trade: false, quickTrade: false, quickRelease: false, rehome: false,
     tradeWhy: '[AnimalExchange_Conditions_Concatenate:first=[AnimalExchange_Conditions_Concatenate:first=[AnimalList_SelectionCannotTrade]:second=[AnimalExchange_Conditions_NewLine]]:second=[AnimalList_Problem_SeriouslyInjured]]',
@@ -65,7 +65,7 @@ const INJURED = {
 };
 const GAME_TEXT = { '[AnimalList_Problem_SeriouslyInjured]': '- Animal is injured' };
 
-test('an animal the game refuses everything: State in the game\'s words for why (UI list item 29)', () => {
+test('an animal the game refuses everything: State in the game\'s words for why', () => {
     assert.equal(problemOf(INJURED), '[AnimalList_Problem_SeriouslyInjured]');
     assert.equal(problemOf({ trade: false, tradeWhy: '[AnimalList_SelectionCannotTrade] [AnimalList_Problem_Infected]' }), '[AnimalList_Problem_Infected]', 'sick, as the game words it');
     assert.equal(problemOf({ trade: false, tradeWhy: '' }), null);
@@ -201,7 +201,7 @@ test('cells: names through the game\'s text, the age rounded down, V L F I as th
     assert.equal(cells(row({})).price, '–');
 });
 
-test('a common colouring is the species\' default; a colour variant is a morph (UI list item 16)', () => {
+test('a common colouring is the species\' default; a colour variant is a morph', () => {
     assert.equal(isCommonMorph('[leopard_african_variation_default]'), true);
     assert.equal(isCommonMorph('leopard_african_variation_default'), true);
     assert.equal(isCommonMorph('[leopard_african_variation_colourmorph3]'), false);
@@ -232,7 +232,7 @@ test('Past the best: a blocked animal takes no kept place, so the best sellable 
         'Good is the best sellable female and is kept; the pregnant one never counts');
 });
 
-test('the game\'s cap: from a check\'s verdict; a price over it is shown held to it, marked capped (UI list item 51)', () => {
+test('the game\'s cap: from a check\'s verdict; a price over it is shown held to it, marked capped', () => {
     assert.equal(capOf({ priceMax: 4100 }), 4100);
     assert.equal(capOf({ priceMax: 0 }), null, 'no cap');
     assert.equal(capOf(null), null, 'not checked');
@@ -260,8 +260,8 @@ test('the game\'s cap: from a check\'s verdict; a price over it is shown held to
     const low = deskRow(d, { verdicts: new Map([[d.key, { trade: true, priceMin: 800, priceMax: 10000 }]]), price: () => ({ price: 500, confidence: 'high', count: 9 }) });
     assert.equal(low.floor, 800);
     assert.equal(cells(low).price, '800', 'a price under the game\'s least shows the least (Lilith on #50)');
-    assert.equal(c.look.confidence, 'bad', 'a capped price: its confidence in red (UI list item 55)');
-    assert.equal(c.confidence, 'low', 'and one bar (UI list item 60)');
+    assert.equal(c.look.confidence, 'bad', 'a capped price: its confidence in red');
+    assert.equal(c.confidence, 'low', 'and one bar');
     assert.equal(cells(under).confidence, 'high', 'under the cap: its own bars');
     assert.equal(cells(under).look.confidence, 'good', 'under the cap: the confidence\'s own colour');
 });

@@ -1,4 +1,4 @@
-// The Sales Desk's actions (deskactions.js; spec 3.6, 3.8, 3.11, 3.12; release 1 plan T9).
+// The Sales Desk's actions (deskactions.js).
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

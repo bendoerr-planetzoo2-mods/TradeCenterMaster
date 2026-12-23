@@ -1,4 +1,4 @@
-// Quick List (spec 5; release 1 plan T7): node --test tests/quicklist.test.mjs
+// Quick List: node --test tests/quicklist.test.mjs
 // The disabled rules, the labels, the settings it lists with, the job it sends, Refresh prices, and its row in a
 // stand-in of the game's storage panel.
 import test from 'node:test';
@@ -208,7 +208,7 @@ const rowOf = host => host.children.find(c => c.classList.contains(ROW_CLASS));
 
 // ------------------------------------------------------------------ the settings
 
-test('ruleOf: the default price rule from the settings; Recommended -3% when unset (spec 5.2)', () => {
+test('ruleOf: the default price rule from the settings; Recommended -3% when unset', () => {
     const get = v => k => v[k];
     assert.deepEqual(ruleOf(get({})), DEFAULT_RULE);
     assert.deepEqual(ruleOf(get({ priceRule: 'recommended', recommendedPct: 5 })), { kind: 'recommended', pct: 5 });
@@ -291,11 +291,11 @@ test('quickModel: the default rule\'s price and the confidence; enabled when it 
     assert.equal(base({ rule: { kind: 'fixed', price: 7777 } }).price, 7777);
 });
 
-test('quickModel: disabled with no animal, at a price of 0, in a run, during a refresh, offline (spec 5.3)', () => {
+test('quickModel: disabled with no animal, at a price of 0, in a run, during a refresh, offline', () => {
     assert.equal(base({ animal: null }).disabled, true);
     assert.equal(base({ animal: null }).price, 0);
     assert.equal(base({ animal: null }).refreshDisabled, true);
-    assert.equal(base({ listings: entries(5) }).price, 0, 'under 6 comparables Recommended is 0 (3.9)');
+    assert.equal(base({ listings: entries(5) }).price, 0, 'under 6 comparables Recommended is 0');
     assert.equal(base({ listings: entries(5) }).disabled, true);
     assert.equal(base({ listings: entries(5) }).refreshDisabled, false, 'Refresh prices stays: it is the way out of 0');
     assert.equal(base({ busy: true }).disabled, true);
@@ -334,9 +334,9 @@ test('the row: built from the panel\'s own buttons, last in its actions, with th
     assert.equal(list.querySelector('.StatItem_icon').style.backgroundImage, `url(${ICON_CC})`);
     assert.equal(refresh.querySelector('.Button_icon').style.backgroundImage, `url(${ICON_REFRESH})`);
     assert.ok(refresh.classList.contains('round'));
-    assert.ok(list.classList.contains('flex') && !list.classList.contains('stretch'), 'wide beside the round button, as Send to Zoo (S26)');
+    assert.ok(list.classList.contains('flex') && !list.classList.contains('stretch'), 'wide beside the round button, as Send to Zoo');
     assert.equal(list.querySelectorAll('.stretch').length, 0);
-    assert.equal(list.querySelector('.ButtonWithValue_buttonInfo').firstChild, list.querySelector('.TradeCenterMaster_dot'), 'the dot left of the value: at its right the round end cut it (S26)');
+    assert.equal(list.querySelector('.ButtonWithValue_buttonInfo').firstChild, list.querySelector('.TradeCenterMaster_dot'), 'the dot left of the value: at its right the round end cut it');
     assert.ok(!list.classList.contains('hover'), 'the game\'s transient states are cleared');
     assert.ok(!refresh.classList.contains('disabled'));
     const price = priceBy(DEFAULT_RULE, rowAnimal(s.read, 'animal_7'), s.book.forSpecies('Warthog_Common'), { limits: {} });
@@ -370,7 +370,7 @@ test('the row stays last and is built once; it hides beside no trade actions and
     assert.equal(r.style.display, '');
 });
 
-test('the panel opened again: the game took the row apart, so it is built again from the new panel (S26)', () => {
+test('the panel opened again: the game took the row apart, so it is built again from the new panel', () => {
     const s = setup();
     s.keep();
     const old = rowOf(s.p.host);
@@ -391,7 +391,7 @@ test('the panel opened again: the game took the row apart, so it is built again 
     assert.equal(rowOf(p2.host), r, 'built once for this panel');
 });
 
-test('hover: the game\'s hover look and the tooltip, drawn as the game\'s (S26: Gameface draws no title)', () => {
+test('hover: the game\'s hover look and the tooltip, drawn as the game\'s (Gameface draws no title)', () => {
     const s = setup();
     s.keep();
     const [list, refresh] = rowOf(s.p.host).children;
@@ -406,7 +406,7 @@ test('hover: the game\'s hover look and the tooltip, drawn as the game\'s (S26: 
     assert.equal(tip.querySelector('.Tooltip_label').textContent, 'Refreshed 2 min ago', 'worked out as the mouse comes');
     assert.ok(tip.querySelector('.Tooltip_root') && tip.querySelector('.Tooltip_bg') && tip.querySelector('.Tooltip_border'));
     assert.equal(tip.style.display, '');
-    assert.equal(tip.style.left, '160px', 'its right edge on the button edge: centred, it ran off the screen (S26)');
+    assert.equal(tip.style.left, '160px', 'its right edge on the button edge: centred, it ran off the screen');
     assert.equal(tip.style.top, '400px');
     refresh.fire('mouseleave');
     assert.ok(!refresh.classList.contains('hover'));
@@ -441,7 +441,7 @@ test('a tooltip shown again is not hidden by the last one\'s timer', () => {
     assert.equal(tip.style.display, 'none');
 });
 
-test('the row waits for the Quick trade value: copied before it came, the badge had no price (S26)', () => {
+test('the row waits for the Quick trade value: copied before it came, the badge had no price', () => {
     const s = setup();
     const pill = s.p.host.querySelector('.ButtonWithValue_buttonValue');
     pill.parentNode.removeChild(pill);
@@ -454,7 +454,7 @@ test('the row waits for the Quick trade value: copied before it came, the badge 
     assert.ok(r.children[0].querySelector('.StatItem_value'), 'the copy has the value');
 });
 
-test('greyed out while the game greys out its own Send to Trading (S26: an infant)', () => {
+test('greyed out while the game greys out its own Send to Trading (as for an infant)', () => {
     const s = setup();
     s.p.send.classList.add('disabled');
     s.keep();
@@ -483,7 +483,7 @@ test('Send to Trading is the game button, never the row button with the same ico
     assert.ok(!list.classList.contains('disabled'), 'its own grey look is not the game grey look');
 });
 
-test('Listed, then the game listed view, then Cancel Trade: the button reads Quick List again (S26 follow-up b)', () => {
+test('Listed, then the game listed view, then Cancel Trade: the button reads Quick List again', () => {
     const s = setup();
     s.keep();
     const label = () => rowOf(s.p.host).children[0].querySelector('.Button_label').textContent;
@@ -530,7 +530,7 @@ test('the listed view as a panel without trade actions: the same', () => {
     assert.equal(label(), LABEL);
 });
 
-test('the buttons back after the rename Connecting, with no hook call: the row shows again on the next look (S26e)', () => {
+test('the buttons back after the rename Connecting, with no hook call: the row shows again on the next look', () => {
     const s = setup();
     s.keep();
     const r = rowOf(s.p.host);
@@ -547,7 +547,7 @@ test('the buttons back after the rename Connecting, with no hook call: the row s
     assert.equal(s.p.host.lastChild, r);
 });
 
-test('the Quick trade confirm in place of the buttons, with no hook call: the row hides on the next look, and shows after (S26e)', () => {
+test('the Quick trade confirm in place of the buttons, with no hook call: the row hides on the next look, and shows after', () => {
     const s = setup();
     s.keep();
     const r = rowOf(s.p.host);
@@ -581,7 +581,7 @@ test('the first hook call lands while the buttons are away; they come back with 
     assert.equal(rowOf(s.p.host).style.display, '');
 });
 
-test('the looks stop once the panel goes (S26e)', () => {
+test('the looks stop once the panel goes', () => {
     const s = setup();
     s.keep();
     s.keep();
@@ -595,7 +595,7 @@ test('the looks stop once the panel goes (S26e)', () => {
     assert.equal(s.looks.length, 0, 'none once the panel went');
 });
 
-test('a hook call that throws ends the looks too, so none outlive E8 switching the hook off (Lilith on #22)', () => {
+test('a hook call that throws ends the looks too, so none outlive BEAST switching the hook off (Lilith on #22)', () => {
     const s = setup();
     s.keep();
     // a passing fault: it throws on the hook path once, and the looks after it would run clean
@@ -605,7 +605,7 @@ test('a hook call that throws ends the looks too, so none outlive E8 switching t
         if (fault && sel === '.Button_root') throw new Error('passing');
         return all(sel);
     };
-    assert.throws(() => s.q.keep(s.p.root), /passing/, 'the throw still goes to E8, which counts it');
+    assert.throws(() => s.q.keep(s.p.root), /passing/, 'the throw still goes to BEAST\'s hooks, which count it');
     fault = false;
     s.look();
     s.look();
@@ -628,7 +628,7 @@ test('a look that throws is reported once and ends the looks (Old Man on #22)', 
     s.look();
     s.look();
     assert.equal(s.looks.length, 0, 'no look after it');
-    assert.throws(() => s.q.keep(s.p.root), /boom/, 'the hook call still throws to E8, which counts it');
+    assert.throws(() => s.q.keep(s.p.root), /boom/, 'the hook call still throws to BEAST\'s hooks, which count it');
     assert.equal(s.looks.length, 0, 'and schedules no look');
     assert.equal(warns().length, 1, 'reported once');
 });
@@ -642,7 +642,7 @@ test('another animal at a refused animal key: Quick List, not Refused; the refus
     s.flush();
     s.keep();
     assert.equal(label(), 'Refused');
-    // the game rebuilt its list: another animal sits at animal_7, still the selected key (S26e: animal_39), no hook call
+    // the game rebuilt its list: another animal sits at animal_7, still the selected key (in the game, animal_39), no hook call
     Object.assign(s.data, row('animal_7', { [`${STORE}/list/animal_7/name`]: 'Tinashe', [`${STORE}/list/animal_7/ratings`]: 'Gold' }));
     s.look();
     assert.equal(label(), LABEL, 'the next look redraws for the other animal');
@@ -783,7 +783,7 @@ test('the run\'s states: only its own req; working, then the result; a refused s
     s.engine.send({ req: 'R4', phase: 'done', results: [{ key: 'animal_7', status: 'listed', capped: 'max', price: 9000, detail: "held to the game's max" }] });
     s.flush();
     assert.equal(label(), 'Listed');
-    assert.equal(list.title, "held to the game's max", 'why the listed price is not the badge: the engine says it (Kitten on #17; S26)');
+    assert.equal(list.title, "held to the game's max", 'why the listed price is not the badge: the engine says it (Kitten on #17)');
 });
 
 
@@ -863,7 +863,7 @@ test('the job sends the rule\'s price, not one held to limits that may be the la
     assert.equal(s.engine.runs[0].items[0].price, 9000, 'the engine holds it to the limits it reads for this row');
 });
 
-test('each click logs the badge, the price sent and the limits read, to the BEAST log (S26d a0)', () => {
+test('each click logs the badge, the price sent and the limits read, to the BEAST log', () => {
     const s = setup({ settings: { priceRule: 'fixed', fixedPrice: 9000 } });
     s.data['animalTradeListingData/tradePriceMax'] = 5000;
     s.keep();
@@ -924,7 +924,7 @@ test('offline (not an online Franchise): greyed out; the engine is asked at most
     assert.ok(!list.classList.contains('disabled'), 'no answer is not offline');
 });
 
-test("the magnifier opens Market Insights on the row's animal (spec 5.1; T11)", () => {
+test("the magnifier opens Market Insights on the row's animal", () => {
     const s = setup();
     s.keep();
     const lens = rowOf(s.p.host).children[2];

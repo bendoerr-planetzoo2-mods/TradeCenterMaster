@@ -1,5 +1,5 @@
-// The species list (specieslist.js): Market Insights' and, since S35d, the desks'. The Zoopedia's pictures (UI list
-// item 100: the adult in the usual coat, not a juvenile or a colour morph from storage), the name's room beside its
+// The species list (specieslist.js): Market Insights' and the desks'. The Zoopedia's pictures (the
+// adult in the usual coat, not a juvenile or a colour morph from storage), the name's room beside its
 // count, the All species row, a desk's column.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +22,7 @@ test('the Zoopedia\'s picture names: path and extension dropped, nothing that is
     assert.equal(iconName('a b.png'), undefined);
 });
 
-test('zoopediaIcons: the game\'s Zoopedia list, "Animal_<species>" to its smallIcon, the species in lower case (UI list item 100)', () => {
+test('zoopediaIcons: the game\'s Zoopedia list, "Animal_<species>" to its smallIcon, the species in lower case', () => {
     const data = {
         'Zoopedia/Animals/0': { id: 'Animal_Aardvark', smallIcon: 'img/AnimalThumbnails/Textures/thumbnail_Aardvark_m_normal.png' },
         'Zoopedia/Animals/1': { id: 'Animal_Warthog_Common', smallIcon: 'thumbnail_Warthog_Common_f_normal' },
@@ -38,7 +38,7 @@ test('zoopediaIcons: the game\'s Zoopedia list, "Animal_<species>" to its smallI
     assert.equal(zoopediaIcons(() => { throw new Error('no data'); }, read).size, 0, 'no Zoopedia: none');
 });
 
-test('a species\' picture: the one the game filled in, else by the Zoopedia\'s naming: the adult male in the usual coat, an exhibit animal\'s "u" (UI list item 100)', () => {
+test('a species\' picture: the one the game filled in, else by the Zoopedia\'s naming: the adult male in the usual coat, an exhibit animal\'s "u"', () => {
     const icons = new Map([['cheetah', 'thumbnail_Cheetah_f_normal']]);
     assert.equal(portraitOf('Cheetah', icons), 'thumbnail_Cheetah_f_normal', 'the game\'s own');
     assert.equal(portraitOf('Lion', icons), 'thumbnail_Lion_m_normal', 'none filled in (the Zoopedia not opened yet)');
@@ -101,8 +101,8 @@ test('a desk\'s column: the well, All species with the animals icon, then the de
     assert.deepEqual(picked, ['[Animal_Cheetah]', null]);
 });
 
-// S36b: the desks' tables cut a name to its column with "…" (Gameface draws none), the whole name in the tooltip
-test('a table\'s name cell cut to its column\'s width, the whole name in its tooltip; one that fits untouched (S36b)', async () => {
+// the desks' tables cut a name to its column with "…" (Gameface draws none), the whole name in the tooltip
+test('a table\'s name cell cut to its column\'s width, the whole name in its tooltip; one that fits untouched', async () => {
     const { fitCell } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js');
     const { textEm } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js');
     const cellTips = new Map();

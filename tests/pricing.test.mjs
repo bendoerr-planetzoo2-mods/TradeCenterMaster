@@ -1,4 +1,4 @@
-// Prices (spec 3.8-3.10): node --test tests/pricing.test.mjs
+// Prices: node --test tests/pricing.test.mjs
 // With PZ2QOL set to a PZ2QoL fork checkout at d9e56bf, the default price is compared with
 // PZ2QoL's desk price on books where every group holds 6 or more.
 import test from 'node:test';
@@ -124,7 +124,7 @@ test('comparables never cross the filters: species, shoal, the player\'s own, th
     assert.ok(c.list.every(l => !l.isOwn && l.key !== listingKey(me) && !l.isShoal && l.species === 'Warthog_Common'));
 });
 
-test('a Market row has no ID: a listing never drops out because its place on its page equals the animal id (S26e)', () => {
+test('a Market row has no ID: a listing never drops out because its place on its page equals the animal id', () => {
     // a Market row's id is its place on its page, 0 to 11 on every page; an animal in storage has an id too
     const me = animal({ id: '1' });
     const book = entries(8, { listingId: '1' });
@@ -264,7 +264,7 @@ test('fitToScore: the slope is never negative; too few points give none', () => 
     assert.equal(MIN_COMPARABLES, 6);
 });
 
-// PZ2QoL's desk price on the same books (spec 3.9: TCM's default keeps about today's prices).
+// PZ2QoL's desk price on the same books (TCM's default keeps about today's prices).
 function parityBooks() {
     const book = [
         ...[40, 45, 50, 55, 60, 65, 70, 75].map((s, i) => entry({ score: s, price: 1000 + 18 * s + (i % 3) * 25 })),
@@ -292,7 +292,7 @@ test('parity: the default price is within one rounding step of PZ2QoL\'s desk pr
             isExhibit: a.isExhibit, medal: a.medal, colormorph: a.colourMorph,
             genes: { size: g, longevity: g, fertility: g, immunity: g } }, theirBook, {}, { offset: 0 }).price;
         const ours = priceBy(DEFAULT_RULE, a, book);
-        // TCM rounds twice (Recommended, then Recommended -3%: spec 3.8), PZ2QoL once (its fitted
+        // TCM rounds twice (Recommended, then Recommended -3%), PZ2QoL once (its fitted
         // price x 0.97), so the step that bounds the gap is Recommended's
         const r = recommend(a, book).price;
         const step = r < 500 ? 5 : r < 5000 ? 10 : 50;

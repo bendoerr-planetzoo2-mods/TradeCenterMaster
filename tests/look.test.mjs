@@ -1,4 +1,4 @@
-// The look the pages share (look.js): the game's scrollbar (UI list item 75), its arithmetic and its element on a small
+// The look the pages share (look.js): the game's scrollbar, its arithmetic and its element on a small
 // fake DOM.
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
@@ -42,7 +42,7 @@ test('the bar: a track and a thumb beside the box, on while the content is talle
     assert.ok(createScrollBar(doc, vp).el.classList.contains('TradeCenterMaster_scrollBar'));
 });
 
-// UI list item 79: the Animal pane's Timeline, as the game's AnimalLifeTime without its children
+// the Animal pane's Timeline, as the game's AnimalLifeTime without its children
 const WOLF = { youngAdult: 2, adult: 3, elderly: 7, min: 8, max: 12 };
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} against ${b}`);
 
@@ -133,9 +133,9 @@ test('the Timeline\'s elements: the row\'s icon and words; the track, the fill t
     assert.equal(marks.filter(m => /TradeCenterMaster_tl_/.test(m.className)).length, 4, 'four lit, the end brown');
 });
 
-// UI list items 91, 92: a row that opens, as the game's ListItem with expanded: the outline, the caret before the icon,
+// a row that opens, as the game's ListItem with expanded: the outline, the caret before the icon,
 // down while closed and up while open, the label, the value; open, a body for the rows under it; a click asks the caller
-test('a row that opens: the outline, the caret before the icon, the label and value; a body only while open; a click asks the caller (UI list items 91, 92)', () => {
+test('a row that opens: the outline, the caret before the icon, the label and value; a body only while open; a click asks the caller', () => {
     const look = createLook({ createElement: () => node() });
     let asked = 0;
     const closed = look.fold({ icon: 'img/icons/IconGenetics.svg', label: 'Average genetics', value: '75%', open: false, onToggle: () => { asked += 1; } });
@@ -160,8 +160,8 @@ test('a row that opens: the outline, the caret before the icon, the label and va
     assert.equal(open.row.all('.BEAST_icon').length, 0, 'no icon without one');
 });
 
-// UI list item 94: the desks' wheel takes down a tooltip shown, as its element moves away under it
-test('the wheel: whole rows at a time, the place kept; a tooltip shown taken down (UI list item 94)', () => {
+// the desks' wheel takes down a tooltip shown, as its element moves away under it
+test('the wheel: whole rows at a time, the place kept; a tooltip shown taken down', () => {
     const vp = node();
     const row = node();
     row.getBoundingClientRect = () => ({ height: 20 });

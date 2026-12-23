@@ -1,4 +1,4 @@
-// Parity with a reference checkout (plan 3.10). The variable unset: the test is skipped with a
+// Parity with a reference checkout. The variable unset: the test is skipped with a
 // counted line. Set to a path that isn't the checkout, or to one at another commit: it fails.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';

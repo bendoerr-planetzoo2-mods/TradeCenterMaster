@@ -1,5 +1,5 @@
 -----------------------------------------------------------------------
---  The engine's buy job (release 1 plan T12; spec 6.5) on a fake game's
+--  The engine's buy job on a fake game's
 --  Market: a buy end to end; each of the game's gates (adopted,
 --  unresearched, expired, adoptAllowed false, can't afford); the 10 s
 --  wait for the game's market actions, nothing sent; no second buy (a
@@ -9,7 +9,7 @@
 --  Run from the repo root with Lua 5.3: lua5.3 tests/lua/test_buy.lua
 --  Grade: offline. The fake follows the game's own Market code (build
 --  27123509: AnimalMarketInfoPanel.js, MarketAnimalListItem.js,
---  startscreen.globe.animalmarkethubmode.lua); the game itself is S28's.
+--  startscreen.globe.animalmarkethubmode.lua); the real game was tested in a separate run.
 -----------------------------------------------------------------------
 local nFailed, nPassed = 0, 0
 local function check(bOk, sWhat)
@@ -25,7 +25,7 @@ end
 -- The game's module(...) and require, as BEAST's lab measured them (BEAST S6 logged "ui.controllers.frontendui";
 -- BEAST tests/standins.lua, beast.core.lua): a module's table is kept in package.loaded under its name lower-cased,
 -- and require finds it so. A look-up of the name as written, package.loaded["TCM.MarketPeek"], misses, as it did in
--- the game (BEAST S28; Lilith, Kitten, Old Man on #29)
+-- the game (Lilith, Kitten, Old Man on #29)
 function module(sName)
 	local sKey = string.lower(sName)
 	local t = package.loaded[sKey] or {}
@@ -131,7 +131,7 @@ local FRANCHISE = {
 }
 local oMode = { tWorldAPIs = { franchise = FRANCHISE } }
 
--- a listing on the Market page shown, at its row key; its id is its place on the page (plan deviation 25)
+-- a listing on the Market page shown, at its row key; its id is its place on the page
 local function listing(sKey, tOver)
 	local t = { id = string.match(sKey, "%d+"), species = "GreyWolf", name = "[STRING_LITERAL:Value=|Ash|]", gender = 0, maturity = 2,
 		ratings = "gold", colormorphLabel = "", auctionPrice = 1200, auctionTimerSeconds = 20000, auctionIsConservationCredits = true,

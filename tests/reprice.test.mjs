@@ -1,4 +1,4 @@
-// The Trades Desk's listings (reprice.js; spec 4, 3.8; release 1 plan T10): staleness and its verdicts, each rule's
+// The Trades Desk's listings (reprice.js): staleness and its verdicts, each rule's
 // new price, the plan (a 0 never taken off), the counts, the filters, the unlist and relist jobs.
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
@@ -34,7 +34,7 @@ function listing(price, left = 6 * 3600, over = {}) {
 }
 const REC = recommend(listing(1).animal, BOOK).price;
 
-test('the clock: up and left from a known length; an unknown length never guessed (S36f); spans as text', () => {
+test('the clock: up and left from a known length; an unknown length never guessed; spans as text', () => {
     assert.deepEqual(clockOf(3 * 3600, MAX_HOURS), { left: 10800, duration: MAX_HOURS * 3600, up: 9 * 3600, frac: 0.75 });
     assert.equal(clockOf(20 * 3600, MAX_HOURS).duration, 20 * 3600, 'never shorter than what is left');
     assert.deepEqual(clockOf(3 * 3600), { left: 10800, duration: null, up: null, frac: null }, 'a listing made in the game: only its time left');
@@ -172,7 +172,7 @@ test("a run's results by their place; done counts neither pending nor working", 
     assert.equal(doneCount(undefined), 0);
 });
 
-test('time up with a known length: a fresh 6 h listing is fresh, not half-way (BEAST S27 a)', () => {
+test('time up with a known length: a fresh 6 h listing is fresh, not half-way', () => {
     assert.equal(clockOf(6 * 3600 - 5, 6).frac < 0.001, true);
     assert.equal(clockOf(6 * 3600 - 5).frac, null, 'unknown: not guessed');
     const r = listing(nicePrice(REC * 1.4), 6 * 3600 - 5);

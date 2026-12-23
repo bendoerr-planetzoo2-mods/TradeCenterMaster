@@ -1,4 +1,4 @@
-// The listing engine's page side (spec 7; release 1 plan T4): node --test tests/engine.test.mjs
+// The listing engine's page side: node --test tests/engine.test.mjs
 // The row's fingerprint, the job and the report as tcm.engine.lua reads them; the watch; hello; the state.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +30,7 @@ test('the fingerprint: six fields, then the genes x 10,000 rounded; a missing ge
     assert.equal(fingerprint(store({}), 'animal_7'), PRINT_SEP.repeat(9), 'a row that is not there: ten empty fields');
 });
 
-test('the fingerprint keeps a player name\'s "|" inside its field, and turns a byte 31 into a space (S26a 4.2)', () => {
+test('the fingerprint keeps a player name\'s "|" inside its field, and turns a byte 31 into a space', () => {
     assert.equal(PRINT_SEP, '\x1f');
     const named = fingerprint(store(animal({ [`${ROW}/name`]: '[STRING_LITERAL:Value=|Zeinab|]' })), 'animal_7');
     assert.deepEqual(named.split(PRINT_SEP), ['Warthog_Common', '[STRING_LITERAL:Value=|Zeinab|]', '1', '2', 'Silver', 'Normal', '3300', '5000', '10000', '1235']);
@@ -275,7 +275,7 @@ test("encodeJob: a slot the job already holds is left out and named, so the item
     assert.equal(job.text.split('\n').length - 1, job.items.length);
 });
 
-test('listedHours: the length of each listing a list run of this page made, by its print, matched by place (BEAST S27 a)', () => {
+test('listedHours: the length of each listing a list run of this page made, by its print, matched by place', () => {
     const p = page();
     const e = createEngine(p.env);
     e.start();
@@ -302,7 +302,7 @@ test('listedHours: the length of each listing a list run of this page made, by i
     assert.deepEqual(seenByListener, [12], 'recorded before the listeners hear the state');
 });
 
-// Buy (T12): a Market row's print and report, as tcm.engine.lua's buy job reads them
+// Buy: a Market row's print and report, as tcm.engine.lua's buy job reads them
 const MROW = 'hubAnimalsData/animalMarketData/list/animal_3';
 function offer(over = {}) {
     return {

@@ -1,5 +1,5 @@
 -----------------------------------------------------------------------
---  The registration (release 1 plan, T0): the database file adds one
+--  The registration: the database file adds one
 --  BEAST entry, and its AddBEASTMod gives TCM's name, version and the
 --  BEAST it needs.
 --  Run from the repo root with Lua 5.3: lua5.3 tests/lua/test_registration.lua
@@ -67,21 +67,21 @@ check(type(tMod.hub) == "table" and tMod.hub.scripts[1] == "js/mods/tcm/engine.j
 check(type(tMod.pages) == "table" and #tMod.pages == 3 and tMod.pages[1].name == "SalesDesk"
 	and tMod.pages[1].title == "TCM Sales Desk" and tMod.pages[2].name == "TradesDesk"
 	and tMod.pages[2].title == "TCM Trades Desk" and tMod.pages[3].name == "MarketInsights"
-	and tMod.pages[3].title == "TCM Market Insights", "the two desks' and Market Insights' pages (BEAST E1), short titles (UI list item 25)")
+	and tMod.pages[3].title == "TCM Market Insights", "the two desks' and Market Insights' pages, short titles")
 check(tMod.pages[1].icon == "img/icons/IconTrade.svg" and tMod.pages[2].icon == "img/icons/TimeRemaining.svg"
 	and tMod.pages[3].icon == "img/icons/Icon_AnimalMarket.svg", "each page's icon is its toolbar button's (toolbar.js KINDS)")
-check(tMod.pages[1].width == 98 and tMod.pages[2].width == 98 and tMod.pages[3].width == 98, "each page at most 98rem wide, its 16:9 width (UI list item 34)")
+check(tMod.pages[1].width == 98 and tMod.pages[2].width == 98 and tMod.pages[3].width == 98, "each page at most 98rem wide, its 16:9 width")
 check(tMod.hub.css ~= nil and tMod.hub.css[1] == "css/mods/tcm.css", "its stylesheet")
 check(type(tMod.onPage) == "function", "onPage is a function")
 
--- the global defaults (spec 5.2): the keys, their starting values and choices
+-- the global defaults: the keys, their starting values and choices
 local tSet = {}
 for _, f in ipairs(tMod.settings or {}) do
 	tSet[f.key] = f
 end
 check(tSet.priceRule and tSet.priceRule.default == "recommended" and table.concat(tSet.priceRule.options, ",") == "recommended,suggested,cheapest,fixed,place,releaseTimes",
 	"default price: a rule, Recommended to start; Cut mine by % isn't one (it needs a listing)")
-check(tSet.recommendedPct and tSet.recommendedPct.default == -3, "Recommended -3% to start (spec 5.2, 11.1 u)")
+check(tSet.recommendedPct and tSet.recommendedPct.default == -3, "Recommended -3% to start")
 check(tSet.recommendedPct.min == -75 and tSet.recommendedPct.max == 75 and tSet.cheapestPct.min == -50 and tSet.cheapestPct.max == 100,
 	"Recommended -75% to 75%; Cheapest -50% to 100% (twice it) (owner)")
 check(tSet.placePct and tSet.placePct.default == 25 and tSet.placePct.min == 0 and tSet.placePct.max == 100
@@ -91,7 +91,7 @@ check(tSet.cheapestPct and tSet.cheapestPct.default == 0 and tSet.fixedPrice and
 check(tSet.duration and tSet.duration.default == "longest" and table.concat(tSet.duration.options, ",") == "longest,default", "Duration: Longest to start")
 check(tSet.ifRefused and tSet.ifRefused.default == "leave" and table.concat(tSet.ifRefused.options, ",") == "leave,quicktrade,release",
 	"If refused: Leave it to start")
-check(tSet.bargainPct and tSet.bargainPct.default == 30 and tSet.bargainPct.type == "number", "Bargains: 30% under Recommended to start (spec 6.5)")
+check(tSet.bargainPct and tSet.bargainPct.default == 30 and tSet.bargainPct.type == "number", "Bargains: 30% under Recommended to start")
 check(tSet.deepRefresh and tSet.deepRefresh.type == "boolean" and tSet.deepRefresh.default == false, "Deep Market Refresh: an on/off setting, off to start (owner)")
 local sBeast = os.getenv("BEAST")
 if sBeast == nil then

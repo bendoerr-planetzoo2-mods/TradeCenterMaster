@@ -1,4 +1,4 @@
-// The Sales Desk page (salesdesk.js; spec 3.1-3.7, 2.1; release 1 plan T8) on a small fake DOM: the species column,
+// The Sales Desk page (salesdesk.js) on a small fake DOM: the species column,
 // the filters, the table and its ticks, More filters, Check storage's verdicts and Read storage again, the toolbar
 // button. Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
@@ -128,7 +128,7 @@ test('the species list: under each name its market\'s size, the listings its las
     clock.now = 0;
 });
 
-test('Filters opens the game-style pop-up: its header and X, the well with Genes first, its footer; Apply only closes (UI list items 27, 28)', () => {
+test('Filters opens the game-style pop-up: its header and X, the well with Genes first, its footer; Apply only closes', () => {
     const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi' })]);
     assert.equal(s.q('.TradeCenterMaster_range').length, 0, 'no range on the band now: Genes is in the pop-up');
     s.q('.TradeCenterMaster_filterButton')[0].fire('click');
@@ -221,7 +221,7 @@ test('the pop-up\'s Reset Filters clears its filters and keeps the name; the ban
     assert.deepEqual([s.desk.state().filters.text, s.desk.state().filters.species], ['', '[Animal_Cheetah]']);
 });
 
-test('the search field: the table follows the text SEARCH_MS after the last key; only the table redraws, the box kept; its X clears (UI list items 21, 23)', () => {
+test('the search field: the table follows the text SEARCH_MS after the last key; only the table redraws, the box kept; its X clears', () => {
     const timers = [];
     const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi' })], { setTimeout: (fn, ms) => timers.push({ fn, ms }) });
     const field = s.q('.TradeCenterMaster_searchField')[0];
@@ -250,7 +250,7 @@ test('the search field: the table follows the text SEARCH_MS after the last key;
     assert.equal(s.rows().length, 1, 'Enter takes it at once');
 });
 
-test('Refresh prices refreshes every shown species, one after another (UI list items 20, 26)', async () => {
+test('Refresh prices refreshes every shown species, one after another', async () => {
     const asked = [];
     const s = setup([data(), data({ species: '[Animal_Warthog]' }), data()], {
         market: { refresh: async sp => { asked.push(sp); return { complete: true }; }, busy: () => false },
@@ -413,9 +413,9 @@ test("typing: an input inside the desk has the keyboard, whatever the tag name's
     assert.equal(typingIn({ activeElement: null }, body), false);
 });
 
-// ----- T9: the actions -----
+// ----- the actions -----
 
-// the pane's parts (UI list item 30)
+// the pane's parts
 const label = b => b.all('.TradeCenterMaster_buttonLabel')[0].textContent;
 const valueOf = b => (b.all('.TradeCenterMaster_valueText')[0] || { textContent: '' }).textContent;
 const off = b => b.classList.contains('TradeCenterMaster_disabled');
@@ -431,14 +431,14 @@ const cards = s => s.q('.TradeCenterMaster_card').map(c => c.all('.TradeCenterMa
 const quickTexts = s => cards(s).map(c => c.slice(1));
 const WORDS = { list: 'List on market', quicktrade: 'Quick trade', release: 'Quick release', rehome: 'Rehome' };
 
-test('List on market lists at once at the panel\'s price, with the settings\' Duration and If refused; its chip is the total (UI list items 39, 40, 46)', () => {
+test('List on market lists at once at the panel\'s price, with the settings\' Duration and If refused; its chip is the total', () => {
     settings = { priceRule: 'fixed', fixedPrice: 1000000, duration: 'default', ifRefused: 'release' };
     const list = [data(), data(), data({ isPregnant: true })];
     const s = setup(list);
     assert.deepEqual(s.desk.state().opts, { rule: { kind: 'fixed', price: 1000000 }, hours: 'default', onRefused: 'release' });
     s.q('.TradeCenterMaster_headTick')[0].fire('click');
-    assert.equal(s.q('.TradeCenterMaster_selectedCount')[0].textContent, '3 selected', 'every selected animal, under the shown count (UI list item 43)');
-    assert.equal(s.q('.TradeCenterMaster_paneHeading')[0].textContent, 'Bulk Actions', 'the panel\'s title (UI list item 44)');
+    assert.equal(s.q('.TradeCenterMaster_selectedCount')[0].textContent, '3 selected', 'every selected animal, under the shown count');
+    assert.equal(s.q('.TradeCenterMaster_paneHeading')[0].textContent, 'Bulk Actions', 'the panel\'s title');
     const go = s.q('.TradeCenterMaster_go_list')[0];
     assert.equal(label(go), 'List on market', 'no count');
     assert.equal(valueOf(go), '2,000,000 CC', 'the two the market takes, at the fixed price');
@@ -466,7 +466,7 @@ test('no engine yet: List on market and the quick actions greyed, saying why; a 
     }
     assert.deepEqual(s.runs, []);
 });
-test('Market Pricing: its menu has the five rules; the pill under it follows the rule; the cards and List on market follow both (UI list item 46)', () => {
+test('Market Pricing: its menu has the five rules; the pill under it follows the rule; the cards and List on market follow both', () => {
     const tips = new Map();
     const list = [data({ name: 'A1' }), data()];
     const s = setup(list, { tips });
@@ -527,7 +527,7 @@ test('Market Pricing: its menu has the five rules; the pill under it follows the
     go().fire('click');
     assert.deepEqual(s.runs.at(-1).items.map(i => i.price), [2000, 2000]);
 });
-test('a card deselects its animal; Check storage and Read storage again sit under Rehome (UI list items 41, 45)', () => {
+test('a card deselects its animal; Check storage and Read storage again sit under Rehome', () => {
     const tips = new Map();
     const list = [data(), data()];
     const s = setup(list, { tips });
@@ -551,11 +551,11 @@ test('the actions: each ticked animal with what the quick actions pay; each butt
     assert.equal(s.desk.state().ticked.length, 2, 'not the one on the market');
     assert.deepEqual(quickTexts(s), [['$3,563.05', '185 CC'], ['$1,000.00', '90 CC']], 'each card with what the quick actions pay');
     const trade = () => s.q('.TradeCenterMaster_go_quicktrade')[0];
-    assert.equal(label(trade()), 'Quick trade', 'no count (UI list item 40)');
+    assert.equal(label(trade()), 'Quick trade', 'no count');
     assert.equal(valueOf(trade()), '$4,563.05');
     assert.equal(valueOf(s.q('.TradeCenterMaster_go_release')[0]), '275 CC');
     trade().fire('click');
-    assert.equal(s.runs.length, 2, 'one click runs it: no second-click confirm (agent notes 2.8)');
+    assert.equal(s.runs.length, 2, 'one click runs it: no second-click confirm (agent notes)');
     assert.equal(s.runs[1].mode, 'quicktrade');
     assert.equal(s.runs[1].items.length, 2);
 });
@@ -581,7 +581,7 @@ test('Quick release ×: each checked animal at so many times what releasing it p
     settings = { priceRule: 'recommended', recommendedPct: -3, duration: 'longest', ifRefused: 'leave' };
 });
 
-test('every quick action runs on one click, for the rows ticked at the click (agent notes 2.8)', () => {
+test('every quick action runs on one click, for the rows ticked at the click (agent notes)', () => {
     for (const mode of ['quicktrade', 'release', 'rehome']) {
         const s = setup([data(), data(), data(), data()]);
         checked(s, ALL);
@@ -612,7 +612,7 @@ test('a quick action waits, greyed with its reason, until its animals are checke
     assert.equal(valueOf(release()), '100 CC');
     assert.equal(valueOf(s.q('.TradeCenterMaster_go_rehome')[0]), '', 'the game has no value for Rehome');
     assert.equal(s.q('.TradeCenterMaster_rereadButton')[0].all('.BEAST_icon')[0].style.backgroundImage, 'url(/img/icons/Icon_CircleWithArrows.svg)',
-        'Read storage again: not Refresh prices\' icon (UI list item 20)');
+        'Read storage again: not Refresh prices\' icon');
 });
 
 test('a check that ends without a verdict (stopped, refused, not found) stops saying "Waiting": its animal is not checked (Lilith, Kitten on #41)', () => {
@@ -648,7 +648,7 @@ test('a selection\'s check refused while another page\'s run holds the engine wa
     assert.deepEqual(s.runs[1].items.map(i => i.rowKey), list.map(a => a.key));
 });
 
-test('ticking checks the animal at once; ticks made while a check runs wait for it (owner, UI list item 30)', () => {
+test('ticking checks the animal at once; ticks made while a check runs wait for it (owner)', () => {
     const list = [data(), data(), data()];
     const s = setup(list, { checkOnTick: true });
     s.rows()[0].fire('click');
@@ -667,7 +667,7 @@ test('ticking checks the animal at once; ticks made while a check runs wait for 
     assert.equal(s.runs.length, 2, 'an animal already checked isn\'t checked again');
 });
 
-test('Check storage asks about a pregnant animal too, so it no longer stays "not checked" (S32; Kitten, Lilith on #45)', () => {
+test('Check storage asks about a pregnant animal too, so it no longer stays "not checked" (Kitten, Lilith on #45)', () => {
     const tips = new Map();
     const list = [data(), data({ isPregnant: true }), data({ auctionTimerSeconds: 3600 })];
     const s = setup(list, { tips });
@@ -733,7 +733,7 @@ test("the desk's print in the game is the row's values, whatever its slot (Kitte
     assert.equal(printOfRow(moved), printOfRow(ayo), 'the slot plays no part');
 });
 
-test('Stop beside a run\'s progress asks the engine to stop (spec 7.2)', () => {
+test('Stop beside a run\'s progress asks the engine to stop', () => {
     const s = setup([data(), data()]);
     s.desk.checkStorage();
     const stop = s.q('.TradeCenterMaster_pick').find(c => c.textContent === 'Stop');
@@ -791,7 +791,7 @@ test('after a search, Refresh prices refreshes only the species shown now (Lilit
     assert.deepEqual(asked, ['[Animal_Warthog]']);
 });
 
-test('the table: the owner\'s column order, the colour morph as the game\'s icon with its name as a tooltip, faint for the common colouring (UI list item 22)', () => {
+test('the table: the owner\'s column order, the colour morph as the game\'s icon with its name as a tooltip, faint for the common colouring', () => {
     const tips = new Map();
     // named, so the rows' order (sellable, genes, then name) doesn't hang on the generated names' counter
     const s = setup([data({ name: 'Ayo', colormorphLabel: '[Cheetah_colourmorph1]' }), data({ name: 'Bisi', colormorphLabel: '[Cheetah_variation_default]' }), data({ name: 'Chidi' })], { tips });
@@ -807,7 +807,7 @@ test('the table: the owner\'s column order, the colour morph as the game\'s icon
     assert.equal(variant.textContent, '', 'no text in the cell');
 });
 
-test('each line: its tick box outside the row\'s pill; the heading\'s box ticks all that can be ticked, then unticks the shown (UI list item 24)', () => {
+test('each line: its tick box outside the row\'s pill; the heading\'s box ticks all that can be ticked, then unticks the shown', () => {
     const tips = new Map();
     const s = setup([data(), data({ auctionTimerSeconds: 99 }), data()], { tips });
     const line = s.rows()[0];
@@ -825,7 +825,7 @@ test('each line: its tick box outside the row\'s pill; the heading\'s box ticks 
 });
 
 
-test('while Refresh prices runs the panel shows its progress; Stop ends it after the species now; the actions come back (UI list item 33)', async () => {
+test('while Refresh prices runs the panel shows its progress; Stop ends it after the species now; the actions come back', async () => {
     const asked = [];
     let progress = null;
     let release = null;
@@ -890,7 +890,7 @@ test('Deep Market Refresh in the panel: the Fertility read going, of four; a rea
     assert.equal(tips.get(failed), 'nocount (Fertility 56–75)');
 });
 
-test('a price over the game\'s cap shows the cap with the lock; a card lists at it, in red; the pricing sits in the actions\' strip (UI list items 48, 51, 52)', () => {
+test('a price over the game\'s cap shows the cap with the lock; a card lists at it, in red; the pricing sits in the actions\' strip', () => {
     const tips = new Map();
     const list = [data({ name: 'A1' })];
     const s = setup(list, { tips });
@@ -903,7 +903,7 @@ test('a price over the game\'s cap shows the cap with the lock; a card lists at 
     assert.equal(tips.get(price), 'Held to the game\'s cap of 1,000 CC; the price set is 1,500 CC');
     const listed = s.q('.TradeCenterMaster_card')[0].all('.TradeCenterMaster_cardText')[0];
     assert.equal(listed.textContent, '1,000 CC', 'the card lists at the cap');
-    assert.ok(listed.classList.contains('BEAST_bad'), 'held to the cap: red, whatever the confidence (UI list item 55)');
+    assert.ok(listed.classList.contains('BEAST_bad'), 'held to the cap: red, whatever the confidence');
     assert.equal(valueOf(s.q('.TradeCenterMaster_go_list')[0]), '1,000 CC', 'and List on market\'s total');
     s.q('.TradeCenterMaster_go_list')[0].fire('click');
     assert.deepEqual(s.runs.at(-1).items.map(i => i.price), [1500], 'the run sends the rule\'s price; the engine holds it to the limits it reads (#17)');
@@ -913,7 +913,7 @@ test('a price over the game\'s cap shows the cap with the lock; a card lists at 
     assert.equal(strip.all('.TradeCenterMaster_pricing').length, 1, 'Market Pricing in the strip');
 });
 
-test('the Price column follows Market Pricing, held to each cap with the lock; a capped card value has the lock and says why (UI list items 53, 54)', () => {
+test('the Price column follows Market Pricing, held to each cap with the lock; a capped card value has the lock and says why', () => {
     const tips = new Map();
     const list = [data({ name: 'A1' }), data({ name: 'B2' })];
     const s = setup(list, { tips });
@@ -939,17 +939,17 @@ test('the Price column follows Market Pricing, held to each cap with the lock; a
     assert.equal(cardList.all('.TradeCenterMaster_capIcon').length, 1, 'the card\'s value has the lock too');
     assert.equal(tips.get(cardList), 'Held to the game\'s cap of 1,000 CC; the price set is 2,000 CC');
     assert.equal(s.q('.TradeCenterMaster_card')[1].all('.TradeCenterMaster_capIcon').length, 0, 'none where the cap is higher');
-    // a capped price shows red: the card's value and the row's bars (UI list item 55)
+    // a capped price shows red: the card's value and the row's bars
     assert.ok(cardList.all('.TradeCenterMaster_cardText')[0].classList.contains('BEAST_bad'), 'the capped card value in red');
     assert.ok(!s.q('.TradeCenterMaster_card')[1].all('.TradeCenterMaster_cardText')[0].classList.contains('BEAST_bad'), 'B2\'s, under its cap, not red');
     assert.equal(s.rows()[0].all('.TradeCenterMaster_bad').length, 1, 'the capped row\'s bars in red');
-    assert.equal(s.rows()[0].all('.TradeCenterMaster_bad')[0].all('.TradeCenterMaster_on').length, 1, 'one bar (UI list item 60)');
+    assert.equal(s.rows()[0].all('.TradeCenterMaster_bad')[0].all('.TradeCenterMaster_on').length, 1, 'one bar');
     assert.equal(s.rows()[1].all('.TradeCenterMaster_bad').length, 0, 'not where the price is under the cap');
 });
 
-// UI list item 94: a tooltip shown goes when the table scrolls: its element moves away under it and never gets its
+// a tooltip shown goes when the table scrolls: its element moves away under it and never gets its
 // mouseleave
-test('a wheel over the table takes down a tooltip shown (UI list item 94)', () => {
+test('a wheel over the table takes down a tooltip shown', () => {
     let hidden = 0;
     const s = setup([data(), data(), data()], { hideTip: () => { hidden += 1; } });
     const vp = s.q('.TradeCenterMaster_middle')[0].all('.TradeCenterMaster_content')[0].parentNode;
@@ -961,9 +961,9 @@ test('a wheel over the table takes down a tooltip shown (UI list item 94)', () =
     assert.ok(vp.scrollTop > 0, 'and it scrolls');
 });
 
-// UI list item 101: the Sales Desk's species list is Market Insights' (specieslist.js): All species with the animals
-// icon, then the species in storage with the Zoopedia's pictures (UI list item 100), in the list's scrolling well
-test('the species list is Market Insights\': All species with the animals icon, the Zoopedia\'s pictures, the well (UI list items 100, 101)', () => {
+// the Sales Desk's species list is Market Insights' (specieslist.js): All species with the animals
+// icon, then the species in storage with the Zoopedia's pictures, in the list's scrolling well
+test('the species list is Market Insights\': All species with the animals icon, the Zoopedia\'s pictures, the well', () => {
     const s = setup([data(), data({ species: '[Animal_Warthog]' })], {
         market: { refresh: async () => ({ complete: true }), busy: () => false, zoopediaIcons: () => new Map([['cheetah', 'thumbnail_Cheetah_m_normal']]) },
     });
