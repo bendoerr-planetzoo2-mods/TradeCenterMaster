@@ -40,7 +40,7 @@ export const REDRAW_MS = 250;
 // cards' values too, as the Sales Desk's
 export const ACTION_ICONS = Object.freeze({ reprice: 'img/icons/IconTrade.svg', unlist: 'img/icons/Icon_Close.svg' });
 // the table's columns: the animal's in the shared look (look.js), the listing's own after them, with their
-// heading word and weight (UI pass step 4)
+// heading word and weight
 // the Sales Desk's order for the animal's columns, then the listing's own
 // no V, L, F, I: the room goes to the listing's own
 export const COLUMNS = [

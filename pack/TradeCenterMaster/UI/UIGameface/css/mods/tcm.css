@@ -246,7 +246,7 @@
 .TradeCenterMaster_c_margin { width: 8rem; justify-content: flex-end; }
 .TradeCenterMaster_buy { margin-top: 0.4rem; flex-shrink: 0; padding: 0 1rem; }
 
-/* ---------- The Keeper's Ledger (UI pass step 3; BEAST DESIGN.md) ----------
+/* ---------- The Keeper's Ledger (BEAST DESIGN.md) ----------
    The pages restyled to the game's look, with BEAST's Ledger classes (fieldkit.css): the page wrapper carries
    TradeCenterMaster_ledger. Text sizes are em on the elements that hold text (BEAST_text, BEAST_label, BEAST_title);
    the wrapper stays at the body's size. Colours are the game's variables; a variable's colour on a border goes in a
@@ -923,7 +923,7 @@
 .TradeCenterMaster_ledger .BEAST_row.BEAST_on .TradeCenterMaster_noFilter {
     filter: none;
 }
-/* the Trades Desk in the Ledger (UI pass step 4): its columns and the tick fit the table on the 98rem page (its 16:9
+/* the Trades Desk in the Ledger: its columns and the tick fit the table on the 98rem page (its 16:9
    width, BEAST#93; tests/css.test.mjs sums them); the text columns take what is left and cut their text short. The
    species list and the panel as the Sales Desk's; V, L, F, I gone, so Name and Species
    are wider */
@@ -978,7 +978,7 @@
     width: auto;
     margin-right: 0.2777777778rem;
 }
-/* Market Insights in the Ledger (UI pass step 4): the panes on paper shades, the chart's dots in the game's medal
+/* Market Insights in the Ledger: the panes on paper shades, the chart's dots in the game's medal
    colours (Shared.css --gold, --silver, --bronze; none in pebble grey), the list in the shared look */
 .TradeCenterMaster_ledger.TradeCenterMaster_insights .TradeCenterMaster_insRight {
     margin-left: 0;

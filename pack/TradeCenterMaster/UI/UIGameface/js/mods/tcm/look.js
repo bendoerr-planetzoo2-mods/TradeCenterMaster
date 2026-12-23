@@ -1,4 +1,4 @@
-// Trade Center Master: the look its tables share (UI pass step 3; BEAST DESIGN.md, the Keeper's Ledger). Column
+// Trade Center Master: the look its tables share (BEAST DESIGN.md, the Keeper's Ledger). Column
 // headings and cells as the game's trade centre draws the same facts: its checkbox (Tick.css), the sex badge
 // (IconBadge.css genderColors), the age dial, the medal icon, each gene's icon in the heading and its value in the
 // game's traffic light, BEAST's Ledger text weights. deskrows.js cells() gives the values and the look; this file

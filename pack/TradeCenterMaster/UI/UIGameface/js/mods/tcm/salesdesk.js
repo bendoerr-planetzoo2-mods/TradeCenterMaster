@@ -375,7 +375,7 @@ export function createSalesDesk(env) {
     // the table: the game's checkbox, then the columns in the game's look (look.js); the sorted column
     // tinted pink, as the game's (the desk's order: sellable first, then genes)
     // a row a tick can take: any some action can (not on the market, not moving); each action's button counts the
-    // ones it takes (critique F2). Tick all leaves the Keep tag alone unless the player filtered to it, as before
+    // ones it takes. Tick all leaves the Keep tag alone unless the player filtered to it, as before
     const pickable = r => r.block !== 'listed' && r.block !== 'moving';
     const canTick = list => list.filter(r => pickable(r) && !(r.tag === TAG_KEEP && !filters.tags.includes(TAG_KEEP)));
 

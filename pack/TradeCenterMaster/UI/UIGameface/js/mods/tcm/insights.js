@@ -55,7 +55,7 @@ export const TABS = Object.freeze({ storage: 'Storage', mine: 'My listings', mar
 const CONFIDENCE_WORDS = { high: 'High', medium: 'Medium', low: 'Low', none: 'None' };
 const OWN_WEIGHT = Object.freeze({ price: 'BEAST_strong', quick: 'BEAST_strong', asking: 'BEAST_strong', vs: 'BEAST_soft', margin: 'BEAST_strong' });
 const pctText = f => (f == null ? '–' : `${f > 0 ? '+' : f < 0 ? '−' : '±'}${Math.abs(Math.round(f * 100))}%`);
-// the list's columns per tab: the animal's in the shared look (look.js), the tab's own as words (UI pass step 4)
+// the list's columns per tab: the animal's in the shared look (look.js), the tab's own as words
 export const COLUMNS = {
     storage: [['animal', 'Animal'], ['sex', 'Sex'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'], ['v', 'V'], ['l', 'L'], ['f', 'F'],
         ['i', 'I'], ['morph', 'Colour morph'], ['price', 'Recommended'], ['confidence', 'Confidence'], ['quick', 'Quick trade']],
