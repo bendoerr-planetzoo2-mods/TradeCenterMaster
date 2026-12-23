@@ -44,7 +44,7 @@ If the past year of AI has taught me anything, it's that the value of my work is
 > There is no download yet. Trade Center Master 0.2.0 is not released.
 
 > [!CAUTION]
-> **Compatibility:** don't install it with Mike's QoL Toolbox (PZ2QoL), or another mod that replaces the Storage or Trading screens. Trade Center Master doesn't work on a screen another mod has replaced.
+> **Compatibility:** Don't use it with other mods that change the game's interface, unless they're BEAST mods too. Those mods take over a whole game screen, and Trade Center Master won't show up on a screen another mod has taken.
 
 1. Install the newest [BEAST](https://github.com/bendoerr/BEAST). Trade Center Master needs it, and early test builds of BEAST 0.1 lack the settings and buttons it uses.
 2. Close the game.
