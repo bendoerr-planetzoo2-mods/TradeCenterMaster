@@ -1,4 +1,4 @@
-// The min-max range slider (js/mods/tcm/slider.js; UI list items 17, 18): the value under a point, the handle a press
+// The min-max range slider (js/mods/tcm/slider.js): the value under a point, the handle a press
 // takes, a drag that moves at once and commits on release, never crossing.
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';

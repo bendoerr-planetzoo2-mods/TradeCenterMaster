@@ -1,4 +1,4 @@
-// Buy, the page side (buy.js; spec 6.5; release 1 plan T12, deviation 30): the listing found on the Market's pages, then
+// Buy, the page side (buy.js): the listing found on the Market's pages, then
 // the engine's buy job on the row found, its states passed on, its end read. A fake market (find) and a fake engine.
 // Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';

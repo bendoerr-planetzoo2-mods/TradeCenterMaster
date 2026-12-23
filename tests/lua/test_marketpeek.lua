@@ -1,5 +1,5 @@
 -----------------------------------------------------------------------
---  Refresh prices, Lua's side (release 1 plan T6; spec 6.8) on a fake
+--  Refresh prices, Lua's side, on a fake
 --  game: the Market's calls and their order; ready once nothing is
 --  pending for 10 frames (3 s when the game can't say); the request's
 --  20 s; paging, 1 to 9, only when ready; the Market put back (page 0,
@@ -25,7 +25,7 @@ end
 -- The game's module(...) and require, as BEAST's lab measured them (BEAST S6 logged "ui.controllers.frontendui";
 -- BEAST tests/standins.lua, beast.core.lua): a module's table is kept in package.loaded under its name lower-cased,
 -- and require finds it so. A look-up of the name as written, package.loaded["TCM.MarketPeek"], misses, as it did in
--- the game (BEAST S28; Lilith, Kitten, Old Man on #29)
+-- the game (Lilith, Kitten, Old Man on #29)
 function module(sName)
 	local sKey = string.lower(sName)
 	local t = package.loaded[sKey] or {}
@@ -159,13 +159,13 @@ check(sReq == "P1" and sState == "ready", "ready after 10 frames with nothing pe
 
 -- 1b. The sort (Time Remaining, most left first: the order a fresh visit shows): the column the page names, set after the filters and
 -- before the request with two calls of `not isUp`, as the game's header passes it: on a column newly sorted the
--- game ignores the direction and sorts lowest first, the second call sets it (S26c). The player's sort back at
+-- game ignores the direction and sorts lowest first, the second call sets it (measured in the game). The player's sort back at
 -- the end the same way; none before: nothing to put back
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID")
 check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; sort TimeSortID false; sort TimeSortID false; apply; request",
 	"Start with a column: sorted by it with two calls, highest first, before the filters are applied and the data asked for")
-check(Peek.SORT_IS_UP == true, "highest first is isUp true, as measured in game (S26c)")
+check(Peek.SORT_IS_UP == true, "highest first is isUp true, as measured in game")
 check(select(2, last()) == "loading" and select(3, last()) == "sorted", "loading says the sort was made (Old Man on #16)")
 G.bPending = false
 run(0.3)
@@ -237,7 +237,7 @@ check(select(2, last()) == "failed" and not has("page 3"), "another refresh's re
 oView.tListeners.TCM_PeekRelease("P9")
 check(Peek.Busy() and not has("display 0"), "a Release with another refresh's id: this one goes on")
 
--- 3. The end: page 0 again; once its request is answered, the settings back, display None (S26a 4.4:
+-- 3. The end: page 0 again; once its request is answered, the settings back, display None (in the game,
 -- the display None with page 0's request pending left Animal Storage's list "Loading…")
 oView.tListeners.TCM_PeekRelease("P1")
 check(lastCalls(1) == "page 0" and Peek.Busy() and select(2, last()) ~= "done", "Release after paging: page 0 asked for, the run not over yet")
@@ -448,7 +448,7 @@ end
 check(tSelects > 0, "the refresh done: a run starts and goes on")
 
 -----------------------------------------------------------------------
--- 11. Buy (T12; spec 6.5): the engine's buy runs on a page shown; while it runs the page waits
+-- 11. Buy: the engine's buy runs on a page shown; while it runs the page waits
 -----------------------------------------------------------------------
 boot()
 check(Peek.Shown() == false, "no refresh: the Market isn't shown")
@@ -488,7 +488,7 @@ check(Peek.Shown() == false and has("page 1"), "paging: not shown until the page
 
 -----------------------------------------------------------------------
 -- Deep Market Refresh: a Fertility range, as the game's Fertility slider sends it, named in its own event just
--- before the read's Start (S34: a Start of 7 arguments never reached Lua; the game's own events take at most 5)
+-- before the read's Start (in the game, a Start of 7 arguments never reached Lua; the game's own events take at most 5)
 -----------------------------------------------------------------------
 boot()
 for sName, n in pairs(oView.tArgs) do

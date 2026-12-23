@@ -1,4 +1,4 @@
-// The price book (spec 6.8, 11.1 bb): node --test tests/pricebook.test.mjs
+// The price book: node --test tests/pricebook.test.mjs
 // With PZ2QOL set to a PZ2QoL fork checkout at d9e56bf, the key is compared with PZ2QoL's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,7 +37,7 @@ test('Frontier Zoo\'s own listing: the source names it and no player is attached
     assert.equal(isFrontierZoo(row(listing())), false);
 });
 
-test('the player\'s own listing: the seller profile\'s flag, else its name against the player\'s own (S26a 4.3)', () => {
+test('the player\'s own listing: the seller profile\'s flag, else its name against the player\'s own', () => {
     // the game's DataStore as path/field -> value
     const reader = values => (path, field) => values[`${path.join('/')}/${field}`];
     const seller = PLAYER.join('/');
@@ -64,7 +64,7 @@ test('the player\'s own listing: the seller profile\'s flag, else its name again
 
 test('readListing keeps CC listings from players, with the fields the book needs', () => {
     const l = readListing(row(listing()));
-    assert.ok(!('listingId' in l), 'no listing ID: a Market row has none, its id is its place on its page (S26e)');
+    assert.ok(!('listingId' in l), 'no listing ID: a Market row has none, its id is its place on its page');
     assert.equal(l.species, 'Warthog_Common');
     assert.equal(l.medal, 'silver');
     assert.equal(l.colourMorph, 'Normal');
@@ -73,7 +73,7 @@ test('readListing keeps CC listings from players, with the fields the book needs
     assert.equal(l.price, 1200);
     assert.equal(l.stage, 'adult');
     assert.equal(l.age, null, 'no age on the row: none');
-    assert.equal(readListing(row(listing({ age: '[AnimalExchange_Animal_Age:Years=(4.1)]' }))).age, 4.1, 'its age in years, as the Market row gives it (UI list item 79)');
+    assert.equal(readListing(row(listing({ age: '[AnimalExchange_Animal_Age:Years=(4.1)]' }))).age, 4.1, 'its age in years, as the Market row gives it');
 });
 
 test('readListing leaves out cash listings, Frontier Zoo\'s, and rows without a species or price', () => {
@@ -164,7 +164,7 @@ test('the book is kept in memory only: it never touches localStorage', () => {
     assert.deepEqual(touched, []);
 });
 
-// PZ2QoL's listingKey on the same animals (spec 6.8: the key stays PZ2QoL's).
+// PZ2QoL's listingKey on the same animals (the key stays PZ2QoL's).
 const KEYED = [
     listing(),
     listing({ name: undefined, gender: 1, maturity: 0, auctionPrice: 75 }),
@@ -187,8 +187,8 @@ test('parity: the key matches PZ2QoL\'s listingKey at d9e56bf', { skip: REF.skip
     t.diagnostic(`parity: ${KEYED.length} of ${KEYED.length} compared against PZ2QoL ${head}`);
 });
 
-// UI list item 99: a listing keeps its portrait's file name, as the Market's own row draws it, for the species list
-test('readListing keeps the row\'s portrait file name; anything that isn\'t a plain file name is left out (UI list item 99)', () => {
+// a listing keeps its portrait's file name, as the Market's own row draws it, for the species list
+test('readListing keeps the row\'s portrait file name; anything that isn\'t a plain file name is left out', () => {
     assert.equal(readListing(row(listing({ animalIconSource: 'thumbnail_Wolf_Grey_f_normal' }))).icon, 'thumbnail_Wolf_Grey_f_normal');
     assert.equal(readListing(row(listing({ animalIconSource: '../x.png' }))).icon, undefined);
     assert.equal(readListing(row(listing())).icon, undefined, 'none given');

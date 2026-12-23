@@ -1,4 +1,4 @@
-// Species names (spec 8.3): node --test tests/species.test.mjs
+// Species names: node --test tests/species.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSpeciesNames, internalName, lifeStagesOf, speciesId } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/species.js';
@@ -24,7 +24,7 @@ test('the species id from each form a row may send', () => {
     assert.equal(speciesId(null), '');
 });
 
-test('the species id is the key in the first brackets, whatever follows: the species list adds text (S26a 4.1)', () => {
+test('the species id is the key in the first brackets, whatever follows: the species list adds text', () => {
     assert.equal(speciesId('[Animal_Cheetah]n'), 'Cheetah');
     assert.equal(speciesId(' [Animal_Cheetah]n '), 'Cheetah');
     assert.equal(speciesId('[Animal_Cheetah] (2)'), 'Cheetah');
@@ -113,7 +113,7 @@ test('each species is looked up once', () => {
     assert.equal(text.asked, 1);
 });
 
-// UI list item 79: the Animal pane's timeline needs each species' stage ages, from the game's animals.fdb
+// the Animal pane's timeline needs each species' stage ages, from the game's animals.fdb
 // (Lifecycle_LongevityData, build 27123509)
 test('a species\' life stages from the game\'s data, from any form of its name; none for one the table lacks', () => {
     const wolf = { youngAdult: 2, adult: 3, elderly: 7, min: 8, max: 12 };

@@ -1,5 +1,5 @@
 -----------------------------------------------------------------------
---  The listing engine's core (release 1 plan T4; spec 7) on a fake game:
+--  The listing engine's core on a fake game:
 --  a list run end to end; prices held to the game's limits and never a
 --  price the job didn't give; untradeable, unselectable, the pre-skips,
 --  gone and changed rows; refusals by name, unnamed, DidNotGetResponse,
@@ -8,14 +8,14 @@
 --  Stop); the guards (busy, requests after 2 s, loading, the game's own
 --  quick trade); the pause between animals; the page's events.
 --  The reference's guards Lilith probed on #12 are each tested (section
---  10). T5 (section 11): quick trade, release, rehome and unlist; the
+--  10). Section 11: quick trade, release, rehome and unlist; the
 --  quick calls' crash guard (no read of the list from the call until the
 --  page shows its rebuild over); If refused; a key that moved.
 --  Run from the repo root with Lua 5.3: lua5.3 tests/lua/test_engine.lua
 --  With BEAST set to a BEAST checkout, the registration's needsBEAST is
 --  checked by BEAST's own VersionProblem; without it, a counted skip.
 --  Grade: offline. The fake game follows the reference's facts
---  (PZ2QoL's lister at d9e56bf); the game itself is S26's.
+--  (PZ2QoL's lister at d9e56bf); the real game was tested in a separate run.
 -----------------------------------------------------------------------
 local nFailed, nPassed = 0, 0
 local function check(bOk, sWhat)
@@ -77,7 +77,7 @@ local function reset()
 	G.nPageRows = nil    -- the page's row count, when it isn't the list's
 	G.sPageId = nil      -- the reporting page's id, when it isn't the one that started the run
 	G.fnOnClear = nil    -- function(): what the game does when the selection is cleared
-	G.bSyncData = false  -- the game writes the selection's data during the select and clear calls (S37 test 4)
+	G.bSyncData = false  -- the game writes the selection's data during the select and clear calls (#58)
 	G.bIdsUnreadable = false -- with bSyncData: Lua can't read the list of selected ids
 	G.bSelectIgnored = false -- the select call changes nothing
 	package.loaded["tcm.engine"] = nil
@@ -149,7 +149,7 @@ function quickCall(sMode, tKeys)
 end
 
 -- the selection's data in the DataStore, as the game writes it during a select or a clear (bSyncData): the actions and
--- listing limits of the animal selected alone, else the empty state S37 read after a clear
+-- listing limits of the animal selected alone, else the empty state the game showed after a clear (#58)
 function syncData()
 	if not G.bSyncData then
 		return
@@ -498,7 +498,7 @@ end
 check(count("select") == 0 and count("list") == 0, "none of them selected or listed")
 
 -- a check asks the game about a pregnant, infertile elderly or juvenile animal too: the desk's quick actions read its verdict
--- (S32: skipped, 20 stayed "not checked" and greyed Quick trade for the whole selection)
+-- (in the game, skipped, 20 stayed "not checked" and greyed Quick trade for the whole selection)
 boot()
 for i, tOver in ipairs({ { isPregnant = true }, { maturity = 6 }, { maturity = 0 } }) do
 	animal("animal_" .. i, tOver)
@@ -515,7 +515,7 @@ s = state()
 check(select(2, string.gsub(s, '"status":"checked"', "")) == 3 and count("select") == 3, "a check selects and records all three")
 check(has(s, '"quickRelease":false'), "with the game's own answer")
 
--- the game writes a selected animal's values during the select itself (S37 test 4): a check reads them in that same
+-- the game writes a selected animal's values during the select itself (#58): a check reads them in that same
 -- call, without the page's report, an animal a frame
 local function syncCheck(tOver, nSeconds)
 	boot()
@@ -568,7 +568,7 @@ oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_2") }))
 run(0.3)
 check(not has(state(), '"status":"checked"'), "another animal's data still shown: not taken for this one")
 
--- a fingerprint written with | for reading; the engine's separator is byte 31 (S26a 4.2)
+-- a fingerprint written with | for reading; the engine's separator is byte 31
 local function P(s)
 	return (string.gsub(s, "|", "\31"))
 end
@@ -636,7 +636,7 @@ check(has(s, '"status":"listed"'), "an Ok answer is no error")
 boot()
 animal("animal_1")
 animal("animal_2")
--- the game always sends the quick flags, false for a refused animal (S31, BEAST#91 2.12)
+-- the game always sends the quick flags, false for a refused animal (BEAST#91)
 G.tAllowed.animal_2 = { trade = false, why = "[AnimalList_Problem_X]", qt = false, qr = false }
 G.sHubType = "offline"
 oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1"), line("animal_2") }))
@@ -644,12 +644,12 @@ run(5)
 s = state()
 check(has(s, '"phase":"done"') and select(2, string.gsub(s, '"status":"checked"', "")) == 2, "a check runs offline and records both")
 check(has(s, '"trade":true') and has(s, '"trade":false') and has(s, '"quickReleaseValue":"10 CC"'), "with what the game allows and pays")
-check(has(s, '"priceMax":5000') and has(s, '"priceMin":100'), "with the game's listing price limits (UI list item 51)")
+check(has(s, '"priceMax":5000') and has(s, '"priceMin":100'), "with the game's listing price limits")
 check(count("list") == 0, "a check never lists")
 check(G.tCalls[#G.tCalls] == "clear", "the selection is cleared at the end")
 
 -- a check takes the game's data at the first report showing the animal selected alone: no settle, no wait
--- for data like the last animal's (the game changes selection and values in one frame, S31, BEAST#91 3.1)
+-- for data like the last animal's (the game changes selection and values in one frame, BEAST#91)
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -877,7 +877,7 @@ run(8)
 check(count("list animal_1") == 1 and has(state(), '"status":"listed"') and not has(state(), '"kind":"busy"'),
 	"requests lit at the select: listed after the 2 s grace, not skipped busy")
 
--- the pause is never under 1 s (spec 8.2)
+-- the pause is never under 1 s
 boot()
 G.nPause = 0.5
 animal("animal_1")
@@ -961,7 +961,7 @@ end
 check(nNewSelect > 0 and nStale == 0, "a check started at once after a Stop: no clear under its first selection")
 
 -----------------------------------------------------------------------
--- 11. T5: quick trade, release, rehome, unlist; If refused; a moved key
+-- 11. Quick trade, release, rehome, unlist; If refused; a moved key
 -----------------------------------------------------------------------
 local QREQ = "Rabcde_1"  -- a request naming the page that sends it (engine.js nextReq)
 
@@ -1562,7 +1562,7 @@ run(9.5)
 check(readsBetween(nAt, nAt + 9500) == 0 and count("select") == 0, "the game's own quick trade during clear: no row read, no select")
 
 -----------------------------------------------------------------------
--- 12b. S26a 4.2: a player's name holds "|" ("[STRING_LITERAL:Value=|Zeinab|]");
+-- 12b. In the game, a player's name holds "|" ("[STRING_LITERAL:Value=|Zeinab|]");
 -- the fingerprint's separator is byte 31, on both sides
 -----------------------------------------------------------------------
 local US = "\31"
