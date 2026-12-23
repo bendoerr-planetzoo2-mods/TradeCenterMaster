@@ -1,0 +1,110 @@
+# Trade Center Master
+
+A Planet Zoo 2 mod for the animal Market: list, trade, release and reprice your animals in bulk, and see what a species is listed for.
+
+[Install](#install) · [Something wrong?](#if-something-looks-wrong) · [AI use](#how-ai-is-used-here) · [For developers](#for-developers)
+
+It adds four tools to Animal Trading & Storage:
+
+- **Sales Desk:** list, quick trade, quick release or rehome animals from storage, many at a time.
+- **Trades Desk:** your animals on the Market and how stale each listing is, with Reprice and Unlist.
+- **Quick List:** a button in the storage panel that lists the selected animal at your default price.
+- **Market Insights:** a species' market and one animal's price in detail, with Bargains and Buy.
+
+The three pages open from buttons at the right of the Storage and Trading tabs' headers.
+
+## Is it safe to install?
+
+- **It acts only when you click.** Stop ends a run before its next step, and so does opening or closing Animal Storage. Stop can't recall animals already sent: a quick trade, release or rehome sends up to 40 at once.
+- **It never writes your save file.** It changes your zoo only through the game's own Market actions, the ones you would click by hand. Those changes are real, and the game saves them as usual.
+- **It is gentle with the game's servers.** Between the actions it sends for you, it waits 1.5 seconds by default, never less than 1; change it on BEAST's settings page. Refreshing prices turns Market pages 0.4 seconds apart, and refreshes at least 3 seconds apart.
+- **It opens no connections of its own.**
+- **It is easy to remove.** It is one folder. Its settings are kept in your player profile, not your save.
+
+## How AI is used here
+
+**AI agents wrote most of Trade Center Master's code and documentation.** Ben Doerr decides what it does.
+
+- Ben merged pull requests #1 to #63: all 60 of them that went into the main branch. Apart from the first commit, they are everything on the main branch up to #63.
+- AI agents reviewed 56 of those 60 before he merged them.
+- The automated tests run outside the game. They check the mod's own logic, not how the game responds.
+
+## Install
+
+> [!NOTE]
+> There is no download yet. Trade Center Master 0.2.0 is not released.
+
+> [!CAUTION]
+> **Compatibility:** don't install it with Mike's QoL Toolbox (PZ2QoL), or another mod that replaces the Storage or Trading screens. Trade Center Master doesn't work on a screen another mod has replaced.
+
+1. Install the newest [BEAST](https://github.com/bendoerr/BEAST). Trade Center Master needs it, and early test builds of BEAST 0.1 lack the settings and buttons it uses.
+2. Close the game.
+3. Open the game's folder. In Steam, right-click Planet Zoo 2, then **Manage** > **Browse local files**.
+4. Put the `TradeCenterMaster` folder in `Win64\ovldata`, beside the `BEAST` folder.
+5. Start the game. The line at the bottom left of the main menu names the mods that loaded.
+
+The Market actions work only in an online Franchise.
+
+> [!CAUTION]
+> Every action runs on one click, with no confirmation. A quick trade, release or rehome can't be undone.
+
+> [!CAUTION]
+> The **If refused** setting can quick trade or release an animal the Market refuses. Its default, **leave**, does neither.
+
+**Updating?** Replace the old `TradeCenterMaster` folder with the new one. Don't keep both.
+
+**Removing it?** Close the game and delete the `TradeCenterMaster` folder. Settings you changed stay in your player profile, unused.
+
+## If something looks wrong
+
+- **The buttons don't show.** The line at the bottom left of the main menu also names mods that were skipped or failed, and why. Another mod may have replaced the Storage or Trading screen.
+- **A row says "The game won't trade it".** The game doesn't allow that animal on the Market.
+- **A run won't stop.** Press Stop, or close Animal Storage.
+- **Anything else:** ask where you got the mod.
+
+That's all you need to play. Everything below is for developers.
+
+---
+
+# For developers
+
+## What's where
+
+| Path | What |
+|---|---|
+| `pack/TradeCenterMaster/Main/` | The Lua that runs in the game: registration with BEAST, the listing engine, the Market reads |
+| `pack/TradeCenterMaster/UI/` | The pages, the storage panel's button and their styles |
+| `tests/lua/` | Offline tests for the Lua |
+| `tests/*.test.mjs` | Offline tests for the page code |
+| `tools/check_globals.py` | Finds Lua names that would be nil in the game |
+| `docs/` | The spec and the release 1 plan |
+
+## Build
+
+On Windows, from a [BEAST](https://github.com/bendoerr/BEAST) checkout, with Python 3.11 or newer and [cobra-tools](https://github.com/OpenNaja/cobra-tools). cobra-tools' Python packages must be installed in that Python, or pass a Python that has them with `--python FILE`.
+
+```
+python tools/build_pack.py --cobra-tools DIR --src <this repo>/pack/TradeCenterMaster --out DIR
+```
+
+## Test
+
+CI runs these steps. It needs Lua 5.3, the game's version, and Node 22 or newer.
+
+```
+git ls-files -z '*.lua' | xargs -0 -n1 luac5.3 -p
+python3 tests/test_check_globals.py luac5.3
+python3 tools/check_globals.py --luac luac5.3 $(git ls-files 'pack/*/Main/*.lua')
+failed=0; for f in tests/lua/test_*.lua; do lua5.3 "$f" || { echo "FAILED $f"; failed=1; }; done; test $failed -eq 0
+node --test "tests/**/*.test.mjs"
+```
+
+## Read more
+
+- [`AGENTS.md`](AGENTS.md): the rules for working in this repo.
+- [`docs/`](docs): what Trade Center Master does, and how release 1 is built.
+- [`ACKNOWLEDGMENTS.md`](ACKNOWLEDGMENTS.md): the work it builds on.
+
+## Licence
+
+[MIT](LICENSE). Planet Zoo 2 is a game by Frontier Developments. Trade Center Master is unofficial and not affiliated with Frontier.
