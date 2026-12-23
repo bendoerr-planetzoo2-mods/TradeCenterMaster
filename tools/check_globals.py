@@ -1,4 +1,4 @@
-"""The bare-global check for TCM's Lua (release 1 plan T4; BEAST spec 2.55, 2.56).
+"""The bare-global check for TCM's Lua.
 
 usage: python tools/check_globals.py [--luac LUAC] FILE.lua [FILE.lua ...]
 
@@ -21,8 +21,8 @@ ALLOWED_GLOBALS = {"_G", "module"}
 def unsafe_globals(listing):
     """Bare global names in a `luac -l` listing that are nil in the game.
 
-    After module(...) a file's bare names resolve in the module table, not _G
-    (BEAST spec 2.56). So _G and module are safe only in the main chunk before
+    After module(...) a file's bare names resolve in the module table, not _G.
+    So _G and module are safe only in the main chunk before
     the module(...) call; every other bare name, and those two after the call
     or inside any function (functions run after it), is unsafe. A file with no
     module(...) call keeps the plain rule: only _G and module."""
