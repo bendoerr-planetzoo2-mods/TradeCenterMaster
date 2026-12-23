@@ -1,8 +1,17 @@
-# Trade Center Master
+<p align="center">
+  <img src="docs/brand/tcm-wordmark.svg" width="500" alt="Trade Center Master: animal market toolkit, a Planet Zoo 2 BEAST mod">
+</p>
+
+<h3 align="center">Master the market.</h3>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#if-something-looks-wrong">Something wrong?</a> ·
+  <a href="#how-ai-is-used-here">AI use</a> ·
+  <a href="#for-developers">For developers</a>
+</p>
 
 A Planet Zoo 2 mod for the animal Market: list, trade, release and reprice your animals in bulk, and see what a species is listed for.
-
-[Install](#install) · [Something wrong?](#if-something-looks-wrong) · [AI use](#how-ai-is-used-here) · [For developers](#for-developers)
 
 It adds four tools to Animal Trading & Storage:
 
@@ -36,6 +45,9 @@ If the past year of AI has taught me anything, it's that the value of my work is
 ## Install
 
 > [!NOTE]
+> **Questions or trouble?** Come and ask on [Discord](https://discord.gg/xZvnJqwAX9).
+
+> [!NOTE]
 > There is no download yet. Trade Center Master 0.2.0 is not released.
 
 > [!CAUTION]
@@ -61,10 +73,13 @@ The Market actions work only in an online Franchise.
 
 ## If something looks wrong
 
+> [!NOTE]
+> **Questions or trouble?** Come and ask on [Discord](https://discord.gg/xZvnJqwAX9).
+
 - **The buttons don't show.** The line at the bottom left of the main menu also names mods that were skipped or failed, and why. Another mod may have replaced the Storage or Trading screen.
 - **A row says "The game won't trade it".** The game doesn't allow that animal on the Market.
 - **A run won't stop.** Press Stop, or close Animal Storage.
-- **Anything else:** ask where you got the mod.
+- **Found a bug?** You can also [open an issue](https://github.com/bendoerr/TradeCenterMaster/issues) or talk to me on [Discord](https://discord.gg/xZvnJqwAX9).
 
 That's all you need to play. Everything below is for developers.
 
@@ -107,6 +122,7 @@ node --test "tests/**/*.test.mjs"
 
 - [`AGENTS.md`](AGENTS.md): the rules for working in this repo.
 - [`docs/`](docs): what Trade Center Master does, and how release 1 is built.
+- [`docs/brand/`](docs/brand): the logo, colours and typefaces.
 - [`ACKNOWLEDGMENTS.md`](ACKNOWLEDGMENTS.md): the work it builds on.
 
 ## Licence
