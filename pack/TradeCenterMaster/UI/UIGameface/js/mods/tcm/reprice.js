@@ -45,7 +45,8 @@ export const isListing = r => r.timer > 0;
 
 // how long it has been up: { left, duration, up, frac } in seconds. hours: its length when known, a listing this page's
 // engine made. The game gives a listing's time left but not its length or start (auctionDate is the
-// History screen's), so for one made in the game's own dialog duration, up and frac are null, never guessed
+// History screen's), so for one made in the game's own dialog duration, up and frac are null, never guessed (seen in the
+// game: a guess of 12 h read "6h 20m up" on listings 20 minutes old)
 export function clockOf(left, hours) {
     const l = Math.max(0, Number(left) || 0);
     if (!(hours > 0)) return { left: l, duration: null, up: null, frac: null };

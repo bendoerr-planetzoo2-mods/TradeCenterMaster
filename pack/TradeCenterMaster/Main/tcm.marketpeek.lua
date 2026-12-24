@@ -7,7 +7,8 @@
 -- The game's Market data (api.planetHub.MarketUI*) fills hubAnimalsData/animalMarketData for the
 -- display type that is set, and Animal Storage leaves that at None. So a refresh sets it to Market,
 -- with its own filters and sort, tells the page "ready" once the request is answered, turns pages
--- as the page asks, and puts everything back. The page reads the rows, never Lua.
+-- as the page asks, and puts the player's settings and the display None back. The page reads the
+-- rows, never Lua.
 --
 -- The Market holds at most 120 listings a species, on 10 pages, and its sort decides which.
 --
