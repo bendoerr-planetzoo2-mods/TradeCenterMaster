@@ -27,6 +27,15 @@ jobs:
         with:
           persist-credentials: false
 
+      # BEAST's main, for the tests that run BEAST's own code (tests/lua/beast.lua). They fail without it here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bendoerr-planetzoo2-mods/BEAST
+          path: beast
+          persist-credentials: false
+      - name: BEAST under test
+        run: git -C beast log -1 --format='BEAST %H %cI %s'
+
       # The game's Lua is 5.3 (cobra-tools bundles luac 5.3.6; Ubuntu 24.04 ships 5.3.6).
       - name: Install Lua 5.3
         run: |
@@ -49,6 +58,8 @@ jobs:
 
       # Each suite runs from the repo root.
       - name: Offline tests (tests/lua/)
+        env:
+          BEAST: ${{ github.workspace }}/beast
         run: |
           n=$(git ls-files 'tests/lua/test_*.lua' | wc -l)
           echo "Lua test files: $n"

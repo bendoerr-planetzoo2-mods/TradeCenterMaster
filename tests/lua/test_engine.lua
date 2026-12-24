@@ -1618,25 +1618,22 @@ check(count("quicktrade animal_1") == 1 and statusOf("animal_1") == "traded", "a
 -----------------------------------------------------------------------
 -- 13. needsBEAST, by BEAST's own VersionProblem
 -----------------------------------------------------------------------
-local sBeast = os.getenv("BEAST")
-if sBeast == nil then
-	print("skip parity: SKIPPED (BEAST not set), 0 of 1 compared")
-else
-	local fn = loadfile(sBeast .. "/packs/BEAST/Main/beast.core.lua")
-	check(fn ~= nil, "BEAST=" .. sBeast .. " is a BEAST checkout")
-	if fn then
-		package.loaded["beast.core"] = nil
-		BEASTState = nil
-		fn("BEAST.Core")
-		local Core = package.loaded["beast.core"]
-		local tEntries = {}
-		package.loaded["database.tradecentermasterluadatabase"] = nil
-		loadfile("pack/TradeCenterMaster/Main/database.tradecentermasterluadatabase.lua")("Database.TradeCenterMasterLuaDatabase")
-		package.loaded["database.tradecentermasterluadatabase"].AddContentToCall(tEntries)
-		local tMod
-		tEntries[1].AddBEASTMod(function(t) tMod = t end)
-		check(Core.VersionProblem(tMod.needsBEAST) == nil, "parity: BEAST's VersionProblem accepts needsBEAST " .. tMod.needsBEAST)
-	end
+local sBeast = dofile("tests/lua/beast.lua")("skip parity: SKIPPED (BEAST not set), 0 of 1 compared")
+if sBeast then
+	local S = dofile(sBeast .. "/tests/standins.lua")
+	S.DIRS[1] = sBeast .. "/packs/BEAST/Main/"
+	-- The fake game's BEAST.Log (reset()) has only Append, so BEAST's own modules would find no Logger.
+	package.loaded["BEAST.Log"] = nil
+	package.loaded["BEAST.Core"] = nil
+	BEASTState = nil
+	local Core = require("BEAST.Core")
+	local tEntries = {}
+	package.loaded["database.tradecentermasterluadatabase"] = nil
+	loadfile("pack/TradeCenterMaster/Main/database.tradecentermasterluadatabase.lua")("Database.TradeCenterMasterLuaDatabase")
+	package.loaded["database.tradecentermasterluadatabase"].AddContentToCall(tEntries)
+	local tMod
+	tEntries[1].AddBEASTMod(function(t) tMod = t end)
+	check(Core.VersionProblem(tMod.needsBEAST) == nil, "parity: BEAST's VersionProblem accepts needsBEAST " .. tMod.needsBEAST)
 end
 
 print(nFailed == 0 and ("all passed (" .. nPassed .. ")") or (nFailed .. " failed, " .. nPassed .. " passed"))

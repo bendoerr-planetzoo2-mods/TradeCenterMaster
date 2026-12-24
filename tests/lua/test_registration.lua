@@ -93,21 +93,6 @@ check(tSet.ifRefused and tSet.ifRefused.default == "leave" and table.concat(tSet
 	"If refused: Leave it to start")
 check(tSet.bargainPct and tSet.bargainPct.default == 30 and tSet.bargainPct.type == "number", "Bargains: 30% under Recommended to start")
 check(tSet.deepRefresh and tSet.deepRefresh.type == "boolean" and tSet.deepRefresh.default == false, "Deep Market Refresh: an on/off setting, off to start (owner)")
-local sBeast = os.getenv("BEAST")
-if sBeast == nil then
-	print("skip parity: SKIPPED (BEAST not set), 0 of 1 compared")
-else
-	local fn = loadfile(sBeast .. "/packs/BEAST/Main/beast.settings.lua")
-	check(fn ~= nil, "BEAST=" .. sBeast .. " is a BEAST checkout")
-	if fn then
-		BEASTState = nil
-		package.loaded["BEAST.Settings"] = nil
-		fn("BEAST.Settings")
-		local tChecked, sWhy = package.loaded["BEAST.Settings"].Check(tMod.settings)
-		check(tChecked ~= nil, "parity: BEAST's Settings.Check accepts them" .. (sWhy and (": " .. sWhy) or ""))
-	end
-end
-
 -- what the hooks and onPage reach: the engine and Refresh prices, in that order, Refresh prices first at closing
 local tSeen = {}
 local function stub(sName)
@@ -129,6 +114,18 @@ for sFunc, sWant in pairs({ TransitionIn = "Engine.OnStorageIn,Peek.OnStorageIn"
 	tSeen = {}
 	tByFunc[sFunc]({})
 	check(table.concat(tSeen, ",") == sWant, sFunc .. " reaches " .. sWant)
+end
+
+-- BEAST's own Settings.Check, loaded the way the game loads it (tests/lua/beast.lua says when this runs). Last: standins.lua
+-- replaces require, module and api, so every check above runs the same with or without BEAST
+local sBeast = dofile("tests/lua/beast.lua")("skip parity: SKIPPED (BEAST not set), 0 of 1 compared")
+if sBeast then
+	local S = dofile(sBeast .. "/tests/standins.lua")
+	S.DIRS[1] = sBeast .. "/packs/BEAST/Main/"
+	BEASTState = nil
+	package.loaded["BEAST.Settings"] = nil
+	local tChecked, sWhy = require("BEAST.Settings").Check(tMod.settings)
+	check(tChecked ~= nil, "parity: BEAST's Settings.Check accepts them" .. (sWhy and (": " .. sWhy) or ""))
 end
 
 print(nFailed == 0 and "all passed" or (nFailed .. " failed"))

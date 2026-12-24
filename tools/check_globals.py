@@ -9,7 +9,7 @@ taken before it (local X = global.X). `luac -p` passes a file that reads any glo
 each file's `luac -l` listing. Exits 1, naming the files and globals, when any is unsafe.
 
 unsafe_globals is a copy of BEAST's tools/build_pack.py (bendoerr-planetzoo2-mods/BEAST, MIT,
-Copyright (c) 2026 Benjamin R. Doerr): BEAST is private, so CI here can't fetch it.
+Copyright (c) 2026 Benjamin R. Doerr).
 """
 import re
 import subprocess

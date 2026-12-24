@@ -60,7 +60,7 @@ Read this first. Updated: 2026-12-15.
 |---|---|
 | Build the pack | from a BEAST checkout: `C:\Users\Rowl\Projects\Helix\cache\tools\venv\Scripts\python.exe tools\build_pack.py --cobra-tools C:\Users\Rowl\Projects\Helix\cache\tools\cobra-tools --python <same python> --src <TradeCenterMaster>\pack\TradeCenterMaster --out <scratch>` |
 | Page tests (Node 22+) | `node --test "tests/**/*.test.mjs"` |
-| Parity (plan 3.10) | `GENELENS=<Gene Lens Master checkout at 738ad2a> node --test tests/genes.test.mjs`; `PZ2QOL=<PZ2QoL fork checkout at d9e56bf>` for the price book and prices. A missing checkout is a counted skip; one at another commit fails. `BEAST=<BEAST checkout> lua tests/lua/test_engine.lua` checks `needsBEAST` with BEAST's own `VersionProblem` (plan deviation 11) |
+| Parity (plan 3.10) | `GENELENS=<Gene Lens Master checkout at 738ad2a> node --test tests/genes.test.mjs`; `PZ2QOL=<PZ2QoL fork checkout at d9e56bf>` for the price book and prices. A missing checkout is a counted skip; one at another commit fails. `BEAST=<BEAST checkout>` for `tests/lua/test_engine.lua` (`needsBEAST`, by BEAST's own `VersionProblem`; plan deviation 11) and `tests/lua/test_registration.lua` (the settings, by BEAST's own `Settings.Check`). Without `BEAST` they skip, unless `CI` is set or `BEAST_REQUIRED=1`: then they fail. CI checks out BEAST's `main` and sets it |
 | Lua tests (Lua 5.3) | `<cobra-tools>\modules\formats\utils\luadec\lua.exe tests/lua/test_<name>.lua`; in CI, `lua5.3` |
 
 ## 5. Layout
