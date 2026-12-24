@@ -5,6 +5,7 @@
 <h3 align="center">Master the market.</h3>
 
 <p align="center">
+  <a href="docs/player-guide.md">Player guide</a> ·
   <a href="#install">Install</a> ·
   <a href="#if-something-looks-wrong">Something wrong?</a> ·
   <a href="#faq">FAQ</a> ·
@@ -14,12 +15,21 @@
 
 A Planet Zoo 2 mod for the animal Market: list, trade, release and reprice your animals in bulk, and see what a species is listed for.
 
+<p align="center">
+  <a href="docs/player-guide.md#market-insights"><img src="docs/images/market-insights.png" width="860" alt="Market Insights: a species' listings on a chart, what lists for more, and one animal's prices"></a>
+</p>
+
+<p align="center">
+  <a href="docs/player-guide.md#sales-desk"><img src="docs/images/sales-desk.png" width="60%" alt="The Sales Desk with four animals selected and the total for each action"></a>
+  <a href="docs/player-guide.md#sales-desk"><img src="docs/images/filters.png" width="37%" alt="The Sales Desk's filters"></a>
+</p>
+
 It adds four tools to Animal Trading & Storage:
 
+- **Market Insights:** a species' market and one animal's price in detail, with Bargains and Buy.
 - **Sales Desk:** list, quick trade, quick release or rehome animals from storage, many at a time.
 - **Trades Desk:** your animals on the Market and how stale each listing is, with Reprice and Unlist.
 - **Quick List:** a button in the storage panel that lists the selected animal at your default price.
-- **Market Insights:** a species' market and one animal's price in detail, with Bargains and Buy.
 
 The three pages open from buttons at the right of the Storage and Trading tabs' headers.
 
@@ -74,7 +84,7 @@ The Market actions work only in an online Franchise.
 > **Questions or trouble?** Come and ask on [Discord](https://discord.gg/xZvnJqwAX9).
 
 - **The buttons don't show.** The line at the bottom left of the main menu also names mods that were skipped or failed, and why. Another mod may have replaced the Storage or Trading screen.
-- **A row says "The game won't trade it".** The game doesn't allow that animal on the Market.
+- **A row says "The game won't trade it".** The game refuses it on the Market, and for Quick trade, Quick release and Rehome.
 - **Found a bug?** You can also [open an issue](https://github.com/bendoerr-planetzoo2-mods/TradeCenterMaster/issues) or talk to me on [Discord](https://discord.gg/xZvnJqwAX9).
 
 ## FAQ
@@ -83,7 +93,7 @@ The Market actions work only in an online Franchise.
 No. Nothing happens until you click a button.
 
 **Can I stop it halfway?**<br>
-Yes. Press Stop or close Animal Storage. Quick trades, releases and rehomes go out in groups of up to 40, and you can't get back a group that's already gone.
+Yes. Press Stop or close Animal Storage. Quick trades, releases and rehomes go out in groups of up to 40, and you can't get back a group that's already gone. If you stop a Reprice, animals already off the Market stay in storage, unlisted.
 
 **Does it change my save?**<br>
 It doesn't edit the file. It uses the game's own Market, so the trades are real and the game saves them like any other.
