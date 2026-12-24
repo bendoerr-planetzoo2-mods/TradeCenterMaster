@@ -1,7 +1,4 @@
-// Market Insights' chart (chart.js): where each dot, band, median
-// line and the ring go, in percentages of the plot, the axes' steps, the tooltips, and the element it builds on a small
-// fake DOM.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Market Insights' chart (chart.js), its geometry and its element on a small fake DOM.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -55,13 +52,13 @@ test('the price axis: from 0 to the dearest listing rounded up to a round step, 
     assert.deepEqual([g.y.hi, g.y.step], [4000, 1000]);
     assert.deepEqual(g.y.ticks.map(t => t.value), [0, 1000, 2000, 3000, 4000]);
     assert.deepEqual(g.y.ticks.map(t => t.top), [100, 75, 50, 25, 0]);
-    // the owner's Grey Wolf: listings to 4,500 under a top of 3,400; now 5,000
+    // listings to 4,500 need a top of 5,000
     assert.deepEqual(niceScale(4500), { hi: 5000, step: 1000 });
     assert.deepEqual(niceScale(9052), { hi: 10000, step: 2000 });
     assert.deepEqual(niceScale(120), { hi: 125, step: 25 });
     assert.deepEqual(niceScale(7), { hi: 8, step: 2 });
     assert.deepEqual(niceScale(1), { hi: 1, step: 1 }, 'whole CC');
-    // not finite: as nothing, never a loop that doesn't end (Kitten on #52)
+    // not finite: as nothing, never a loop that doesn't end
     for (const bad of [Infinity, -Infinity, NaN, -5, 0, undefined]) assert.deepEqual(niceScale(bad), niceScale(1), String(bad));
     for (const max of [7, 99, 100, 101, 999, 1234, 3400, 4500, 9052, 25000, 123456]) {
         const s = niceScale(max);

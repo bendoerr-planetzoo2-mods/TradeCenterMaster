@@ -1,6 +1,4 @@
-// The min-max range slider (js/mods/tcm/slider.js): the value under a point, the handle a press
-// takes, a drag that moves at once and commits on release, never crossing.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// The min-max range slider (slider.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRange, dragging, letGo, nearer, valueAt } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/slider.js';
@@ -38,7 +36,7 @@ test('a drag moves the handle at once and commits on release; the handles never 
     track.getBoundingClientRect = () => ({ left: 0, width: 100 });
     assert.equal(dragging(), false);
     track.fire('mousedown', { clientX: 70 });
-    assert.equal(dragging(), true, 'a page holds its redraws while a handle is dragged (Kitten on #33)');
+    assert.equal(dragging(), true, 'a page holds its redraws while a handle is dragged');
     assert.equal(hiText.textContent, '70', 'the nearer handle jumps to the press');
     docListeners.mousemove({ clientX: 10 });
     assert.equal(hiText.textContent, '20', 'dragged past the other handle, it stops there');

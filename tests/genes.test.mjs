@@ -1,4 +1,4 @@
-// The gene read and the gene score: node --test tests/genes.test.mjs
+// The gene read and the gene score.
 // With GENELENS set to a Gene Lens Master checkout, the same rows are scored by Gene Lens Master
 // too, and the two must agree. Without it, that test is skipped.
 import test from 'node:test';

@@ -1,16 +1,7 @@
------------------------------------------------------------------------
---  The engine's buy job on a fake game's
---  Market: a buy end to end; each of the game's gates (adopted,
---  unresearched, expired, adoptAllowed false, can't afford); the 10 s
---  wait for the game's market actions, nothing sent; no second buy (a
---  second Start, two listings in a job, no answer, a Stop after the
---  Adopt); the Market not shown; a listing that changed; the server's
---  errors; the pause before; reports from another page.
---  Run from the repo root with Lua 5.3: lua5.3 tests/lua/test_buy.lua
---  Grade: offline. The fake follows the game's own Market code (build
---  27123509: AnimalMarketInfoPanel.js, MarketAnimalListItem.js,
---  startscreen.globe.animalmarkethubmode.lua); the real game was tested in a separate run.
------------------------------------------------------------------------
+-- The engine's buy job on a fake game's Market, which follows the game's own Market code (build
+-- 27123509: AnimalMarketInfoPanel.js, MarketAnimalListItem.js,
+-- startscreen.globe.animalmarkethubmode.lua).
+
 local nFailed, nPassed = 0, 0
 local function check(bOk, sWhat)
 	if bOk then
@@ -25,7 +16,7 @@ end
 -- The game's module(...) and require, as BEAST's lab measured them (in the game it logged "ui.controllers.frontendui";
 -- BEAST tests/standins.lua, beast.core.lua): a module's table is kept in package.loaded under its name lower-cased,
 -- and require finds it so. A look-up of the name as written, package.loaded["TCM.MarketPeek"], misses, as it did in
--- the game (Lilith, Kitten, Old Man on #29)
+-- the game
 function module(sName)
 	local sKey = string.lower(sName)
 	local t = package.loaded[sKey] or {}

@@ -1,6 +1,4 @@
-// The species list (specieslist.js): Market Insights' and the desks'. The Zoopedia's pictures (the
-// adult in the usual coat, not a juvenile or a colour morph from storage), the name's room beside its
-// count, the All species row, a desk's column.
+// The species list of Market Insights and the desks (specieslist.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { node } from './dom.mjs';

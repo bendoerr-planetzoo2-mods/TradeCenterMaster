@@ -1,6 +1,4 @@
-// The look the pages share (look.js): the game's scrollbar, its arithmetic and its element on a small
-// fake DOM.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// The look the pages share (look.js) on a small fake DOM.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLook, createScrollBar, pillOf, scrollPane, THUMB_MIN, thumbOf, timelineOf, wheelRows } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/look.js';

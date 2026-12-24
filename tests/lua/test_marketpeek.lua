@@ -1,16 +1,6 @@
------------------------------------------------------------------------
---  Refresh prices, Lua's side, on a fake
---  game: the Market's calls and their order; ready once nothing is
---  pending for 10 frames (3 s when the game can't say); the request's
---  20 s; paging, 1 to 9, only when ready; the Market put back (page 0,
---  the settings, display None) at the end, at 8 s without the page, on
---  a failure and when Animal Storage closes; 3 s between refreshes; one
---  server request at a time with the engine, both ways; the replies'
---  request ids; listeners once per view.
---  Run from the repo root with Lua 5.3: lua5.3 tests/lua/test_marketpeek.lua
---  Grade: offline. The game facts are PZ2QoL's market peek
---  (d9e56bf) and the game's own Market mode (build 27123509).
------------------------------------------------------------------------
+-- Refresh prices, Lua's side, on a fake game that follows PZ2QoL's market peek (d9e56bf) and the
+-- game's own Market mode (build 27123509).
+
 local nFailed, nPassed = 0, 0
 local function check(bOk, sWhat)
 	if bOk then
@@ -25,7 +15,7 @@ end
 -- The game's module(...) and require, as BEAST's lab measured them (in the game it logged "ui.controllers.frontendui";
 -- BEAST tests/standins.lua, beast.core.lua): a module's table is kept in package.loaded under its name lower-cased,
 -- and require finds it so. A look-up of the name as written, package.loaded["TCM.MarketPeek"], misses, as it did in
--- the game (Lilith, Kitten, Old Man on #29)
+-- the game
 function module(sName)
 	local sKey = string.lower(sName)
 	local t = package.loaded[sKey] or {}
@@ -166,7 +156,7 @@ oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID")
 check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; sort TimeSortID false; sort TimeSortID false; apply; request",
 	"Start with a column: sorted by it with two calls, highest first, before the filters are applied and the data asked for")
 check(Peek.SORT_IS_UP == true, "highest first is isUp true, as measured in game")
-check(select(2, last()) == "loading" and select(3, last()) == "sorted", "loading says the sort was made (Old Man on #16)")
+check(select(2, last()) == "loading" and select(3, last()) == "sorted", "loading says the sort was made")
 G.bPending = false
 run(0.3)
 oView.tListeners.TCM_PeekRelease("P1")
@@ -284,7 +274,7 @@ oView.tListeners.TCM_PeekRelease("P1")
 Peek.OnStorageOut()
 check(select(2, last()) == "done" and select(3, last()) == "Animal Storage closed before page 0 loaded"
 	and lastCalls(2) == "set settings price; display 0" and not Peek.Busy(),
-	"Animal Storage closing while page 0 loads: the end at once, said (Kitten on #15)")
+	"Animal Storage closing while page 0 loads: the end at once, said")
 
 -- Animal Storage closing after paging: no page 0 (its Advance stops), as the game's own Market tab leaves
 boot()
@@ -366,7 +356,7 @@ check(select(2, last()) == "failed" and has("display 0") and not Peek.Busy(), "A
 oView.tListeners.TCM_PeekStart("P2", 77)
 check(select(2, last()) == "failed" and select(3, last()) == "Animal Storage isn't open", "Animal Storage closed: no refresh")
 
--- the settings can't be put back: the filters reset, so the Market never opens on one species (Old Man on #14)
+-- the settings can't be put back: the filters reset, so the Market never opens on one species
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77)
 api.planetHub.MarketUISetSortFilterSettings = function() call("set settings fails"); error("no") end
@@ -475,7 +465,7 @@ run(0.5)
 G.bEngineRun = true
 oView.tListeners.TCM_PeekRelease("P3")
 run(1)
-check(Peek.Shown() == true and select(2, last()) == "ready", "a Release while the buy runs: the page stays (Old Man on #29)")
+check(Peek.Shown() == true and select(2, last()) == "ready", "a Release while the buy runs: the page stays")
 G.bEngineRun = false
 run(0.1)
 check(select(2, last()) == "done" and not Peek.Shown(), "the Release takes effect once the buy has ended")

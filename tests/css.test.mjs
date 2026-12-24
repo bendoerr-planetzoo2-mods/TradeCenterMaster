@@ -1,7 +1,6 @@
 // TCM's stylesheet (css/mods/tcm.css) writes nothing Gameface doesn't support: no var() fallback, and no variable
 // inside a shorthand such as border-color or border (Coherent's supported-features tables; the game writes neither
 // form once in its 724 stylesheets; BEAST DESIGN.md, Layout)
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -39,7 +38,7 @@ function rem(selector, name) {
 }
 
 // Gameface never shrinks a flex item below its content, so a table wider than its pane runs past it. The page is at
-// most 98rem wide (BEAST#93), its 16:9 width, as the Sales Desk's below; the species list and the panel as the Sales
+// most 98rem wide, its 16:9 width, as the Sales Desk's below; the species list and the panel as the Sales
 // Desk's
 test('the Trades Desk\'s columns fit the table at 16:9, beside the Sales Desk\'s species list and panel', () => {
     const L = '.TradeCenterMaster_ledger';
@@ -72,7 +71,7 @@ function filterOf(selector) {
     return v;
 }
 
-test('a ticked box outside the pill shows ticked: the game\'s pink fill on the cream, not the white made for a pink pill (Kitten, Lilith on #40)', () => {
+test('a ticked box outside the pill shows ticked: the game\'s pink fill on the cream, not the white made for a pink pill', () => {
     assert.equal(filterOf('.TradeCenterMaster_ledger .TradeCenterMaster_line > .TradeCenterMaster_tick .TradeCenterMaster_tickFill'), 'var(--pink-filter)');
 });
 
@@ -88,7 +87,7 @@ function lastSet(selector, name) {
     return { at, v };
 }
 
-test('an "on" round button shows its white icon on pink: the pink comes after the white and the hover, at equal weight (BEAST#91)', () => {
+test('an "on" round button shows its white icon on pink: the pink comes after the white and the hover, at equal weight', () => {
     const on = lastSet('.TradeCenterMaster_ledger .TradeCenterMaster_icon.BEAST_on', 'background-color');
     const white = lastSet('.TradeCenterMaster_ledger .TradeCenterMaster_icon', 'background-color');
     const hover = lastSet('.TradeCenterMaster_ledger .TradeCenterMaster_icon:hover', 'background-color');
@@ -97,7 +96,7 @@ test('an "on" round button shows its white icon on pink: the pink comes after th
     assert.ok(on.at > white.at && on.at > hover.at, 'the pink rule comes last');
 });
 
-test('a ticked row stays pink with cream text when it is also blocked: its rule after the blocked one (BEAST#91)', () => {
+test('a ticked row stays pink with cream text when it is also blocked: its rule after the blocked one', () => {
     const ticked = '.TradeCenterMaster_ledger .TradeCenterMaster_row.TradeCenterMaster_ticked';
     const blocked = '.TradeCenterMaster_ledger .TradeCenterMaster_row.TradeCenterMaster_blocked';
     const bg = lastSet(ticked, 'background-color'), fg = lastSet(ticked, 'color');
@@ -106,7 +105,7 @@ test('a ticked row stays pink with cream text when it is also blocked: its rule 
     assert.ok(bg.at > lastSet(blocked, 'background-color').at && fg.at > lastSet(blocked, 'color').at, 'the ticked rule comes after the blocked one');
 });
 
-// The Sales Desk's page is at most 98rem wide (BEAST#93), its 16:9 width: its columns, at their own widths (Species and
+// The Sales Desk's page is at most 98rem wide, its 16:9 width: its columns, at their own widths (Species and
 // Name don't grow), fit beside the species list and the wider panel
 test('the Sales Desk\'s columns fit its 98rem page, Species and Name at fixed widths', () => {
     const L = '.TradeCenterMaster_ledger';
@@ -151,7 +150,7 @@ test('an action\'s value chip keeps its width at the right; the words take the r
     assert.equal(valueOf(`${L} .TradeCenterMaster_go > .TradeCenterMaster_goValue`, 'flex-shrink'), '0');
 });
 
-test('the owner\'s look at the screenshots: room under the headings, the panel\'s title on the dark strip, a gap before the sex badge', () => {
+test('room under the headings, the panel\'s title on the dark strip, a gap before the sex badge', () => {
     const L = '.TradeCenterMaster_ledger';
     assert.equal(valueOf(`${L} .TradeCenterMaster_headLine`, 'margin-bottom'), '0.2777777778rem');
     assert.equal(valueOf(`${L} .TradeCenterMaster_side > .TradeCenterMaster_paneHeading`, 'background-color'), 'var(--brown10)');
@@ -523,8 +522,7 @@ test('the species row: the count at the right, the portrait placed as the game p
     assert.equal(valueOf('.TradeCenterMaster_spPortrait', 'pointer-events'), 'none', 'the portrait passes clicks to the row');
 });
 
-// the desks' species lists are Market Insights' at its 15rem (the owner's pick), their tables 3rem
-// narrower (the room tests above); All species draws the game's animals icon white in the circle
+// the desks' species lists are Market Insights' at its 15rem; All species draws the game's animals icon white in the circle
 test('the desks\' species lists: Market Insights\' 15rem; All species\' icon white, centred in the circle', () => {
     const L = '.TradeCenterMaster_ledger';
     for (const d of ['sales', 'trades']) assert.equal(rem(`${L}.TradeCenterMaster_${d} .TradeCenterMaster_species`, 'width'), 15, d);
@@ -544,7 +542,7 @@ test('the desks\' name cells are cut to their columns\' widths as tcm.css sets t
     }
 });
 
-// the owner: the Trades Desk's own columns hold their longest text at fixed widths: In line "X/N" (480/480 with
+// the Trades Desk's own columns hold their longest text at fixed widths: In line "X/N" (480/480 with
 // Deep Market Refresh), Remaining the time left (at most 12 h, the game's longest listing), Staleness a dot under its
 // heading; Asking, vs Rec. and New price their bold headings and values (the cells' size, 0.1em to spare)
 test('the Trades Desk\'s own columns hold their longest text and their headings', async () => {
@@ -568,7 +566,7 @@ test('the Trades Desk\'s own columns hold their longest text and their headings'
     }
 });
 
-// the owner: the desks' bands start a second row with what doesn't fit, its pieces at the right; the band's
+// the desks' bands start a second row with what doesn't fit, its pieces at the right; the band's
 // pieces keep their own widths (Show's options stay together)
 test('the desks\' band wraps what doesn\'t fit to a second row, at the right', () => {
     const band = '.TradeCenterMaster_ledger .TradeCenterMaster_filters';

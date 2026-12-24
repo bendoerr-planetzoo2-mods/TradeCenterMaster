@@ -1,11 +1,11 @@
-// An animal from a row: node --test tests/animal.test.mjs
+// An animal from a row.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ANIMAL_FIELDS, isInfertileElderly, Maturity, medalOf, readAnimal, Sex, Stage, stageOf } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 import { row, genesOf } from './rows.mjs';
 
 const LISTING = {
-    id: 'animal_7', name: 'Fola', species: '[Animal_Warthog_Common]', gender: 1, maturity: 2,
+    id: 'animal_7', name: 'Flora', species: '[Animal_Warthog_Common]', gender: 1, maturity: 2,
     isPregnant: true, ratings: 'silver', colormorphLabel: 'Normal',
     auctionPrice: '1,250', auctionIsConservationCredits: true,
     ...genesOf(0.33, 0.5, 1, 1),
@@ -14,7 +14,7 @@ const LISTING = {
 test('readAnimal reads what TCM needs from the row', () => {
     const a = readAnimal(row(LISTING));
     assert.equal(a.id, 'animal_7');
-    assert.equal(a.name, 'Fola');
+    assert.equal(a.name, 'Flora');
     assert.equal(a.species, '[Animal_Warthog_Common]');
     assert.equal(a.sex, Sex.female);
     assert.equal(a.maturity, Maturity.adult);

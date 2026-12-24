@@ -1,7 +1,4 @@
-// The Market Insights page (insights.js) on a small fake DOM: it opens on the
-// storage panel's selected animal, its species column, the Market pane (chart, stats), the Animal pane (the game's price,
-// the price steps, every price, a market listing against the curve), the list's tabs, Refresh prices.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// The Market Insights page (insights.js) on a small fake DOM.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInsights, LAYOUT_RECHECK_MS, listingRow, openInsights } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/insights.js';
@@ -201,7 +198,7 @@ test('colour morphs in the game’s words; the quick prices from the game for th
     assert.equal(paneValue(s, 'Quick release pays'), '48');
 });
 
-test("a listing's countdown redraws nothing; a change to what the page shows of storage does (Kitten on #28)", () => {
+test("a listing's countdown redraws nothing; a change to what the page shows of storage does", () => {
     const listed = data({ auctionTimerSeconds: 3600, auctionPrice: 2400 });
     const rows = [data(), listed];
     const s = setup(rows, {});
@@ -218,7 +215,7 @@ test("a listing's countdown redraws nothing; a change to what the page shows of 
     assert.notEqual(s.q('.TradeCenterMaster_chart')[0], again, 'a refresh redraws');
 });
 
-test('the selected animal’s Recommended under its game limits in the list too; a redraw hides a tip; a listing a refresh drops leaves the pane (Old Man on #28)', () => {
+test('the selected animal’s Recommended under its game limits in the list too; a redraw hides a tip; a listing a refresh drops leaves the pane', () => {
     const a = data();
     const b = data();
     const s = setup([a, b], { selected: a.context.at(-1), limits: { min: 100, max: 1000 } });
@@ -435,7 +432,7 @@ test("Buy: the game's reason in its own words; a listing not found can be tried 
     assert.ok(!s.q('.TradeCenterMaster_buy')[0].classList.contains('TradeCenterMaster_disabled'));
 });
 
-test('Buy: after an Adopt that may have gone, the button stays off (Old Man on #29)', async () => {
+test('Buy: after an Adopt that may have gone, the button stays off', async () => {
     let calls = 0;
     const outs = [{ status: 'timeout', kind: 'timeout' }, { status: 'unconfirmed', detail: 'check the trade centre' }];
     const other = entry('silver', 1100, 62);
@@ -846,7 +843,7 @@ test('a waiting check goes only for the animal still in the pane, and only while
     assert.equal(engine.runs[0].items[0].rowKey, b.key);
 });
 
-// the Animal pane as the game's animal panel (the owner's approved mock-up)
+// the Animal pane as the game's animal panel
 const content = s => animalPane(s).all('.TradeCenterMaster_content')[0];
 const iconOf = e => e.style.backgroundImage;
 

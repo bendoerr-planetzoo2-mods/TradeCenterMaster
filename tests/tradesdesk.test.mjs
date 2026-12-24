@@ -1,8 +1,4 @@
-// The Trades Desk page (tradesdesk.js) on a small fake DOM: only the player's listings,
-// the columns, Reprice in two phases (off, a wait, on again at the new price, found by row key), a 0 never taken off,
-// Stop lists nothing again, Unlist, Refresh prices species by species; the band and the Bulk Actions panel as the
-// Sales Desk's.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// The Trades Desk page (tradesdesk.js) on a small fake DOM.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTradesDesk, COLUMNS, ACTION_ICONS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
@@ -82,7 +78,7 @@ test('only the listings; the columns; the species counts', () => {
     const w = s.rows().find(r => s.cell(r, 'species') === 'Warthog');
     assert.equal(s.cell(w, 'asking'), '1,500');
     assert.match(s.cell(w, 'vs'), /^[+−±]\d+%$/);
-    // the owner: In line "X/N", Remaining the time left, Staleness a dot in its verdict's colour
+    // In line "X/N", Remaining the time left, Staleness a dot in its verdict's colour
     assert.equal(s.cell(w, 'line'), '6/7');
     assert.equal(s.cell(w, 'market'), '6h');
     const dot = w.all('.TradeCenterMaster_staleDot')[0];
@@ -124,7 +120,7 @@ test('Reprice: off, a wait, then on again at the new price, found by its row key
     assert.deepEqual(s.desk.state().ticked, [b.key], 'the repriced one unticked');
 });
 
-// Kitten on #51: with no engine both buttons looked live and a press did nothing, without a word
+// with no engine both buttons looked live and a press did nothing, without a word
 test('no engine yet: Reprice and Unlist greyed, saying why; a press does nothing', () => {
     const tips = new Map();
     const s = setup([data({ auctionPrice: 1500 })], { priceRule: 'fixed', fixedPrice: 2000 }, { tips, engine: null });
@@ -187,7 +183,7 @@ test('Refresh prices: each listed species in turn, or the one picked', async () 
     assert.deepEqual(s.refreshed.slice(2), ['Cheetah']);
 });
 
-test('Reprice: a listing the engine found at another slot comes back under that slot, and is still listed again (Old Man on #26)', () => {
+test('Reprice: a listing the engine found at another slot comes back under that slot, and is still listed again', () => {
     const a = data({ auctionPrice: 1500 });
     const s = setup([a], { priceRule: 'fixed', fixedPrice: 2000 });
     s.rows()[0].fire('click');
@@ -200,7 +196,7 @@ test('Reprice: a listing the engine found at another slot comes back under that 
     assert.deepEqual(s.runs[1].items.map(i => [i.key, i.price]), [['animal_777', 2000]]);
 });
 
-test('Reprice waits for each listing to read back in storage, 30 s at most; progress counts only what is done (Old Man on #26)', () => {
+test('Reprice waits for each listing to read back in storage, 30 s at most; progress counts only what is done', () => {
     const a = data({ auctionPrice: 1500 });
     const b = data({ auctionPrice: 1500 });
     const timers = [];
@@ -228,8 +224,7 @@ test('Reprice waits for each listing to read back in storage, 30 s at most; prog
     assert.equal(s.desk.state().lastResult, '1 listed, 1 off the market');
 });
 
-// the owner: Remaining shows the time left; its tooltip has the time up and the length only where this page made
-// the listing, never a guessed 12 h (a listing made in the game's dialog read "6h 20m up" 20 minutes in)
+// Remaining's tooltip has the time up and the length only where this page made the listing, never a guessed 12 h
 test('Remaining: the time left; the time up and length in its tooltip only where this page made the listing', () => {
     const tips = new Map();
     const a = data({ auctionTimerSeconds: 6 * 3600 });
@@ -241,7 +236,7 @@ test('Remaining: the time left; the time up and length in its tooltip only where
     assert.equal(tips.get(row(b.values.name).all('.TradeCenterMaster_c_market')[0]), '6h left', 'made in the game: the time left alone');
 });
 
-test("a length on record goes once the desk sees the animal back in storage, so a later listing doesn't inherit it (Lilith on #27)", () => {
+test("a length on record goes once the desk sees the animal back in storage, so a later listing doesn't inherit it", () => {
     const a = data({ auctionTimerSeconds: -1 });
     const forgotten = [];
     setup([a], {}, { listedHours: () => 6, forgetListed: print => forgotten.push(print) });

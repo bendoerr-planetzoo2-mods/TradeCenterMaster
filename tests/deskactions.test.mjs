@@ -1,5 +1,4 @@
 // The Sales Desk's actions (deskactions.js).
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -55,13 +54,12 @@ test('List N: each sellable animal at its rule\'s price, by its slot and print n
     assert.equal(job.total, 4100);
     const q = quickJob(rows, 'release', x => x.context[1], x => `p-${x.key}`);
     assert.deepEqual(q.items.map(i => i.key), ['animal_a', 'animal_b', 'animal_c']);
-    assert.deepEqual(q.items.map(i => i.print), ['p-a', 'p-b', 'p-c'], 'the print of the row, not of its slot (Kitten on #25)');
+    assert.deepEqual(q.items.map(i => i.print), ['p-a', 'p-b', 'p-c'], 'the print of the row, not of its slot');
     assert.equal(resultText([{ status: 'listed' }, { status: 'refused' }, { status: 'listed' }]), '2 listed, 1 refused');
     assert.deepEqual(RULES.map(x => x.kind), ['recommended', 'suggested', 'cheapest', 'fixed', 'place', 'release'], 'no Cut mine on the Sales Desk');
 });
 
 // the desks' stepper holds a rule's % to what its setting allows (deskparts.js PCT_RANGE): the two can't drift apart
-// (Lilith on #62)
 test('each % rule\'s range on the desks is its setting\'s range', async () => {
     const { readFileSync } = await import('node:fs');
     const { PCT_RANGE } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js');

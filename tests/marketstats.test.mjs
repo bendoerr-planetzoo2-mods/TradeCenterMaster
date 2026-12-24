@@ -1,7 +1,4 @@
-// Market Insights' numbers (marketstats.js) on a fixed book whose answers can be
-// worked out by hand: Prices by group, What lists for more, the typical price, the price steps, every price and its
-// place in line, the confidence, a listing against the curve, the species column.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// Market Insights' numbers (marketstats.js) on a fixed book whose answers can be worked out by hand.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -147,7 +144,7 @@ test('What lists for more: a group shows when two of its rows have listings; juv
 
 // the chart's typical price, by medal band on the gene score (x the medal score). A band's listings,
 // in order across, cut by count into steps of 16 or more, at most 3 to a band, a run of one value never split; a band
-// under 4 one faint mark. Steps about 5 points wide of 4 or more zigzagged in the game (#52)
+// under 4 one faint mark. Steps about 5 points wide of 4 or more zigzagged in the game
 const at = (medal, x, price, over = {}) => ({ ...entry(medal, Sex.female, price, x), ...over });
 const pick = s => [s.band, s.faint, s.from, s.to, s.x, s.count, s.median, s.p25, s.p75];
 // a listing whose medal score is x, in quarters: its four genes whole percents adding to 4x
@@ -188,7 +185,7 @@ test('the typical price: a cut never splits listings at one value; a step left t
     assert.deepEqual(typicalPrices(two, 'score').map(s => [s.from, s.to, s.count]), [[74, 74, 16], [75, 75, 16]]);
 });
 
-// Grey Wolf Gold, read off the owner's screenshot from the game (63 listings under the axis top: medal score, price): its 5-point
+// Grey Wolf Gold, read off the game's Market (63 listings under the axis top: medal score, price): its 5-point
 // steps read 890, 1,470, 800, 1,925 across 73-98; by count they rise and never turn back
 const S33H_GOLD = [[73, 290], [73, 400], [73, 510], [73, 650], [73, 1490], [73, 1950], [73, 2060], [73, 2780], [73.25, 900], [74.75, 500],
     [74.75, 950], [75, 300], [75, 690], [75, 880], [75, 3080], [75.25, 1000], [77, 610], [77, 750], [77, 3080], [77.25, 460], [77.25, 950],
@@ -424,7 +421,7 @@ test('the species column', () => {
         [['Warthog_Common', 16, 1850, 1000], ['Cheetah', 1, 3000, 2000]]);
 });
 
-test("place in line counts the comparables' own asking prices, not their scaled ones (Old Man on #28); a ratio needs 2 of each (Lilith on #28)", () => {
+test("place in line counts the comparables' own asking prices, not their scaled ones; a ratio needs 2 of each", () => {
     assert.deepEqual(placeOf(1600, { list: [{ price: 3000, rawPrice: 1000 }, { price: 1700 }] }), { place: 2, of: 3 });
     const none = [0, 1].map(i => ({ ...entry('none', Sex.female, 500, 50), key: `x${i}` }));
     const medal = listsForMore([GOLD[0], ...SILVER, ...none]).find(g => g.title === 'Medal');
@@ -476,14 +473,14 @@ test('Bargains: never on a Low price (a guessed medal step), however cheap', () 
     assert.equal(b.bargain, false);
 });
 
-test('the margin holds the default price to the 10,000 listing cap (owner, 2026-12-09)', () => {
+test('the margin holds the default price to the 10,000 listing cap', () => {
     const dear = [0, 1, 2, 3, 4, 5].map(i => entry('gold', Sex.female, 12000 + 500 * i, 80 + i));
     const cheap = entry('gold', Sex.female, 4000, 83);
     const all = [...dear, cheap];
     assert.equal(LISTING_CAP, 10000);
     const b = bargainOf(cheap, all, { kind: 'recommended', pct: 0 });
     assert.ok(recommend({ ...cheap, isCC: true }, all).price > 10000, 'its fitted Recommended is over the cap');
-    assert.equal(b.recommended, 10000, 'held to the cap, as pricing.js holds it to known limits (Old Man on #30)');
+    assert.equal(b.recommended, 10000, 'held to the cap, as pricing.js holds it to known limits');
     assert.equal(b.vs, 4000 / 10000 - 1, 'its price against the capped Recommended');
     assert.equal(b.price, 10000, 'what it would list at: no more than the cap');
     assert.equal(b.margin, 6000);

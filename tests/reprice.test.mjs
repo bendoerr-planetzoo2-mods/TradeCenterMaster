@@ -1,6 +1,4 @@
-// The Trades Desk's listings (reprice.js): staleness and its verdicts, each rule's
-// new price, the plan (a 0 never taken off), the counts, the filters, the unlist and relist jobs.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
+// The Trades Desk's listings (reprice.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {

@@ -1,4 +1,4 @@
-// Species names: node --test tests/species.test.mjs
+// Species names.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSpeciesNames, internalName, lifeStagesOf, speciesId } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/species.js';

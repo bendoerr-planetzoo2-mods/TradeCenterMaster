@@ -1,10 +1,4 @@
------------------------------------------------------------------------
---  The registration: the database file adds one
---  BEAST entry, and its AddBEASTMod gives TCM's name, version and the
---  BEAST it needs.
---  Run from the repo root with Lua 5.3: lua5.3 tests/lua/test_registration.lua
---  Grade: offline. module() below stands in for the game's.
------------------------------------------------------------------------
+-- The registration (AddBEASTMod).
 local nFailed = 0
 local function check(bOk, sWhat)
 	if bOk then

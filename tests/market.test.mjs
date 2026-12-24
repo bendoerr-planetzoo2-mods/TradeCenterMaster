@@ -1,7 +1,7 @@
-// Refresh prices, the page side: node --test tests/market.test.mjs
+// Refresh prices, the page side.
 // A fake Lua (tcm.marketpeek.lua's answers) and a fake DataStore with the Market's pages, on a fake clock: the
 // waits are the real constants in virtual ms, the timers fire in order and every promise settles between two, so a
-// run is the same every time (Kitten on #14: real timers made it race).
+// run is the same every time.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -51,7 +51,7 @@ function listing(i, over = {}) {
     return {
         id: `slot_${i}`, name: `Hog ${i}`, species: SPECIES, gender: i % 2, maturity: 2, ratings: 'silver',
         colormorphLabel: 'Normal', auctionPrice: 1000 + i, auctionIsConservationCredits: true,
-        auctionSource: 'Halcyon', auctionSourcePlayerContext: ['players', 'p1'],
+        auctionSource: 'Sunnyside', auctionSourcePlayerContext: ['players', 'p1'],
         'genetics/size/value': 0.5, 'genetics/longevity/value': (i % 50) / 100, 'genetics/fertility/value': 0.6, 'genetics/immunity/value': 0.7,
         ...over,
     };
@@ -244,7 +244,7 @@ test('a page that never shows: incomplete, nothing changed, the Market put back'
     assert.equal(w.count(EVENTS.release), 1);
 });
 
-test('without the game\'s page count the end can\'t be told from a slow page: never complete (Old Man on #14)', async () => {
+test('without the game\'s page count the end can\'t be told from a slow page: never complete', async () => {
     const w = world([pageOf(12), pageOf(4, 12)], { pagesUnknown: true });
     w.book.replace(SPECIES, [{ key: 'k', species: SPECIES, price: 5 }]);
     const r = await w.refresh(SPECIES);
@@ -272,7 +272,7 @@ test('at most 10 pages, the Market\'s data; truncated only at 10 full pages or a
     assert.equal(r2.pages, 10);
     assert.equal(r2.truncated, true);
     assert.equal(w2.count(EVENTS.page), 9);
-    // 10 pages, the last part full (Thomson's Gazelle, 111 listings): the whole Market (Old Man on BEAST#69)
+    // 10 pages, the last part full (Thomson's Gazelle, 111 listings): the whole Market
     const w3 = world([...full(9), pageOf(3, 108)]);
     const r3 = await w3.refresh(SPECIES);
     assert.equal(r3.pages, 10);
@@ -323,7 +323,7 @@ test('no sort before the refresh: none sent to put back', async () => {
     assert.equal(r.sort.before, null);
 });
 
-test('a capped species is kept only when Lua made the sort calls; else sortmismatch, the book as it was (Old Man on #16)', async () => {
+test('a capped species is kept only when Lua made the sort calls; else sortmismatch, the book as it was', async () => {
     const full = Array.from({ length: 10 }, (_, p) => pageOf(12, p * 12));
     const before = [{ key: 'k', species: SPECIES, price: 5 }];
     // the sort as asked: kept
@@ -333,7 +333,7 @@ test('a capped species is kept only when Lua made the sort calls; else sortmisma
     assert.equal(r.truncated, true);
     assert.equal(w.book.forSpecies(SPECIES).length, 120);
     // no sort made: no id to ask with, or a game without the call; also with the header left showing the time column
-    // sorted from an earlier refresh, which can't confirm this one (Old Man on #16)
+    // sorted from an earlier refresh, which can't confirm this one
     for (const opts of [{ sortId: '' }, { noSortCall: true }, { noSortCall: true, staleSort: true }]) {
         const wx = world(full, opts);
         wx.book.replace(SPECIES, before);
@@ -367,13 +367,13 @@ test('no usable id for the time column: no sort asked, the Market\'s as it is, a
     }
 });
 
-test('a page before the last with a row count other than 12 is counted: the page size changed (Old Man on #16)', async () => {
+test('a page before the last with a row count other than 12 is counted: the page size changed', async () => {
     const r = await world([pageOf(12), pageOf(11, 12), pageOf(13, 23), pageOf(4, 36)]).refresh(SPECIES);
     assert.equal(r.complete, true);
     assert.equal(r.oddPages, 2);
 });
 
-test('a seller profile that can\'t be read: counted as another player\'s, and counted (Old Man on #14)', async () => {
+test('a seller profile that can\'t be read: counted as another player\'s, and counted', async () => {
     const w = world([[listing(0), listing(1, { auctionSourcePlayerContext: ['players', 'unread'] })]]);
     const r = await w.refresh(SPECIES);
     assert.equal(r.ownUnknown, 1);
@@ -462,7 +462,7 @@ test('answers for another refresh are never taken for this one\'s', async () => 
     assert.equal(r2.complete, true);
 });
 
-// Lilith on #14: a first page with no listing of the species read is no reading at all
+// a first page with no listing of the species read is no reading at all
 test('rows that reach the page late: nothing changed, not an empty species', async () => {
     const w = world([pageOf(4)]);
     assert.equal((await w.refresh(SPECIES)).complete, true);
@@ -484,7 +484,7 @@ test('the Market still showing another filter\'s rows: nothing changed', async (
     assert.equal(w.book.forSpecies(SPECIES).length, 1);
 });
 
-test('page 0 mixing other species (the filter not yet taken): nothing changed (Kitten on #14)', async () => {
+test('page 0 mixing other species (the filter not yet taken): nothing changed', async () => {
     const mixed = [listing(0), listing(1, { species: 'Okapi' }), listing(2)];
     const w = world([mixed]);
     w.book.replace(SPECIES, [{ key: 'k', species: SPECIES, price: 5 }]);
@@ -503,7 +503,7 @@ test('a page Lua never answers: incomplete, the Market released, nothing changed
     assert.equal(w.book.forSpecies(SPECIES).length, 0);
 });
 
-// Old Man and Kitten on #14: a page counts once its rows and content hold across two reads in a row
+// a page counts once its rows and content hold across two reads in a row
 test('a page caught half-drawn is never taken: page 0, and a later page', async () => {
     const w = world([pageOf(10)], { partial: { page: 0, count: 3, calls: 3 } });
     const r = await w.refresh(SPECIES);

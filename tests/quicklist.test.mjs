@@ -1,6 +1,4 @@
-// Quick List: node --test tests/quicklist.test.mjs
-// The disabled rules, the labels, the settings it lists with, the job it sends, Refresh prices, and its row in a
-// stand-in of the game's storage panel.
+// Quick List (quicklist.js), with its row in a stand-in of the game's storage panel.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -117,7 +115,7 @@ const store = values => (path, field) => values[[...path, field].join('/')];
 function row(key, over = {}) {
     const r = `${STORE}/list/${key}`;
     return {
-        [`${r}/id`]: key, [`${r}/species`]: 'Warthog_Common', [`${r}/name`]: `Fola ${key}`, [`${r}/gender`]: Sex.female,
+        [`${r}/id`]: key, [`${r}/species`]: 'Warthog_Common', [`${r}/name`]: `Flora ${key}`, [`${r}/gender`]: Sex.female,
         [`${r}/maturity`]: Maturity.adult, [`${r}/ratings`]: 'Silver', [`${r}/colormorphLabel`]: '',
         [`${r}/genetics/size/value`]: 0.62, [`${r}/genetics/longevity/value`]: 0.62,
         [`${r}/genetics/fertility/value`]: 0.62, [`${r}/genetics/immunity/value`]: 0.62,
@@ -169,7 +167,7 @@ function setup({ values = {}, settings = {}, listings = entries(8), trade = true
     let clock = 1_000_000;
     const timers = [];
     const looks = [];           // Quick List's look again (RECHECK_MS): run by look(), never by flush, which would never end
-    const data = { ...row('animal_7'), ...row('animal_8', { [`${STORE}/list/animal_8/name`]: 'Tinashe' }),
+    const data = { ...row('animal_7'), ...row('animal_8', { [`${STORE}/list/animal_8/name`]: 'Tina' }),
         [`${STORE}/selectedAnimalIDs`]: ['animal_7'], ...values };
     const read = store(data);
     const book = createPriceBook({ now: () => clock });
@@ -286,7 +284,7 @@ test('quickModel: the default rule\'s price and the confidence; enabled when it 
     // the badge is the job's price held to the limits as read: what the engine lists, not the rule taken off a held price
     const ask = base().ask;
     const max = ask - 100;
-    assert.equal(base({ limits: { max } }).price, max, 'Recommended -3% over the maximum lists at the maximum (Old Man on #17)');
+    assert.equal(base({ limits: { max } }).price, max, 'Recommended -3% over the maximum lists at the maximum');
     assert.equal(base({ limits: { min: ask + 100 } }).price, ask + 100);
     assert.equal(base({ rule: { kind: 'fixed', price: 7777 } }).price, 7777);
 });
@@ -500,7 +498,7 @@ test('Listed, then the game listed view, then Cancel Trade: the button reads Qui
     assert.equal(rowOf(s.p.host).children[0].title, '');
 });
 
-test('the listed view never seen, the row taken apart meanwhile: Quick List again all the same (Lilith on #19)', () => {
+test('the listed view never seen, the row taken apart meanwhile: Quick List again all the same', () => {
     const s = setup();
     s.keep();
     rowOf(s.p.host).children[0].click();
@@ -569,7 +567,7 @@ test('the Quick trade confirm in place of the buttons, with no hook call: the ro
     assert.equal(s.p.host.lastChild, r);
 });
 
-test('the first hook call lands while the buttons are away; they come back with no hook call: the row on the next look (Lilith on #22)', () => {
+test('the first hook call lands while the buttons are away; they come back with no hook call: the row on the next look', () => {
     const s = setup();
     const quick = s.p.host.children[0];
     s.p.host.removeChild(quick);
@@ -595,7 +593,7 @@ test('the looks stop once the panel goes', () => {
     assert.equal(s.looks.length, 0, 'none once the panel went');
 });
 
-test('a hook call that throws ends the looks too, so none outlive BEAST switching the hook off (Lilith on #22)', () => {
+test('a hook call that throws ends the looks too, so none outlive BEAST switching the hook off', () => {
     const s = setup();
     s.keep();
     // a passing fault: it throws on the hook path once, and the looks after it would run clean
@@ -612,7 +610,7 @@ test('a hook call that throws ends the looks too, so none outlive BEAST switchin
     assert.equal(s.looks.length, 0, 'no looks after it');
 });
 
-test('a look that throws is reported once and ends the looks (Old Man on #22)', () => {
+test('a look that throws is reported once and ends the looks', () => {
     const s = setup();
     s.keep();
     // a throw after the next look is already scheduled: Send to Trading's search (gameTradeOff) comes after it
@@ -643,7 +641,7 @@ test('another animal at a refused animal key: Quick List, not Refused; the refus
     s.keep();
     assert.equal(label(), 'Refused');
     // the game rebuilt its list: another animal sits at animal_7, still the selected key (in the game, animal_39), no hook call
-    Object.assign(s.data, row('animal_7', { [`${STORE}/list/animal_7/name`]: 'Tinashe', [`${STORE}/list/animal_7/ratings`]: 'Gold' }));
+    Object.assign(s.data, row('animal_7', { [`${STORE}/list/animal_7/name`]: 'Tina', [`${STORE}/list/animal_7/ratings`]: 'Gold' }));
     s.look();
     assert.equal(label(), LABEL, 'the next look redraws for the other animal');
     assert.equal(rowOf(s.p.host).children[0].title, '');
@@ -652,11 +650,11 @@ test('another animal at a refused animal key: Quick List, not Refused; the refus
     assert.equal(label(), 'Refused', 'the refusal is still true of its own animal');
 });
 
-test('a click while the row still shows the last animal at the same key: it redraws first and lists nothing (Kitten on #23)', () => {
+test('a click while the row still shows the last animal at the same key: it redraws first and lists nothing', () => {
     const s = setup();
     s.keep();
     // the game rebuilt its list: another animal at animal_7, before any look or hook call
-    Object.assign(s.data, row('animal_7', { [`${STORE}/list/animal_7/name`]: 'Tinashe', [`${STORE}/list/animal_7/ratings`]: 'Gold' }));
+    Object.assign(s.data, row('animal_7', { [`${STORE}/list/animal_7/name`]: 'Tina', [`${STORE}/list/animal_7/ratings`]: 'Gold' }));
     rowOf(s.p.host).children[0].click();
     assert.equal(s.engine.runs.length, 0, 'nothing listed on that click');
     assert.ok(s.reports.some(r => r[2] === 'Quick List animal_7: the click redrew first (the row showed another animal at animal_7)'));
@@ -783,7 +781,7 @@ test('the run\'s states: only its own req; working, then the result; a refused s
     s.engine.send({ req: 'R4', phase: 'done', results: [{ key: 'animal_7', status: 'listed', capped: 'max', price: 9000, detail: "held to the game's max" }] });
     s.flush();
     assert.equal(label(), 'Listed');
-    assert.equal(list.title, "held to the game's max", 'why the listed price is not the badge: the engine says it (Kitten on #17)');
+    assert.equal(list.title, "held to the game's max", 'why the listed price is not the badge: the engine says it');
 });
 
 
@@ -820,7 +818,7 @@ test('the result belongs to the animal it listed: another selection shows Quick 
     assert.equal(s.engine.runs.length, 1);
 });
 
-test('a click lists only the animal the row shows: a selection not yet redrawn is shown, not listed (Old Man on #17)', () => {
+test('a click lists only the animal the row shows: a selection not yet redrawn is shown, not listed', () => {
     const s = setup();
     s.keep();
     const [list] = rowOf(s.p.host).children;
@@ -830,13 +828,13 @@ test('a click lists only the animal the row shows: a selection not yet redrawn i
     list.click();
     assert.equal(s.engine.runs.length, 0);
     assert.notEqual(list.querySelector('.StatItem_value').textContent, before, 'the new animal\'s price shows');
-    assert.deepEqual(s.reports, [['TradeCenterMaster', 'info', 'Quick List animal_8: the click redrew first (the row showed animal_7)']], 'logged, not a silence (Kitten on #21)');
+    assert.deepEqual(s.reports, [['TradeCenterMaster', 'info', 'Quick List animal_8: the click redrew first (the row showed animal_7)']], 'logged, not a silence');
     list.click();
     assert.equal(s.engine.runs.length, 1);
     assert.equal(s.engine.runs[0].items[0].key, 'animal_8');
 });
 
-test('the game\'s price limits arriving after the selection redraw the badge (Lilith on #17)', () => {
+test('the game\'s price limits arriving after the selection redraw the badge', () => {
     const s = setup({ settings: { priceRule: 'fixed', fixedPrice: 9000 } });
     s.keep();
     const value = () => rowOf(s.p.host).children[0].querySelector('.StatItem_value').textContent;
@@ -852,7 +850,7 @@ test('the game\'s price limits arriving after the selection redraw the badge (Li
     assert.equal(value(), '5,000', 'the maximum alone');
 });
 
-test('the job sends the rule\'s price, not one held to limits that may be the last animal\'s (Kitten on #17)', () => {
+test('the job sends the rule\'s price, not one held to limits that may be the last animal\'s', () => {
     const s = setup({ settings: { priceRule: 'fixed', fixedPrice: 9000 } });
     // the game still holds the previous animal's lower maximum when the click comes
     s.data['animalTradeListingData/tradePriceMax'] = 5000;

@@ -1,22 +1,6 @@
------------------------------------------------------------------------
---  The listing engine's core on a fake game:
---  a list run end to end; prices held to the game's limits and never a
---  price the job didn't give; untradeable, unselectable, the pre-skips,
---  gone and changed rows; refusals by name, unnamed, DidNotGetResponse,
---  another request's error, no answer; check runs (offline too); the
---  rules (one run, Franchise only, storage open, closed by storage,
---  Stop); the guards (busy, requests after 2 s, loading, the game's own
---  quick trade); the pause between animals; the page's events.
---  The reference's guards Lilith probed on #12 are each tested (section
---  10). Section 11: quick trade, release, rehome and unlist; the
---  quick calls' crash guard (no read of the list from the call until the
---  page shows its rebuild over); If refused; a key that moved.
---  Run from the repo root with Lua 5.3: lua5.3 tests/lua/test_engine.lua
---  With BEAST set to a BEAST checkout, the registration's needsBEAST is
---  checked by BEAST's own VersionProblem; without it, a counted skip.
---  Grade: offline. The fake game follows the reference's facts
---  (PZ2QoL's lister at d9e56bf); the real game was tested in a separate run.
------------------------------------------------------------------------
+-- The listing engine's core on a fake game that follows the reference's facts (PZ2QoL's lister at
+-- d9e56bf).
+
 local nFailed, nPassed = 0, 0
 local function check(bOk, sWhat)
 	if bOk then
@@ -29,7 +13,7 @@ local function check(bOk, sWhat)
 end
 
 -- The game's module(...) and require, as BEAST's lab measured them (as in test_buy.lua): a module's table is kept in
--- package.loaded under its name lower-cased, and require finds it so (Lilith on #29)
+-- package.loaded under its name lower-cased, and require finds it so
 function module(sName)
 	local sKey = string.lower(sName)
 	local t = package.loaded[sKey] or {}
@@ -77,7 +61,7 @@ local function reset()
 	G.nPageRows = nil    -- the page's row count, when it isn't the list's
 	G.sPageId = nil      -- the reporting page's id, when it isn't the one that started the run
 	G.fnOnClear = nil    -- function(): what the game does when the selection is cleared
-	G.bSyncData = false  -- the game writes the selection's data during the select and clear calls (#58)
+	G.bSyncData = false  -- the game writes the selection's data during the select and clear calls
 	G.bIdsUnreadable = false -- with bSyncData: Lua can't read the list of selected ids
 	G.bSelectIgnored = false -- the select call changes nothing
 	package.loaded["tcm.engine"] = nil
@@ -149,7 +133,7 @@ function quickCall(sMode, tKeys)
 end
 
 -- the selection's data in the DataStore, as the game writes it during a select or a clear (bSyncData): the actions and
--- listing limits of the animal selected alone, else the empty state the game showed after a clear (#58)
+-- listing limits of the animal selected alone, else the empty state the game showed after a clear
 function syncData()
 	if not G.bSyncData then
 		return
@@ -515,7 +499,7 @@ s = state()
 check(select(2, string.gsub(s, '"status":"checked"', "")) == 3 and count("select") == 3, "a check selects and records all three")
 check(has(s, '"quickRelease":false'), "with the game's own answer")
 
--- the game writes a selected animal's values during the select itself (#58): a check reads them in that same
+-- the game writes a selected animal's values during the select itself: a check reads them in that same
 -- call, without the page's report, an animal a frame
 local function syncCheck(tOver, nSeconds)
 	boot()
@@ -636,7 +620,7 @@ check(has(s, '"status":"listed"'), "an Ok answer is no error")
 boot()
 animal("animal_1")
 animal("animal_2")
--- the game always sends the quick flags, false for a refused animal (BEAST#91)
+-- the game always sends the quick flags, false for a refused animal
 G.tAllowed.animal_2 = { trade = false, why = "[AnimalList_Problem_X]", qt = false, qr = false }
 G.sHubType = "offline"
 oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1"), line("animal_2") }))
@@ -649,7 +633,7 @@ check(count("list") == 0, "a check never lists")
 check(G.tCalls[#G.tCalls] == "clear", "the selection is cleared at the end")
 
 -- a check takes the game's data at the first report showing the animal selected alone: no settle, no wait
--- for data like the last animal's (the game changes selection and values in one frame, BEAST#91)
+-- for data like the last animal's (the game changes selection and values in one frame)
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -666,8 +650,8 @@ s = state()
 check(select(2, string.gsub(s, '"status":"checked"', "")) == 2 and G.nMs - nCheckStart <= 1000,
 	"two animals with the same values checked within 1 s (took " .. (G.nMs - nCheckStart) .. " ms)")
 
--- a check waits for the quick flags too: a report with the trade data but not them yet is no verdict (Lilith,
--- Kitten on #42: a missing flag would read as the game's no)
+-- a check waits for the quick flags too: a report with the trade data but not them yet is no verdict (a missing flag
+-- would read as the game's no)
 boot()
 animal("animal_1")
 G.tAllowed.animal_1.qt, G.tAllowed.animal_1.qr = nil, nil
@@ -680,7 +664,7 @@ s = state()
 check(has(s, '"status":"checked"') and has(s, '"quickTrade":true') and has(s, '"quickRelease":false'), "in: checked, with both flags")
 
 -- a clear that never shows empty (the old values outlive it) and a next animal that reads the same: the
--- same-as-before wait holds, as the list's does (Kitten on #42)
+-- same-as-before wait holds, as the list's does
 boot()
 G.nLagMs = 1
 animal("animal_1")
@@ -805,7 +789,7 @@ check(Engine.ParseSeen("not a report") == nil and Engine.ParseSeen("tcm1|a|b") =
 check(Engine.Json({ a = Engine.NULL, b = "q\"\n" }) == '{"a":null,"b":"q\\"\\n"}', "JSON escapes and nulls")
 
 -----------------------------------------------------------------------
--- 10. Lilith on #12: the reference's guards, each seen failing without its code
+-- 10. the reference's guards, each seen failing without its code
 -----------------------------------------------------------------------
 -- a listing call that raises still counts as sent: the pause follows (reference :2609-2610)
 boot()
@@ -842,7 +826,7 @@ local nSelect2 = callAt("select id_animal_2") or 0
 check(has(state(), '"status":"timeout"') and nSelect2 - nIdleAt >= 3000,
 	"after a timeout and a busy server: the next select waits 3 s of idle (" .. (nSelect2 - nIdleAt) .. " ms after idle)")
 
--- a busy frame inside the quiet starts the 3 s again: 3 s in a row, not in total (Lilith on #12)
+-- a busy frame inside the quiet starts the 3 s again: 3 s in a row, not in total
 boot()
 G.nPause = 1
 animal("animal_1")
@@ -935,7 +919,7 @@ local nAt03 = count("clear")
 run(0.3)
 check(nAt03 == nClears + 1 and count("clear") == nClears + 2, "and once more 0.5 s later")
 
--- unless a new run has started: its first selection is never cleared under it (reference :3974-3976; Lilith on #12)
+-- unless a new run has started: its first selection is never cleared under it (reference :3974-3976)
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1392,7 +1376,7 @@ nCall = callAt("clear")
 check(readsBetween(nCall, nLoadEnds) == 0 and (callAt("select") or 0) >= nLoadEnds, "loading after the clear: no read, no select, until it has loaded")
 
 -----------------------------------------------------------------------
--- 12. Kitten on #13, Old Man on #12: every row read behind the guards
+-- 12. every row read behind the guards
 -----------------------------------------------------------------------
 -- find can start a frame of its own: the guards are checked again there
 boot()
@@ -1487,7 +1471,7 @@ G.DS["hubAnimalsData/animalStorageData/list/animal_1"].name = "Someone else now"
 run(3)
 check(count("list") == 0 and statusOf("animal_1") == "skipped" and has(state(), '"kind":"changed"'), "the row changed after the select: changed, nothing listed")
 
--- a Stop or a close with a listing in flight: the next run's listing still waits the whole pause (Lilith, Old Man on #13)
+-- a Stop or a close with a listing in flight: the next run's listing still waits the whole pause
 for _, sHow in ipairs({ "stop", "close" }) do
 	boot()
 	G.nPause = 5
@@ -1509,7 +1493,7 @@ for _, sHow in ipairs({ "stop", "close" }) do
 	check(nGap >= 5000, "a " .. sHow .. " in confirm, then a new run: the listings " .. nGap .. " ms apart, the whole pause")
 end
 
--- If refused: a listing refused as Unknown that went through after all is never quick-traded (Old Man on #13)
+-- If refused: a listing refused as Unknown that went through after all is never quick-traded
 boot()
 G.nPause = 1
 animal("animal_1")
@@ -1549,7 +1533,7 @@ oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1") }))
 runUntil(function() return not has(state(), '"phase":"running"') end, 20)
 check(count("quicktrade") == 0 and has(state(), '"kind":"ambiguous"'), "two rows alike at the call: ambiguous, nothing sent")
 
--- the game's own quick trade while the run sits in clear: no row read, no select (Old Man on #13)
+-- the game's own quick trade while the run sits in clear: no row read, no select
 boot()
 animal("animal_1")
 oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1") }))
@@ -1562,26 +1546,26 @@ run(9.5)
 check(readsBetween(nAt, nAt + 9500) == 0 and count("select") == 0, "the game's own quick trade during clear: no row read, no select")
 
 -----------------------------------------------------------------------
--- 12b. In the game, a player's name holds "|" ("[STRING_LITERAL:Value=|Zeinab|]");
+-- 12b. In the game, a player's name holds "|" ("[STRING_LITERAL:Value=|Zelda|]");
 -- the fingerprint's separator is byte 31, on both sides
 -----------------------------------------------------------------------
 local US = "\31"
-local ZEINAB = "[STRING_LITERAL:Value=|Zeinab|]"
+local ZELDA = "[STRING_LITERAL:Value=|Zelda|]"
 local tZeinabGenes = { size = 0.33, longevity = 0.5, fertility = 1, immunity = 0.12345 }
-local function zeinab(sKey)
-	animal(sKey, { name = ZEINAB, ratings = "Silver" })
+local function zelda(sKey)
+	animal(sKey, { name = ZELDA, ratings = "Silver" })
 	for g, v in pairs(tZeinabGenes) do
 		G.DS["hubAnimalsData/animalStorageData/list/" .. sKey .. "/genetics/" .. g] = { value = v }
 	end
 end
 -- the same literal tests/engine.test.mjs pins engine.js's fingerprint to
-local sZeinab = table.concat({ "Warthog_Common", ZEINAB, "1", "2", "Silver", "Normal", "3300", "5000", "10000", "1235" }, US)
+local sZeinab = table.concat({ "Warthog_Common", ZELDA, "1", "2", "Silver", "Normal", "3300", "5000", "10000", "1235" }, US)
 local sZeinabOff = (string.gsub(sZeinab, US .. "5000" .. US, US .. "5001" .. US))
 check(Engine.PRINT_SEP == US, "the separator is byte 31")
 boot()
-zeinab("animal_1")
+zelda("animal_1")
 check(Engine.RowPrint("animal_1") == sZeinab, "a row read by key: the name's | stays in its field, as engine.js prints it")
-local tZeinabRow = { species = "Warthog_Common", name = ZEINAB, gender = 1, maturity = 2, ratings = "Silver", colormorphLabel = "Normal",
+local tZeinabRow = { species = "Warthog_Common", name = ZELDA, gender = 1, maturity = 2, ratings = "Silver", colormorphLabel = "Normal",
 	genetics = { size = { value = 0.33 }, longevity = { value = 0.5 }, fertility = { value = 1 }, immunity = { value = 0.12345 } } }
 check(Engine.PrintOf(tZeinabRow) == sZeinab, "a row of the list table: the same print")
 check(Engine.SamePrint(sZeinab, sZeinabOff) and not Engine.SamePrint(sZeinab, (string.gsub(sZeinab, US .. "5000" .. US, US .. "5002" .. US))),
@@ -1596,7 +1580,7 @@ check(select(2, string.gsub(Engine.PrintOf(tOdd), US, "")) == 9 and string.find(
 
 -- a list job for the player-named animal, its print a gene step off: listed
 boot()
-zeinab("animal_1")
+zelda("animal_1")
 local sZeinabLine = string.gsub(line("animal_1", 500), "%%1F5000%%1F", "%%1F5001%%1F")
 check(sZeinabLine ~= line("animal_1", 500), "the job's print is a gene step off")
 G.fnOnList = function(sKey) G.DS["hubAnimalsData/animalStorageData/list/" .. sKey].auctionTimerSeconds = 5 end
@@ -1606,7 +1590,7 @@ check(has(state(), '"status":"listed"'), "a player-named animal a gene step off 
 
 -- a quick trade of it, a gene step off: found again at the call, sent
 boot()
-zeinab("animal_1")
+zelda("animal_1")
 animal("animal_2")
 G.fnOnQuick = function(sMode, tKeys)
 	G.tLater[#G.tLater + 1] = { at = G.nMs + 330, fn = function() removeRows(tKeys) end }

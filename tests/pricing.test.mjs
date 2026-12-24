@@ -1,4 +1,4 @@
-// Prices: node --test tests/pricing.test.mjs
+// Prices.
 // With PZ2QOL set to a PZ2QoL fork checkout at d9e56bf, the default price is compared with
 // PZ2QoL's desk price on books where every group holds 6 or more.
 import test from 'node:test';
