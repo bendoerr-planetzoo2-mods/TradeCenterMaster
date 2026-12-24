@@ -1,24 +1,15 @@
-// Trade Center Master: the Trades Desk page. A BEAST page opened from the second
-// of TCM's buttons in the Storage and Trading tabs' headers (toolbar.js). BEAST draws the frame: the title "Trade Center
-// Master - Trades Desk", the gear and the X; Esc closes the desk only.
+// The Trades Desk page: the player's own live listings (reprice.js), with the species on the left, the table in the middle and
+// Bulk Actions on the right. No game imports at the top, so Node can test it.
 //
-// The player's own live listings: the storage rows on the market (reprice.js). On the left the species with their
-// listing count, the stale, watch and expiring counts in its tooltip; in the middle the band as the Sales Desk's
-// (deskparts.js): Refresh prices, the search field, Show, Expiring < 1h, the shown and selected counts
-// and Select stale; then the table with its heading's tick box for all shown; on the right Bulk Actions as
-// the Sales Desk's: a card for each selected listing with its asking price and its new one, Market
-// Pricing with all six rules, Reprice and Unlist as stacked buttons with their values. Each action is one click
-// (agent notes); Reprice lists again for the settings' Duration. While Refresh prices runs the panel shows its
-// progress, as the Sales Desk's.
 // - Reprice takes each listing off (the engine's unlist job), waits SETTLE_MS at the least and then until each reads
 //   back in storage (BACK_WAIT_MS at most), finds each again by its row key, else by its print, and lists it at its new
-//   price (the list job). A new price of 0 never takes a listing off; one equal to its asking price isn't
-//   taken off either. A Stop, or an unlist that didn't finish, lists nothing again. A run's results are matched to its
-//   animals by their place in the job, never by key (Old Man on #26).
+//   price for the settings' Duration (the list job). A listing whose new price is 0, or equal to its asking price, isn't
+//   taken off. A Stop, or an unlist that didn't finish, lists nothing again. A run's results are matched to its animals by
+//   their place in the job, never by key.
 // - Ticks are kept by BEAST's row key, as the Sales Desk's; a job takes each animal's slot from the desk's last read
-//   and its print from the row (Kitten on #25).
-// - No explanations: labels, numbers and tooltips; the staleness formula is the Staleness column's tooltip.
-// No game imports at the top, so Node tests it.
+//   and its print from the row.
+// - Every action is one click, with no second one to confirm.
+// - The page has labels, numbers and tooltips, and no explaining text.
 import { cells, CONFIDENCE_LEVELS, deskRow } from './deskrows.js';
 import { byPlace, doneCount, moneyText, resultText } from './deskactions.js';
 import { hoursOf, ruleOf } from './quicklist.js';
@@ -50,10 +41,9 @@ export const COLUMNS = [
     ['stale', 'Staleness'], ['new', 'New price'],
 ];
 // the name columns' widths (tcm.css) and weights, their names cut to them with "…" (deskparts.js fitCell). The
-// listing's own columns hold their longest text at fixed widths (the owner: In line "X/N", Staleness a dot,
-// Remaining the time left), so tcm.css sizes them; tests/css.test.mjs measures each against its longest text
+// listing's own columns hold their longest text at fixed widths, so tcm.css sizes them; tests/css.test.mjs measures each against its longest text
 export const NAME_CELLS = Object.freeze({ animal: Object.freeze([8.13, 'bold']), species: Object.freeze([5, 'regular']) });
-// Staleness as a dot in the game's traffic-light colours (the owner): Stale bad, Watch a warning, Healthy good;
+// Staleness as a dot in the game's traffic-light colours: Stale bad, Watch a warning, Healthy good;
 // Underpriced a warning too (its asking price can go up); No data the dash
 export const STALE_LEVEL = Object.freeze({ stale: 'bad', watch: 'warn', under: 'warn', ok: 'good' });
 const OWN_WEIGHT = Object.freeze({ asking: 'BEAST_strong', vs: 'BEAST_soft', line: 'BEAST_soft', market: 'BEAST_soft', stale: 'BEAST_soft', new: 'BEAST_strong' });
@@ -120,7 +110,7 @@ export function createTradesDesk(env) {
             const r = deskRow(d, {});
             if (!r) continue;
             if (!isListing(r)) {
-                // off the market: a length on record is that listing's, over now (Lilith on #27)
+                // off the market: a length on record is that listing's, over now
                 if (env.engine && typeof env.engine.forgetListed === 'function') env.engine.forgetListed(env.printOf(r));
                 continue;
             }
@@ -450,7 +440,7 @@ export function createTradesDesk(env) {
     }
 
     // after the unlist: SETTLE_MS at the least, then until every listing taken off reads back in storage, BACK_WAIT_MS
-    // at most (Old Man on #26); then the list job for those back, the rest counted
+    // at most; then the list job for those back, the rest counted
     function waitBack() {
         if (!run || run.phase !== 'settle') return;
         const now = env.now();

@@ -1,12 +1,12 @@
-// Trade Center Master: the Sales Desk's rows, species counts, filters and columns.
-// Written new; PZ2QoL's market desk (d9e56bf) is the reference for the game facts only:
+// The Sales Desk's rows, species counts, filters and columns. No game imports, so Node can test it.
+//
+// Game facts, from PZ2QoL's market desk (d9e56bf):
 //  - a storage row is on the market while its auctionTimerSeconds is over 0;
 //  - its age is the text "[AnimalExchange_Animal_Age:Years=(4.8)]" (or a number of years);
 //  - the market takes no pregnant, moving, juvenile or infertile elderly animal (the game's sell flow);
 //  - Check storage's verdict says what the game allows for an animal: Trade (the market), Quick trade, Quick
 //    release, Rehome. No Trade with a quick action is Quick trade only; no Trade with Rehome, Rehome only; neither,
-//    the game won't trade it;
-// No game imports, so Node tests it.
+//    the game won't trade it.
 import { ANIMAL_FIELDS, Maturity, MEDALS, Sex, medalOf, readAnimal } from './animal.js';
 import { GENE_IDS, countedGenes } from './genes.js';
 
@@ -104,7 +104,7 @@ export function verdictBlock(v) {
 
 
 // the game's own reason a checked animal is refused everything: the first problem it names, as '[symbol]'
-// (AnimalList_Problem_SeriouslyInjured for an injured animal, seen in the game, BEAST#91), or null
+// (AnimalList_Problem_SeriouslyInjured for an injured animal, seen in the game), or null
 export function problemOf(v) {
     if (!v || typeof v !== 'object') return null;
     for (const why of [v.tradeWhy, v.quickTradeWhy, v.quickReleaseWhy]) {
@@ -136,7 +136,7 @@ export function floorOf(v) {
     return Number.isFinite(min) && min > 0 ? min : null;
 }
 // a price held to the game's limits as the engine's priceFor holds the price it sends: rounded, raised to the least
-// (rounded up), lowered to the cap (rounded down); none stays none (Lilith on #50)
+// (rounded up), lowered to the cap (rounded down); none stays none
 export function heldToCap(price, cap, floor = null) {
     if (!(price > 0)) return price;
     let n = Math.floor(price + 0.5);

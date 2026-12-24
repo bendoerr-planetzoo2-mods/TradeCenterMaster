@@ -1,22 +1,8 @@
------------------------------------------------------------------------
---  Database.TradeCenterMasterLuaDatabase: Trade Center Master 0.2.0.
---  The Market mod: Quick List, the Sales Desk, the Trades Desk and
---  Market Insights (docs/2026-12-07 Trade Center Master spec.md).
---  Needs BEAST 0.1 and no other mod.
+-- Registers Trade Center Master with BEAST.
 --
---  The listing engine (TCM.Engine, tcm.engine.lua) and Refresh prices
---  (TCM.MarketPeek, tcm.marketpeek.lua), both reached
---  only through BEAST: hooks on the storage mode, onPage for the hub page,
---  the handle for server errors and the action pause. The page side
---  (js/mods/tcm/engine.js, market.js) answers them.
---
---  The game runs this file without catching errors: every global is
---  a local taken before module(...), and the
---  top level only builds tables.
---  Writes nothing to saves.
---  Uninstall: delete Win64\ovldata\TradeCenterMaster while the game is
---  closed.
------------------------------------------------------------------------
+-- The game runs this file without catching errors: take every global from _G before module(...),
+-- and only build tables at the top level.
+
 local global = _G
 local pcall  = global.pcall
 local table  = global.table
@@ -48,7 +34,7 @@ local function peek(sName, ...)
 	end
 end
 
--- only BEAST's names: the game calls every hook it finds here
+-- Only BEAST's names: the game calls any of its own hooks it finds here
 local BEASTEntry = {
 	AddBEASTMod = function(fnAdd)
 		local handle = fnAdd({
@@ -58,9 +44,7 @@ local BEASTEntry = {
 			overlay = "TradeCenterMaster/UI/TradeCenterMasterUI",
 			hub = { css = { "css/mods/tcm.css" }, scripts = { "js/mods/tcm/engine.js", "js/mods/tcm/market.js", "js/mods/tcm/quicklist.js",
 				"js/mods/tcm/salesdesk.js", "js/mods/tcm/tradesdesk.js", "js/mods/tcm/insights.js" } },
-			-- the desks: BEAST pages
 			-- each page at most 98rem wide, its width on any 16:9 screen: wider screens keep the same layout
-			-- (BEAST#93)
 			pages = {
 				{ name = "SalesDesk", title = "TCM Sales Desk", icon = "img/icons/IconTrade.svg", width = 98 },
 				{ name = "TradesDesk", title = "TCM Trades Desk", icon = "img/icons/TimeRemaining.svg", width = 98 },
@@ -83,7 +67,7 @@ local BEASTEntry = {
 				{ key = "ifRefused", type = "choice", options = { "leave", "quicktrade", "release" }, default = "leave", help = "If refused" },
 				-- Bargains: at least this many percent under the listing's own Recommended
 				{ key = "bargainPct", type = "number", default = 30, min = 1, max = 90, help = "Bargain: % under Recommended" },
-				-- Deep Market Refresh (owner): Refresh prices reads a species four times, each filtered to a Fertility
+				-- Deep Market Refresh: Refresh prices reads a species four times, each filtered to a Fertility
 				-- range, so past the Market's 120 listings; off at first (market.js FERTILITY_RANGES)
 				{ key = "deepRefresh", type = "boolean", default = false, help = "Deep Market Refresh" },
 			},

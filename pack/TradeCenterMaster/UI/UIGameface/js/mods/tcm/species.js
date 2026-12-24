@@ -1,10 +1,9 @@
-// Trade Center Master: species names as the game shows them, in the player's language.
-// No setting: always the game's own name, or the internal one when the game has none. No game
-// imports: the game's text lookup is passed in, so Node tests it.
+// Species names as the game shows them, in the player's language, or the internal name when the game has none. The game's text
+// lookup is passed in, so Node can test it.
 //
 // A row's species comes as "[Animal_Warthog_Common]", "Animal_Warthog_Common" or
-// "Warthog_Common". The game's species list adds text after the brackets ("[Animal_Cheetah]n",
-// seen in the game): the key is what the first brackets hold, whatever follows. The game's name for it is
+// "Warthog_Common". The game's species list adds text after the brackets ("[Animal_Cheetah]n", seen in the game):
+// the key is what the first brackets hold, whatever follows. The game's name for it is
 // the row's own symbol when it sends one in brackets, else the text symbol Animal_<id>.
 const BRACKETED = /^\[([^\]]*)\]/;
 

@@ -1,10 +1,6 @@
-// Trade Center Master: the look its tables share (BEAST DESIGN.md, the Keeper's Ledger). Column
-// headings and cells as the game's trade centre draws the same facts: its checkbox (Tick.css), the sex badge
-// (IconBadge.css genderColors), the age dial, the medal icon, each gene's icon in the heading and its value in the
-// game's traffic light, BEAST's Ledger text weights. deskrows.js cells() gives the values and the look; this file
-// turns them into elements. Also the game's info panel pieces: a panel with its heading, the
-// information row, the gene pill, the life-stage Timeline, the row that opens. No game imports, so Node
-// tests it.
+// The look TCM's tables and panes share: facts drawn as the game's trade centre and its animal info panel draw them (BEAST
+// DESIGN.md). deskrows.js cells() gives the values and the look; this file turns them into elements. No game imports, so
+// Node can test it.
 import { Maturity } from './animal.js';
 
 // a column: its heading (the game's icon, else its word), its width class, the weight of its text
@@ -350,7 +346,7 @@ export function scrollPane(doc, vp) {
     return { root, bar };
 }
 
-// when a scrolling box measures itself again after a draw, ms (in the game, #52: its bar showed only after the first wheel)
+// when a scrolling box measures itself again after a draw, ms (seen in the game: its bar showed only after the first wheel)
 export const LAYOUT_RECHECK_MS = Object.freeze([0, 60, 250, 800]);
 export const WELL_WHEEL_PX = 90;
 
@@ -377,7 +373,7 @@ export function scrollWell(doc, env, cls, keep) {
         bar.update();
     });
     // measured again as the game lays the page out: drawn at once the box can read 0 high, and the bar stayed hidden
-    // until the first wheel (in the game, #52)
+    // until the first wheel (in the game)
     const recheck = () => {
         vp.scrollTop = keep.get();
         bar.update();

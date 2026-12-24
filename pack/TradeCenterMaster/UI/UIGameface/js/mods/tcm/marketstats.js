@@ -1,7 +1,5 @@
-// Trade Center Master: Market Insights' numbers. Written new; PZ2QoL's market
-// lister (d9e56bf) is the reference for the game facts only. Everything here works on one species' price
-// book entries (pricebook.js readListing): CC listings from players only, the player's own never among them.
-// No game imports, so Node tests it.
+// Market Insights' numbers, all from one species' price book entries (pricebook.js readListing): other players' CC listings.
+// No game imports, so Node can test it.
 import { medalOf, MEDALS, Sex, stageOf } from './animal.js';
 import { comparables, fitToScore, median, MIN_COMPARABLES, morphOf, priceBy, recommend, suggested, usualMorph } from './pricing.js';
 
@@ -75,7 +73,7 @@ export function axisValue(l, axis) {
 // the species' shown (the chart's group); mine: the player's own live listings of it, as { price, score }. First All and
 // Yours (title null), then Sex and age, Medal and Colour morph, each row with what its icon needs (sex, medal, morph); a
 // group without listings is left out. Colour morph shows when a morph is listed: each morph, then Normal coat (the
-// species' usual coat, morph ''), the base What lists for more sets the morphs against (in the game, #52: it was missing here).
+// species' usual coat, morph ''), the base What lists for more sets the morphs against.
 // [{ title, rows: [{ key, label, ...statsOf, sex?, medal?, morph? }] }]
 export function priceGroups(listings, mine = []) {
     const list = priced(listings);
@@ -227,8 +225,8 @@ export function listsForMore(listings) {
 // medal's jump shows; on a gene one band across. A band's listings, in order across, are cut by count into steps of
 // STEP_MIN or more, at most STEPS_MAX to a band, listings at one value never split (the cut moves past them; a step
 // left thin joins its nearer neighbour). A band with fewer than BAND_MIN in all is one faint mark (faint: true).
-// Steps about 5 points wide with 4 or more listings zigzagged: medians of 10 to 20 asks wander more than the market
-// rises (Grey Wolf Gold in the game, #52: 900 → 1,450 → 700 → 1,950 across 75-95). [{ band, faint, from, to, x, count, median,
+// Narrower steps zigzag: medians of 10 to 20 asks wander more than the market rises (seen in the game: 900 → 1,450 → 700
+// → 1,950 across one band). [{ band, faint, from, to, x, count, median,
 // p25, p75 }]: band the medal ('none' .. 'gold') or null on a gene, from and to the step's listings' least and greatest
 // value across, x their median, in band order then across
 export const BAND_MIN = 4;
@@ -316,7 +314,7 @@ export function priceLine(animal, listings, axis) {
 }
 
 // where a price stands among the comparables' asking prices, as the Market lists them: { place, of } with 1 the cheapest.
-// A comparable scaled from another medal or colour morph counts at its own asking price, not the scaled one (Old Man on #28)
+// A comparable scaled from another medal or colour morph counts at its own asking price, not the scaled one
 export function placeOf(price, comps) {
     const ladderPrices = (comps && comps.list ? comps.list : []).map(l => l.rawPrice ?? l.price).filter(p => p > 0);
     return { place: ladderPrices.filter(p => p < price).length + 1, of: ladderPrices.length + 1 };
@@ -502,7 +500,7 @@ export function vsCurve(listing, listings) {
 // Bargains: a listing at least this many percent under its own Recommended, a TCM setting (bargainPct)
 export const BARGAIN_PCT = 30;
 // The game's listing cap a market animal's Recommended and margin are held to: the game gives an animal's own limits only once it is the
-// storage panel's selection, and 10,000 is the cap the owner knows across animals (owner, 2026-12-09)
+// storage panel's selection. 10,000 is the cap on nearly every animal; a lower one, 4,100, was seen once
 export const LISTING_CAP = 10000;
 
 // A market listing as a buy: its own Recommended and confidence, with itself left out of its comparables (as
@@ -513,7 +511,7 @@ export const LISTING_CAP = 10000;
 export function bargainOf(listing, listings, rule, pct = BARGAIN_PCT) {
     const animal = { ...listing, isCC: true };
     // Recommended held to the same cap, as pricing.js holds it to the limits it knows: a bargain and its margin side by side
-    // agree (Old Man on #30)
+    // agree
     const rec = recommend(animal, listings, { max: LISTING_CAP });
     const vs = rec.price > 0 && listing.price > 0 ? listing.price / rec.price - 1 : null;
     const price = rule ? priceBy(rule, animal, listings, { limits: { max: LISTING_CAP } }) : 0;

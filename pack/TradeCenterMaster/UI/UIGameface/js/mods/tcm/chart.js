@@ -1,23 +1,19 @@
-// Trade Center Master: Market Insights' chart, drawn as the game's
-// Management graphs draw theirs (LineChartGraph.js, build 27123509) on the tan "Market prices" panel insights.js puts it
-// in: an L of axis lines on the left and along zero, a line at each price step, black at 20%, 2px; the values bold, each
-// price after the game's CC leaf; no axis names. Every listing a dot in its medal's colour with the cream rim of the
-// game's medal coins; on the gene score the medal bands shaded at the game's fixed edges (marketstats.js MEDAL_EDGES),
-// each dot at its medal score. The whole market's typical price: a soft ribbon over the
-// middle half of the prices and a line through the median, in each medal's band on the gene score (its jump shows), a
-// faint mark for a band too thin for them; the Animal pane's animal ringed, its comparables rimmed in brown and its own
-// price line in the ring's pink. A click on a dot hands its listing to the page. No medal names and no key:
-// a dot's and a band's colour say the medal; a dot's tooltip is its price and its place across.
-// The axes: across from a whole ten to 100, a value every 10; up from 0 to the dearest listing rounded
-// up to a round step, a value at each step, unless a few far-out asks would squash the rest: then they are pinned on the
-// top edge (priceTop), each with the game's up caret above it. Inside the box a margin on
-// every side as wide as the ring's radius, so a dot or the ring at an edge is drawn whole, and at the top room for a
-// pinned dot and its caret: the plot is a layer inset by PAD (PAD_TOP at the top, PAD_TOP_PINNED with a pinned dot),
-// and the axes' values sit in boxes inset the same, so each value stands at its step.
-// Drawn as plain elements placed by percentages in the plot's layer, so Gameface lays it out at whatever size its pane
-// has. A line is a strip turned to its slope, and the angle needs the plot's shape (its height over its width):
-// fit() measures the plot once the game has laid the page out and turns the lines again; until then the shape last
-// measured, else the plot's on the 98rem page. layout() and segment() are the arithmetic, Node tests them.
+// Market Insights' chart, drawn as the game's Management graphs draw theirs (LineChartGraph.js). layout() and segment() are
+// the arithmetic. No game imports, so Node can test it.
+//
+// Every listing is a dot in its medal's color. On the gene score the medal bands are shaded at the game's fixed edges
+// (marketstats.js MEDAL_EDGES). The whole market's typical price is a ribbon over the middle half of the prices and a line
+// through the median, in each medal's band on the gene score, so its jump shows; a band too thin for them has a faint mark.
+// The Animal pane's animal is ringed, its comparables rimmed in brown. No key, medal names or axis names: a dot's tooltip is
+// its price and its place across.
+//
+// A few far-out asks would squash the rest, so they are pinned on the top edge under the game's up caret (priceTop). The plot
+// is inset by PAD (PAD_TOP at the top, PAD_TOP_PINNED with a pinned dot), so a dot, the ring or a caret at an edge is drawn
+// whole; the axes' values sit in boxes inset the same, so each stands at its step.
+//
+// Everything is placed by percentages, so Gameface lays it out at any size. A line is a strip turned to its slope, and the
+// angle needs the plot's height over its width: fit() measures the plot once the game has laid the page out and turns the
+// lines again. Until then the shape last measured counts, else that of the 98rem page.
 import { medalOf } from './animal.js';
 import { CC_ICON, createLook } from './look.js';
 import { AXES, axisValue, cc, MEDAL_EDGES, typicalPrices } from './marketstats.js';
@@ -34,7 +30,7 @@ export const RING_RIM = DOT / 4;
 // rem inside the box on every side: the ring, the widest mark, whole at an edge
 export const PAD = RING / 2;
 // a pinned dot, in rem: its centre PIN_LIFT over the top line, in a strip of its own, so a
-// listing at the top price, on the line, is never on the same spot (in the game, #52: a 4,000 dot hid a pinned 4,500 one); the
+// listing at the top price, on the line, is never on the same spot (seen in the game: a 4,000 dot hid a pinned 4,500 one); the
 // game's up caret over it, 16px wide at 1080p (12px was hard to see in the game), 2px above it. With a pinned dot the
 // plot's top margin is PAD_TOP_PINNED, holding the dot, the gap and the caret whole; else PAD_TOP
 export const PIN_LIFT = 0.6666666667;
@@ -57,7 +53,7 @@ const rem = n => `${Number(n.toFixed(10))}rem`;
 // The price axis: from 0 to the smallest round top at or over max, in at most `most` equal steps of 1, 2, 2.5 or 5
 // times a power of ten, whole CC (2.5 only from 25). { hi, step }
 export function niceScale(max, most = Y_STEPS) {
-    // a finite top only: Infinity would loop for ever below (mag stays Infinity; Kitten on #52)
+    // a finite top only: Infinity would loop for ever below (mag stays Infinity)
     const m = Number.isFinite(max) && max > 0 ? max : 1;
     let mag = Math.max(1, 10 ** Math.floor(Math.log10(m / most)));
     for (;;) {

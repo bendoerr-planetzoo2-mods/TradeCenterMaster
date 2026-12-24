@@ -1,108 +1,33 @@
------------------------------------------------------------------------
---  TCM.Engine: Trade Center Master's listing engine. Written new;
---  PZ2QoL's lister (d9e56bf) is the reference for the game facts
---  only.
+-- TCM.Engine: lists, checks, unlists, quick trades, releases, rehomes and buys animals, one run and
+-- one animal at a time.
 --
---  One run at a time, one animal at a time, inside Animal Storage. It
---  runs from the storage mode's Advance (a BEAST hook), talks to the hub
---  page (onPage), hears server refusals through BEAST and waits
---  BEAST's global action pause between actions that reach the server.
+-- "Reference" in these comments, and line numbers such as (:98-102), mean PZ2QoL's
+-- pz2qol.lister.lua at d9e56bf, the source of the game facts.
 --
---  The page has to help: in game, Lua never sees the storage selection
---  (2026-10-17), so the page reports the selection, what the game allows
---  for it, the price limits and the storage row count, every 100 ms while
---  the engine watches a row (TCM_EngineWatch -> TCM_EngineSeen;
---  js/mods/tcm/engine.js).
+-- It runs from Animal Storage's Advance. Lua never sees the storage selection, so while the engine
+-- watches a row (TCM_EngineWatch), the hub page reports every 100 ms what is selected, what the
+-- game allows for it, the price limits and the row count (TCM_EngineSeen; js/mods/tcm/engine.js).
 --
---  Jobs: list, check, quicktrade, release, rehome, unlist and buy
---  (below). A list job may carry "onrefused=quicktrade|release" (If
---  refused). Per animal:
---    wait     the server idle (no database operation, no request after
---             2 s, not connecting, not loading) and no quiet window; after
---             a timeout, idle 3 s in a row; busy for 10 s: "busy"
---    find     the row at its key still shows the animal the page saw (its
---             fingerprint); listed (unlist: not listed), moving; list and
---             a list also skips pregnant, elderly past breeding (infertile),
---             juvenile; a check asks the game about them
---    clear    clear the selection; wait until the page shows none, 1 s at most
---    select   select the row by its id; wait for a fresh page report of it
---             (0.6 s at most old): selected, and what the job needs known
---             (list, check: tradeAllowed, the limits when allowed; a quick
---             action: its own flag; unlist: the selection only); 5 s:
---             "unselectable"
---    settle   0.6 s, then the report again; one equal to what the game
---             showed before the select is taken only 1.5 s after it, and a
---             quick action never takes it (unless the clear showed none)
---    check:   the verdict recorded, "checked"
---    list:    not allowed: "untradeable"; the job's price held to the
---             game's limits; no price (0, under 1): "noprice"
---    quick:   Rehome offered (quick trade, release): "rehome"; release of
---             an animal bought for cash, or the action not allowed now:
---             "notallowed"; else queued (step queue, the same checks as
---             send) and "pending": nothing is sent per animal
---    send     busy (requests ignored after 2 s), the row, the selection
---             and the data again (a change: settle again, at most 3 times),
---             then StorageUIStartAnimalAuction(key, price, hours)
---    confirm  every 0.25 s: the row (found again if its key moved) shows a
---             timer: "listed". A refusal is a server error for request
---             type 42: a named one refuses at once, an unnamed or Unknown
---             one after 3 s, DidNotGetResponse times out 8 s after it; no
---             answer in 30 s: "timeout". With If refused, a refusal (or
---             "untradeable" with the quick action allowed) sends the same
---             animal again, after the pause, as that quick action
---    unlist   the row still listed, then the game's Cancel,
---             StorageUICancelAnimalAuction() (it acts on the selection);
---             off the market when its row shows no timer on two reads in a
---             row, 0.25 s apart, the first 1 s after the call; gone twice:
---             "gone"; 30 s, or 5 s after a server error: "timeout"
---    pause    BEAST's action pause after an animal that reached the
---             server, a call that raised included; 0.15 s after a check. A
---             check run's end clears the selection, and again 0.5 s later
---  The quick calls: once every animal is checked, up to
---  40 keys a call, the selection cleared first; then no read until the
---  page shows the list not loading and its row count unchanged for 1.5 s
---  once every row has left, or 5 s while some remain, 1 s after the call
---  at the soonest; then one read of the list decides each: gone (rows
---  showing it one fewer, the list exactly that many shorter), or still
---  there: "unconfirmed" and the run stops. Not settled in 30 s: nothing
---  read, "unconfirmed". A quick run stops on anything unexpected: these
---  actions can't be undone; only "notallowed", "rehome" and "nopage" (not
---  twice in a row) skip and go on.
---  Buy: one market listing, while Refresh
---  prices' Market session (TCM.MarketPeek) shows the page the page found
---  it on: the job's key is the listing's row there, its print and price
---  the listing's. wait, then
---    bfind    the row still shows the listing (print and asking price) and
---             isn't adopted; select it as the game's Market does,
---             MarketUISelectItem(the row's id)
---    bselect  a fresh page report since the select (TCM_EngineWatch on
---             "market:<key>") of it selected, with the game's market
---             actions filled (adoptAllowed told), then 0.6 s and a report
---             again. None in 10 s: "noanswer", nothing sent. Then the
---             game's own gate (AnimalMarketInfoPanel.js): adopted,
---             unresearched, expired, adoptAllowed false, can't afford the
---             live price: skipped, with the game's reason
---    bbuy     idle, the row and the report again, then MarketUIBuyAnimal
---             with the game's selected id, as its Adopt sends it; sent once
---    bconfirm every 0.25 s: the row shows adopted: "bought". A server
---             error shortens the wait to 5 s: "refused"; 30 s: "timeout"
---  Never a price the job didn't give: no fall-back to the game's default.
---  Started only by the page's Start; ended by Stop (after a
---  quick call already made), by Animal Storage opening or closing
---  ("closed": row keys mean nothing outside it), or when every animal is
---  done. Franchise only, but for check. Quick, unlist and If refused runs
---  take only the reports of the page that started them.
+-- - A price is the job's, held to the game's limits, never the game's default.
+-- - Quick trade, release and rehome can't be undone, so such a run stops on anything unexpected.
+--   Only "notallowed", "rehome" and a "nopage", unless it is the second in a row, skip an animal
+--   and go on. All its animals are checked first, then go together, up to BATCH_MAX a call.
+-- - Only the page's Start starts a run. It ends when every animal is done, on Stop (after a quick
+--   call already made), or when Animal Storage opens or closes: row keys mean nothing outside it.
+-- - Franchise only, except a check. Quick, unlist and If refused runs take only the reports of the
+--   page that started them.
+-- - A buy runs inside Refresh prices' Market session (TCM.MarketPeek), on the page that shows the
+--   listing.
 --
---  Crash guards: row keys are positions the
---  game reassigns when it rebuilds the list (pz2qol.lister.lua:8-12). The
---  engine reads single rows by key; it reads the list as a table only
---  just before a quick call, once after the page shows its rebuild over,
---  and to find an animal whose key moved. No read while the game reports
---  the list loading, within 1 s of the engine's own quick call or Cancel,
---  or within 10 s of the game's own quick trade, release or rehome.
+-- Row keys are positions, which the game reassigns when it rebuilds the list, and reading the list
+-- during a rebuild crashes the game. So the engine reads single rows by key. It reads the list as a
+-- table only just before a quick call, once after the page shows its rebuild over, and to find an
+-- animal whose key moved. It reads nothing while the list loads, within REMOVE_QUIET of its own
+-- quick call or Cancel, or within GAME_REMOVE_QUIET of the game's own quick trade, release or rehome.
 --
---  State lives in the global TCMState.
------------------------------------------------------------------------
+-- The state is in the global TCMState, because the game can run a module's file more than once
+-- (seen in the game), and its locals start empty each time.
+
 local global       = _G
 local api          = global.api
 local pcall        = global.pcall
@@ -120,9 +45,9 @@ local math         = global.math
 
 local Engine = module(...)
 
--- PZ2QoL's timings, the reference's facts (pz2qol.lister.lua:61-85 at d9e56bf; seconds). SETTLE holds a list and the
--- quick actions only: a check takes the data at once, with ACCEPT_SAME only after a clear that never showed empty
--- (tSteps.select; measured frame by frame in the game, BEAST#91)
+-- The reference's timings (:61-85; seconds). SETTLE holds a list and the quick actions only: a check takes the data at
+-- once, with ACCEPT_SAME only after a clear that never showed empty (tSteps.select). After a listing's server error, an
+-- unnamed one refuses after REFUSE_GRACE, and DidNotGetResponse times out after LATE_CONFIRM: the timer may still come
 local T = {
 	BUSY_LIMIT = 10, REQUESTS_GRACE = 2, QUIET_AFTER_TIMEOUT = 3,
 	CLEAR_WAIT = 1, SELECT_LIMIT = 5, SETTLE = 0.6, ACCEPT_SAME = 1.5, REPORT_FRESH = 0.6, RESETTLES = 3,
@@ -833,18 +758,18 @@ local function finish(tRun, sPhase, sMessage)
 	tRun.sMessage = sMessage or tRun.sMessage
 	local tItem = tRun.tItems[tRun.nIndex]
 	-- something sent and cut off here (a listing in confirm, a Cancel, a quick call): the pause across runs
-	-- counts from now, as the reference's end does (:1744, :1763, :1781; Lilith and Old Man on #13)
+	-- counts from now, as the reference's end does (:1744, :1763, :1781)
 	if (tItem ~= nil and tItem.sStatus == "working" and tItem.bSent) or (tRun.tCall ~= nil and tRun.tCall.bSent) then
 		E.nLastServer = now()
 	end
 	if tItem ~= nil and tItem.sStatus == "working" then
 		if tItem.bSent then
-			-- an answer may still come (late errors): the next action waits for a quiet server (Old Man on #12)
+			-- an answer may still come (late errors): the next action waits for a quiet server
 			E.bNeedQuiet = true
 		end
 		if tItem.bSent and tRun.sMode == "list" then
 			-- one row read, never while the list loads or in a quiet window, and none when Animal Storage
-			-- is closing or opening again: then it can't be told (Kitten on #13, Old Man on #12)
+			-- is closing or opening again: then it can't be told
 			if sPhase == "closed" or quiet() or listLoading() then
 				tItem.sStatus, tItem.sKind, tItem.sDetail = "unconfirmed", "unconfirmed", "check storage"
 			else
@@ -1064,7 +989,6 @@ local function dataComplete(tRun, tItem, tSeen)
 	end
 	-- a check takes the data at once, so it waits for every flag its verdict carries: PZ2QoL settled because "the
 	-- native may write it in parts" (pz2qol.lister.lua nSettle), and a missing quick flag would read as the game's no
-	-- (Lilith, Kitten on #42)
 	if tRun.sMode == "check" and (type(tSeen.bQuickTrade) ~= "boolean" or type(tSeen.bQuickRelease) ~= "boolean") then
 		return nil
 	end
@@ -1089,8 +1013,8 @@ end
 
 -- The game's own data for the selection, read by Lua: what the page reports (engine.js reportText), from the same
 -- places. The game writes a selected storage animal's values, flags and listing limits during StorageUISelectItem
--- itself: read in the same call, they equal the page's later report (measured in the game on 20 animals, #58: 8 juvenile Cheetahs,
--- 12 adult Cape Buffalo, 8 of them allowed to trade and release, 4 rehome only). A field as the game holds it: false
+-- itself: read in the same call, they equal the page's later report (measured in the game on 20 animals). A field as
+-- the game holds it: false
 -- stays false (value() turns it into nil)
 local SELECTION = { "hubAnimalsData", "animalStorageData" }
 local SELECTION_ACTIONS = { "hubAnimalsData", "animalStorageData", "actions" }
@@ -1284,7 +1208,7 @@ end
 tSteps.find = function(tRun)
 	local tItem = tRun.tItems[tRun.nIndex]
 	-- the guards again: find can start a frame of its own (at most 4 steps a frame), so wait's check
-	-- may be a frame old; back to wait, which owns the 10 s limit (Kitten on #13)
+	-- may be a frame old; back to wait, which owns the 10 s limit
 	if quiet() or listLoading() then
 		step(tRun, "wait")
 		return
@@ -1322,7 +1246,7 @@ tSteps.find = function(tRun)
 			return
 		end
 		local nMaturity = value(r, "maturity")
-		if nMaturity == 6 then
+		if nMaturity == 6 then    -- elderly and infertile; a fertile elderly animal is 3
 			skip(tRun, "elderly")
 			return
 		elseif nMaturity == 0 then
@@ -1391,11 +1315,10 @@ tSteps.select = function(tRun)
 	local tData = selectionData(tRun, tItem)
 	if tData ~= nil then
 		-- a check takes the data at once: the game changes the selection, its values and its limits in one frame,
-		-- by click and by this select (measured in the game, BEAST#91), so the animal selected alone is the data's identity
+		-- by click and by this select (measured in the game), so the animal selected alone is the data's identity
 		if tRun.sMode == "check" then
 			-- unless the clear never showed empty and the data reads as the animal's before: then the old values may
-			-- still be on show, so the same-as-before wait holds (Kitten on #42; it costs nothing when the clear shows
-			-- empty, as each did in the game)
+			-- still be on show, so the same-as-before wait holds
 			if tRun.sBeforePrint ~= nil and tData.sPrint == tRun.sBeforePrint and not tRun.bClearedEmpty
 				and now() - tRun.nSelectAt < T.ACCEPT_SAME then
 				return
@@ -1660,13 +1583,13 @@ tSteps.batchsend = function(tRun)
 	for _, b in ipairs(tCall.tItems) do
 		local sOnly, n = matches(tList, b.sPrint)
 		local sKey = samePrint(printOf(tList[b.sKey]), b.sPrint) and b.sKey or sOnly
-		-- two rows alike: which one is ours can't be told, so nothing goes (Old Man on #13)
+		-- two rows alike: which one is ours can't be told, so nothing goes
 		if sKey == nil or tUsed[sKey] or n > 1 then
 			batchStop(tRun, false, n > 1 and "ambiguous" or "changed", "the storage list changed before the call; nothing sent")
 			return
 		end
 		-- on the market or moving now (a listing that went through after all, the player's own move):
-		-- never quick-traded, released or rehomed (Old Man on #13)
+		-- never quick-traded, released or rehomed
 		local tRow = tList[sKey]
 		if (type(tRow.auctionTimerSeconds) == "number" and tRow.auctionTimerSeconds > 0) or tRow.isMoving == true then
 			batchStop(tRun, false, "changed", "an animal is on the market or moving now; nothing sent")
@@ -1712,7 +1635,7 @@ tSteps.batchgone = function(tRun)
 	local bAllOut = tCall.nPageRows ~= nil and tCall.nPageRows <= tCall.nRowsAtSend - #tCall.tItems
 	-- the settle (1.5 s from a report made after the call) is what keeps the first read late: the 1 s first
 	-- look and the quiet the call arms are second lines under it. Never shorten BATCH_SETTLE under 1 s on
-	-- their account: the reference's crash came at a 250 ms look (:98-102; Lilith on #13)
+	-- their account: the reference's crash came at a 250 ms look (:98-102)
 	local bSettled = bMine and fresh(tSeen) and tCall.nStableSince ~= nil and nNow - tCall.nSentAt >= T.REMOVE_QUIET
 		and nNow - tCall.nStableSince >= (bAllOut and T.BATCH_SETTLE or T.BATCH_QUIET)
 	local tList = nil
@@ -2116,11 +2039,10 @@ Engine.Start = function(sReq, sJob)
 		return refuseStart(sReq, sWhy)
 	end
 	-- one server request at a time: no run while Refresh prices goes, as it starts none during a run
-	-- (TCM.MarketPeek; reference :1142-1147). A refresh can outlast the 10 s busy limit (Kitten on #14).
-	-- A buy is the exception: it runs inside the Market session, once its page is shown and answered
-	-- through require, as the registration reaches it: the game keeps a module in package.loaded under its name
-	-- lower-cased (BEAST's lab), so a look-up of the name as written found nothing in the game, and these checks
-	-- never ran (Lilith on #29)
+	-- (TCM.MarketPeek; reference :1142-1147). A refresh can outlast the 10 s busy limit.
+	-- A buy is the exception: it runs inside the Market session, once its page is shown and answered.
+	-- The session's module is found through require, not package.loaded: the game keeps a module there
+	-- under its name in lower case
 	local bPeek, Peek = pcall(global.require, "TCM.MarketPeek")
 	if not bPeek then
 		Peek = nil

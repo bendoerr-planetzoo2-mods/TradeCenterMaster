@@ -1,11 +1,9 @@
-// Trade Center Master: the page side of the listing engine. Written new;
-// PZ2QoL's lister (d9e56bf) is the reference for the game facts only.
-//
-// The engine runs in Lua (tcm.engine.lua). In game Lua never sees the storage selection, so while the engine
-// watches a row (TCM_EngineWatch id, key) this page reports, every 100 ms, the selection, what the game allows
-// for it and the price limits (TCM_EngineSeen id, text). Starting and stopping a run, and its state, go through
-// the same events: TCM_EngineHello -> TCM_EngineCaps, TCM_EngineStart -> TCM_EngineState, TCM_EngineStop.
-// No game imports at the top: the game's DataStore is loaded only in the game, so Node tests this.
+// The page side of the listing engine (tcm.engine.lua). Lua never sees the storage selection, so while the engine watches a
+// row this page reports, every 100 ms, the selection, what the game allows for it and the price limits. Starting and
+// stopping a run, and its state, go through the same events:
+//   Lua -> page  TCM_EngineWatch(id, key), TCM_EngineCaps, TCM_EngineState
+//   page -> Lua  TCM_EngineSeen(id, text), TCM_EngineHello (answered by Caps), TCM_EngineStart, TCM_EngineStop
+// The game's DataStore is loaded only in the game, so Node can test this.
 
 export const EVENTS = Object.freeze({
     hello: 'TCM_EngineHello', caps: 'TCM_EngineCaps', start: 'TCM_EngineStart', stop: 'TCM_EngineStop',
@@ -61,7 +59,7 @@ export function fingerprint(read, key, path = rowPath) {
 // The same print from a row's values as BEAST's data layer read them (a field by its name, a gene as
 // "genetics/<id>/value"): the animal the desk showed and the player ticked, not whoever the game has put in its slot
 // since. A desk job takes its print from the row, so a slot handed to another animal fails the engine's check, or the
-// engine finds the animal again by its print (Kitten on #25)
+// engine finds the animal again by its print
 export function printOfValues(values) {
     const v = values || {};
     const base = rowPath('').length;
@@ -76,7 +74,7 @@ export const marketPrint = (read, key) => fingerprint(read, key, marketPath);
 // 0 or none is "-" (the engine never lists without a price). opts.onRefused (a list only,
 // If refused): 'quicktrade' or 'release'. A key the engine can't take is left out and named in skipped; items are the
 // ones sent, in the job's order: the run's results come back in that order (tcm.engine.lua stateJson), each under the
-// slot the engine found the animal at, which may not be the slot sent (locate; Old Man on #26).
+// slot the engine found the animal at, which may not be the slot sent (locate).
 export const ON_REFUSED = Object.freeze(['quicktrade', 'release']);
 export function encodeJob(mode, items, opts = {}) {
     const onRefused = mode === 'list' && ON_REFUSED.includes(opts.onRefused) ? ` onrefused=${opts.onRefused}` : '';
@@ -86,7 +84,7 @@ export function encodeJob(mode, items, opts = {}) {
     const seen = new Set();
     for (const it of items) {
         // a slot the job already holds is left out here, as the engine would drop it without a word (tcm.engine.lua
-        // parseJob): items must be the job's lines exactly, or results matched by place shift (Old Man on #26)
+        // parseJob): items must be the job's lines exactly, or results matched by place shift
         if (!it || typeof it.key !== 'string' || !/^[A-Za-z0-9_]+$/.test(it.key) || typeof it.print !== 'string' || seen.has(it.key)) {
             skipped.push(it && it.key);
             continue;
@@ -154,9 +152,9 @@ export function createEngine(env) {
     const asks = new Map(); // req -> resolve
     // the length of each listing this page's list runs made, by its animal's print: the Trades Desk's time up. The
     // game's default listing is 6 h, its longest 12 h (seen in the game); a listing TCM didn't make is taken as 12 h.
-    // In memory, for this run of the game; an unlist this page made drops the animal's entry (Old Man on #27), as does
+    // In memory, for this run of the game; an unlist this page made drops the animal's entry, as does
     // the Trades Desk seeing the animal back in storage, so an expired listing listed again by the game's own Trade
-    // doesn't inherit it (Lilith on #27)
+    // doesn't inherit it
     const sentLists = new Map(); // req -> { mode, items } of a list or unlist run
     const lengths = new Map();   // print -> hours
 

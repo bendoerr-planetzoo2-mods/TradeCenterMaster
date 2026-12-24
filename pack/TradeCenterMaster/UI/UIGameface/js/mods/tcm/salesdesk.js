@@ -1,21 +1,12 @@
-// Trade Center Master: the Sales Desk page. A BEAST page opened from the
-// first of TCM's buttons in the Storage and Trading tabs' headers (toolbar.js). BEAST draws the frame: the
-// icon and title "TCM Sales Desk", the gear (its settings page) and the X; Esc closes the desk only.
+// The Sales Desk page: the species in storage on the left, the filters and the table in the middle, the Bulk Actions panel on
+// the right. No game imports at the top, so Node can test it.
 //
-// Body: on the left the species in storage with their sellable and Quick trade only counts; in the middle the
-// filters (Sex, Age, Fertility, Rating, Genes with presets, Show; Tick all shown, Untick shown, Reset, More filters,
-// the shown count) and the table; on the right the ticked count and, at the bottom, Check storage and Read
-// storage again as icon buttons with tooltips, and the actions (deskactions.js): the tabs List on market, Quick
-// trade, Quick release and Quick rehome; for a listing the price rule, Duration and If refused, opening on the global
-// defaults; List N, which leaves out a price of 0; the quick tabs' prices before the run. Every action is
-// one click, as the spec says (agent notes: no second-click confirms).
-// - Rows come from BEAST's data layer (the Storage list's rows, deskrows.js). Prices are the Recommended price from the
-//   price book, which only Refresh prices fills.
-// - Check storage runs the engine's check job on the shown species' animals the market might take: the engine
-//   selects each one and records what the game allows. Its verdicts are kept by the row's key until Read
-//   storage again forgets them.
-// - No explanations: labels, numbers and tooltips.
-// No game imports at the top, so Node tests it.
+// - Rows come from BEAST's data layer (the Storage list's rows, deskrows.js). Recommended prices come from the price book,
+//   which only Refresh prices fills.
+// - Check storage runs the engine's check job on the shown species' animals the market might take: the engine selects each
+//   one and records what the game allows. Its verdicts are kept by the row's key until Read storage again forgets them.
+// - Every action is one click, with no second one to confirm.
+// - The page has labels, numbers and tooltips, and no explaining text.
 import {
     activeCount, AGES, cells, CONFIDENCE_LEVELS, deskRow, filterRows, heldToCap, normalize, reset, SHOW, SHOW_TIPS, sortRows,
     speciesCounts, TAG_KEEP,
@@ -57,7 +48,7 @@ export const REDRAW_MS = 250;      // a run's results redraw the desk at most th
 export const ICON_FILTER = 'img/icons/Icon_Filter.svg';
 export const ICON_RESET = 'img/icons/reset.svg';
 // what Check storage leaves out: an animal listed or being moved, as the engine's check does (tcm.engine.lua). A pregnant,
-// juvenile or infertile elderly one is checked: the quick actions read its verdict (seen in the game; Kitten, Lilith on #45)
+// juvenile or infertile elderly one is checked: the quick actions read its verdict (seen in the game)
 const CHECK_SKIPS = new Set(['listed', 'moving']);
 const AGE_LABELS = { juvenile: 'Juvenile', young: 'Young', adult: 'Adult', elderly: 'Elderly' };
 const MEDAL_LABELS = { none: 'None', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
@@ -70,7 +61,7 @@ export const COLUMNS = ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'v
 // the name columns' widths (tcm.css) and weights, their names cut to them with "…" (deskparts.js fitCell)
 export const NAME_CELLS = Object.freeze({ animal: Object.freeze([9.5, 'bold']), species: Object.freeze([5.5, 'regular']) });
 
-// the print of the animal a desk row shows, from the row's own values, never from its slot (Kitten on #25): the desk's
+// the print of the animal a desk row shows, from the row's own values, never from its slot: the desk's
 // printOf in the game
 export const printOfRow = r => printOfValues(r.values);
 
@@ -104,12 +95,12 @@ export function createSalesDesk(env) {
     let pending = false;            // rows changed while a box was being typed in
     let redrawTimer = null;
     let ui = null;                  // the drawn desk's parts the search redraws in place: { middle, table, shown, reset }
-    // a box typed in, or a range dragged: redraws wait (Kitten on #24, #33)
+    // a box typed in, or a range dragged: redraws wait
     const typing = () => (typeof env.typing === 'function' && env.typing()) || sliderDragging();
     // Ticks and verdicts are kept by BEAST's row key, which the data layer builds from the animal's values (species,
     // name, sex, the four genes, colour morph, source; BEAST datacore.js), not the game's slot (animal_N): a rebuild,
     // which hands slots to other animals (seen in the game), leaves an animal its key. A rename makes a new key, so its tick and
-    // verdict go (Old Man on #24). A job takes each animal's slot and print as they are when it starts
+    // verdict go. A job takes each animal's slot and print as they are when it starts
     const ticked = new Set();
     const verdicts = new Map();     // row key -> the engine's verdict
 
@@ -142,7 +133,7 @@ export function createSalesDesk(env) {
         },
     });
     // a refresh paging the Market, this desk's or another's: no run starts meanwhile, as the Trades Desk keeps them
-    // apart (Kitten on #39)
+    // apart
     const marketBusy = () => refresher.busy();
 
     function setFilters(patch) {
@@ -271,13 +262,13 @@ export function createSalesDesk(env) {
     }
 
     // the species shown now, for Refresh prices (deskparts.js createPriceRefresh): the search redraws the table without
-    // the band, so the button reads them at the press and its tooltip at the hover (Lilith on #39)
+    // the band, so the button reads them at the press and its tooltip at the hover
     const shownSpecies = () => [...new Set(filterRows(rows, filters).map(r => r.species))];
 
     // the pop-up under Filters: the game's filter pop-up frame (FiltersPopup.js): its
     // green header with the filter icon, "Filters" and an X; the filters in a well (InnerPanel's background); a footer
-    // strip with Reset Filters and Apply. The layout inside is the owner's: one filter a row, toggles and ranges, Genes
-    // first. A pick changes the table at once, as the game's; Apply only closes (owner: "a placebo")
+    // strip with Reset Filters and Apply. One filter a row, toggles and ranges, Genes
+    // first. A pick changes the table at once, as the game's; Apply only closes
     function filterPopup() {
         const pop = el('div', 'TradeCenterMaster_filterPopup');
         const head = el('div', 'TradeCenterMaster_popupHead');
@@ -323,7 +314,7 @@ export function createSalesDesk(env) {
         genes.appendChild(range('l', 'Longevity'));
         genes.appendChild(range('f', 'Fertility'));
         genes.appendChild(range('i', 'Immunity'));
-        // beside them, whether an animal must be in all the ranges set or in any one (the owner)
+        // beside them, whether an animal must be in all the ranges set or in any one
         const join = el('div', 'TradeCenterMaster_geneJoin');
         join.appendChild(el('div', 'TradeCenterMaster_groupLabel BEAST_label BEAST_soft', 'Ranges'));
         join.appendChild(toggle(Object.entries(GENE_JOIN).map(([k, [label, tip]]) => {
@@ -344,7 +335,7 @@ export function createSalesDesk(env) {
         rest.appendChild(best);
         const price = el('div', 'TradeCenterMaster_group');
         // the filter reads the Market's Recommended price, not the Price column, which follows Market Pricing:
-        // under Fixed every row shows the one price, so a filter on it would keep all or none (Kitten and Lilith on #50)
+        // under Fixed every row shows the one price, so a filter on it would keep all or none
         price.appendChild(el('div', 'TradeCenterMaster_groupLabel BEAST_label BEAST_soft', 'Recommended price'));
         env.addTip(price, 'The Market\'s Recommended price, before Market Pricing');
         const prices = el('div', 'TradeCenterMaster_sideLine');
@@ -459,13 +450,12 @@ export function createSalesDesk(env) {
     // what an animal lists for at the price set, held to the game's cap once a check knows it
     const rulePriceOf = r => Number(env.listPrice(opts.rule, r.animal, (quickValue(r, 'release') || {}).amount)) || 0;
     // what the panel shows a row listing at; the run sends the rule's own price, which the engine holds to the limits it
-    // reads at the run (#17; Lilith and Kitten on #50)
+    // reads at the run
     const listPriceOf = r => heldToCap(rulePriceOf(r), r.cap, r.floor);
     // why a price shows lower than the rule gives
     const capTip = (price, cap) => `Held to the game's cap of ${moneyText({ amount: cap, cash: false })}; the price set is ${moneyText({ amount: price, cash: false })}`;
 
-    // ticking checks an animal at once (owner: "it should just check the value as I checkmark them"):
-    // a check job for the ticked rows with no verdict, queued behind a run going. Each takes about half a second
+    // ticking checks an animal at once: a check job for the ticked rows with no verdict, queued behind a run going. Each takes about half a second
     function ensureChecked(list) {
         if (!env.checkOnTick) return;
         for (const r of list) if (!verdicts.has(r.key) && pickable(r)) checkQueue.add(r.key);
@@ -487,7 +477,7 @@ export function createSalesDesk(env) {
     // a quick action for the ticked rows it takes: its count, how many still wait for their check, its total and why it
     // can't run now (the game greys its own button with a reason, AnimalStorageInfoPanel.js quickReleaseDisallowedReason)
     // waiting: animals a check is going for or queued; unchecked: animals with no verdict and no check coming (a check
-    // stopped, refused or that found nothing), which only Check storage or a fresh tick can check (Lilith, Kitten on #41)
+    // stopped, refused or that found nothing), which only Check storage or a fresh tick can check
     function quickState(mode) {
         const rowsFor = tickedRows().filter(r => eligible(r, mode));
         const waiting = rowsFor.filter(checking).length;
@@ -514,15 +504,15 @@ export function createSalesDesk(env) {
         }, lastResult);
     }
 
-    // the Bulk Actions panel (the owner's mock-up): a card for each selected animal with what it
+    // the Bulk Actions panel: a card for each selected animal with what it
     // lists for and what the quick actions pay, a click on it deselecting it; the price to list at (Market Pricing and the
     // pill under it, opening on the settings' defaults); the actions stacked, each with its total at the right, no counts;
     // Check storage and Read storage again at the foot, under Rehome. List on market lists at once: Duration and If
-    // refused are the settings' (owner)
+    // refused are the settings'
     function actionsView(p) {
         const all = tickedRows();
         p.appendChild(parts.heading('Bulk Actions'));
-        // every selected animal, the wheel scrolling them as the table's (Lilith on #41)
+        // every selected animal, the wheel scrolling them as the table's
         p.appendChild(parts.cardList(all.map(card), () => wellScroll, top => { wellScroll = top; }));
         p.appendChild(el('div', 'TradeCenterMaster_grow'));
         runLine(p);
@@ -681,7 +671,7 @@ export function createSalesDesk(env) {
             if (run && s && s.req === run.req && s.refused) {
                 // refused: another page's run holds the engine (Market Insights checks its animal without a click). The
                 // selection's own check waits in the queue, its animals still "checking…", not left with no verdict
-                // and no word (Kitten on #52)
+                // and no word
                 if (run.auto) for (const k of run.rowKeys) checkQueue.add(k);
                 run = null;
                 render();
@@ -692,7 +682,6 @@ export function createSalesDesk(env) {
             return;
         }
         // results by their place in the job, not by key: one the engine found at another slot comes back under that slot
-        // (Old Man on #26)
         for (const [rowKey, res] of byPlace(run.rowKeys, s.results)) {
             if (rowKey && res && res.verdict && typeof res.verdict === 'object') verdicts.set(rowKey, res.verdict);
         }
@@ -716,7 +705,7 @@ export function createSalesDesk(env) {
         redrawSoon(REDRAW_MS);
     }
 
-    // a run's states come one per animal: the desk redraws at most once in REDRAW_MS for them (Kitten on #24)
+    // a run's states come one per animal: the desk redraws at most once in REDRAW_MS for them
     function redrawSoon(ms) {
         if (redrawTimer !== null && ms > 0) return;
         redrawTimer = env.setTimeout(() => {
@@ -747,7 +736,6 @@ export function createSalesDesk(env) {
         onState,
         // the data layer's rows changed (every 10 s while an animal is listed: its countdown). Not while a box on
         // the page is being typed in: the redraw would take its text and focus; it comes when the box is left
-        // (Kitten on #24)
         onRows() {
             if (!env.page.isShown()) return;
             if (typing()) {
@@ -796,7 +784,6 @@ export function createTips(doc) {
 }
 
 // a box on the desk has the keyboard. The tag name's case isn't relied on: Gameface may give it in lower case
-// (Lilith on #24)
 export function typingIn(doc, body) {
     const active = doc.activeElement;
     for (let n = active; n; n = n.parentNode) {

@@ -1,12 +1,12 @@
-// Trade Center Master: the Sales Desk's actions. The tabs, which
-// rows each one takes, what the game pays for a quick action, and the jobs. Written new; PZ2QoL's market desk
-// (d9e56bf) is the reference for the game facts only:
+// The Sales Desk's actions: the tabs, which rows each one takes, what the game pays for a quick action, and the jobs. No game
+// imports, so Node can test it.
+//
+// Game facts, from PZ2QoL's market desk (d9e56bf):
 //  - a quick action's price is known only for an animal the game has selected: Check storage's or an earlier run's
 //    verdict carries it. Quick trade pays cash in hundredths (356305 is $3,563.05), Quick release whole CC (seen in the game);
 //  - the game has no value for Rehome;
 //  - quick actions can't take an animal on the market or being moved; the engine checks each one again before it
 //    goes, so an animal not checked yet can be ticked.
-// No game imports, so Node tests it.
 
 export const TABS = Object.freeze({ list: 'List on market', quicktrade: 'Quick trade', release: 'Quick release', rehome: 'Quick rehome' });
 // the price rules the Sales Desk offers (Cut mine by % is the Trades Desk's)
@@ -72,8 +72,8 @@ export function quickSheet(rows, tab, nameOf) {
 
 // List N's job: each ticked sellable row at its rule's price; a price of 0 is no price, so the row is left out.
 // priceOf(row) -> the rule's price; slotOf(row) -> the row's slot; printOf(row) -> the print of the animal
-// the row shows (Kitten on #25). Each item carries its row key: the engine sends nothing for it, and the run's results
-// come back in the items' order (Old Man on #26)
+// the row shows. Each item carries its row key: the engine sends nothing for it, and the run's results
+// come back in the items' order
 export function listJob(rows, priceOf, hours, slotOf, printOf) {
     const items = [];
     let left = 0;
@@ -96,8 +96,8 @@ export function quickJob(rows, tab, slotOf, printOf) {
 }
 
 // A run's results, one per item sent and in its order (tcm.engine.lua stateJson), each under the slot the engine found
-// the animal at, which may not be the slot sent: so a result is the item's at its place, never matched by key (Old Man
-// on #26). Each [row key, result] for a run's row keys in the order sent
+// the animal at, which may not be the slot sent: so a result is the item's at its place, never matched by key.
+// Each [row key, result] for a run's row keys in the order sent
 export const byPlace = (rowKeys, results) => (Array.isArray(results) ? results : []).map((res, i) => [rowKeys[i], res]);
 
 // how many of a run's animals are done: the engine reports every one, those to come as pending or working

@@ -1,8 +1,6 @@
-// Trade Center Master: Buy, the page side. No listing ID exists, so Buy
-// finds the listing again: the Market shown as Refresh prices shows it, paged until a row reads as
-// the listing (market.js find); then, with that page held, the engine's buy job on that row (tcm.engine.lua: select, the
-// game's answer within 10 s, the game's own gate, the game's Adopt, confirmed when the row shows adopted).
-// No game imports, so Node tests it.
+// Buy, the page side. A listing has no ID, so Buy finds it again: the Market is shown and paged as Refresh prices does until
+// a row reads as the listing (market.js find). With that page held, the engine's buy job runs on the row (tcm.engine.lua).
+// No game imports, so Node can test it.
 import { marketPrint } from './engine.js';
 
 export const QUIET_MS = 5000;   // the engine sends its state at least every second while it runs: this long without one
@@ -12,7 +10,7 @@ export const QUIET_MS = 5000;   // the engine sends its state at least every sec
 // clearTimeout }; onUpdate(state) gets each engine state of the buy. Resolves { status, kind, detail, price }: the
 // engine's result for the listing, or status 'notfound' (no row read as it), 'refused' (the engine didn't start: detail
 // says why), 'noanswer' (no state at all: the run never started, nothing sent) or 'unconfirmed' (the engine went quiet
-// mid-run: the Adopt may have gone, so it reads as one cut off after it; Old Man on #29)
+// mid-run: the Adopt may have gone, so it reads as one cut off after it)
 export async function buyListing(env, listing, onUpdate = () => {}) {
     let heard = false;
     const found = await env.market.find(listing.species, listing.key, ctx => new Promise(resolve => {
