@@ -329,7 +329,7 @@ export function createSalesDesk(env) {
         return pop;
     }
 
-    // any some action can take (not on the market, not moving). Tick all leaves the Keep tag alone unless the player
+    // not on the market and not moving: some action can take it. Tick all leaves the Keep tag alone unless the player
     // filtered to it
     const pickable = r => r.block !== 'listed' && r.block !== 'moving';
     const canTick = list => list.filter(r => pickable(r) && !(r.tag === TAG_KEEP && !filters.tags.includes(TAG_KEEP)));
