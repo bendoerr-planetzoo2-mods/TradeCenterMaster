@@ -1,6 +1,6 @@
 /* Gameface needs display set on every element. On the game's storage panel only Quick List's confidence dot and its
    tooltip's place are styled here: the rest is the game's own classes, copied. The dot is left of the badge, because at its
-   right the button's round end cuts it off. */
+   right the button's round end cuts it off (seen in the game). */
 .TradeCenterMaster_dot {
     display: block;
     width: 0.5rem;
@@ -528,8 +528,8 @@
     opacity: 0.5;
 }
 /* the band above the table: Filters, the name box, the Genes range, then the shown count and the commands. What
-   doesn't fit the band's width starts a second row: the grow spacer fills the first row, so a second row's pieces sit at the right,
-   under where they were; the game's row-gap between the rows */
+   doesn't fit the band's width starts a second row, as the Trades Desk's band ran past the panel in the game. The grow spacer
+   fills the first row, so a second row's pieces sit at the right, under where they were; the game's row-gap between the rows */
 .TradeCenterMaster_ledger .TradeCenterMaster_middle {
     position: relative;
 }

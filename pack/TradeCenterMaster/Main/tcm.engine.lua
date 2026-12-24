@@ -2040,8 +2040,9 @@ Engine.Start = function(sReq, sJob)
 	end
 	-- one server request at a time: no run while Refresh prices goes, as it starts none during a run
 	-- (TCM.MarketPeek; reference :1142-1147). A refresh can outlast the 10 s busy limit.
-	-- A buy is the exception: it runs inside the Market session, once its page is shown and answered
-	-- through require, not package.loaded: the game keeps a module there under its name in lower case
+	-- A buy is the exception: it runs inside the Market session, once its page is shown and answered.
+	-- The session's module is found through require, not package.loaded: the game keeps a module there
+	-- under its name in lower case
 	local bPeek, Peek = pcall(global.require, "TCM.MarketPeek")
 	if not bPeek then
 		Peek = nil

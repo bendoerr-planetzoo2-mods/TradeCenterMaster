@@ -127,7 +127,8 @@ end
 
 -- the engine's run, through its module (loaded beside this one)
 local function engineRunning()
-	-- through require, not package.loaded: the game keeps a module there under its name in lower case
+	-- through require, not package.loaded: the game keeps a module there under its name in lower case.
+	-- Not yet tried in the game
 	local bReq, Engine = pcall(global.require, "TCM.Engine")
 	if not bReq then
 		return false

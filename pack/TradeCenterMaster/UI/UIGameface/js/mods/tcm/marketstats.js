@@ -225,7 +225,8 @@ export function listsForMore(listings) {
 // medal's jump shows; on a gene one band across. A band's listings, in order across, are cut by count into steps of
 // STEP_MIN or more, at most STEPS_MAX to a band, listings at one value never split (the cut moves past them; a step
 // left thin joins its nearer neighbour). A band with fewer than BAND_MIN in all is one faint mark (faint: true).
-// Narrower steps zigzag: medians of 10 to 20 asks wander more than the market rises. [{ band, faint, from, to, x, count, median,
+// Narrower steps zigzag: medians of 10 to 20 asks wander more than the market rises (seen in the game: 900 → 1,450 → 700
+// → 1,950 across one band). [{ band, faint, from, to, x, count, median,
 // p25, p75 }]: band the medal ('none' .. 'gold') or null on a gene, from and to the step's listings' least and greatest
 // value across, x their median, in band order then across
 export const BAND_MIN = 4;
