@@ -149,9 +149,8 @@ export function createEngine(env) {
     let state = null;
     const stateFns = new Set();
     const asks = new Map(); // req -> resolve
-    // the length of each listing this page's list runs made, by its animal's print: the Trades Desk's time up. The
-    // game's default listing is 6 h, its longest 12 h (seen in the game); a listing TCM didn't make is taken as 12 h.
-    // In memory, for this run of the game; an unlist this page made drops the animal's entry, as does
+    // the length of each listing this page's list runs made, by its animal's print: the Trades Desk's time up. A listing
+    // TCM didn't make has none. In memory, for this run of the game; an unlist this page made drops the animal's entry, as does
     // the Trades Desk seeing the animal back in storage, so an expired listing listed again by the game's own Trade
     // doesn't inherit it
     const sentLists = new Map(); // req -> { mode, items } of a list or unlist run
