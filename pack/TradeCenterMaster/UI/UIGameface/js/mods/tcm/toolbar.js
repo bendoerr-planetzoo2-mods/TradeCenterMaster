@@ -1,5 +1,4 @@
-// The toolbar buttons that open TCM's pages, at the right of the Storage and Trading tabs' headers. No game imports at the
-// top, so Node can test it.
+// The toolbar buttons that open TCM's pages, at the right of the Storage and Trading tabs' headers.
 //
 // - Storage: first in the header's right side (AnimalMarketStorage_rightSideHeader), before the location toggle.
 // - Trading: the header has no right side, so after its filters, pushed to its right end.

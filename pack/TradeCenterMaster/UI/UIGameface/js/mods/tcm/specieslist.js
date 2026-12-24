@@ -1,6 +1,5 @@
-// The species list of Market Insights and both desks, drawn as the game's Zoopedia list (AnimalListButton). Market Insights
-// lists every species the game lists; the desks list theirs under an All species row. Its look is tcm.css's
-// TradeCenterMaster_sp* block.
+// The species list of Market Insights (every species the game lists) and both desks (theirs, under an All species row), drawn
+// as the game's Zoopedia list (AnimalListButton).
 
 import { boldEm, fitNameEm } from './marketstats.js';
 import { scrollWell } from './look.js';

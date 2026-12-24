@@ -25,8 +25,7 @@
 -- animal whose key moved. It reads nothing while the list loads, within REMOVE_QUIET of its own
 -- quick call or Cancel, or within GAME_REMOVE_QUIET of the game's own quick trade, release or rehome.
 --
--- The state is in the global TCMState, because the game can run a module's file more than once
--- (seen in the game), and its locals start empty each time.
+-- State is global: the game can rerun this file, which empties its locals (seen in the game).
 
 local global       = _G
 local api          = global.api

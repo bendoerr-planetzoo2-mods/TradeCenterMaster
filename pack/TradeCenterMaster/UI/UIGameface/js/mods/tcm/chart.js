@@ -1,15 +1,5 @@
-// Market Insights' chart, drawn as the game's Management graphs draw theirs (LineChartGraph.js). layout() and segment() are
-// the arithmetic. No game imports, so Node can test it.
-//
-// Every listing is a dot in its medal's color. On the gene score the medal bands are shaded at the game's fixed edges
-// (marketstats.js MEDAL_EDGES). The whole market's typical price is a ribbon over the middle half of the prices and a line
-// through the median, in each medal's band on the gene score, so its jump shows; a band too thin for them has a faint mark.
-// The Animal pane's animal is ringed, its comparables rimmed in brown. No key, medal names or axis names: a dot's tooltip is
-// its price and its place across.
-//
-// A few far-out asks would squash the rest, so they are pinned on the top edge under the game's up caret (priceTop). The plot
-// is inset by PAD (PAD_TOP at the top, PAD_TOP_PINNED with a pinned dot), so a dot, the ring or a caret at an edge is drawn
-// whole; the axes' values sit in boxes inset the same, so each stands at its step.
+// Market Insights' chart, drawn as the game's Management graphs draw theirs (LineChartGraph.js), without a key, medal names or
+// axis names. layout() and segment() are the arithmetic.
 //
 // Everything is placed by percentages, so Gameface lays it out at any size. A line is a strip turned to its slope, and the
 // angle needs the plot's height over its width: fit() measures the plot once the game has laid the page out and turns the
@@ -93,7 +83,7 @@ export function typicalTip(step, axis, priceText = v => cc(v)) {
     return `Typical ${priceText(step.median)} CC${half} · ${across} · ${step.count} listing${step.count === 1 ? '' : 's'}`;
 }
 
-// the Animal pane's animal's own price line's tooltip: "Xiaofan's price line from its 6 comparables:
+// the Animal pane's animal's own price line's tooltip: "<name>'s price line from its 6 comparables:
 // +353 CC per point"
 export function ownTip(name, line) {
     const n = Math.round(Math.abs(line.slope));

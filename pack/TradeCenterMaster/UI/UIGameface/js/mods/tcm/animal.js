@@ -1,4 +1,4 @@
-// An animal, read from a row of the game's storage or market list. No game imports, so Node can test it.
+// An animal, read from a row of the game's storage or market list.
 //
 // row: BEAST's row: row.get(field) and row.getAt(path, field).
 import { GENE_IDS, geneScore, readGenes, toNumber } from './genes.js';

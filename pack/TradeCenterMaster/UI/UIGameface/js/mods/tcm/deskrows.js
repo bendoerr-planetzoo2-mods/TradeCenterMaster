@@ -1,4 +1,4 @@
-// The Sales Desk's rows, species counts, filters and columns. No game imports, so Node can test it.
+// The Sales Desk's rows, species counts, filters and columns.
 //
 // Game facts, from PZ2QoL's market desk (d9e56bf):
 //  - a storage row is on the market while its auctionTimerSeconds is over 0;

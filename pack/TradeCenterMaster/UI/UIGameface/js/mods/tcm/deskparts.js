@@ -1,5 +1,5 @@
-// The parts the Sales Desk (salesdesk.js) and the Trades Desk (tradesdesk.js) share, so both look and behave alike. Each desk
-// keeps its own state and passes what a part needs. No game imports, so Node can test it.
+// The parts the Sales Desk (salesdesk.js) and the Trades Desk (tradesdesk.js) share, so both look and behave alike. Each
+// desk keeps its own state and passes what a part needs.
 import { ago } from './quicklist.js';
 import { REFRESH_GAP_MS } from './market.js';
 import { CAP_ICON, wheelRows } from './look.js';

@@ -1,5 +1,4 @@
-// The Sales Desk's actions: the tabs, which rows each one takes, what the game pays for a quick action, and the jobs. No game
-// imports, so Node can test it.
+// The Sales Desk's actions: the tabs, which rows each one takes, what the game pays for a quick action, and the jobs.
 //
 // Game facts, from PZ2QoL's market desk (d9e56bf):
 //  - a quick action's price is known only for an animal the game has selected: Check storage's or an earlier run's

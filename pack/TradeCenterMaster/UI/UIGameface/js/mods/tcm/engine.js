@@ -3,7 +3,6 @@
 // stopping a run, and its state, go through the same events:
 //   Lua -> page  TCM_EngineWatch(id, key), TCM_EngineCaps, TCM_EngineState
 //   page -> Lua  TCM_EngineSeen(id, text), TCM_EngineHello (answered by Caps), TCM_EngineStart, TCM_EngineStop
-// The game's DataStore is loaded only in the game, so Node can test this.
 
 export const EVENTS = Object.freeze({
     hello: 'TCM_EngineHello', caps: 'TCM_EngineCaps', start: 'TCM_EngineStart', stop: 'TCM_EngineStop',

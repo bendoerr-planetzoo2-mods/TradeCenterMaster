@@ -1,5 +1,4 @@
-// Species names as the game shows them, in the player's language, or the internal name when the game has none. The game's text
-// lookup is passed in, so Node can test it.
+// Species names as the game shows them, in the player's language, or the internal name when the game has none.
 //
 // A row's species comes as "[Animal_Warthog_Common]", "Animal_Warthog_Common" or
 // "Warthog_Common". The game's species list adds text after the brackets ("[Animal_Cheetah]n", seen in the game):

@@ -3,10 +3,7 @@
 //
 // Lua (tcm.marketpeek.lua) shows one species' CC listings in the Market's data and says "ready" once the server has answered.
 // This page reads the rows on show, asks for the next page, and so on, then lets Lua put the Market back. Only a refresh that
-// read every page the Market shows replaces the species in the price book; one that stopped early changes nothing. Each
-// listing's seller profile says whether it's the player's own (isOwn). With Deep Market Refresh on, a species is read four
-// times, each filtered to a Fertility range.
-// The game's DataStore is loaded only in the game, so Node can test this.
+// read every page replaces the species in the price book; one that stopped early changes nothing.
 import { createPriceBook, readListing } from './pricebook.js';
 import { speciesId } from './species.js';
 import { zoopediaIcons } from './specieslist.js';

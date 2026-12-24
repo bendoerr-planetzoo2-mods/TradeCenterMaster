@@ -1,5 +1,5 @@
-// Market Insights' numbers, all from one species' price book entries (pricebook.js readListing): other players' CC listings.
-// No game imports, so Node can test it.
+// Market Insights' numbers, all from one species' price book entries (pricebook.js readListing): other players' CC
+// listings.
 import { medalOf, MEDALS, Sex, stageOf } from './animal.js';
 import { comparables, fitToScore, median, MIN_COMPARABLES, morphOf, priceBy, recommend, suggested, usualMorph } from './pricing.js';
 

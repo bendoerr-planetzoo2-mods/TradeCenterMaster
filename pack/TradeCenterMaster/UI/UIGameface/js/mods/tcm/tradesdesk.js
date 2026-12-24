@@ -1,15 +1,7 @@
-// The Trades Desk page: the player's own live listings (reprice.js), with the species on the left, the table in the middle and
-// Bulk Actions on the right. No game imports at the top, so Node can test it.
+// The Trades Desk page: the player's own live listings (reprice.js).
 //
-// - Reprice takes each listing off (the engine's unlist job), waits SETTLE_MS at the least and then until each reads
-//   back in storage (BACK_WAIT_MS at most), finds each again by its row key, else by its print, and lists it at its new
-//   price for the settings' Duration (the list job). A listing whose new price is 0, or equal to its asking price, isn't
-//   taken off. A Stop, or an unlist that didn't finish, lists nothing again. A run's results are matched to its animals by
-//   their place in the job, never by key.
-// - Ticks are kept by BEAST's row key, as the Sales Desk's; a job takes each animal's slot from the desk's last read
-//   and its print from the row.
-// - Every action is one click, with no second one to confirm.
-// - The page has labels, numbers and tooltips, and no explaining text.
+// Ticks are kept by BEAST's row key, as the Sales Desk's. A job takes each animal's slot from the desk's last read and its
+// print from the row.
 import { cells, CONFIDENCE_LEVELS, deskRow } from './deskrows.js';
 import { byPlace, doneCount, moneyText, resultText } from './deskactions.js';
 import { hoursOf, ruleOf } from './quicklist.js';

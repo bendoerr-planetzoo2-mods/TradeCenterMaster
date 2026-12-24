@@ -1,16 +1,11 @@
-// The Trades Desk's listings, their staleness, the new prices and the jobs. No game imports, so Node can test it.
+// The Trades Desk's listings, their staleness, the new prices and the jobs.
 //
 // Game facts, from PZ2QoL's My listings (d9e56bf):
 //  - the player's own listings are the storage rows on the market (auctionTimerSeconds over 0), asking the row's
 //    auctionPrice; the game's Market never shows them (seen in the game), so the price book holds none of them;
-//  - the game's longest listing is 12 h, its default 6 h (seen in the game). A listing this page's engine made has its length on record
-//    (engine.js listedHours); any other is taken as 12 h, the desks' default;
+//  - the game's longest listing is 12 h, its default 6 h (seen in the game);
 //  - the game has no "change price": a reprice takes a listing off the market and lists it again, after a short wait
 //    (5 s) for the game to have it back in storage.
-//
-// Staleness: the price's premium over Recommended (0 at 5% under, 1 at 30% over) and its place in line among the comparable
-// listings, half each, weighted by how long it has been up (half at the start, whole at the end). Stale from 50, Watch from
-// 25. Underpriced is 15% or more under Recommended and cheaper than every comparable.
 import { comparables, priceBy, recommend, suggested } from './pricing.js';
 import { nameMatch } from './deskrows.js';
 
@@ -50,8 +45,7 @@ export const isListing = r => r.timer > 0;
 
 // how long it has been up: { left, duration, up, frac } in seconds. hours: its length when known, a listing this page's
 // engine made. The game gives a listing's time left but not its length or start (auctionDate is the
-// History screen's), so for one made in the game's own dialog duration, up and frac are null, never guessed (in the game: taken
-// as 12 h, Cheetahs listed 20 minutes before read "6h 20m up")
+// History screen's), so for one made in the game's own dialog duration, up and frac are null, never guessed
 export function clockOf(left, hours) {
     const l = Math.max(0, Number(left) || 0);
     if (!(hours > 0)) return { left: l, duration: null, up: null, frac: null };

@@ -1,6 +1,6 @@
-// Buy, the page side. A listing has no ID, so Buy finds it again: the Market is shown and paged as Refresh prices does until
-// a row reads as the listing (market.js find). With that page held, the engine's buy job runs on the row (tcm.engine.lua).
-// No game imports, so Node can test it.
+// Buy, the page side. A listing has no ID, so Buy finds it again: the Market is shown and paged as Refresh prices does
+// until a row reads as the listing (market.js find). With that page held, the engine's buy job runs on the row
+// (tcm.engine.lua).
 import { marketPrint } from './engine.js';
 
 export const QUIET_MS = 5000;   // the engine sends its state at least every second while it runs: this long without one

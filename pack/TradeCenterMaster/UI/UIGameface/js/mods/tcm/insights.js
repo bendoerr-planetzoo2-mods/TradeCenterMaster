@@ -1,14 +1,10 @@
-// The Market Insights page: the species on the left, the Market pane (freshness, chart.js, Prices by group, What lists for
-// more) and the Animal pane on top, the animal list below. No game imports at the top, so Node can test it.
+// The Market Insights page.
 //
 // - The price book holds only other players' CC listings that Refresh prices read: a species not refreshed shows no market.
 // - Bargains are listings at least bargainPct% under their own Recommended, at Medium or High confidence. A listing's margin
 //   is what it would list at under the default price, less its asking price.
-// - Buy is one click, with no second one to confirm. It is disabled while a run or a refresh goes, and from the click until
-//   the game answers.
 // - A storage animal chosen here is checked, as a tick on the Sales Desk checks it: the engine's check job selects it in the
 //   game's list and reads what Quick trade and Quick release pay.
-// - The page has labels, numbers and tooltips, and no explaining text.
 import { cells, deskRow, geneOf, GENE_ICONS, MATURITY_ICONS, MEDAL_ICONS, SEX_LOOK } from './deskrows.js';
 import { byPlace, moneyText } from './deskactions.js';
 import { ago, ruleOf } from './quicklist.js';
