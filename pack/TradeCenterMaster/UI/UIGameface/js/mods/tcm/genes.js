@@ -1,10 +1,10 @@
-// An animal's genes and its gene score, with the read rule and the formula of Gene Lens Master's badges, so a price
-// fitted to the score agrees with the badge the player sees.
+// The read rule and the formula are Gene Lens Master's, so a price fitted to the score agrees with the badge the player
+// sees.
 
-// The four genes as the game names them in a row. The game shows `size` as Vitality.
+// the game shows `size` as Vitality
 export const GENE_IDS = Object.freeze(['size', 'longevity', 'fertility', 'immunity']);
 
-// A number from a row. The game may send display text ("1,250"), so text is read for its digits.
+// The game may send display text ("1,250").
 export function toNumber(raw) {
     if (typeof raw === 'number') {
         return Number.isFinite(raw) ? raw : undefined;
@@ -16,8 +16,7 @@ export function toNumber(raw) {
     return undefined;
 }
 
-// A gene as the game sends it, 0 to 1. Anything outside that isn't a gene value, so it counts as
-// unknown: a 0-to-100 guess would read a 1% gene as 100% (Gene Lens Master, GeneLens#1).
+// Anything outside 0 to 1 isn't a gene value, so it counts as unknown: a 0-to-100 guess would read a 1% gene as 100%.
 export function geneValue(raw) {
     const n = toNumber(raw);
     return n !== undefined && n >= 0 && n <= 1 ? n : undefined;

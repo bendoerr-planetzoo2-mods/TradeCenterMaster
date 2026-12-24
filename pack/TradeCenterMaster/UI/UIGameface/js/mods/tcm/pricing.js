@@ -18,7 +18,6 @@ export const DEFAULT_MORPH_PREMIUM = 2;
 export const SUGGEST_UNDERCUT = 0.02;
 export const SUGGEST_FLOOR = 0.85;
 
-// The global default price to start: Recommended -3%.
 export const DEFAULT_RULE = Object.freeze({ kind: 'recommended', pct: -3 });
 
 export function median(values) {
@@ -40,7 +39,6 @@ export function nicePrice(p) {
     return Math.max(step, Math.round(p / step) * step);
 }
 
-// The game's own limits, when it gives them: { min, max }. 0 stays 0.
 export function withinLimits(p, limits = {}) {
     if (!(p > 0)) {
         return 0;
@@ -55,14 +53,12 @@ export function withinLimits(p, limits = {}) {
     return q;
 }
 
-// ------------------------------------------------------------------ colour morphs
-// A row's colour morph is what the info panel shows under Colour morph: empty for a normal
-// animal, or a label, maybe a text token. A species' usual label (3 or more listings and at least
-// 60% of all its listings) counts as normal, as do words like "Normal"; a variation token is a
-// morph whatever else holds. TCM: any other of the game's variation labels is normal too, the
-// species' usual coat in its shades and, where the sexes differ, its male and female coats
-// (animals.fdb Visual_ColourVariationData; PZ2QoL counts a male or female coat as a morph when
-// neither is the usual label, as in 8 species whose sexes are near even on the market)
+// A row's colour morph is what the info panel shows under Colour morph: empty for a normal animal, or a label, maybe a
+// text token. A species' usual label (3 or more listings and at least 60% of all its listings) counts as normal, as do
+// words like "Normal"; a variation token is a morph whatever else holds. Unlike in PZ2QoL, any other of the game's
+// variation labels is normal too, the species' usual coat in its shades and, where the sexes differ, its male and
+// female coats (animals.fdb Visual_ColourVariationData; PZ2QoL counts a male or female coat as a morph when neither is
+// the usual label, as in 8 species whose sexes are near even on the market)
 const NORMAL_WORDS = /\b(normal|default|standard|regular|none|no colou?r ?morph|no colou?r ?variant)\b/i;
 const MORPH_TOKEN = /_variation_colou?rmorph\d/i;
 const GAME_LABEL = /_variation_/i;
@@ -145,7 +141,6 @@ function groupBySpecies(listings) {
     return by;
 }
 
-// ------------------------------------------------------------------ medals
 const rankOf = m => MEDALS.indexOf(m);
 
 // medal `hi` over medal `lo` in one list, with 2 or more of each
@@ -207,19 +202,17 @@ function medalRatio(from, to, groups, listings) {
     return b > a ? up : { ratio: 1 / up.ratio, guessed: up.guessed };
 }
 
-// ------------------------------------------------------------------ comparables
-// The listings this animal's price stands on. Always the same species, shoal or not, never the
-// animal itself (a listing its key matches: a Market row has no ID, its `id` is its place on its
-// page, seen in the game) nor the player's own live listings; one colour-morph class. Within that,
-// the narrowest group holding 6:
+// The listings this animal's price stands on. Always the same species, shoal or not, never the animal itself (a listing
+// its key matches: a Market row has no ID, its `id` is its place on its page, seen in the game) nor the player's own
+// live listings; one colour-morph class. Within that, the narrowest group holding 6:
 //   - medals known: 6 of the animal's medal in the same sex and age group, then the same age
 //     group, then the whole species ('same'); else the narrowest group with 6 rated listings, the
 //     animal's medal filled up to 6 from the nearest other medals, their prices scaled ('scaled');
 //   - medals unknown: the same sex and age group, then the same sex, then the whole species.
-// A colour morph: 6 of its own morph, else 6 of any morph, else normal listings scaled by the
-// morph premium. A normal animal: normal listings only.
-// Returns { list, tier (1 narrowest .. 3 species), medalMode, morphMode, guessed }; each list entry
-// is a book entry, scaled copies with `rawPrice`.
+// A colour morph: 6 of its own morph, else 6 of any morph, else normal listings scaled by the morph premium. A normal
+// animal: normal listings only.
+// Returns { list, tier (1 narrowest .. 3 species), medalMode, morphMode, guessed }; each list entry is a book entry,
+// scaled copies with `rawPrice`.
 export function comparables(animal, listings) {
     const species = speciesId(animal.species);
     const ownKey = listingKey(animal);
@@ -272,8 +265,6 @@ function withinMorph(animal, pool, listings) {
     return { list: groups[at], tier: at + 1, medalMode: 'none', guessed: false };
 }
 
-// The animal's medal, then the nearest other medals (one rank away, then two...) until there are
-// 6, each scaled to the animal's medal.
 function fillFromOtherMedals(medal, group, ratioGroups, listings) {
     const rank = rankOf(medal);
     const list = group.filter(l => medalOf(l) === medal);
@@ -294,9 +285,8 @@ function fillFromOtherMedals(medal, group, ratioGroups, listings) {
     return { list, guessed };
 }
 
-// ------------------------------------------------------------------ the fit
-// Theil-Sen fit of price against gene score, over pairs at least 3 points apart: a few odd listings
-// don't move it, and the slope is never negative. Null with fewer than 4 points or 3 slopes.
+// Theil-Sen fit of price against gene score, over pairs at least 3 points apart: a few odd listings don't move it, and
+// the slope is never negative. Null with fewer than 4 points or 3 slopes.
 export function fitToScore(list) {
     const pts = list.filter(l => l.score != null && l.price > 0);
     if (pts.length < 4) {
@@ -319,7 +309,6 @@ export function fitToScore(list) {
     return { slope, intercept, at: score => intercept + slope * score };
 }
 
-// ------------------------------------------------------------------ Recommended
 const CONFIDENCE = ['none', 'low', 'medium', 'high'];
 const atMost = (c, cap) => (CONFIDENCE.indexOf(c) > CONFIDENCE.indexOf(cap) ? cap : c);
 
@@ -340,7 +329,6 @@ export function confidenceOf(comps) {
     return c;
 }
 
-// The Recommended price, with how it was reached (the Animal pane's price steps).
 // limits: the game's { min, max } when known.
 export function recommend(animal, listings, limits = {}) {
     const comps = comparables(animal, listings);
@@ -380,13 +368,12 @@ export function recommend(animal, listings, limits = {}) {
     return { price, market: bounded, confidence, comps, steps: { ...steps, method, fitted: market, lowest, highest } };
 }
 
-// ------------------------------------------------------------------ the price rules
 // rule: { kind: 'recommended', pct } | { kind: 'suggested' } | { kind: 'cheapest', pct }
 //     | { kind: 'fixed', price } | { kind: 'cutMine', pct } | { kind: 'place', pct }
 //     | { kind: 'release', times }
-// opts: { limits, own, release } (own: the listing's price now, for Cut mine by %; release: what Quick release pays
-// for the animal, when a check knows it, for Quick release ×). Returns a price, 0 for
-// no price. pct is in percent, and its sign depends on the rule, as the spec words them:
+// opts: { limits, own, release } (own: the listing's price now, for Cut mine by %; release: what Quick release pays for
+// the animal, when a check knows it, for Quick release ×). Returns a price, 0 for no price. pct is in percent, and its
+// sign depends on the rule:
 //   - recommended: signed, Recommended ±%: -3 is 3% under, 10 is 10% over;
 //   - cheapest: signed, Cheapest ±%: -5 is 5% under the cheapest listing, 20 is 20% over, 0 matches it;
 //   - cutMine: positive, "less X%": 5 is 5% under;
@@ -434,8 +421,7 @@ export function cheapest(animal, listings) {
     return prices.length ? Math.min(...prices) : 0;
 }
 
-// 2% under the cheapest comparable, to be first in line; never above Recommended, never under 85%
-// of it; 0 when Recommended is. The Trades Desk's keep and raise come with its verdicts.
+// 0 when Recommended is. The Trades Desk's keep and raise come with its verdicts.
 export function suggested(animal, listings, limits = {}) {
     const r = recommend(animal, listings, limits).price;
     if (!(r > 0)) {

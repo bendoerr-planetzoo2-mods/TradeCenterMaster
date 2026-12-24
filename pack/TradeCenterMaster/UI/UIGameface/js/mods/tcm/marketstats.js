@@ -20,7 +20,6 @@ export function quantile(sorted, q) {
     return sorted[lo] + (sorted[hi] - sorted[lo]) * (at - lo);
 }
 
-// one segment's row: count, min, P25, median, average, P75, max, median gene score
 export function statsOf(list) {
     const prices = priced(list).map(l => l.price).sort((a, b) => a - b);
     if (!prices.length) return { count: 0 };
@@ -44,8 +43,7 @@ export function statsOf(list) {
 export const MEDAL_EDGES = Object.freeze({ bronze: 66.6, silver: 70.9, gold: 73.0 });
 const RULE_GENES = ['size', 'longevity', 'fertility', 'immunity'];
 const EXHIBIT_GENES = ['longevity', 'fertility'];
-// an animal's medal score, 0 to 100: its four genes each rounded to a whole percent, averaged; an exhibit animal's
-// Longevity and Fertility averaged. Null without every gene the rule takes
+// null without every gene the rule takes
 export function medalScore(genes, exhibit = false) {
     if (!genes) return null;
     let sum = 0;
@@ -169,7 +167,6 @@ export function fitTextEm(name, maxEm, weight = 'bold') {
     const cut = space >= Math.ceil(((n + 1) * 2) / 3) ? room.slice(0, space) : room;
     return `${cut.replace(/[\s,:;–-]+$/, '')}…`;
 }
-// the bold font's, the species list's names
 export const boldEm = text => textEm(text, 'bold');
 export const fitNameEm = (name, maxEm) => fitTextEm(name, maxEm, 'bold');
 
@@ -239,8 +236,6 @@ function stepOf(pts, band, faint = false) {
     return { band, faint, from: Math.min(...xs), to: Math.max(...xs), x: median(xs), count: pts.length,
         median: median(prices), p25: quantile(prices, 0.25), p75: quantile(prices, 0.75) };
 }
-// steps in order across, each a list of points: the thinnest under STEP_MIN joins the neighbour nearer across, until
-// none is thin or one is left
 function mergeThin(groups) {
     const g = groups.filter(x => x.length);
     for (;;) {
@@ -256,8 +251,6 @@ function mergeThin(groups) {
         g.splice(Math.max(i, j), 1);
     }
 }
-// a band's points, in order across, cut by count into equal steps of STEP_MIN or more, at most STEPS_MAX; a cut inside a
-// run of one value moves past it
 function byCount(list) {
     const n = list.length;
     const k = Math.max(1, Math.min(STEPS_MAX, Math.floor(n / STEP_MIN)));
@@ -287,7 +280,6 @@ export function typicalPrices(listings, axis) {
     return out;
 }
 
-// The chart's groups: the listings shown, by sex and age as Prices by group's rows. key -> label
 export const CHART_GROUPS = Object.freeze({ all: 'All', femaleAdult: 'Female adult', maleAdult: 'Male adult', elderly: 'Elderly' });
 export function inGroup(l, group) {
     const stage = stageOf(l.maturity);
@@ -320,8 +312,7 @@ export function placeOf(price, comps) {
     return { place: ladderPrices.filter(p => p < price).length + 1, of: ladderPrices.length + 1 };
 }
 
-// a place in line in words, the In line value's tooltip: "3 of the 6 listings are cheaper." for 4 of 7
-// (the place counts the price itself, so 6 listings)
+// the place counts the price itself, so 4 of 7 is "3 of the 6 listings are cheaper."
 export function placeTip(place, of) {
     const n = of - 1;
     return place > 1 ? `${place - 1} of the ${n} listings ${place === 2 ? 'is' : 'are'} cheaper.` : `None of the ${n} listings are cheaper.`;
@@ -363,7 +354,6 @@ export function priceSteps(animal, listings, rule, limits = {}) {
     return steps;
 }
 
-// "Recommended −3%", "Suggested", "Fixed 5,000"
 export function ruleText(rule) {
     const pct = Number(rule.pct) || 0;
     switch (rule.kind) {
@@ -397,7 +387,6 @@ export function everyPrice(animal, listings, opts = {}) {
     return rows;
 }
 
-// The confidence and its drivers: { level, count, closeness, scaled, guessed }
 export function confidenceDrivers(animal, listings) {
     const rec = recommend(animal, listings);
     const s = rec.steps;
@@ -410,11 +399,9 @@ export function confidenceDrivers(animal, listings) {
     };
 }
 
-// The Animal pane's tooltips: one short sentence about this animal with its own numbers, by the row's
-// key: count, group, scaled, median, fitted, range, limits (Price steps); recommended, suggested, cheapest, place, release,
-// default, quickTrade, quickRelease (Prices, Quick actions); level, confScaled, guessed (Confidence). The comparables'
-// groups as pricing.js comparables builds them. opts: { rule, limits, cheapestPct, placePct, releaseTimes, name, species }: the default price
-// rule, the game's limits when known, Cheapest's %, the animal's and its species' names in the game's words
+// One short sentence each about this animal, by the row's key. The comparables' groups as pricing.js comparables builds
+// them. opts: { rule, limits, cheapestPct, placePct, releaseTimes, name, species }: the default price rule, the game's
+// limits when known, Cheapest's %, the animal's and its species' names in the game's words
 const SEX_LOWER = Object.freeze({ [Sex.male]: 'male', [Sex.female]: 'female' });
 const MEDAL_ADJ = Object.freeze({ none: 'no-medal', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' });
 const words = (...w) => w.filter(Boolean).join(' ');
@@ -524,7 +511,6 @@ export function bargainOf(listing, listings, rule, pct = BARGAIN_PCT) {
     };
 }
 
-// a species' listings in words, on both species lists: "1 listing", "38 listings"
 export const listingsText = n => `${n} listing${n === 1 ? '' : 's'}`;
 
 // The left column: each species in the book with its listings known, median price and when it was checked.
@@ -532,7 +518,6 @@ export const listingsText = n => `${n} listing${n === 1 ? '' : 's'}`;
 export function speciesRows(book) {
     return book.species().map(sp => {
         const list = priced(book.forSpecies(sp));
-        // icon: the portrait's file name a listing of it gave, raw: a listing's species as the game names it
         const withIcon = list.find(l => typeof l.icon === 'string' && l.icon);
         return { species: sp, count: list.length, median: median(list.map(l => l.price)), at: book.refreshedAt(sp),
             icon: withIcon ? withIcon.icon : undefined, raw: list.length ? list[0].species : undefined };
@@ -566,7 +551,6 @@ export function speciesList(all, stored, known, nameOf) {
     return { stored: rows.filter(r => r.stored > 0), rest: rows.filter(r => !(r.stored > 0)) };
 }
 
-// A price as the panes show it: "3,450", or "–"
 export const cc = v => (typeof v === 'number' && Number.isFinite(v) && v > 0
     ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '–');
 

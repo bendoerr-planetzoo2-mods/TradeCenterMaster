@@ -1,20 +1,18 @@
-// Market Insights' chart, drawn as the game's Management graphs draw theirs (LineChartGraph.js), without a key, medal names or
-// axis names. layout() and segment() are the arithmetic.
+// Drawn as the game's Management graphs draw theirs (LineChartGraph.js).
 //
-// Everything is placed by percentages, so Gameface lays it out at any size. A line is a strip turned to its slope, and the
-// angle needs the plot's height over its width: fit() measures the plot once the game has laid the page out and turns the
-// lines again. Until then the shape last measured counts, else that of the 98rem page.
+// Everything is placed by percentages, so Gameface lays it out at any size. A line is a strip turned to its slope, and
+// the angle needs the plot's height over its width: fit() measures the plot once the game has laid the page out and
+// turns the lines again. Until then the shape last measured counts, else that of the 98rem page.
 import { medalOf } from './animal.js';
 import { CC_ICON, createLook } from './look.js';
 import { AXES, axisValue, cc, MEDAL_EDGES, typicalPrices } from './marketstats.js';
 
-export const X_STEP = 10;          // a value across every 10 points; the axis ends at 100
-export const Y_STEPS = 5;          // at most this many steps up the price axis
-// the marks, in rem so they follow the player's UI scale. A dot 10px across at 1080p (2px under the
-// mock-up's 12); its rim, a comparable's rim and the ring keep the mock-up's proportions to it
+export const X_STEP = 10;
+export const Y_STEPS = 5;
+// in rem, so they follow the player's UI scale: a dot is 10px across at 1080p
 export const DOT = 0.5555555556;
-export const DOT_RIM = DOT / 8;         // the cream rim of the game's medal coins
-export const COMP_RIM = DOT / 6;        // a comparable's brown rim
+export const DOT_RIM = DOT / 8;
+export const COMP_RIM = DOT / 6;
 export const RING = (DOT * 5) / 3;      // the Animal pane's animal
 export const RING_RIM = DOT / 4;
 // rem inside the box on every side: the ring, the widest mark, whole at an edge
@@ -33,7 +31,6 @@ export const LINE = 0.1111111111;       // rem: the game's graph lines, 2px at 1
 // and PAD)
 export const PLOT_WIDTH = 47;
 export const MEDAL_WORDS = Object.freeze({ none: 'None', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' });
-// the axes across in a tooltip: the gene score in the game's words (the Animal pane's Average genetics card)
 export const X_WORDS = Object.freeze({ score: 'Average genetics', size: 'Vitality', longevity: 'Longevity' });
 const VALUE_CLASS = 'BEAST_text BEAST_strong';
 
@@ -73,8 +70,7 @@ export function priceTop(prices, ringY = 0) {
     return { ...niceScale(Math.max(max, ring)), capped: false };
 }
 
-// a typical-price step's tooltip, short and concrete: "Typical 1,300 CC (half between 900 and 2,400) ·
-// Average genetics 85–90 · 14 listings"; a faint mark's without the half, as it has too few for one
+// a faint mark has too few listings for a middle half
 export function typicalTip(step, axis, priceText = v => cc(v)) {
     const a = Math.round(step.from);
     const b = Math.round(step.to);
@@ -83,16 +79,12 @@ export function typicalTip(step, axis, priceText = v => cc(v)) {
     return `Typical ${priceText(step.median)} CC${half} · ${across} · ${step.count} listing${step.count === 1 ? '' : 's'}`;
 }
 
-// the Animal pane's animal's own price line's tooltip: "<name>'s price line from its 6 comparables:
-// +353 CC per point"
 export function ownTip(name, line) {
     const n = Math.round(Math.abs(line.slope));
     const slope = `${line.slope < 0 && n ? '−' : '+'}${n ? cc(n) : '0'}`;
     return `${name}'s price line from its ${line.count} comparables: ${slope} CC per point`;
 }
 
-// a dot's tooltip, its price and its place across: "2,450 CC · Average genetics 85"; the ring's has
-// the animal's name first
 export function pointTip(priceText, x, axis, name) {
     return `${name ? `${name} · ` : ''}${priceText} CC · ${X_WORDS[axis] || AXES[axis] || axis} ${Math.round(x)}`;
 }
@@ -138,11 +130,8 @@ export function layout(listings, axis, ring = null, own = null) {
     const pts = (listings || []).filter(l => l && l.price > 0).map(l => ({ listing: l, x: axisValue(l, axis), y: l.price }))
         .filter(p => p.x != null);
     const xs = pts.map(p => p.x).concat(ring && ring.x != null ? [ring.x] : [], own ? [own.from.x, own.to.x] : []);
-    // across: from the whole ten at or under the least value to 100, always
     const hi = 100;
     const lo = xs.length ? Math.max(0, Math.min(hi - X_STEP, Math.floor(Math.min(...xs) / X_STEP) * X_STEP)) : 0;
-    // up: from 0 to a round top over the listings and the ring; far-out asks over it are pinned on the top
-    // edge (priceTop)
     const y = priceTop(pts.map(p => p.y), ring && ring.y > 0 ? ring.y : 0);
     const left = x => ((x - lo) / (hi - lo)) * 100;
     const top = v => (1 - v / y.hi) * 100;
@@ -186,8 +175,6 @@ export function layout(listings, axis, ring = null, own = null) {
         }
     }
     if (own) cut('own', at(own.from.x, own.from.y), at(own.to.x, own.to.y), { own });
-    // the medal bands at the game's fixed edges, the same for every species, drawn whether or not a medal has a listing:
-    // None from the plot's left edge, Gold to 100; a band left of the plot isn't drawn
     const edges = [['none', lo, MEDAL_EDGES.bronze], ['bronze', MEDAL_EDGES.bronze, MEDAL_EDGES.silver],
         ['silver', MEDAL_EDGES.silver, MEDAL_EDGES.gold], ['gold', MEDAL_EDGES.gold, hi]];
     const bands = axis !== 'score' ? [] : edges
@@ -218,7 +205,6 @@ export function layout(listings, axis, ring = null, own = null) {
 // and returns the shape, or null before the game has laid it out
 export function buildChart(doc, opts) {
     const g = layout(opts.listings, opts.axis, opts.ring, opts.own);
-    // the plot's top margin: taller when a dot is pinned over the top line, for it and its caret
     const padTop = g.y.pinned ? PAD_TOP_PINNED : PAD_TOP;
     const look = createLook(doc);
     const el = (cls, text) => {
@@ -227,7 +213,6 @@ export function buildChart(doc, opts) {
         if (text != null) e.textContent = text;
         return e;
     };
-    // a layer or a box of axis values, inset in the box: { top, right, bottom, left } in rem
     const inset = (e, sides) => {
         for (const [k, v] of Object.entries(sides)) e.style[k] = rem(v);
         return e;
@@ -238,7 +223,6 @@ export function buildChart(doc, opts) {
     };
     const wrap = el('TradeCenterMaster_chartWrap');
     const body = el('TradeCenterMaster_chartBody');
-    // the prices in a column left of the box, each after the game's CC leaf, at its step
     const yAxis = el('TradeCenterMaster_axisY');
     const yTicks = inset(el('TradeCenterMaster_axisTicks'), { top: padTop, bottom: PAD });
     for (const t of g.y.ticks) {
@@ -252,10 +236,7 @@ export function buildChart(doc, opts) {
     body.appendChild(yAxis);
 
     const box = el('TradeCenterMaster_chart');
-    // the plot: everything placed in one layer: the bands, the lines of the axes, the typical price's ribbons, its line
-    // and points, the animal's line, the dots, the ring
     const plot = inset(el('TradeCenterMaster_chartLayer TradeCenterMaster_plot'), { top: padTop, bottom: PAD, left: PAD, right: PAD });
-    // the medal bands, from the box's top to zero
     for (const b of g.bands) {
         const band = el(`TradeCenterMaster_band TradeCenterMaster_b_${b.medal}`);
         band.style.left = pct(b.left);
@@ -263,7 +244,6 @@ export function buildChart(doc, opts) {
         band.style.top = rem(-padTop);
         plot.appendChild(band);
     }
-    // a line at each price step over zero; the axis an L, up the left from the box's top and along zero
     for (const t of g.y.ticks.filter(x => x.value > 0)) {
         const line = el('TradeCenterMaster_gridLine');
         line.style.top = pct(t.top);
@@ -273,9 +253,8 @@ export function buildChart(doc, opts) {
     axisLeft.style.top = rem(-padTop);
     plot.appendChild(axisLeft);
     plot.appendChild(el('TradeCenterMaster_axisBottom'));
-    // the typical price: the ribbons over each step's middle half, then the lines, each a strip a dot
-    // tall with the line drawn through its middle (the typical line's lets the mouse through to the ribbons and points;
-    // a faint mark and the animal's line take it for their tooltips), then the points at each step's median
+    // the typical line lets the mouse through to the ribbons and points; a faint mark and the animal's line take it for
+    // their tooltips
     for (const r of g.ribbons) {
         const ribbon = el('TradeCenterMaster_ribbon');
         ribbon.style.left = pct(r.left);
@@ -317,8 +296,6 @@ export function buildChart(doc, opts) {
         const dot = el(`TradeCenterMaster_point TradeCenterMaster_m_${d.medal}${marked.has(d.listing.key) ? ' TradeCenterMaster_comp' : ''}${d.over ? ' TradeCenterMaster_pointOver' : ''}`);
         dot.style.left = pct(d.left);
         dot.style.top = pct(d.top);
-        // pinned on the top edge: the game's up caret above the dot, in the plot's top margin; its own
-        // price in the tooltip, on the caret too
         const text = `${pointTip(priceText(d.listing.price), d.x, opts.axis)}${d.over ? ' · above the chart' : ''}`;
         if (d.over) {
             const caret = el('TradeCenterMaster_overCaret');
@@ -342,7 +319,6 @@ export function buildChart(doc, opts) {
     body.appendChild(box);
     wrap.appendChild(body);
 
-    // under the box: the values across, past a gutter as wide as the price column, inset as the plot is
     const axis = el('TradeCenterMaster_axisX');
     axis.appendChild(el('TradeCenterMaster_axisGutter'));
     const xBox = el('TradeCenterMaster_axisXTicks');

@@ -1,21 +1,15 @@
--- TCM.MarketPeek: Refresh prices. Shows one species' market listings to the page without leaving
--- Animal Storage.
+-- "Reference" in these comments means PZ2QoL's pz2qol.marketpeek.lua at d9e56bf, the source of the game facts.
 --
--- "Reference" in these comments means PZ2QoL's pz2qol.marketpeek.lua at d9e56bf, the source of the
--- game facts.
---
--- The game's Market data (api.planetHub.MarketUI*) fills hubAnimalsData/animalMarketData for the
--- display type that is set, and Animal Storage leaves that at None. So a refresh sets it to Market,
--- with its own filters and sort, tells the page "ready" once the request is answered, turns pages
--- as the page asks, and puts the player's settings and the display None back. The page reads the
--- rows, never Lua.
+-- The game's Market data (api.planetHub.MarketUI*) fills hubAnimalsData/animalMarketData for the display type that is
+-- set, and Animal Storage leaves that at None. So a refresh sets it to Market, with its own filters and sort, tells the
+-- page "ready" once the request is answered, turns pages as the page asks, and puts the player's settings and the
+-- display None back. The page reads the rows, never Lua.
 --
 -- The Market holds at most 120 listings a species, on 10 pages, and its sort decides which.
 --
--- One server request at a time: refreshes go one by one, 3 s apart, and never during an engine run,
--- nor a run during a refresh. The exception is a buy, which runs on the page shown while the
--- refresh waits. Each answer carries the page's request id, so a late one can't be taken for the
--- next refresh's.
+-- One server request at a time: refreshes go one by one, 3 s apart, and never during an engine run, nor a run during a
+-- refresh. The exception is a buy, which runs on the page shown while the refresh waits. Each answer carries the page's
+-- request id, so a late one can't be taken for the next refresh's.
 --
 -- State is global: the game can rerun this file, which empties its locals (seen in the game).
 
@@ -34,11 +28,11 @@ local Peek = module(...)
 
 -- the reference's timings (pz2qol.marketpeek.lua:30-34; seconds)
 local T = {
-	REQUEST_TIMEOUT = 20, -- for the server to answer
+	REQUEST_TIMEOUT = 20,
 	RELEASE_TIMEOUT = 8,  -- for the page to read a page and say
 	SETTLE_FRAMES = 10,   -- frames with nothing pending before "ready"
 	UNKNOWN_WAIT = 3,     -- when the game can't say whether a request is pending
-	COOLDOWN = 3,         -- between two refreshes
+	COOLDOWN = 3,
 	MAX_PAGES = 10,       -- the Market's data holds at most 10 pages (0-based; measured in the game)
 	CLOSE_TIMEOUT = 5,    -- for page 0's request at the end
 }
@@ -52,7 +46,6 @@ Peek.T = T
 -- fresh visit shows (measured in the game: the Trading tab after a refresh read timeCategory isUp true, rows 11:59:51 down)
 Peek.SORT_IS_UP = true
 
--- sort the Market by column sId with the header showing bIsUp: two calls (see SORT_IS_UP)
 local function sortBy(h, sId, bIsUp)
 	h.MarketUISetSortCategory(sId, not bIsUp)
 	h.MarketUISetSortCategory(sId, not bIsUp)
@@ -95,7 +88,6 @@ local function hub()
 	return (bOk and type(t) == "table") and t or nil
 end
 
--- the first call this game lacks, or nil
 local function missing()
 	local h = hub()
 	if h == nil then
@@ -119,7 +111,6 @@ local function send(sReq, sState, sDetail)
 	end
 end
 
--- the engine's run, through its module (loaded beside this one)
 local function engineRunning()
 	-- through require, not package.loaded: the game keeps a module there under its name in lower case.
 	-- Not yet tried in the game
@@ -134,7 +125,6 @@ local function engineRunning()
 	return bOk and type(E) == "table" and E.tRun ~= nil
 end
 
--- a refresh is going: the engine starts no run (one server request at a time)
 Peek.Busy = function()
 	return P.tRun ~= nil
 end
@@ -145,12 +135,10 @@ Peek.Shown = function()
 	return P.tRun ~= nil and P.tRun.sState == "ready"
 end
 
--- a note added to the end's detail
 local function addDetail(tRun, sNote)
 	tRun.sEndDetail = (tRun.sEndDetail ~= nil and tRun.sEndDetail ~= "") and (tRun.sEndDetail .. "; " .. sNote) or sNote
 end
 
--- the run's end: the settings back, the display None, the page told how it ended
 local function settle(tRun)
 	P.tRun = nil
 	local h = hub()
@@ -213,10 +201,7 @@ local function finish(sState, sDetail, bNow)
 end
 Peek.Finish = finish
 
--- the page's Start: species uid (the game's species list's speciesUID); the id of the column to sort by,
--- highest first (the Market's categories context names it; none: the Market's sort is left as it is); and
--- the player's sort before, its column id and isUp, put back at the end
--- a Fertility range from the page, whole numbers 0 <= min <= max <= 100, else nil (none asked)
+-- whole numbers 0 <= min <= max <= 100, else nil
 local function fertilityRange(vMin, vMax)
 	local nMin, nMax = tonumber(vMin), tonumber(vMax)
 	if nMin == nil or nMax == nil or nMin ~= math.floor(nMin) or nMax ~= math.floor(nMax) then
@@ -236,11 +221,13 @@ Peek.Range = function(sReq, vMin, vMax)
 	P.tRange = { sReq = tostring(sReq or ""), vMin = vMin, vMax = vMax }
 end
 
+-- vUid: the game's species list's speciesUID; vSort: the id of the column to sort by, highest first (the Market's
+-- categories context names it; none: the Market's sort is left as it is); vPrevSort, vPrevUp: the player's sort before,
+-- put back at the end
 Peek.Start = function(sReq, vUid, vSort, vPrevSort, vPrevUp)
 	sReq = tostring(sReq or "")
 	local sSort = type(vSort) == "string" and string.match(vSort, "^[%w_]+$") or nil
 	local sPrevSort = type(vPrevSort) == "string" and string.match(vPrevSort, "^[%w_]+$") or nil
-	-- this request's Fertility range, if the page named one (Peek.Range); another request's is dropped
 	local tAsked = P.tRange
 	P.tRange = nil
 	local tFertility = nil
@@ -346,8 +333,7 @@ Peek.Page = function(sReq, vPage)
 	send(sReq, "loading", tostring(n))
 end
 
--- the page is done (or gave up): the Market back as it was. A buy still running keeps the page it acts on:
--- the end waits for the engine's (Tick)
+-- a buy still running keeps the page it acts on: the end waits for the engine's (Tick)
 Peek.Release = function(sReq)
 	local tRun = P.tRun
 	if tRun ~= nil and tRun.sReq == tostring(sReq or "") then
@@ -359,8 +345,6 @@ Peek.Release = function(sReq)
 	end
 end
 
--- one frame of waiting for the request asked at tRun.nAsked: true once nothing has been pending for
--- SETTLE_FRAMES frames
 local function answered(tRun, nAge)
 	local h = hub()
 	local bPending = nil
@@ -382,7 +366,6 @@ local function answered(tRun, nAge)
 	return tRun.nQuiet >= T.SETTLE_FRAMES
 end
 
--- one frame (the storage mode's Advance)
 Peek.Tick = function()
 	local tRun = P.tRun
 	if tRun == nil then
@@ -399,7 +382,6 @@ Peek.Tick = function()
 			finish("failed", "the market didn't answer in " .. T.REQUEST_TIMEOUT .. " s")
 		end
 	elseif tRun.sState == "closing" then
-		-- page 0's request (finish): the end once it's answered, or after CLOSE_TIMEOUT all the same
 		if answered(tRun, nAge) then
 			settle(tRun)
 		elseif nAge > T.CLOSE_TIMEOUT then
@@ -418,8 +400,8 @@ Peek.Tick = function()
 	end
 end
 
--- the hub view (BEAST onPage): its listeners, once per view. Callbacks get (callback argument,
--- event arguments...): the view goes in as the callback argument (pz2qol.marketpeek.lua:289-305)
+-- callbacks get (callback argument, event arguments...): the view goes in as the callback argument
+-- (pz2qol.marketpeek.lua:289-305)
 Peek.Attach = function(oView)
 	P.oView = oView
 	if P.tAttached[oView] then
@@ -444,7 +426,6 @@ Peek.Attach = function(oView)
 	on("TCM_PeekRelease", 1, function(sReq) Peek.Release(sReq) end)
 end
 
--- Animal Storage opening and closing (BEAST hooks): closing puts the Market back first
 Peek.OnStorageIn = function(oMode)
 	P.oStorage = oMode
 end
@@ -458,7 +439,6 @@ Peek.OnStorageOut = function(oMode)
 	end
 end
 
--- for tests and BEAST Debug
 Peek.State = function()
 	return P
 end

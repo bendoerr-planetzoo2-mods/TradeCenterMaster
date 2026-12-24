@@ -1,12 +1,10 @@
-// The parts the Sales Desk (salesdesk.js) and the Trades Desk (tradesdesk.js) share, so both look and behave alike. Each
-// desk keeps its own state and passes what a part needs.
 import { ago } from './quicklist.js';
 import { REFRESH_GAP_MS } from './market.js';
 import { CAP_ICON, wheelRows } from './look.js';
 import { fitTextEm, textEm } from './marketstats.js';
 
-// the band's buttons, the game's (AnimalMarketMarket.js: Refresh List's icon); the search field's (InputField.js in
-// search mode): the table follows the search 250 ms after the last key, as the game's (onSearchInputChange)
+// the game's (AnimalMarketMarket.js, InputField.js): the table follows the search 250 ms after the last key
+// (onSearchInputChange)
 export const ICON_REFRESH_PRICES = 'img/icons/Icon_Info.svg';
 export const ICON_TICK = 'img/icons/Icon_Tick.svg';
 export const SEARCH_MS = 250;
@@ -47,17 +45,14 @@ export const PCT_RANGE = Object.freeze({ recommended: [-75, 75], cheapest: [-50,
 // Quick release ×'s multiple, as its setting allows
 export const TIMES_RANGE = Object.freeze([1, 100]);
 export const FIXED_MAX = 1000000;
-// the traffic light's text colours (fieldkit.css)
 export const LEVEL_TEXT = Object.freeze({ good: 'BEAST_good', warn: 'BEAST_warn', bad: 'BEAST_bad' });
-// the price rules' words in Market Pricing, and the pill's label for a rule's figure
 export const RULE_WORDS = Object.freeze({
     recommended: 'Recommended', suggested: 'Suggested', cheapest: 'Cheapest', fixed: 'Fixed',
     cutMine: 'Cut mine by', place: 'Place in line', release: 'Quick release ×',
 });
 const FIGURE_WORDS = Object.freeze({ cutMine: 'Cut mine by', fixed: 'Price', place: 'Place in line', release: 'Times' });
 
-// The rule a Market Pricing pick starts on: its figure from the settings; Cut mine by % at 0%, as no setting
-// holds it. setting(key) -> TCM's setting
+// Cut mine by % starts at 0%, as no setting holds it
 export function ruleFor(kind, setting) {
     const n = key => Number(typeof setting === 'function' ? setting(key) : 0) || 0;
     const rule = {
@@ -78,21 +73,18 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         return e;
     }
 
-    // a choice: an option of the game's segmented toggle (BEAST_option), Rose Pink when chosen
     function chip(label, on, fn, cls = '') {
         const c = el('div', `BEAST_option TradeCenterMaster_pick${on ? ' BEAST_on TradeCenterMaster_on' : ''}${cls ? ` ${cls}` : ''}`, label);
         c.addEventListener('click', fn);
         return c;
     }
 
-    // a command (Select stale, Stop): the game's white button, small
     function action(label, fn, cls = '') {
         const c = el('div', `BEAST_button BEAST_secondary TradeCenterMaster_minor TradeCenterMaster_pick${cls ? ` ${cls}` : ''}`, label);
         c.addEventListener('click', fn);
         return c;
     }
 
-    // the game's segmented toggle around options; the game's dotted divider between a pane's groups
     function toggle(items, cls = '') {
         const t = el('div', `BEAST_toggle TradeCenterMaster_toggle${cls ? ` ${cls}` : ''}`);
         for (const i of items) t.appendChild(i);
@@ -120,8 +112,7 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         return b;
     }
 
-    // the game's round button with its icon (BEAST_round); the whole button at 50% when it can't be used. live: fn
-    // decides at the press, for a button the search redraws in place
+    // live: fn decides at the press, for a button the search redraws in place
     function iconButton(icon, tip, fn, disabled, cls = '', live = false) {
         const b = el('div', `BEAST_round TradeCenterMaster_icon${cls ? ` ${cls}` : ''}${disabled ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`);
         b.appendChild(look.icon(icon));
@@ -132,8 +123,7 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         return b;
     }
 
-    // the shown count, and under it what is selected ("selected", not "ticked"). { root, shown }: the
-    // search redraws the shown count in place
+    // { root, shown }: the search redraws the shown count in place
     function counts(shownN, selectedN) {
         const root = el('div', 'TradeCenterMaster_counts');
         const shown = el('div', 'TradeCenterMaster_shown BEAST_text BEAST_soft', `${shownN} shown`);
@@ -142,10 +132,8 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         return { root, shown };
     }
 
-    // the game's search field (InputField.js in search mode, as on the Trading tab): its magnifier,
-    // its "Search..." prompt, its hover and focus looks, pink while it holds text, its X to clear. The desk's filter
-    // follows the text SEARCH_MS after the last key; set(text) redraws only the table, so the box
-    // keeps its caret. text() -> the filter's text now; prompt: the words shown while it's empty
+    // the game's InputField.js in search mode. text() -> the filter's text now; set(text) redraws only the table, so
+    // the box keeps its caret; prompt: the words shown while it's empty
     function searchField(text, set, prompt = 'Search...') {
         const root = el('div', `TradeCenterMaster_searchField${text() ? ' TradeCenterMaster_hasText' : ''}`);
         root.appendChild(el('div', 'TradeCenterMaster_searchFill'));
@@ -199,11 +187,9 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         return root;
     }
 
-    // the panel's title on the darker strip across its top
     const heading = text => el('div', 'TradeCenterMaster_paneHeading BEAST_title', text);
 
-    // the cards in their own box, the wheel scrolling them as the table's. top() -> the scroll kept;
-    // onScroll(top) keeps it
+    // top() -> the scroll kept; onScroll(top) keeps it
     function cardList(cards, top, onScroll) {
         const vp = el('div', 'TradeCenterMaster_cards');
         const list = el('div', 'TradeCenterMaster_cardList');
@@ -214,8 +200,6 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         return vp;
     }
 
-    // a selected animal's card: its name, its species at the right; under them its values (cardValue); a click
-    // deselects it
     function card(name, species, values, onClick) {
         const c = el('div', 'TradeCenterMaster_card TradeCenterMaster_pick');
         const top = el('div', 'TradeCenterMaster_cardTop');
@@ -229,8 +213,6 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         c.addEventListener('click', onClick);
         return c;
     }
-    // a card's value: its action's icon, the game's lock and why when the cap holds it down,
-    // the value bold, in a colour class when it has one
     function cardValue(mode, icon, text, cls = '', capTipText = null) {
         const v = el('div', `TradeCenterMaster_cardValue TradeCenterMaster_cardValue_${mode}`);
         v.appendChild(look.icon(icon, 'TradeCenterMaster_cardIcon'));
@@ -242,9 +224,8 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         return v;
     }
 
-    // one of the game's stacked action buttons (AnimalStorageInfoPanel.js onGetActionsContent): full width, its icon,
-    // its words, its value at the right as the game's ButtonWithValue; faded with its reason as a tooltip
-    // value: words, or { text, icon } for the game's value chip (a cream StatItem with the currency's icon)
+    // as AnimalStorageInfoPanel.js onGetActionsContent stacks them. value: words, or { text, icon } for the game's
+    // value chip
     function actionButton(mode, icon, label, value, reason, fn) {
         const b = el('div', `BEAST_button TradeCenterMaster_pick TradeCenterMaster_go TradeCenterMaster_go_${mode}${reason ? ' BEAST_disabled TradeCenterMaster_disabled' : ''}`);
         b.appendChild(look.icon(icon, 'TradeCenterMaster_goIcon'));
@@ -262,8 +243,7 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         return b;
     }
 
-    // a run's progress and Stop, or the last run's result. going: the progress words while a run goes, else
-    // null
+    // going: the progress words while a run goes, else null
     function runLine(p, going, onStop, last) {
         if (going) {
             const line = el('div', 'TradeCenterMaster_sideLine');
@@ -273,10 +253,7 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         } else if (last) p.appendChild(el('div', 'TradeCenterMaster_progress BEAST_text', last));
     }
 
-    // Market Pricing: the game's drop-down (DropDown.js: an icon, the label, the value and its caret,
-    // the choices in a menu under it), with the $ icon; under it a pill for the rule's figure, the checkmark icon:
-    // a % rule's % between − and + (the game's NumericStepper, its value typed too), Fixed's price typed, N/A for
-    // Suggested. m: { rules (the desk's, each { kind }), rule() -> the rule now, open() -> the menu
+    // DropDown.js, NumericStepper. m: { rules (the desk's, each { kind }), rule() -> the rule now, open() -> the menu
     // open, update({ rule, open }) -> the desk takes them and redraws }
     function pricing(m) {
         const g = el('div', 'TradeCenterMaster_pricing');
@@ -337,7 +314,6 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         } else a.appendChild(el('div', 'TradeCenterMaster_controlValue BEAST_text BEAST_soft', 'N/A'));
         return a;
     }
-    // the stepper's − and +: the game's round buttons
     function stepButton(sign, fn, cls) {
         const b = el('div', `BEAST_round TradeCenterMaster_step TradeCenterMaster_pick ${cls}`, sign);
         b.addEventListener('click', fn);
@@ -350,13 +326,12 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
     };
 }
 
-// Refresh prices: the game's Refresh List button, its icon and words; it refreshes every
-// species shown, one after another, REFRESH_GAP_MS apart (Lua refuses one within 3 s of the last); its tooltip says how
-// old each one's prices are. While it runs the panel shows its progress (view) and Stop ends it after the species now.
+// Refreshes every species shown, one after another, REFRESH_GAP_MS apart (Lua refuses one within 3 s of the last); Stop
+// ends it after the species now.
 // o: { env (market, book, now, names, report, addTip, setTimeout), parts (createDeskParts), look, who (the desk's name
-// for the log), idle() -> no run going on the desk, render(), renderPanel(), typing(), ended() (after a refresh
-// ends, before its log line: the desk's queued work), done(text) (the last result's words; the desk reads its rows
-// again and redraws) }
+// for the log), idle() -> no run going on the desk, render(), renderPanel(), typing(), ended() (after a refresh ends,
+// before its log line: the desk's queued work), done(text) (the last result's words; the desk reads its rows again and
+// redraws) }
 export function createPriceRefresh(o) {
     const { env, parts, look } = o;
     const { el } = parts;
@@ -409,7 +384,6 @@ export function createPriceRefresh(o) {
             try {
                 r = await env.market.refresh(species[i], p => {
                     if (!R || !p) return;
-                    // Deep Market Refresh: the read going, of four, and its Fertility range
                     Object.assign(R, { page: p.page, pages: p.pages, listings: p.listings, part: p.part || 0, parts: p.parts || 0, range: p.range || null });
                     if (!o.typing()) o.renderPanel();
                 });
@@ -417,7 +391,6 @@ export function createPriceRefresh(o) {
                 r = { complete: false, reason: String((e && e.message) || e) };
             }
             const ok = !!(r && r.complete);
-            // a Deep Market Refresh read not whole names its Fertility range
             const why = ok ? '' : `${(r && r.reason) || 'failed'}${r && r.range ? ` (Fertility ${r.range[0]}–${r.range[1]})` : ''}`;
             R.results.push({ species: species[i], ok, listings: ok ? Number(r.listings) || 0 : 0, reason: why });
             if (!ok) failed.push(`${env.names.species(species[i])}: ${why}`);
@@ -432,9 +405,6 @@ export function createPriceRefresh(o) {
         o.done(words.join('; '));
     }
 
-    // the panel while it runs: the species now with its pages, the species
-    // count, each species done with its listings (or "not refreshed", why in a tooltip), the one now with its listings
-    // so far, the ones still to come; Stop ends it after the species now. The actions come back when it ends
     function view(p) {
         const n = R.species.length;
         const name = sp => env.names.species(sp);
@@ -455,7 +425,6 @@ export function createPriceRefresh(o) {
         p.appendChild(parts.heading('Refreshing prices'));
         p.appendChild(line(name(R.species[R.done]), R.pages ? `page ${R.page} of ${R.pages}` : 'starting', 'BEAST_strong'));
         p.appendChild(bar(R.pages ? R.page / R.pages : 0));
-        // Deep Market Refresh: which of the four Fertility reads
         if (R.parts && R.range) p.appendChild(line(`Fertility ${R.range[0]}–${R.range[1]}`, `read ${R.part} of ${R.parts}`));
         p.appendChild(line('Species', `${R.done + 1} of ${n}`));
         p.appendChild(bar(R.done / n));

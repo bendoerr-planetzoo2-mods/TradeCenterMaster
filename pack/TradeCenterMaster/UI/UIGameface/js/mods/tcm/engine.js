@@ -8,7 +8,7 @@ export const EVENTS = Object.freeze({
     hello: 'TCM_EngineHello', caps: 'TCM_EngineCaps', start: 'TCM_EngineStart', stop: 'TCM_EngineStop',
     state: 'TCM_EngineState', watch: 'TCM_EngineWatch', seen: 'TCM_EngineSeen',
 });
-export const WATCH_MS = 100;        // how often a watched row is reported
+export const WATCH_MS = 100;
 export const WATCH_LIMIT_MS = 60000; // a watch Lua doesn't renew stops after this
 export const ANSWER_MS = 2500;       // a hello Lua doesn't answer gives null
 
@@ -36,9 +36,8 @@ const flag = v => (v === true ? '1' : v === false ? '0' : '-');
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? String(v) : '-');
 const enc = v => encodeURIComponent(text(v));
 
-// The fingerprint's separator: byte 31, the unit separator. Player names carry "|" ("[STRING_LITERAL:Value=|Zeinab|]",
-// seen in the game), which split such a name into more fields. A byte 31 in a field becomes a space, as in Lua
-// (tcm.engine.lua PRINT_SEP).
+// Byte 31, the unit separator. Player names carry "|" ("[STRING_LITERAL:Value=|Zelda|]", seen in the game), which split
+// such a name into more fields. A byte 31 in a field becomes a space, as in Lua (tcm.engine.lua PRINT_SEP).
 export const PRINT_SEP = '\x1f';
 const printField = v => text(v).replace(/\x1f/g, ' ');
 
@@ -65,7 +64,6 @@ export function printOfValues(values) {
     return fingerprint((path, field) => v[[...path.slice(base), field].join('/')], '');
 }
 
-// The same print of a row of the Market's list on show (Buy)
 export const marketPrint = (read, key) => fingerprint(read, key, marketPath);
 
 // The job: "tcm1 <mode>[ onrefused=quicktrade|release]", then "<key> <fingerprint%> <price|-> <hours>" per
@@ -288,14 +286,12 @@ export function createEngine(env) {
             return () => stateFns.delete(fn);
         },
         state: () => state,
-        // the hours a listing of this animal was made for by this page, or undefined
         listedHours: print => lengths.get(print),
         forgetListed: print => lengths.delete(print),
         watching: () => (watchId ? { id: watchId, key: watchKey } : null),
     };
 }
 
-// the page's engine, once BEAST has started the mod
 let current = null;
 export function tcmEngine() {
     return current;

@@ -1,5 +1,4 @@
-// The species list of Market Insights (every species the game lists) and both desks (theirs, under an All species row), drawn
-// as the game's Zoopedia list (AnimalListButton).
+// Drawn as the game's Zoopedia list (AnimalListButton).
 
 import { boldEm, fitNameEm } from './marketstats.js';
 import { scrollWell } from './look.js';
@@ -24,7 +23,6 @@ export const EXHIBIT_SPECIES = Object.freeze(new Set([
     'TreeFrog_RedEyed', 'Trout_Brown', 'Turtle_DiamondbackTerrapin', 'Unicornfish_Bluespine', 'Viper_DesertHorned',
     'Viper_EasternBrown', 'Viper_WesternDiamondback',
 ].map(id => id.toLowerCase())));
-// the All species row's portrait: the game's animals icon in the sticker, where a species has its picture
 export const ALL_ICON = 'img/icons/IconAnimals.svg';
 // the name and the count share a row's text room, in ems of the bold font (measured in the game at 15rem: the
 // name at 14.7px, its room 9.5em beside "888", less 0.2em to spare). A name keeps 9.3em at most, whatever its count, so
@@ -79,8 +77,6 @@ export function speciesRow(doc, env, o) {
     };
     const line = div(`TradeCenterMaster_spRow${o.all ? ' TradeCenterMaster_spAll' : ''}${o.on ? ' TradeCenterMaster_on' : ''}`);
     line.appendChild(div('TradeCenterMaster_spPill'));
-    // the portrait: the game's sticker (white disc, the inner shape in the land green) and the species' picture over it;
-    // the All species row the animals icon in the circle
     const portrait = div('TradeCenterMaster_spPortrait');
     const sticker = div('TradeCenterMaster_spSticker');
     sticker.appendChild(div('TradeCenterMaster_spShape'));
@@ -116,9 +112,9 @@ export function speciesRow(doc, env, o) {
     return line;
 }
 
-// a desk's column: the list's well with the game's scrollbar, an All species row on top, then the desk's species.
-// o: { all: { count, countTip }, items: [{ species (raw), count, countTip, sub, subTip, subNever }], chosen (raw or null), pick(raw | null),
-// names (raw -> name), id (raw -> species id), icons (zoopediaIcons' map), keep: { get(), set(top) } }.
+// o: { all: { count, countTip }, items: [{ species (raw), count, countTip, sub, subTip, subNever }], chosen (raw or
+// null), pick(raw | null), names (raw -> name), id (raw -> species id), icons (zoopediaIcons' map), keep: { get(),
+// set(top) } }.
 // env: { addTip, setTimeout, hideTip? }
 export function deskSpeciesColumn(doc, env, o) {
     const col = doc.createElement('div');
