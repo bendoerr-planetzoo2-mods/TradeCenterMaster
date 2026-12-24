@@ -46,7 +46,7 @@ If the past year of AI has taught me anything, it's that the value of my work is
 > [!CAUTION]
 > **Compatibility:** Don't use it with other mods that change the game's interface, unless they're BEAST mods too. Those mods take over a whole game screen, and Trade Center Master won't show up on a screen another mod has taken.
 
-1. Install the newest [BEAST](https://github.com/bendoerr/BEAST). Trade Center Master needs it, and early test builds of BEAST 0.1 lack the settings and buttons it uses.
+1. Install the newest [BEAST](https://github.com/bendoerr-planetzoo2-mods/BEAST). Trade Center Master needs it, and early test builds of BEAST 0.1 lack the settings and buttons it uses.
 2. Close the game.
 3. Open the game's folder. In Steam, right-click Planet Zoo 2, then **Manage** > **Browse local files**.
 4. Put the `TradeCenterMaster` folder in `Win64\ovldata`, beside the `BEAST` folder.
@@ -65,7 +65,7 @@ The Market actions work only in an online Franchise.
 
 - **The buttons don't show.** The line at the bottom left of the main menu also names mods that were skipped or failed, and why. Another mod may have replaced the Storage or Trading screen.
 - **A row says "The game won't trade it".** The game doesn't allow that animal on the Market.
-- **Found a bug?** You can also [open an issue](https://github.com/bendoerr/TradeCenterMaster/issues) or talk to me on [Discord](https://discord.gg/xZvnJqwAX9).
+- **Found a bug?** You can also [open an issue](https://github.com/bendoerr-planetzoo2-mods/TradeCenterMaster/issues) or talk to me on [Discord](https://discord.gg/xZvnJqwAX9).
 
 ## FAQ
 
@@ -100,7 +100,7 @@ That's all you need to play. Everything below is for developers.
 
 ## Build
 
-On Windows, from a [BEAST](https://github.com/bendoerr/BEAST) checkout, with Python 3.11 or newer and [cobra-tools](https://github.com/OpenNaja/cobra-tools). cobra-tools' Python packages must be installed in that Python, or pass a Python that has them with `--python FILE`.
+On Windows, from a [BEAST](https://github.com/bendoerr-planetzoo2-mods/BEAST) checkout, with Python 3.11 or newer and [cobra-tools](https://github.com/OpenNaja/cobra-tools). cobra-tools' Python packages must be installed in that Python, or pass a Python that has them with `--python FILE`.
 
 ```
 python tools/build_pack.py --cobra-tools DIR --src <this repo>/pack/TradeCenterMaster --out DIR

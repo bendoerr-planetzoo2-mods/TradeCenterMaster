@@ -1,6 +1,6 @@
 # Trade Center Master brand
 
-For the readme, documentation, a website and anything else outside the game. The mod's pages inside the game follow [BEAST's DESIGN.md](https://github.com/bendoerr/BEAST/blob/main/DESIGN.md) instead, which matches Planet Zoo 2's own look.
+For the readme, documentation, a website and anything else outside the game. The mod's pages inside the game follow [BEAST's DESIGN.md](https://github.com/bendoerr-planetzoo2-mods/BEAST/blob/main/DESIGN.md) instead, which matches Planet Zoo 2's own look.
 
 The logo is called the Credit Exchange: a leaf coin, for the conservation credit, between two arrows. The leaf was drawn for this logo. Do not swap in the game's icon, which belongs to Frontier.
 
