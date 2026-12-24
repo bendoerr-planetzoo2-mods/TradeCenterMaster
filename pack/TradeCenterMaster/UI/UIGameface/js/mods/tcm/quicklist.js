@@ -1,11 +1,8 @@
-// Quick List: one row in the game's storage panel, after its last action button. It lists the selected animal at the default
-// price, with the default Duration and If refused. Beside it are Refresh prices for the animal's species and the magnifier
-// that opens Market Insights. No game imports at the top, so Node can test it.
+// Quick List: one row in the game's storage panel, after its last action button, with Refresh prices and the magnifier that
+// opens Market Insights beside it.
 //
 // The row goes in through BEAST's component hooks and is made of clones of the panel's own buttons, so it looks native. It
 // shows only beside the game's own trade actions: not in the rehome-only view, nor while the panel shows its trade options.
-// It is disabled without a single animal selected, at a price of 0, while a run or a refresh goes, outside an online
-// Franchise, and while the game greys out its own Send to Trading. The button shows its own run: working, then the result.
 // Its tooltips are elements, as Gameface draws no `title`.
 import { readAnimal } from './animal.js';
 import { recommend, priceBy, withinLimits } from './pricing.js';

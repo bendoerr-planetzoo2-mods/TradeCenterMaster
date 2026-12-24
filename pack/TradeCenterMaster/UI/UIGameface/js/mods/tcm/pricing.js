@@ -1,9 +1,4 @@
-// Prices. No game imports, so Node can test it.
-//
-// Recommended is the fitted market price of comparable listings: the listings like this animal, scaled to its medal and color
-// morph where needed; their median fitted to its gene score; kept within 0.75 x the cheapest and 1.25 x the dearest; rounded
-// and held to the game's limits. With fewer than 6 comparables it is 0, which is no price. It is PZ2QoL's pricing (d9e56bf)
-// without its hidden discount and its blend with the game's own price.
+// Prices. Recommended is PZ2QoL's pricing (d9e56bf) without its hidden discount and its blend with the game's own price.
 //
 // listings: price book entries (pricebook.js readListing). animal: readAnimal's shape.
 import { medalOf, MEDALS, stageOf } from './animal.js';

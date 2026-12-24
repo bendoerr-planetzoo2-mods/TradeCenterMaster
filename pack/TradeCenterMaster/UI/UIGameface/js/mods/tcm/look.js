@@ -1,6 +1,5 @@
-// The look TCM's tables and panes share: facts drawn as the game's trade centre and its animal info panel draw them (BEAST
-// DESIGN.md). deskrows.js cells() gives the values and the look; this file turns them into elements. No game imports, so
-// Node can test it.
+// The look TCM's tables and panes share: facts drawn as the game's trade centre and its animal info panel draw them
+// (BEAST DESIGN.md). deskrows.js cells() gives the values and the look; this file turns them into elements.
 import { Maturity } from './animal.js';
 
 // a column: its heading (the game's icon, else its word), its width class, the weight of its text

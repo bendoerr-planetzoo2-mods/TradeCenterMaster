@@ -1,5 +1,4 @@
-// A min-max range slider. Dragging a handle moves it at once; letting go commits the range. No game imports, so Node can
-// test it.
+// A min-max range slider. Dragging a handle moves it at once; letting go commits the range.
 
 // a handle being dragged, on any range: a page holds its redraws meanwhile, as it does while a box is typed in, since a
 // redraw takes the dragged range off the page and its track would measure nothing. A drag ends when

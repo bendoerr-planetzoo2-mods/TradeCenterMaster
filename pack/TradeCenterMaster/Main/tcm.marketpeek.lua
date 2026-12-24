@@ -5,25 +5,19 @@
 -- game facts.
 --
 -- The game's Market data (api.planetHub.MarketUI*) fills hubAnimalsData/animalMarketData for the
--- display type that is set, and Animal Storage leaves that at None. A refresh:
--- 1. Keeps the Market's sort and filter settings.
--- 2. Sets the display to Market, filtered to the species, to CC listings and, if the page names one,
---    to a Fertility range, and sorted by the column the page names. The sort matters: the Market
---    holds at most 120 listings a species, the first ones in its order.
--- 3. Tells the page "ready" once the request is answered. The page reads the rows, never Lua.
--- 4. Turns to each page the page asks for, 1 to 9: the Market's data holds at most 10 pages.
--- 5. Ends when the page releases it or is silent for 8 s: page 0 again if it paged, then the
---    settings back and the display None. It waits for page 0's request first: None with a request
---    pending left Animal Storage's list "Loading…" for good. When Animal Storage closes, it ends at
---    once, without page 0, as the game's own Market tab does.
+-- display type that is set, and Animal Storage leaves that at None. So a refresh sets it to Market,
+-- with its own filters and sort, tells the page "ready" once the request is answered, turns pages
+-- as the page asks, and puts the player's settings and the display None back. The page reads the
+-- rows, never Lua.
+--
+-- The Market holds at most 120 listings a species, on 10 pages, and its sort decides which.
 --
 -- One server request at a time: refreshes go one by one, 3 s apart, and never during an engine run,
 -- nor a run during a refresh. The exception is a buy, which runs on the page shown while the
 -- refresh waits. Each answer carries the page's request id, so a late one can't be taken for the
 -- next refresh's.
 --
--- The state is in the global TCMState, because the game can run a module's file more than once
--- (seen in the game), and its locals start empty each time.
+-- State is global: the game can rerun this file, which empties its locals (seen in the game).
 
 local global       = _G
 local api          = global.api

@@ -1,5 +1,5 @@
 // The price book: each species' CC listings from players, as its last Refresh prices read them. Each refresh replaces its
-// species. Kept in memory only, so empty after a restart. No game imports: the refresh reads the rows and hands them over.
+// species. Kept in memory only, so empty after a restart. The refresh reads the rows and hands them over.
 import { medalOf, readAnimal } from './animal.js';
 import { ageYears } from './deskrows.js';
 import { speciesId } from './species.js';

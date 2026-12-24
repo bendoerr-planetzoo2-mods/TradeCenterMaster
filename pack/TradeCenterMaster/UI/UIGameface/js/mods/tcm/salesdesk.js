@@ -1,12 +1,9 @@
-// The Sales Desk page: the species in storage on the left, the filters and the table in the middle, the Bulk Actions panel on
-// the right. No game imports at the top, so Node can test it.
+// The Sales Desk page.
 //
 // - Rows come from BEAST's data layer (the Storage list's rows, deskrows.js). Recommended prices come from the price book,
 //   which only Refresh prices fills.
 // - Check storage runs the engine's check job on the shown species' animals the market might take: the engine selects each
 //   one and records what the game allows. Its verdicts are kept by the row's key until Read storage again forgets them.
-// - Every action is one click, with no second one to confirm.
-// - The page has labels, numbers and tooltips, and no explaining text.
 import {
     activeCount, AGES, cells, CONFIDENCE_LEVELS, deskRow, filterRows, heldToCap, normalize, reset, SHOW, SHOW_TIPS, sortRows,
     speciesCounts, TAG_KEEP,
