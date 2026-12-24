@@ -51,11 +51,11 @@ Pick a species and press **Refresh prices**.
 | Pink ring and line | The selected stored animal, and its comparables' price by gene score |
 | Dots with a dark rim | Its comparables |
 
-**Prices by group** splits the prices by sex and age. **What lists for more** compares median prices by medal, morph, sex and age. Gold gemsbok above list at 2.5 times those without a medal.
+**Prices by group** gives the prices of all listings, yours, and each sex and age, medal and color morph. **What lists for more** compares median prices by medal, morph, sex and age. Gold gemsbok above list at 2.5 times those without a medal.
 
 Select a stored animal to see each rule's price, its place in line among the comparables, and its multiple of what Quick release pays.
 
-**Bargains** shows listings at least 30% under their own Recommended price, at Medium or High confidence.
+**Bargains** shows listings at least 30% under their own Recommended price, at Medium or High confidence. The 30% is a setting.
 
 <img src="images/listing.png" width="360" alt="A bargain: asking 900, Recommended 2,500, margin 1,530, and the Buy button">
 
@@ -115,7 +115,7 @@ Your listings, most urgent first.
 | Staleness | Red: Stale. Amber: Watch or Underpriced. Green: Healthy |
 | New price | What **Reprice** lists it at |
 
-Staleness is a score from 0 to 100: price above Recommended, place in line and time listed. Stale starts at 50, Watch at 25. Underpriced is at least 15% under Recommended and below every comparable. Time listed counts only for listings made with Trade Center Master since the game started.
+Staleness is a score from 0 to 100: price against Recommended, place in line and time listed. Stale starts at 50, Watch at 25. Underpriced is at least 15% under Recommended and below every comparable. Time listed counts only for listings made with Trade Center Master since the game started.
 
 **Reprice** takes listings off the market and lists them again at the new price. Those without a new price, or with the same one, stay up. If you stop it, animals already taken off stay in storage. **Unlist** only takes them off.
 
@@ -138,4 +138,4 @@ The gear on each page opens them. They include each rule's default figure.
 | If refused | What happens to an animal the game refuses to list | leave, quicktrade, release | leave |
 | Bargain: % under Recommended | What counts as a bargain | 1 to 90 | 30 |
 | Deep Market Refresh | Reads up to 480 listings a species instead of the newest 120. Slower | On, Off | Off |
-| Seconds between actions | The wait between listings, or between groups of up to 40 for the other actions. Applies to every BEAST mod | 1 to 10 | 1.5 |
+| Seconds between actions | The wait after each listing, unlisting or purchase, and between groups of up to 40 quick trades, quick releases or rehomes. Shared by all BEAST mods | 1 to 10 | 1.5 |
