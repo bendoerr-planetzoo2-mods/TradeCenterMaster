@@ -1,5 +1,4 @@
--- The engine's buy job on a fake game's Market, which follows the game's own Market code (build
--- 27123509: AnimalMarketInfoPanel.js, MarketAnimalListItem.js,
+-- The fake Market follows the game's own code (build 27123509: AnimalMarketInfoPanel.js, MarketAnimalListItem.js,
 -- startscreen.globe.animalmarkethubmode.lua).
 
 local nFailed, nPassed = 0, 0
@@ -13,10 +12,8 @@ local function check(bOk, sWhat)
 	end
 end
 
--- The game's module(...) and require, as BEAST's lab measured them (in the game it logged "ui.controllers.frontendui";
--- BEAST tests/standins.lua, beast.core.lua): a module's table is kept in package.loaded under its name lower-cased,
--- and require finds it so. A look-up of the name as written, package.loaded["TCM.MarketPeek"], misses, as it did in
--- the game
+-- As in the game (BEAST tests/standins.lua): package.loaded holds a module under its name lower-cased, so a look-up of the
+-- name as written, package.loaded["TCM.MarketPeek"], misses
 function module(sName)
 	local sKey = string.lower(sName)
 	local t = package.loaded[sKey] or {}
@@ -39,7 +36,7 @@ local GENES = { "size", "longevity", "fertility", "immunity" }
 local function reset()
 	G.nMs = 0
 	G.DS = {}             -- path -> { field = value }
-	G.tCalls = {}         -- the Market calls, as text
+	G.tCalls = {}
 	G.tCallAt = {}
 	G.tSent = {}
 	G.tLater = {}
@@ -196,7 +193,6 @@ local function boot()
 	Engine.OnStorageIn(oMode)
 end
 
--- frames: the game's later work, the engine's tick, then the page's report on the watched market row
 local function run(nSeconds, nStepMs)
 	nStepMs = nStepMs or 50
 	for _ = 1, math.floor(nSeconds * 1000 / nStepMs) do
@@ -246,9 +242,6 @@ local function running()
 	return has(state(), '"phase":"running"')
 end
 
------------------------------------------------------------------------
--- 1. A buy, end to end
------------------------------------------------------------------------
 boot()
 listing("animal_3")
 start(buyJob("animal_3"))
@@ -266,9 +259,6 @@ oView.tListeners.TCM_EngineHello("L1")
 tCaps = lastSent("TCM_EngineCaps")
 check(tCaps and has(tCaps[3], '"buy":true'), "the hello says the game can buy")
 
------------------------------------------------------------------------
--- 2. The game's gates: skipped with the game's reason, nothing sent
------------------------------------------------------------------------
 local function gate(fnSet, sKind, sDetail, sWhat)
 	boot()
 	listing("animal_5")
@@ -319,9 +309,6 @@ start(buyJob("animal_5"))
 run(5)
 check(count("buy ") == 0 and has(state(), '"kind":"notallowed"'), "the game's answer moves while the Adopt waits for the server: through the gate again")
 
------------------------------------------------------------------------
--- 3. The 10 s wait for the game's answer
------------------------------------------------------------------------
 boot()
 listing("animal_2")
 G.nAnswerMs = nil
@@ -343,9 +330,6 @@ start(buyJob("animal_2"))
 run(11)
 check(count("buy ") == 0 and has(state(), '"kind":"noanswer"'), "reports from another page never count")
 
------------------------------------------------------------------------
--- 4. No second buy
------------------------------------------------------------------------
 boot()
 listing("animal_1")
 listing("animal_4")
@@ -382,9 +366,6 @@ check(has(state(), '"status":"unconfirmed"') and has(state(), "check the trade c
 run(5)
 check(count("buy ") == 1, "and nothing more sent")
 
------------------------------------------------------------------------
--- 5. The rules: the Market shown, online, the listing the page found
------------------------------------------------------------------------
 boot()
 listing("animal_1")
 G.bShown = false
@@ -424,9 +405,6 @@ start(buyJob("animal_1"))
 run(4)
 check(count("select ") == 1 and count("buy ") == 0 and has(state(), '"kind":"changed"'), "the row changes after the select: nothing sent")
 
------------------------------------------------------------------------
--- 6. The server's answer
------------------------------------------------------------------------
 boot()
 listing("animal_1")
 G.fnOnBuy = function() G.tLater[#G.tLater + 1] = { at = G.nMs + 200, fn = function() G.fnErr(14, "Insufficient", 99) end } end
@@ -454,9 +432,6 @@ start(buyJob("animal_1"))
 run(12)
 check(has(state(), '"status":"bought"'), "an Ok isn't an error")
 
------------------------------------------------------------------------
--- 7. BEAST's action pause before a buy
------------------------------------------------------------------------
 boot()
 listing("animal_1")
 listing("animal_2")

@@ -1,4 +1,3 @@
-// The toolbar buttons (toolbar.js) on a stand-in of the game's headers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -6,7 +5,6 @@ import {
     STORAGE_TRIES, TAB_LIST, TRADE_ROOT,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/toolbar.js';
 
-// a DOM stand-in: classes, children, one-class queries, cloneNode, listeners
 class El {
     constructor(cls = '', children = []) {
         this.classList = {
@@ -69,7 +67,6 @@ const gameButton = (mods, extra = '') => new El(`Button_root ${mods} ${extra}`, 
     new El(`Button_bg ${mods} ${extra}`), new El(`ButtonOutline_root ${mods}`), new El(`Button_icon ${mods} ${extra}`),
 ]);
 
-// the Storage tab's header (AnimalMarketStorage.js): its filters with Reset filters, and its right side
 function storage() {
     const reset = gameButton('round40 white roundInputIconOutsideTop', 'disabled');
     const filters = new El('AnimalMarketStorage_headerFilters', [new El('Icon_root'), new El('InputField_root'), reset]);
@@ -79,7 +76,6 @@ function storage() {
     return { root, right, toggle, reset };
 }
 
-// the Trading tab's header (AnimalMarketMarket.js): its filters with the heart, the lock and Reset filters; no right side
 function market() {
     const filters = new El('AnimalMarketMarket_headerFilters', [
         new El('Icon_root'), gameButton('autoWidth white altProgress'), gameButton('white round'), gameButton('white round'),
@@ -277,7 +273,7 @@ test('a page opened from the Trading tab puts the player back on Trading when it
     const doc = { createElement: () => new El(), body, querySelector: sel => body.querySelector(sel) };
     const tb = createToolbar({ doc, setTimeout: fn => timers.push(fn), mouse: (el, type) => sent.push([el, type]) });
     const m = market();
-    tb.keep(m.root, KINDS.sales, () => tb.shown());     // the page's onShow, which BEAST runs on every show
+    tb.keep(m.root, KINDS.sales, () => tb.shown());
     const toTab = () => sent.filter(([, type]) => type === 'click').map(([el]) => (el === tradingLabel ? 'trading' : 'storage'));
     m.header.lastChild.children[0].fire('click');
     timers.shift()();

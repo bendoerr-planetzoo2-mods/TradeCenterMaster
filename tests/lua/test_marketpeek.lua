@@ -1,5 +1,4 @@
--- Refresh prices, Lua's side, on a fake game that follows PZ2QoL's market peek (d9e56bf) and the
--- game's own Market mode (build 27123509).
+-- The fake game follows PZ2QoL's market peek (d9e56bf) and the game's own Market mode (build 27123509).
 
 local nFailed, nPassed = 0, 0
 local function check(bOk, sWhat)
@@ -12,10 +11,8 @@ local function check(bOk, sWhat)
 	end
 end
 
--- The game's module(...) and require, as BEAST's lab measured them (in the game it logged "ui.controllers.frontendui";
--- BEAST tests/standins.lua, beast.core.lua): a module's table is kept in package.loaded under its name lower-cased,
--- and require finds it so. A look-up of the name as written, package.loaded["TCM.MarketPeek"], misses, as it did in
--- the game
+-- As in the game (BEAST tests/standins.lua): package.loaded holds a module under its name lower-cased, so a look-up of the
+-- name as written, package.loaded["TCM.MarketPeek"], misses
 function module(sName)
 	local sKey = string.lower(sName)
 	local t = package.loaded[sKey] or {}
@@ -106,7 +103,6 @@ local function run(nSeconds, nStepMs)
 	end
 end
 
--- the last state sent: req, state, detail
 local function last()
 	local t = G.tSent[#G.tSent]
 	return t and t[2], t and t[3], t and t[4]
@@ -129,9 +125,6 @@ local function lastCalls(n)
 	return table.concat(t, "; ")
 end
 
------------------------------------------------------------------------
--- 1. A refresh: the Market tab's own calls, in its order
------------------------------------------------------------------------
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77)
 check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; apply; request",
@@ -147,10 +140,8 @@ run(0.04)
 sReq, sState = last()
 check(sReq == "P1" and sState == "ready", "ready after 10 frames with nothing pending")
 
--- 1b. The sort (Time Remaining, most left first: the order a fresh visit shows): the column the page names, set after the filters and
--- before the request with two calls of `not isUp`, as the game's header passes it: on a column newly sorted the
--- game ignores the direction and sorts lowest first, the second call sets it (measured in the game). The player's sort back at
--- the end the same way; none before: nothing to put back
+-- On a column newly sorted the game ignores the direction and sorts lowest first; a second call sets it (measured in the
+-- game). So the sort takes two calls of `not isUp`, as the game's header passes it
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID")
 check(table.concat(G.tCalls, "; ") == "get settings; display 1; reset filters; clear text; clear source; species 77; filter 7=0; sort TimeSortID false; sort TimeSortID false; apply; request",
@@ -193,14 +184,12 @@ api.planetHub.MarketUISetSortCategory = nil
 oView.tListeners.TCM_PeekStart("P1", 77, "TimeSortID")
 check(not string.find(table.concat(G.tCalls, ";"), "sort ", 1, true) and select(2, last()) == "loading" and select(3, last()) == "0",
 	"a game without the sort call: the Market's sort as it is, the refresh goes on")
--- back to section 1's state for section 2: P1 ready
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77)
 G.bPending = false
 run(0.3)
 check(select(2, last()) == "ready", "(a refresh ready again, for section 2)")
 
--- 2. Paging: only when ready, 1 to 9
 oView.tListeners.TCM_PeekPage("P1", 0)
 check(select(2, last()) == "failed" and Peek.Busy(), "page 0 isn't one to ask for (the refresh goes on)")
 boot()
@@ -227,8 +216,7 @@ check(select(2, last()) == "failed" and not has("page 3"), "another refresh's re
 oView.tListeners.TCM_PeekRelease("P9")
 check(Peek.Busy() and not has("display 0"), "a Release with another refresh's id: this one goes on")
 
--- 3. The end: page 0 again; once its request is answered, the settings back, display None (in the game,
--- the display None with page 0's request pending left Animal Storage's list "Loading…")
+-- In the game, the display None with page 0's request pending left Animal Storage's list "Loading…"
 oView.tListeners.TCM_PeekRelease("P1")
 check(lastCalls(1) == "page 0" and Peek.Busy() and select(2, last()) ~= "done", "Release after paging: page 0 asked for, the run not over yet")
 local nSentBefore = #G.tSent
@@ -245,7 +233,6 @@ sReq, sState = last()
 check(sReq == "P1" and sState == "done" and lastCalls(3) == "page 0; set settings price; display 0" and not Peek.Busy(),
 	"page 0 answered: the settings back, the display None; done")
 
--- page 0 never answered: the end after 5 s all the same, said
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77)
 G.bPending = false
@@ -262,7 +249,6 @@ sReq, sState, sDetail = last()
 check(sState == "done" and sDetail == "page 0 didn't load in 5 s" and has("display 0") and not Peek.Busy(),
 	"page 0 pending for 5 s: done, said, the Market put back")
 
--- Animal Storage closing while page 0 loads: the end at once
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77)
 G.bPending = false
@@ -276,7 +262,6 @@ check(select(2, last()) == "done" and select(3, last()) == "Animal Storage close
 	and lastCalls(2) == "set settings price; display 0" and not Peek.Busy(),
 	"Animal Storage closing while page 0 loads: the end at once, said")
 
--- Animal Storage closing after paging: no page 0 (its Advance stops), as the game's own Market tab leaves
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77)
 G.bPending = false
@@ -288,7 +273,6 @@ Peek.OnStorageOut()
 check(select(2, last()) == "failed" and not has("page 0") and lastCalls(2) == "set settings price; display 0" and not Peek.Busy(),
 	"Animal Storage closing after paging: failed, no page 0, the Market put back")
 
--- a refresh that stayed on page 0: no page 0 asked for, the end at once
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77)
 G.bPending = false
@@ -297,7 +281,6 @@ oView.tListeners.TCM_PeekRelease("P1")
 check(select(2, last()) == "done" and not has("page 0") and lastCalls(2) == "set settings price; display 0" and not Peek.Busy(),
 	"one page: the end at once, no page 0")
 
--- 4. The waits
 -- answered at once (nothing ever pending): still 3 frames, then 10 quiet ones, before ready
 boot()
 api.planetHub.MarketUIRequestData = function() call("request") end
@@ -327,7 +310,6 @@ check(select(2, last()) == "loading", "a request unanswered for 19.9 s: still wa
 run(0.2)
 check(select(2, last()) == "failed" and has("display 0") and has("set settings price"), "20 s: failed, the Market put back")
 
--- 5. One at a time, 3 s apart
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77)
 oView.tListeners.TCM_PeekStart("P2", 77)
@@ -342,13 +324,11 @@ run(1.1)
 oView.tListeners.TCM_PeekStart("P4", 77)
 check(select(2, last()) == "loading", "3 s after: on")
 
--- 6. One server request at a time, with the engine
 boot()
 G.bEngineRun = true
 oView.tListeners.TCM_PeekStart("P1", 77)
 check(select(2, last()) == "busy" and #G.tCalls == 0, "an engine run going: busy, nothing asked")
 
--- 7. Animal Storage
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77)
 Peek.OnStorageOut()
@@ -356,7 +336,6 @@ check(select(2, last()) == "failed" and has("display 0") and not Peek.Busy(), "A
 oView.tListeners.TCM_PeekStart("P2", 77)
 check(select(2, last()) == "failed" and select(3, last()) == "Animal Storage isn't open", "Animal Storage closed: no refresh")
 
--- the settings can't be put back: the filters reset, so the Market never opens on one species
 boot()
 oView.tListeners.TCM_PeekStart("P1", 77)
 api.planetHub.MarketUISetSortFilterSettings = function() call("set settings fails"); error("no") end
@@ -365,7 +344,6 @@ run(0.3)
 oView.tListeners.TCM_PeekRelease("P1")
 check(lastCalls(3) == "set settings fails; reset filters; display 0", "the settings refused at the end: the filters reset, then the display None")
 
--- 8. The game's calls
 boot()
 api.planetHub.MarketUISetPage = nil
 oView.tListeners.TCM_PeekStart("P1", 77)
@@ -378,7 +356,6 @@ boot()
 oView.tListeners.TCM_PeekStart("P1", nil)
 check(select(2, last()) == "failed" and #G.tCalls == 0, "no species id: failed, nothing asked")
 
--- 9. Listeners once per view
 boot()
 local n = 0
 for _ in pairs(oView.tListeners) do
@@ -391,9 +368,6 @@ for _ in pairs(oView.tListeners) do
 end
 check(n == 4 and n2 == 4, "four listeners (Range added for Deep Market Refresh), attached once per view")
 
------------------------------------------------------------------------
--- 10. The engine waits while a refresh goes (one server request at a time)
------------------------------------------------------------------------
 boot()
 package.loaded["tcm.engine"] = nil
 local tSelects = 0
@@ -437,9 +411,6 @@ for _ = 1, 40 do
 end
 check(tSelects > 0, "the refresh done: a run starts and goes on")
 
------------------------------------------------------------------------
--- 11. Buy: the engine's buy runs on a page shown; while it runs the page waits
------------------------------------------------------------------------
 boot()
 check(Peek.Shown() == false, "no refresh: the Market isn't shown")
 oView.tListeners.TCM_PeekStart("P1", 77)
@@ -476,10 +447,7 @@ run(0.5)
 oView.tListeners.TCM_PeekPage("P2", 1)
 check(Peek.Shown() == false and has("page 1"), "paging: not shown until the page is answered")
 
------------------------------------------------------------------------
--- Deep Market Refresh: a Fertility range, as the game's Fertility slider sends it, named in its own event just
--- before the read's Start (in the game, a Start of 7 arguments never reached Lua; the game's own events take at most 5)
------------------------------------------------------------------------
+-- In the game, a Start of 7 arguments never reached Lua; the game's own events take at most 5. So the range has its own event
 boot()
 for sName, n in pairs(oView.tArgs) do
 	check(n <= 5, sName .. " takes " .. tostring(n) .. " arguments: at most 5, as the game's own events")

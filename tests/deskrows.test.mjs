@@ -1,4 +1,3 @@
-// The Sales Desk's rows, counts, filters and cells (deskrows.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -10,7 +9,6 @@ import { genesOf } from './rows.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 
 let n = 0;
-// a storage row of BEAST's data layer
 function data(over = {}) {
     n += 1;
     const values = {
@@ -98,7 +96,6 @@ test('the main filters: species, sex, age, fertile, rating, genes, show', () => 
         row({ gender: Sex.female, maturity: Maturity.youngAdultInfertile, ratings: 'Bronze', ...genesOf(0.3, 0.3, 0.3, 0.3) }),
         row({ gender: Sex.female, maturity: Maturity.elderly, ratings: 'None', ...genesOf(0.5, 0.5, 0.5, 0.5), auctionTimerSeconds: 100 }),
         row({ species: '[Animal_Warthog]', gender: Sex.male, maturity: Maturity.infant }),
-        // a check found the game takes it only to rehome
         deskRow(rehomed, { verdicts: new Map([[rehomed.key, { trade: false, quickTrade: false, quickRelease: false, rehome: true }]]) }),
     ];
     const names = f => filterRows(rows, f).map(r => r.key);
@@ -134,7 +131,6 @@ test('More filters: one gene, pregnancy, colour morphs, tags, the best N kept ou
     assert.deepEqual([keys({ morph: 'only' }), keys({ morph: 'hide' })], [['Ayo'], ['Bisi', 'Chidi', 'Dayo']], 'Colormorph: a shade of the usual coat is no morph');
     assert.deepEqual(keys({ tags: [1] }), ['Ayo']);
     assert.deepEqual(keys({ notTags: [1] }), ['Bisi', 'Chidi', 'Dayo'], 'Exclude storage tag: every tag but those');
-    // the gene ranges set: all of them, or any one; a range at 0-100 isn't set
     assert.deepEqual(keys({ vMin: 90, lMin: 50 }), []);
     assert.deepEqual(keys({ vMin: 90, lMin: 50, geneJoin: 'or' }), ['Ayo', 'Bisi', 'Dayo']);
     assert.deepEqual(keys({ vMin: 90, geneJoin: 'or' }), ['Ayo'], 'one range: the same either way');

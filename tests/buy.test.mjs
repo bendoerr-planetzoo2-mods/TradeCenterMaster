@@ -1,4 +1,3 @@
-// Buy, the page side (buy.js), with a fake market and a fake engine.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buyListing, QUIET_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/buy.js';
@@ -15,7 +14,6 @@ const read = (path, field) => {
     return VALUES[[...path.slice(4), field].join('/')];
 };
 
-// a fake engine: run() records the job and answers with the states given, each a tick later
 function setup(states, opts = {}) {
     const timers = [];
     const fns = new Set();
@@ -38,7 +36,6 @@ function setup(states, opts = {}) {
             if (opts.notFound) return { found: false, reason: 'gone' };
             acts += 1;
             const p = act(ROW);
-            // a state from another run, then this one's
             for (const fn of [...fns]) fn({ req: 'Rother_1', phase: 'done', results: [{ status: 'bought' }] });
             while (timers.length) timers.shift()();
             if (opts.quiet) quietTimer();

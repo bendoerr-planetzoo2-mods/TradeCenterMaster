@@ -1,4 +1,3 @@
-// The gene read and the gene score.
 // With GENELENS set to a Gene Lens Master checkout, the same rows are scored by Gene Lens Master
 // too, and the two must agree. Without it, that test is skipped.
 import test from 'node:test';
@@ -8,7 +7,6 @@ import { readAnimal } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/
 import { row, genesOf } from './rows.mjs';
 import { parity } from './parity.mjs';
 
-// The pinned rows and the score each must give.
 export const PINNED = [
     { what: 'most animals: all four genes', values: genesOf(0.5, 0.75, 1, 0.25), score: 63 },
     { what: 'an exhibit animal: Longevity and Fertility only', values: { ...genesOf(0.9, 0.4, 0.6, 0.1), isExhibit: true }, score: 50 },

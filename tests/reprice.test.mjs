@@ -1,4 +1,3 @@
-// The Trades Desk's listings (reprice.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -10,16 +9,13 @@ import { nicePrice, recommend, suggested } from '../pack/TradeCenterMaster/UI/UI
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 
 let n = 0;
-// a book entry (pricebook.js readListing's shape)
 function entry(over = {}) {
     n += 1;
     return { species: 'Warthog_Common', name: `W${n}`, sex: Sex.female, maturity: Maturity.adult, isShoal: false,
         isExhibit: false, medal: 'silver', colourMorph: undefined, score: 60, price: 1000, key: `k${n}`, ...over };
 }
-// six comparables, 1,000 to 1,500 CC
 const BOOK = [1000, 1100, 1200, 1300, 1400, 1500].map((price, i) => entry({ price, score: 58 + i }));
 
-// a desk row on the market: asking `price`, `left` seconds left
 function listing(price, left = 6 * 3600, over = {}) {
     n += 1;
     return {

@@ -1,4 +1,3 @@
-// An animal from a row.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ANIMAL_FIELDS, isInfertileElderly, Maturity, medalOf, readAnimal, Sex, Stage, stageOf } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';

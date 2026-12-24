@@ -1,4 +1,3 @@
-// Prices.
 // With PZ2QOL set to a PZ2QoL fork checkout at d9e56bf, the default price is compared with
 // PZ2QoL's desk price on books where every group holds 6 or more.
 import test from 'node:test';
@@ -17,7 +16,6 @@ const ADULT = Maturity.adult;
 const INFANT = Maturity.infant;
 
 let n = 0;
-// a book entry (pricebook.js readListing's shape)
 function entry(over = {}) {
     n += 1;
     const e = { species: 'Warthog_Common', name: `W${n}`, sex: F, maturity: ADULT,
@@ -25,11 +23,9 @@ function entry(over = {}) {
     e.key = e.key || `k${n}`;
     return e;
 }
-// count entries of one kind, prices and scores spread
 function entries(count, over = {}, price = 1000, score = 60) {
     return Array.from({ length: count }, (_, i) => entry({ price: price + i * 20, score: score + i * 2, ...over }));
 }
-// an animal to price (readAnimal's shape)
 function animal(over = {}) {
     return { id: 'storage_1', species: 'Warthog_Common', sex: F, maturity: ADULT, isShoal: false, isExhibit: false,
         medal: 'Silver', colourMorph: '', score: 64, price: undefined, ...over };

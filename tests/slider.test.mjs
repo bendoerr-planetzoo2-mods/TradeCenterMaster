@@ -1,4 +1,3 @@
-// The min-max range slider (slider.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRange, dragging, letGo, nearer, valueAt } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/slider.js';

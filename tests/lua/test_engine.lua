@@ -1,5 +1,4 @@
--- The listing engine's core on a fake game that follows the reference's facts (PZ2QoL's lister at
--- d9e56bf).
+-- The fake game follows the reference's facts (PZ2QoL's lister at d9e56bf).
 
 local nFailed, nPassed = 0, 0
 local function check(bOk, sWhat)
@@ -12,8 +11,7 @@ local function check(bOk, sWhat)
 	end
 end
 
--- The game's module(...) and require, as BEAST's lab measured them (as in test_buy.lua): a module's table is kept in
--- package.loaded under its name lower-cased, and require finds it so
+-- As in the game (BEAST tests/standins.lua): package.loaded holds a module under its name lower-cased
 function module(sName)
 	local sKey = string.lower(sName)
 	local t = package.loaded[sKey] or {}
@@ -29,17 +27,14 @@ function require(sName)
 	return fnRequire(sName)
 end
 
------------------------------------------------------------------------
--- The fake game
------------------------------------------------------------------------
 local G = {}
 
 local function reset()
 	G.nMs = 0
 	G.DS = {}            -- path -> { field = value }
-	G.tCalls = {}        -- the storage calls, as text
+	G.tCalls = {}
 	G.tSent = {}         -- events to the page: { name, a, b }
-	G.tSelected = {}     -- the game's selection (row keys)
+	G.tSelected = {}
 	G.tAllowed = {}      -- key -> { trade, why, limits... }
 	G.bDb, G.vRequests = false, 0
 	G.sHubType = "online"
@@ -50,7 +45,7 @@ local function reset()
 	G.bPageAnswers = true
 	G.fnOnList = nil     -- what the server does with a listing: function(key, price, hours)
 	G.fnRaise = nil      -- function(key): true when the listing call raises (after it went out)
-	G.tCallAt = {}       -- the time of each storage call (ms)
+	G.tCallAt = {}
 	G.tLater = {}        -- { at, fn }: the game doing something later
 	G.nLagMs = 0         -- > 0: the game's action data follows a new selection this late, and outlives a clear
 	G.tShown = nil       -- the action data the game shows (lag mode)
@@ -60,10 +55,10 @@ local function reset()
 	G.fnOnCancel = nil   -- function(key): what the game does with a Cancel (default: the timer goes to 0 in 400 ms)
 	G.nPageRows = nil    -- the page's row count, when it isn't the list's
 	G.sPageId = nil      -- the reporting page's id, when it isn't the one that started the run
-	G.fnOnClear = nil    -- function(): what the game does when the selection is cleared
+	G.fnOnClear = nil
 	G.bSyncData = false  -- the game writes the selection's data during the select and clear calls
 	G.bIdsUnreadable = false -- with bSyncData: Lua can't read the list of selected ids
-	G.bSelectIgnored = false -- the select call changes nothing
+	G.bSelectIgnored = false
 	package.loaded["tcm.engine"] = nil
 	package.loaded["BEAST.Log"] = { Append = function(sLevel, sSource, sText) G.tLog[#G.tLog + 1] = sLevel .. " " .. sText end }
 	TCMState = nil
@@ -73,7 +68,6 @@ local function path(...)
 	return table.concat({ ... }, "/")
 end
 
--- the storage list's keys, in position order
 function listKeys()
 	local t = {}
 	for k in pairs(G.DS) do
@@ -273,7 +267,6 @@ local FRANCHISE = {
 }
 local oMode = { tWorldAPIs = { franchise = FRANCHISE } }
 
--- an animal in storage: its row, its genes, what the game allows when it's selected
 local function animal(sKey, tOver)
 	local t = { id = "id_" .. sKey, species = "Warthog_Common", name = "W " .. sKey, gender = 1, maturity = 2, ratings = "silver",
 		colormorphLabel = "Normal", auctionTimerSeconds = 0, isMoving = false, isPregnant = false }
@@ -321,7 +314,6 @@ local function report(sKey)
 		n(a.qtp) .. "," .. n(a.qrp), "0," .. (G.bLoading and "1" or "0"), G.sPageId or "abcde", tostring(G.nPageRows or #listKeys()) }, "|")
 end
 
--- the hub page's view
 local oView = {
 	tListeners = {},
 	AddEventListener = function(self, sName, nArgs, fn, arg)
@@ -355,7 +347,6 @@ local function boot()
 	Engine.OnStorageIn(oMode)
 end
 
--- frames of nMs each: the engine's tick, then the page's report on the watched row
 local function run(nSeconds, nStepMs)
 	nStepMs = nStepMs or 50
 	for _ = 1, math.floor(nSeconds * 1000 / nStepMs) do
@@ -390,7 +381,6 @@ local function line(sKey, vPrice, sHours)
 	return sKey .. " " .. enc(print_(sKey)) .. " " .. tostring(vPrice or "-") .. " " .. (sHours or "max")
 end
 
--- the time (ms) of the nth storage call starting with sPrefix, or nil
 local function callAt(sPrefix, nNth)
 	local n = 0
 	for i, s in ipairs(G.tCalls) do
@@ -414,9 +404,6 @@ local function count(sPrefix)
 	return n
 end
 
------------------------------------------------------------------------
--- 1. A list run, end to end
------------------------------------------------------------------------
 boot()
 animal("animal_1")
 G.fnOnList = function(sKey)
@@ -430,9 +417,6 @@ check(count("list animal_1 1234 12") == 1, "it lists by the row key, at the job'
 check(has(state(), '"status":"listed"') and has(state(), '"phase":"done"'), "listed when the row shows a timer; the run is done")
 check(lastSent("TCM_EngineWatch")[2] == "", "the watch stops at the end")
 
------------------------------------------------------------------------
--- 2. Prices: held to the limits; never one the job didn't give
------------------------------------------------------------------------
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -445,9 +429,6 @@ check(count("list animal_2") == 0 and count("list animal_3") == 0, "no price, or
 local s = state()
 check(select(2, string.gsub(s, '"kind":"noprice"', "")) == 2, "both skipped as noprice")
 
------------------------------------------------------------------------
--- 3. Untradeable; unselectable; the pre-skips; gone and changed
------------------------------------------------------------------------
 boot()
 animal("animal_1")
 G.tAllowed.animal_1 = { trade = false, why = "[AnimalList_Problem_NoBirthZoo]" }
@@ -535,7 +516,6 @@ check(logged("checks: 3 read at the select (ids), 0 from the page"), "the run's 
 s = syncCheck({ bIdsUnreadable = true })
 check(select(2, string.gsub(s, '"status":"checked"', "")) == 3 and logged("3 read at the select (limits)"),
 	"the list of ids unreadable: the clear's empty limits, then the select's, tell the selection")
--- a select that doesn't take: the last animal's data is never taken for this one; the page's path decides
 s = syncCheck({ bSelectIgnored = true }, 30)
 check(not has(s, '"status":"checked"') and has(s, '"kind":"unselectable"') and logged("0 read at the select, 3 from the page"),
 	"a select that changes nothing: nothing read at the select; the page's path ends it, as before")
@@ -545,7 +525,7 @@ animal("animal_2")
 G.bSyncData = true
 G.tSelected = { "animal_1" }
 syncData()
-G.fnOnClear = function() G.tSelected = { "animal_1" } end -- the clear doesn't take either
+G.fnOnClear = function() G.tSelected = { "animal_1" } end
 G.bSelectIgnored = true
 G.bPageAnswers = false
 oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_2") }))
@@ -570,9 +550,6 @@ oView.tListeners.TCM_EngineStart("R1", job("list", { sOff }))
 run(5)
 check(sOff ~= line("animal_1", 500) and has(state(), '"status":"listed"'), "a job whose print is a gene step off still lists")
 
------------------------------------------------------------------------
--- 4. Refusals and timeouts
------------------------------------------------------------------------
 local function oneListing(fnServer, nSeconds)
 	boot()
 	animal("animal_1")
@@ -583,7 +560,6 @@ local function oneListing(fnServer, nSeconds)
 end
 s = oneListing(function() G.fnErr(6, "NotAllowed", 42) end, 4)
 check(has(s, '"status":"refused"') and has(s, '"detail":"NotAllowed"'), "a named error on the listing's request: refused at once")
--- runs until the listing call, then nAfter seconds more
 local function afterListing(fnServer, nAfter)
 	local nListedAt
 	oneListing(function(...) nListedAt = G.nMs; fnServer(...) end, 0)
@@ -614,9 +590,6 @@ s = oneListing(function(sKey)
 end, 4)
 check(has(s, '"status":"listed"'), "an Ok answer is no error")
 
------------------------------------------------------------------------
--- 5. Check runs
------------------------------------------------------------------------
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -663,8 +636,6 @@ run(0.5)
 s = state()
 check(has(s, '"status":"checked"') and has(s, '"quickTrade":true') and has(s, '"quickRelease":false'), "in: checked, with both flags")
 
--- a clear that never shows empty (the old values outlive it) and a next animal that reads the same: the
--- same-as-before wait holds, as the list's does
 boot()
 G.nLagMs = 1
 animal("animal_1")
@@ -682,9 +653,6 @@ check(has(state(), '"phase":"done"') and G.nMs - nLagStart >= 1500,
 	"the clear not seen empty, the same values: the second waits 1.5 s (took " .. (G.nMs - nLagStart) .. " ms)")
 G.nLagMs = 0
 
------------------------------------------------------------------------
--- 6. The rules
------------------------------------------------------------------------
 boot()
 animal("animal_1")
 oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
@@ -708,9 +676,6 @@ for _, sBad in ipairs({ "nope", "tcm1 rename\nanimal_1 x - max", "tcm1 list", "t
 	check(has(state(), '"refused":true'), "a job that isn't one is refused: " .. string.gsub(sBad, "\n", " / "))
 end
 
------------------------------------------------------------------------
--- 7. The guards
------------------------------------------------------------------------
 boot()
 animal("animal_1")
 G.bDb = true
@@ -751,9 +716,6 @@ check(count("select") == 0, "within 10 s of the game's own quick trade: no row r
 run(3)
 check(count("select") == 1, "after it: on")
 
------------------------------------------------------------------------
--- 8. The pause between animals that reached the server
------------------------------------------------------------------------
 boot()
 G.nPause = 3
 animal("animal_1")
@@ -768,9 +730,6 @@ run(15)
 check(#tListedAt == 2 and tListedAt[2] - tListedAt[1] >= 3000, "BEAST's action pause between two listings (" .. tostring(tListedAt[2] and (tListedAt[2] - tListedAt[1]) or "?") .. " ms)")
 check(has(state(), '"paceMs":3000'), "the state carries the pause")
 
------------------------------------------------------------------------
--- 9. The page's events
------------------------------------------------------------------------
 boot()
 local nBefore = 0
 for _ in pairs(oView.tListeners) do
@@ -788,9 +747,6 @@ check(tCaps[2] == "L1" and has(tCaps[3], '"ok":true') and has(tCaps[3], '"storag
 check(Engine.ParseSeen("not a report") == nil and Engine.ParseSeen("tcm1|a|b") == nil, "a report that isn't one is ignored")
 check(Engine.Json({ a = Engine.NULL, b = "q\"\n" }) == '{"a":null,"b":"q\\"\\n"}', "JSON escapes and nulls")
 
------------------------------------------------------------------------
--- 10. the reference's guards, each seen failing without its code
------------------------------------------------------------------------
 -- a listing call that raises still counts as sent: the pause follows (reference :2609-2610)
 boot()
 G.nPause = 3
@@ -826,7 +782,6 @@ local nSelect2 = callAt("select id_animal_2") or 0
 check(has(state(), '"status":"timeout"') and nSelect2 - nIdleAt >= 3000,
 	"after a timeout and a busy server: the next select waits 3 s of idle (" .. (nSelect2 - nIdleAt) .. " ms after idle)")
 
--- a busy frame inside the quiet starts the 3 s again: 3 s in a row, not in total
 boot()
 G.nPause = 1
 animal("animal_1")
@@ -861,7 +816,6 @@ run(8)
 check(count("list animal_1") == 1 and has(state(), '"status":"listed"') and not has(state(), '"kind":"busy"'),
 	"requests lit at the select: listed after the 2 s grace, not skipped busy")
 
--- the pause is never under 1 s
 boot()
 G.nPause = 0.5
 animal("animal_1")
@@ -873,7 +827,6 @@ run(10)
 nGap = (callAt("clear", 2) or 0) - (callAt("list animal_1") or 0)
 check(count("list") == 2 and nGap >= 1000 and has(state(), '"paceMs":1000'), "a pause set under 1 s is held to 1 s (" .. nGap .. " ms)")
 
--- an Ok answer is no error, with the row not yet listed
 boot()
 animal("animal_1")
 G.fnOnList = function() G.fnErr(0, "Ok", 42) end
@@ -881,7 +834,6 @@ oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
 run(6)
 check(has(state(), '"status":"working"') and not has(state(), '"status":"refused"'), "an Ok answer on an unlisted row: still waiting, not refused")
 
--- an allowed trade without the game's limits is never sent
 boot()
 animal("animal_1")
 G.tAllowed.animal_1.pmin = nil
@@ -944,9 +896,6 @@ for i, sCall in ipairs(G.tCalls) do
 end
 check(nNewSelect > 0 and nStale == 0, "a check started at once after a Stop: no clear under its first selection")
 
------------------------------------------------------------------------
--- 11. Quick trade, release, rehome, unlist; If refused; a moved key
------------------------------------------------------------------------
 local QREQ = "Rabcde_1"  -- a request naming the page that sends it (engine.js nextReq)
 
 local function statusOf(sKey)
@@ -963,7 +912,6 @@ local function runUntil(fnDone, nSeconds)
 	return fnDone()
 end
 
--- reads of the storage list (as a table or any row) between two times, exclusive
 local function readsBetween(nFrom, nTo)
 	local n = 0
 	for _, t in ipairs(G.tReads) do
@@ -974,7 +922,6 @@ local function readsBetween(nFrom, nTo)
 	return n
 end
 
--- quick trade of two animals: each checked, one call with both keys, no read until the page settles
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -999,7 +946,6 @@ check(nRowsLeftAt ~= nil and nFirstRead - nCall >= 1000 and nFirstRead - nRowsLe
 	"no read of the list from the call until 1 s after it and 1.5 s after the rows stopped changing (" .. (nFirstRead - nCall) .. " ms after the call)")
 check(has(state(), '"quickPrice":1200'), "the quick price the game pays is recorded")
 
--- while the page shows the list loading, no read at all
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1014,7 +960,6 @@ nCall = callAt("quicktrade")
 runUntil(function() return not has(state(), '"phase":"running"') end, 20)
 check(readsBetween(nCall, nCall + 4000 + 1500) == 0 and statusOf("animal_1") == "traded", "loading: no read until the list has stopped loading and held 1.5 s")
 
--- the list never settles in 30 s: nothing read, unconfirmed, the run stops
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1025,7 +970,6 @@ nCall = callAt("quicktrade") or 0
 check(statusOf("animal_1") == "unconfirmed" and has(state(), '"phase":"stopped"') and readsBetween(nCall, math.huge) == 0,
 	"no settle in 30 s: unconfirmed, nothing read after the call")
 
--- an animal still there after the call: unconfirmed, and the run stops
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1035,7 +979,6 @@ runUntil(function() return not has(state(), '"phase":"running"') end, 20)
 check(statusOf("animal_1") == "traded" and statusOf("animal_2") == "unconfirmed" and has(state(), '"phase":"stopped"'),
 	"one still in storage after the call: unconfirmed, the run stops")
 
--- some rows still shown after the call: no read until the count has held 5 s
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1077,7 +1020,6 @@ nCall = callAt("cancel")
 runUntil(function() return statusOf("animal_1") == "unlisted" end, 20)
 check(G.nMs - nCall >= 3000, "a timer at 0 on one read only: not unlisted until two reads in a row (" .. (G.nMs - nCall) .. " ms)")
 
--- If refused, when the game keeps showing the refused animal's own data: taken for its quick action
 boot()
 G.nLagMs = 1
 G.nPause = 1
@@ -1088,7 +1030,6 @@ oView.tListeners.TCM_EngineStart(QREQ, "tcm1 list onrefused=quicktrade\n" .. lin
 runUntil(function() return not has(state(), '"phase":"running"') end, 30)
 check(count("quicktrade animal_1") == 1 and statusOf("animal_1") == "traded", "If refused: the refused animal's own data, still shown, is taken for its quick action")
 
--- release: never an animal bought for cash; the action not allowed: skipped, and the run goes on
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1102,7 +1043,6 @@ check(statusOf("animal_1") == "skipped" and has(state(), "CashSeeded") and statu
 	"release: cash-bought and not-allowed animals skipped")
 check(count("release animal_3") == 1 and statusOf("animal_3") == "released" and has(state(), '"phase":"done"'), "and the run goes on: the third released")
 
--- Rehome: a quick trade skips an animal the game offers only Rehome for; a rehome run takes only those
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1120,7 +1060,6 @@ runUntil(function() return not has(state(), '"phase":"running"') end, 20)
 check(count("rehome animal_1") == 1 and statusOf("animal_1") == "rehomed" and statusOf("animal_2") == "skipped" and has(state(), '"kind":"notallowed"'),
 	"rehome: only when offered")
 
--- a quick run stops on anything unexpected, before anything is sent
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1131,7 +1070,6 @@ runUntil(function() return not has(state(), '"phase":"running"') end, 20)
 check(count("quicktrade") == 0 and has(state(), '"phase":"stopped"') and statusOf("animal_2") == "skipped" and statusOf("animal_1") == "pending",
 	"a changed animal stops a quick run: nothing sent, the checked one stays pending")
 
--- data equal to the animal before's, after a clear that showed data: never taken for a quick action
 boot()
 G.nLagMs = 1
 animal("animal_1")
@@ -1141,7 +1079,6 @@ runUntil(function() return not has(state(), '"phase":"running"') end, 30)
 check(count("quicktrade") == 0 and statusOf("animal_2") == "skipped" and has(state(), "didn't change"),
 	"the game's data unchanged from the animal before: not taken, the run stops")
 
--- more than 40: one call per 40, the pause between
 boot()
 G.nPause = 2
 for i = 1, 45 do
@@ -1165,7 +1102,6 @@ end
 check(nCalls == 2 and nKeys1 == 40 and has(state(), '"phase":"done"'), "45 animals: two calls, the first of 40")
 check((callAt("quicktrade", 2) or 0) - (callAt("quicktrade", 1) or 0) >= 2000 + 1500, "the second call waits for the first's settle, then the pause")
 
--- Stop during a call: after its result
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1177,7 +1113,6 @@ check(has(state(), '"phase":"running"'), "Stop after a quick call: the run waits
 runUntil(function() return not has(state(), '"phase":"running"') end, 20)
 check(statusOf("animal_1") == "traded" and has(state(), '"phase":"stopped"'), "then stops, the call's animals confirmed")
 
--- tied to the page that started it
 boot()
 animal("animal_1")
 oView.tListeners.TCM_EngineStart("R1", job("quicktrade", { line("animal_1") }))
@@ -1191,7 +1126,6 @@ runUntil(function() return not has(state(), '"phase":"running"') end, 30)
 check(count("quicktrade") == 0 and has(state(), '"kind":"nopage"') and has(state(), '"phase":"stopped"'),
 	"another page's reports never count: no report twice in a row stops the run")
 
--- the game's own quick trade: 10 s with no read, for a quick run too
 boot()
 animal("animal_1")
 Engine.OnGameRemoves()
@@ -1199,7 +1133,6 @@ oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1") }))
 run(9.5)
 check(readsBetween(0, G.nMs + 1) == 0, "within 10 s of the game's own quick trade: no read")
 
--- unlist: the selection, the game's Cancel, then no timer on two reads in a row
 boot()
 G.nPause = 1
 animal("animal_1", { auctionTimerSeconds = 3600, auctionPrice = 900 })
@@ -1211,7 +1144,6 @@ check(count("cancel animal_1") == 1 and statusOf("animal_1") == "unlisted" and h
 check(statusOf("animal_2") == "skipped" and has(state(), '"kind":"notlisted"'), "one not on the market: notlisted")
 check(readsBetween(nCall, nCall + 1000) == 0, "no read in the first second after the Cancel")
 
--- unlist: still listed, a server error shortens the wait to 5 s
 boot()
 animal("animal_1", { auctionTimerSeconds = 3600 })
 G.fnOnCancel = function() G.fnErr(9, "Unknown", 77) end
@@ -1222,7 +1154,6 @@ runUntil(function() return statusOf("animal_1") == "timeout" end, 40)
 local nDone = G.nMs
 check(has(state(), "Unknown") and nDone - nCall >= 5000 and nDone - nCall < 5500, "a server error during the wait: timeout 5 s after it (" .. (nDone - nCall) .. " ms)")
 
--- unlist: the animal left storage (sold): gone after two reads
 boot()
 animal("animal_1", { auctionTimerSeconds = 3600 })
 animal("animal_2")
@@ -1231,7 +1162,6 @@ oView.tListeners.TCM_EngineStart(QREQ, job("unlist", { line("animal_1") }))
 runUntil(function() return not has(state(), '"phase":"running"') end, 20)
 check(statusOf("animal_1") == "skipped" and has(state(), '"kind":"gone"'), "left storage after the Cancel: gone")
 
--- If refused, quick trade: the refused listing's animal checked again and quick-traded at the end
 boot()
 G.nPause = 1
 animal("animal_1")
@@ -1250,7 +1180,6 @@ check(statusOf("animal_1") == "traded" and has(state(), '"listRefused":"NotAllow
 	"If refused: the refused animal quick-traded at the end, the other listed")
 check((callAt("select id_animal_1", 2) or 0) - (callAt("list animal_1") or 0) >= 1000, "the pause before the refused animal is checked again")
 
--- If refused, release: an animal the game won't list (NoBirthZoo) released, nothing listed for it
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1260,7 +1189,6 @@ oView.tListeners.TCM_EngineStart(QREQ, "tcm1 list onrefused=release\n" .. line("
 runUntil(function() return not has(state(), '"phase":"running"') end, 30)
 check(count("list") == 0 and count("release animal_1") == 1 and statusOf("animal_1") == "released", "If refused: untradeable but releasable: released, never listed")
 
--- If refused: the quick check meets the unexpected: the listing stays refused, the run stops
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1279,7 +1207,6 @@ for _, sBad in ipairs({ "tcm1 check onrefused=quicktrade", "tcm1 list onrefused=
 	check(has(state(), '"refused":true'), "an option that isn't one is refused: " .. sBad)
 end
 
--- a listing's row whose key moved (the game rebuilt the list): found again; another animal's timer never counts
 boot()
 animal("animal_1")
 animal("animal_2", { auctionTimerSeconds = 999, name = "Listed already" })
@@ -1299,13 +1226,11 @@ check(not has(state(), '"status":"listed"'), "the key now holds a listed animal:
 run(3)
 check(has(state(), '"status":"listed"') and has(state(), '"key":"animal_2"'), "found again at its new key once its own timer shows")
 
--- what the engine can do
 boot()
 oView.tListeners.TCM_EngineHello("L1")
 check(has(lastSent("TCM_EngineCaps")[3], '"can":{') and has(lastSent("TCM_EngineCaps")[3], '"unlist":true') and has(lastSent("TCM_EngineCaps")[3], '"rehome":true'),
 	"Hello names the jobs this game can run")
 
--- a run right after another's server action waits the pause first
 boot()
 G.nPause = 2
 animal("animal_1")
@@ -1319,7 +1244,6 @@ oView.tListeners.TCM_EngineStart("R2", job("list", { line("animal_2", 500) }))
 runUntil(function() return count("list animal_2") > 0 end, 10)
 check((callAt("select id_animal_2") or 0) - nFirst >= 2000, "stopped in the pause, a new run still waits it out after the last listing")
 
--- the list changed between the checks and the call: nothing sent
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1331,7 +1255,6 @@ runUntil(function() return not has(state(), '"phase":"running"') end, 20)
 check(count("select id_animal_2") == 1 and count("quicktrade") == 0 and has(state(), '"phase":"stopped"')
 	and has(state(), "the storage list changed before the call"), "an animal changed after its check, before the call: nothing sent, the run stops")
 
--- its key moved before the call (the list rebuilt): found by its look, the call takes its new key
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1343,7 +1266,6 @@ runUntil(function() return not has(state(), '"phase":"running"') end, 20)
 check(count("quicktrade animal_1,animal_2") == 1 and statusOf("animal_2") == "traded" and statusOf("animal_3") == "traded",
 	"keys moved before the call: the animals found again, their new keys sent")
 
--- the list loading while a listing is confirmed: no read until it has loaded
 boot()
 animal("animal_1")
 G.fnOnList = function(sKey)
@@ -1359,7 +1281,6 @@ nCall = callAt("list animal_1")
 runUntil(function() return statusOf("animal_1") == "listed" end, 10)
 check(readsBetween(nCall, nCall + 2000) == 0, "confirm: no read while the list loads")
 
--- the list starts loading as the selection is cleared: the row's id isn't read until it has loaded
 boot()
 animal("animal_1")
 local nLoadEnds
@@ -1375,9 +1296,6 @@ runUntil(function() return count("select") > 0 end, 10)
 nCall = callAt("clear")
 check(readsBetween(nCall, nLoadEnds) == 0 and (callAt("select") or 0) >= nLoadEnds, "loading after the clear: no read, no select, until it has loaded")
 
------------------------------------------------------------------------
--- 12. every row read behind the guards
------------------------------------------------------------------------
 -- find can start a frame of its own: the guards are checked again there
 boot()
 for i = 1, 6 do
@@ -1403,7 +1321,6 @@ end
 run(9.5)
 check(nFiredAt ~= nil and readsBetween(nFiredAt, nFiredAt + 9900) == 0, "a frame that ends on find, then the game's own quick trade: no row read in its 10 s")
 
--- finish: no read while the list loads, none when Animal Storage closes; the action can't be told
 boot()
 animal("animal_1")
 G.fnOnList = function() G.bLoading = true end
@@ -1422,7 +1339,6 @@ nReads = #G.tReads
 Engine.OnStorageOut(oMode)
 check(#G.tReads == nReads and statusOf("animal_1") == "unconfirmed" and has(state(), '"phase":"closed"'), "Animal Storage closing in confirm: no read; unconfirmed")
 
--- Stop in confirm, not loading: one read tells it; and the next action waits for 3 s of idle (late errors)
 boot()
 G.nPause = 1
 animal("animal_1")
@@ -1441,7 +1357,6 @@ runUntil(function() return not has(state(), '"phase":"running"') end, 15)
 check((callAt("select id_animal_2") or 0) - nStopAt >= 3000 and statusOf("animal_2") == "listed",
 	"after a Stop in confirm, the next run waits 3 s of idle; a late answer doesn't land on it")
 
--- the game's own quick trades keep the quiet going past 10 s: the animal is skipped as busy, nothing read
 boot()
 animal("animal_1")
 Engine.OnGameRemoves()
@@ -1451,7 +1366,6 @@ Engine.OnGameRemoves()
 run(3)
 check(has(state(), '"kind":"busy"') and #G.tReads == 0 and count("select") == 0, "a quiet window over 10 s: skipped as busy, no read")
 
--- the 30 s without an answer: not a moment sooner
 boot()
 animal("animal_1")
 oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
@@ -1462,7 +1376,6 @@ check(not has(state(), '"status":"timeout"'), "no answer: no timeout at 29.8 s")
 run(0.5)
 check(has(state(), '"status":"timeout"'), "and a timeout at 30 s")
 
--- the row changed between the select and the listing: nothing listed
 boot()
 animal("animal_1")
 oView.tListeners.TCM_EngineStart("R1", job("list", { line("animal_1", 500) }))
@@ -1471,7 +1384,6 @@ G.DS["hubAnimalsData/animalStorageData/list/animal_1"].name = "Someone else now"
 run(3)
 check(count("list") == 0 and statusOf("animal_1") == "skipped" and has(state(), '"kind":"changed"'), "the row changed after the select: changed, nothing listed")
 
--- a Stop or a close with a listing in flight: the next run's listing still waits the whole pause
 for _, sHow in ipairs({ "stop", "close" }) do
 	boot()
 	G.nPause = 5
@@ -1493,7 +1405,6 @@ for _, sHow in ipairs({ "stop", "close" }) do
 	check(nGap >= 5000, "a " .. sHow .. " in confirm, then a new run: the listings " .. nGap .. " ms apart, the whole pause")
 end
 
--- If refused: a listing refused as Unknown that went through after all is never quick-traded
 boot()
 G.nPause = 1
 animal("animal_1")
@@ -1515,7 +1426,6 @@ check(count("select id_animal_1") == 2 and (callAt("select id_animal_1", 2) or 1
 	and count("quicktrade") == 0 and statusOf("animal_1") == "refused" and has(state(), "on the market or moving now"),
 	"a refused (Unknown) listing that lands before the call: no quick trade, still refused")
 
--- a quick action never sent for an animal moving now
 boot()
 animal("animal_1")
 animal("animal_2")
@@ -1525,7 +1435,6 @@ G.DS["hubAnimalsData/animalStorageData/list/animal_1"].isMoving = true
 runUntil(function() return not has(state(), '"phase":"running"') end, 20)
 check(count("quicktrade") == 0 and has(state(), '"phase":"stopped"'), "an animal moving at the call: nothing sent")
 
--- twins at the call: which row is ours can't be told, nothing goes
 boot()
 animal("animal_1")
 animal("animal_2", { name = "W animal_1" })
@@ -1533,7 +1442,6 @@ oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { line("animal_1") }))
 runUntil(function() return not has(state(), '"phase":"running"') end, 20)
 check(count("quicktrade") == 0 and has(state(), '"kind":"ambiguous"'), "two rows alike at the call: ambiguous, nothing sent")
 
--- the game's own quick trade while the run sits in clear: no row read, no select
 boot()
 animal("animal_1")
 oView.tListeners.TCM_EngineStart("R1", job("check", { line("animal_1") }))
@@ -1545,10 +1453,7 @@ G.bPageAnswers = true
 run(9.5)
 check(readsBetween(nAt, nAt + 9500) == 0 and count("select") == 0, "the game's own quick trade during clear: no row read, no select")
 
------------------------------------------------------------------------
--- 12b. In the game, a player's name holds "|" ("[STRING_LITERAL:Value=|Zelda|]");
--- the fingerprint's separator is byte 31, on both sides
------------------------------------------------------------------------
+-- In the game, a player's name holds "|" ("[STRING_LITERAL:Value=|Zelda|]"), so the fingerprint's separator is byte 31
 local US = "\31"
 local ZELDA = "[STRING_LITERAL:Value=|Zelda|]"
 local tZeinabGenes = { size = 0.33, longevity = 0.5, fertility = 1, immunity = 0.12345 }
@@ -1578,7 +1483,6 @@ local tOdd = { species = "Warthog_Common", name = "a" .. US .. "b", genetics = {
 check(select(2, string.gsub(Engine.PrintOf(tOdd), US, "")) == 9 and string.find(Engine.PrintOf(tOdd), "a b", 1, true) ~= nil,
 	"a byte 31 in a field becomes a space: always ten fields")
 
--- a list job for the player-named animal, its print a gene step off: listed
 boot()
 zelda("animal_1")
 local sZeinabLine = string.gsub(line("animal_1", 500), "%%1F5000%%1F", "%%1F5001%%1F")
@@ -1588,7 +1492,6 @@ oView.tListeners.TCM_EngineStart("R1", job("list", { sZeinabLine }))
 run(5)
 check(has(state(), '"status":"listed"'), "a player-named animal a gene step off still lists")
 
--- a quick trade of it, a gene step off: found again at the call, sent
 boot()
 zelda("animal_1")
 animal("animal_2")
@@ -1599,9 +1502,6 @@ oView.tListeners.TCM_EngineStart(QREQ, job("quicktrade", { sZeinabLine }))
 runUntil(function() return not has(state(), '"phase":"running"') end, 20)
 check(count("quicktrade animal_1") == 1 and statusOf("animal_1") == "traded", "a player-named animal a gene step off is quick-traded")
 
------------------------------------------------------------------------
--- 13. needsBEAST, by BEAST's own VersionProblem
------------------------------------------------------------------------
 local sBeast = dofile("tests/lua/beast.lua")("skip parity: SKIPPED (BEAST not set), 0 of 1 compared")
 if sBeast then
 	local S = dofile(sBeast .. "/tests/standins.lua")

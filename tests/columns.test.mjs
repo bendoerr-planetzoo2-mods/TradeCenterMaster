@@ -1,4 +1,3 @@
-// A table cell's text against its column (deskparts.js cellRem, fitCell): a column as wide as a text keeps it whole.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cellRem } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js';

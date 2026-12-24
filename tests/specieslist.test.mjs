@@ -1,4 +1,3 @@
-// The species list of Market Insights and the desks (specieslist.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { node } from './dom.mjs';
@@ -99,7 +98,6 @@ test('a desk\'s column: the well, All species with the animals icon, then the de
     assert.deepEqual(picked, ['[Animal_Cheetah]', null]);
 });
 
-// the desks' tables cut a name to its column with "…" (Gameface draws none), the whole name in the tooltip
 test('a table\'s name cell cut to its column\'s width, the whole name in its tooltip; one that fits untouched', async () => {
     const { fitCell } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js');
     const { textEm } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/marketstats.js');

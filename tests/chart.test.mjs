@@ -1,4 +1,3 @@
-// Market Insights' chart (chart.js), its geometry and its element on a small fake DOM.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -15,11 +14,9 @@ const BOOK = [
 ];
 const doc = { createElement: () => node() };
 const remText = n => `${Number(n.toFixed(10))}rem`;
-// every element under n, n first
 const everything = n => [n, ...n.children.flatMap(everything)];
 const words = n => everything(n).map(c => c.textContent).filter(Boolean);
 const priceText = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-// a gene axis's line: gold's Vitality from 0.6 to 0.9, its price rising with it
 const GENES = [0.6, 0.7, 0.8, 0.9].map((v, i) => l(`g${i}`, 'gold', 80 + i, 3000 + 500 * i, v)).concat(BOOK.slice(4));
 const plotOf = el => el.all('.TradeCenterMaster_plot')[0];
 
@@ -32,7 +29,6 @@ test('layout: dots by axis value across and price up, in the plot', () => {
     assert.equal(a.top, (1 - 3000 / 4000) * 100);
 });
 
-// across always to 100, from the whole ten at or under the least value, a value every 10
 test('the gene axis: always to 100, from a whole ten, a value every 10', () => {
     const g = layout(BOOK, 'score');
     assert.deepEqual([g.x.lo, g.x.hi], [60, 100]);
@@ -46,13 +42,11 @@ test('the gene axis: always to 100, from a whole ten, a value every 10', () => {
     assert.equal(layout(BOOK, 'size').x.lo, 50, 'Vitality 0.5: from 50');
 });
 
-// up from 0 to the dearest listing rounded up to a round step, never under it; 4 or 5 steps
 test('the price axis: from 0 to the dearest listing rounded up to a round step, its values at each step; no listing cut', () => {
     const g = layout(BOOK, 'score');
     assert.deepEqual([g.y.hi, g.y.step], [4000, 1000]);
     assert.deepEqual(g.y.ticks.map(t => t.value), [0, 1000, 2000, 3000, 4000]);
     assert.deepEqual(g.y.ticks.map(t => t.top), [100, 75, 50, 25, 0]);
-    // listings to 4,500 need a top of 5,000
     assert.deepEqual(niceScale(4500), { hi: 5000, step: 1000 });
     assert.deepEqual(niceScale(9052), { hi: 10000, step: 2000 });
     assert.deepEqual(niceScale(120), { hi: 125, step: 25 });
@@ -75,8 +69,6 @@ test('the price axis: from 0 to the dearest listing rounded up to a round step, 
     assert.equal(ring.y.hi, 5000, 'the ring counts');
 });
 
-// no medal lines; the whole market's typical price: in each medal's band a ribbon over the middle half
-// of its prices and a line through their median, a band with fewer than 4 listings one faint flat mark
 test('layout: the typical price, a ribbon over the middle half and a line through the median in each band; a faint mark for a band under 4; the medal bands touching', () => {
     const g = layout(BOOK, 'score');
     // gold: 80 to 86 at 3,000 to 3,600, one step: median 3,300 at 83, its middle half 3,150 to 3,450
@@ -89,13 +81,11 @@ test('layout: the typical price, a ribbon over the middle half and a line throug
     const flat = x => [x.from.left, x.to.left, x.from.top, x.to.top].map(v => Number(v.toFixed(9)));
     assert.deepEqual(flat(g.lines[0]), [0, 2.5, 62.5, 62.5], 'None\'s at 60, kept inside the plot');
     assert.deepEqual(flat(g.lines[1]), [23.75, 26.25, 37.5, 37.5], 'Bronze\'s at 70');
-    // the typical line across gold's ribbon, through its point
     assert.deepEqual(g.lines.slice(2).map(flat), [[50, 57.5, 17.5, 17.5], [57.5, 65, 17.5, 17.5]]);
     assert.ok(!g.lines.some(x => x.medal), 'no medal lines');
     assert.deepEqual(g.bands.map(b => b.medal), ['none', 'bronze', 'silver', 'gold']);
     assert.ok(g.bands.every(b => !('slope' in b)), 'no slopes on the bands');
     assert.deepEqual(layout(BOOK, 'size').bands, [], 'no bands on a gene');
-    // the bands touch from the plot's left edge to 100, no gap where there is no listing
     const [first, last] = [g.bands[0], g.bands.at(-1)];
     assert.ok(Math.abs(first.left) < 1e-9, 'the first band from the left edge');
     assert.ok(Math.abs(last.left + last.width - 100) < 1e-9, 'the last band to 100');
@@ -108,17 +98,13 @@ test('layout: the typical price, a ribbon over the middle half and a line throug
     assert.equal(layout(BOOK, 'score', { x: null, y: 100 }).ring, null);
 });
 
-// a line is a strip placed between its ends and turned to its slope on the plot as the game lays
-// it out: the Animal pane's animal's own price line, in the ring's pink
 const OWN = { slope: 100, count: 4, from: { x: 80, y: 3000 }, to: { x: 86, y: 3600 } };
 test('a line: a strip between its ends, turned to the plot\'s shape, measured again by fit(); the animal\'s own in pink', () => {
-    // a line from (50%, 25%) to (65%, 10%) on a plot half as high as wide
     const s = segment({ left: 50, top: 25 }, { left: 65, top: 10 }, 0.5);
     assert.deepEqual([s.left, s.top], [57.5, 17.5], 'centred between its ends');
     assert.ok(Math.abs(s.width - Math.hypot(15, 7.5)) < 1e-9, 'its length a share of the plot\'s width');
     assert.ok(Math.abs(s.angle - (Math.atan2(-7.5, 15) * 180) / Math.PI) < 1e-9, 'rising to the right: turned up');
     assert.equal(segment({ left: 10, top: 40 }, { left: 30, top: 40 }, 0.3).angle, 0, 'flat: not turned');
-    // cut where a line runs under 0 (the plot's foot), whole when inside
     assert.deepEqual(clipLine({ left: 0, top: 120 }, { left: 40, top: 80 }), { from: { left: 20, top: 100 }, to: { left: 40, top: 80 } });
     assert.deepEqual(clipLine({ left: 0, top: 60 }, { left: 40, top: 20 }), { from: { left: 0, top: 60 }, to: { left: 40, top: 20 } });
     assert.equal(clipLine({ left: 0, top: 110 }, { left: 40, top: 105 }), null, 'all under 0: no line');
@@ -140,15 +126,12 @@ test('a line: a strip between its ends, turned to the plot\'s shape, measured ag
     plotOf(el).getBoundingClientRect = () => ({ width: 400, height: 100 });
     assert.equal(fit(), 0.25, 'the plot\'s height over its width');
     assert.equal(strips[0].style.transform, `translate(-50%, -50%) rotate(${((Math.atan2(-3.75, 15) * 180) / Math.PI).toFixed(3)}deg)`, 'turned to the measured shape');
-    // before any measure: the plot's shape on the 98rem page
     const first = buildChart(doc, { listings: BOOK, axis: 'score', ring: { x: 83, y: 3300, name: 'Xiaofan' }, own: OWN }).el.all('.TradeCenterMaster_s_own')[0];
     const guess = (BOX_HEIGHT - PAD_TOP - PAD) / PLOT_WIDTH;
     assert.equal(first.style.transform, `translate(-50%, -50%) rotate(${((Math.atan2(-15 * guess, 15) * 180) / Math.PI).toFixed(3)}deg)`);
     assert.equal(buildChart(doc, { listings: BOOK, axis: 'score' }).el.all('.TradeCenterMaster_s_own').length, 0, 'no animal\'s line without one');
 });
 
-// no medal names and no key; the colours say the medal. The bands have no tooltip; the typical
-// price's ribbons, points and faint marks say the step's prices; the animal's line its slope
 test('no medal names and no key on any axis; the typical price\'s tooltips; the animal\'s line\'s', () => {
     for (const axis of Object.keys(AXES)) {
         const { el } = buildChart(doc, { listings: axis === 'score' ? BOOK : GENES, axis, addTip: () => {} });
@@ -170,7 +153,6 @@ test('no medal names and no key on any axis; the typical price\'s tooltips; the 
         ['Typical 1,500 CC · Average genetics 60 · 1 listing', 'Typical 2,500 CC · Average genetics 70 · 1 listing']);
     assert.deepEqual(el.all('.TradeCenterMaster_s_typical').map(r => tips.get(r)), [undefined, undefined], 'the typical line lets the mouse through');
     assert.deepEqual(el.all('.TradeCenterMaster_s_own').map(r => tips.get(r)), ['Xiaofan\'s price line from its 4 comparables: +100 CC per point']);
-    // the bands in the plot's layer under everything, from the box's top to zero; the ribbons and points under the dots
     const plot = plotOf(el);
     assert.ok(bands.every(b => b.parentNode === plot && b.style.top === remText(-PAD_TOP)), 'from the box\'s top');
     const firstDot = plot.children.indexOf(el.all('.TradeCenterMaster_point')[0]);
@@ -186,8 +168,6 @@ test('no medal names and no key on any axis; the typical price\'s tooltips; the 
         'Typical 1,300 CC (half between 900 and 2,400) · Average genetics 67–71 · 12 listings');
 });
 
-// a dot's tooltip has both values, its price in CC and its place across under the axis's name; the
-// ring's the same after the animal's name
 test('a dot\'s tooltip: its price in CC and its place across with the axis\'s name; the ring\'s after the animal\'s name', () => {
     const tipsOn = (axis, ring) => {
         const tips = new Map();
@@ -203,9 +183,6 @@ test('a dot\'s tooltip: its price in CC and its place across with the axis\'s na
     assert.equal(pointTip('120', 66.6, 'longevity'), '120 CC · Longevity 67', 'a whole number');
 });
 
-// no axis names (the axis choice in the heading names the one across, the leaf marks CC); the
-// values bold and full brown, each price after the game's CC leaf; an L of axis lines and a line at each price step;
-// the plot and the values' boxes inset alike, so a dot at an edge is whole and each value stands at its step
 test('the axes: no names; the prices each after the CC leaf in a column left of the box, the values across under it, bold; an L of axis lines, a line at each step', () => {
     const { el, geometry } = buildChart(doc, { listings: BOOK, axis: 'size', priceText: v => `p${Math.round(v)}`, ring: { x: 55, y: 1000 } });
     const [body, axisX] = el.children;
@@ -226,7 +203,6 @@ test('the axes: no names; the prices each after the CC leaf in a column left of 
     const values = [...yTicks.all('.TradeCenterMaster_axisValue'), ...xTicks.children];
     assert.deepEqual(values.filter(c => !(c.classList.contains('BEAST_text') && c.classList.contains('BEAST_strong'))).map(c => c.textContent), [], 'bold, at the rows\' text size');
     assert.deepEqual(values.filter(c => c.classList.contains('BEAST_soft')).map(c => c.textContent), [], 'full brown');
-    // the plot: the lines, the dots and the ring, inset PAD on every side, PAD_TOP at the top (nothing pinned here)
     const plot = box.children[0];
     assert.ok(plot.classList.contains('TradeCenterMaster_chartLayer') && plot.classList.contains('TradeCenterMaster_plot'));
     const r = remText(PAD);
@@ -234,7 +210,6 @@ test('the axes: no names; the prices each after the CC leaf in a column left of 
     assert.equal(plot.all('.TradeCenterMaster_ring').length, 1);
     assert.deepEqual([yTicks.style.top, yTicks.style.bottom], [plot.style.top, plot.style.bottom], 'the prices at the plot\'s steps');
     assert.deepEqual([xTicks.style.left, xTicks.style.right], [plot.style.left, plot.style.right], 'the values across at the plot\'s steps');
-    // the L: up the left from the box's top, along zero; a line at each step over zero
     const left = plot.all('.TradeCenterMaster_axisLeft');
     assert.equal(left.length, 1);
     assert.equal(left[0].style.top, remText(-PAD_TOP), 'from the box\'s top');
@@ -265,20 +240,17 @@ test('the element: a point per listing, the comparables marked, a click hands ba
 const spanOf = (g, b) => [g.x.lo + (b.left / 100) * (g.x.hi - g.x.lo), g.x.lo + ((b.left + b.width) / 100) * (g.x.hi - g.x.lo)];
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} against ${b}`);
 test('the medal bands at the game\'s edges, 66.6, 70.9 and 73.0, whatever the listings; none left of the plot', () => {
-    // bronze listings only, across from 60: still all four bands, at the game's edges
     const BRONZE = [l('a', 'bronze', 67, 1000), l('b', 'bronze', 67.5, 1100), l('c', 'bronze', 70.5, 1400), l('d', 'bronze', 70.8, 1500)];
     const g = layout(BRONZE, 'score');
     assert.equal(g.x.lo, 60);
     assert.deepEqual(g.bands.map(b => b.medal), ['none', 'bronze', 'silver', 'gold']);
     const edges = [[60, 66.6], [66.6, 70.9], [70.9, 73], [73, 100]];
     g.bands.forEach((b, i) => spanOf(g, b).forEach((v, j) => near(v, edges[i][j], `${b.medal} ${j ? 'to' : 'from'}`)));
-    // across from 70: None's band is left of the plot, Bronze's from the plot's left edge
     const from70 = layout([l('a', 'gold', 75, 3000), l('b', 'silver', 72, 2000)], 'score');
     assert.equal(from70.x.lo, 70);
     assert.deepEqual(from70.bands.map(b => b.medal), ['bronze', 'silver', 'gold']);
     assert.deepEqual(spanOf(from70, from70.bands[0]).map(v => Number(v.toFixed(9))), [70, 70.9]);
     assert.equal(from70.bands[0].left, 0);
-    // across from 80: Gold's only
     assert.deepEqual(layout([l('a', 'gold', 85, 3000)], 'score').bands.map(b => [b.medal, b.left, b.width]), [['gold', 0, 100]]);
 });
 
@@ -297,12 +269,11 @@ test('each dot at its medal score: the genes each rounded to a whole percent, av
         const band = g.bands.find(b => d.left >= b.left && d.left < b.left + b.width);
         assert.equal(band && band.medal, d.medal, `${d.listing.key} in its own medal's band`);
     }
-    // the gene score where a listing lacks a gene
     assert.equal(layout([l('a', 'gold', 84, 3000)], 'score').dots[0].x, 84);
 });
 
 // two Grey Wolves at 10,000 among listings under 3,000 squashed the rest into the chart's foot
-const EVEN = Array.from({ length: 40 }, (_, i) => 1000 + 50 * i);   // 1,000 to 2,950
+const EVEN = Array.from({ length: 40 }, (_, i) => 1000 + 50 * i);
 test('the price axis\'s top: over 95% of the listings and the ring, a round value, only when the dearest is over 1.25 times it', () => {
     assert.deepEqual(priceTop(EVEN), { ...niceScale(2950), capped: false }, 'a normal spread: over the dearest, as before');
     assert.deepEqual(priceTop([...EVEN, 3600]), { hi: 4000, step: 1000, capped: false }, '3,600 within 1.25 times 3,000: over it');
@@ -323,7 +294,6 @@ const WOLVES = [
     l('x', 'gold', 85, 2600), l('y', 'gold', 88, 2800), l('z', 'gold', 92, 10000), l('v', 'gold', 96, 10000),
 ];
 test('a listing over the top pinned on its edge: top 0, marked with the game\'s up caret, its own price in its tooltip; the lines and ribbons cut at the edge', () => {
-    // the animal's line rising past the top: cut there
     const g = layout(WOLVES, 'score', { x: 86, y: 2700 }, { slope: 727, count: 4, from: { x: 85, y: 2600 }, to: { x: 96, y: 10600 } });
     assert.deepEqual([g.y.hi, g.y.step], [3000, 1000]);
     const over = g.dots.filter(d => d.over);
@@ -348,8 +318,6 @@ test('a listing over the top pinned on its edge: top 0, marked with the game\'s 
     assert.ok(pinned.every(p => p.children.length === 1 && p.children[0].classList.contains('TradeCenterMaster_overCaret')), 'the caret with it');
     assert.deepEqual(pinned.map(p => tips.get(p)), ['10,000 CC · Average genetics 92 · above the chart', '10,000 CC · Average genetics 96 · above the chart']);
     assert.deepEqual(pinned.map(p => tips.get(p.children[0])), pinned.map(p => tips.get(p)), 'the caret\'s tooltip the dot\'s');
-    // the pinned dot lifted over the top line and the caret above it, whole in the plot's taller top margin (tcm.css
-    // places them; tests/css.test.mjs holds the same)
     assert.ok(g.y.pinned, 'a listing pinned');
     assert.ok(PAD_TOP_PINNED >= PIN_LIFT + DOT / 2 + OVER_CARET.gap + OVER_CARET.height, 'room for the lifted dot\'s upper half, the gap and the caret');
     assert.ok(PIN_LIFT - DOT >= 0.05, 'the lifted dot clear of a dot on the top line');

@@ -1,4 +1,3 @@
-// Market Insights' numbers (marketstats.js) on a fixed book whose answers can be worked out by hand.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -17,7 +16,6 @@ function entry(medal, sex, price, score) {
     const g = score / 100;
     const e = { species: 'Warthog_Common', name: `W${n}`, sex, maturity: Maturity.adult, isShoal: false, isExhibit: false,
         medal, colourMorph: undefined, genes: { size: g, longevity: g, fertility: g, immunity: g }, score, price };
-    // the key a refresh gives it (pricebook.js readListing: a CC listing)
     return { key: listingKey({ ...e, isCC: true }), ...e };
 }
 // gold and silver females, prices 100 a gene point; bronze males
@@ -36,8 +34,6 @@ test('quantiles and one segment\'s row', () => {
     assert.deepEqual(statsOf([]), { count: 0 });
 });
 
-// Prices by group, the table's rows in their groups: All and Yours, then Sex and age, Medal, Colour
-// morph; a group without listings left out
 test('Prices by group: All and Yours, then Sex and age, Medal and Colour morph in their groups, each row with its icon\'s facts', () => {
     const groups = priceGroups(BOOK, [{ price: 2000, score: 70 }, { price: 0, score: 50 }, { price: 3000, score: 72 }]);
     assert.deepEqual(groups.map(g => g.title), [null, 'Sex and age', 'Medal'], 'no colour morph listed: no Colour morph group');
@@ -51,7 +47,6 @@ test('Prices by group: All and Yours, then Sex and age, Medal and Colour morph i
     assert.deepEqual(groups[2].rows.map(r => r.medal), ['gold', 'silver', 'bronze'], 'the medal for its coin');
     assert.equal(groups[2].rows[0].score, 82.5);
     assert.deepEqual(priceGroups(BOOK)[0].rows[1], { key: 'yours', label: 'Yours', count: 0 }, 'none yours: a row with no figures');
-    // a colour morph: its own row, then the usual coat's
     const coats = [...BOOK, { ...GOLD[0], key: 'm1', colourMorph: '[King_Morph]', price: 9000 }, { ...GOLD[1], key: 'm2', colourMorph: '[King_Morph]', price: 8000 }];
     const morph = priceGroups(coats).find(g => g.title === 'Colour morph');
     assert.deepEqual(morph.rows.map(r => [r.label, r.morph, r.count, r.median]), [['[King_Morph]', '[King_Morph]', 2, 8500], ['Normal coat', '', 16, 1850]],
@@ -68,21 +63,18 @@ test('a colour morph\'s short name: before the colon of the game\'s "<name>: <co
 
 // the game draws no "…" for text-overflow, so What lists for more's long morph names stopped mid-letter
 test('a name cut to its column: at a word with "…" where that leaves two thirds of it, else mid-word; short names whole', () => {
-    // Grey Wolf's morphs at What lists for more's 27 characters
     assert.equal(fitName('White fur coat with black mottling', 27), 'White fur coat with black…');
     assert.equal(fitName('Red-brown fur coat with black mottling', 27), 'Red-brown fur coat with…');
     assert.equal(fitName('Red fur coat with grey mottling', 27), 'Red fur coat with grey…');
     assert.equal(fitName('Melanistic', 27), 'Melanistic');
     assert.equal(fitName('White fur coat with light grey', 30), 'White fur coat with light grey', 'exactly its room: whole');
     assert.ok(['White fur coat with black mottling', 'Red-brown fur coat with black mottling'].every(n => fitName(n, 27).length <= 27));
-    // no space late enough: cut mid-word, never a stray space or dash before the "…"
     assert.equal(fitName('Pinkfurcoatwithnospaces', 10), 'Pinkfurco…');
     assert.equal(fitName('Spotted - pale coat with dark rosettes', 12), 'Spotted…');
     assert.equal(fitName(null, 10), '');
     assert.equal(fitName('No limit given', undefined), 'No limit given');
 });
 
-// the species list's names cut to a width in ems of the game's bold font (Noto Sans Bold), not a count of letters
 test('a name cut to its width in the game\'s bold font: whole when it fits, else at a word or mid-word with "…"', () => {
     // Noto Sans Bold's advances: "Thomson's Gazelle" is 9.241em, "–" 0.5em, the figures 0.572em
     assert.equal(boldEm('Thomson\'s Gazelle'), 9.241);
@@ -101,8 +93,7 @@ test('a name cut to its width in the game\'s bold font: whole when it fits, else
     assert.equal(fitNameEm('No room given', undefined), 'No room given');
 });
 
-// What lists for more, each group against one base row: no step-by-step medals (Gold at 0.33 times
-// Silver came from 4 Silver listings near 9,000), no ratio from fewer than 2 listings on either side
+// not step by step: Gold at 0.33 times Silver came from 4 Silver listings near 9,000
 test('What lists for more: each medal against No medal, each colour morph against the usual coat, Female against Male; the bars on one scale', () => {
     const none = [0, 1, 2].map(i => ({ ...entry('none', Sex.male, 600 + 50 * i, 50), key: `n${i}` }));
     const coats = [{ ...GOLD[0], key: 'k1', colourMorph: '[King_Morph]', price: 9000 }, { ...GOLD[1], key: 'k2', colourMorph: '[King_Morph]', price: 8000 },
@@ -130,9 +121,7 @@ test('What lists for more: each medal against No medal, each colour morph agains
 });
 
 test('What lists for more: a group shows when two of its rows have listings; juveniles against adults only when listed; no base, no ratio', () => {
-    // females of one medal: nothing to compare
     assert.deepEqual(listsForMore(SILVER), []);
-    // Gold and Silver but no No medal: the base row stays, empty, and no ratio
     const medal = listsForMore([...GOLD, ...SILVER]).find(g => g.title === 'Medal');
     assert.deepEqual(medal.rows.map(r => [r.label, r.count, r.times]), [['Gold', 6, null], ['Silver', 6, null], ['No medal', 0, null]]);
     assert.equal(medal.rows[2].share, 0, 'an empty base: no bar');
@@ -142,9 +131,7 @@ test('What lists for more: a group shows when two of its rows have listings; juv
     assert.equal(age.rows[0].times, timesOf(550, 1850));
 });
 
-// the chart's typical price, by medal band on the gene score (x the medal score). A band's listings,
-// in order across, cut by count into steps of 16 or more, at most 3 to a band, a run of one value never split; a band
-// under 4 one faint mark. Steps about 5 points wide of 4 or more zigzagged in the game
+// by count, 16 or more a step: steps about 5 points wide of 4 or more zigzagged in the game
 const at = (medal, x, price, over = {}) => ({ ...entry(medal, Sex.female, price, x), ...over });
 const pick = s => [s.band, s.faint, s.from, s.to, s.x, s.count, s.median, s.p25, s.p75];
 // a listing whose medal score is x, in quarters: its four genes whole percents adding to 4x
@@ -171,7 +158,6 @@ test('the typical price: each medal band\'s median and middle half; under 32 lis
     const ramp = n => Array.from({ length: n }, (_, i) => scored(73 + i * 0.25, 1000 + 10 * i));
     assert.deepEqual(typicalPrices(ramp(31), 'score').map(s => s.count), [31]);
     assert.deepEqual(typicalPrices(ramp(32), 'score').map(s => [s.from, s.to, s.count]), [[73, 76.75, 16], [77, 80.75, 16]]);
-    // 48: three of 16; 100: still three, by count
     assert.deepEqual(typicalPrices(ramp(48), 'score').map(s => s.count), [16, 16, 16]);
     assert.deepEqual(typicalPrices(ramp(100), 'score').map(s => s.count), [33, 34, 33], 'at most 3 to a band');
 });
@@ -180,7 +166,6 @@ test('the typical price: a cut never splits listings at one value; a step left t
     // 10 at 74, 20 at 75, 2 at 80: the cut at 16 moves past the run of 75 to 30, which leaves 2: they join it
     const list = [...Array(10).fill(74), ...Array(20).fill(75), 80, 80].map((x, i) => at('gold', x, 1000 + 10 * i));
     assert.deepEqual(typicalPrices(list, 'score').map(s => [s.from, s.to, s.count]), [[74, 80, 32]]);
-    // 16 at 74 then 16 at 75: the cut falls between them
     const two = [...Array(16).fill(74), ...Array(16).fill(75)].map((x, i) => at('gold', x, 1000 + 10 * i));
     assert.deepEqual(typicalPrices(two, 'score').map(s => [s.from, s.to, s.count]), [[74, 74, 16], [75, 75, 16]]);
 });
@@ -299,7 +284,6 @@ test('every price with the place in line it takes; the quick prices from Check s
     assert.deepEqual(placeOf(1600, { list: [{ price: 1500 }, { price: 1600 }, { price: 1700 }] }), { place: 2, of: 4 });
 });
 
-// a place in line in words; a price as a multiple of what Quick release pays
 test('a place in line in words; a price as times what Quick release pays, one decimal under 10', () => {
     assert.equal(placeTip(4, 7), '3 of the 6 listings are cheaper.', 'the place counts the price itself');
     assert.equal(placeTip(2, 7), '1 of the 6 listings is cheaper.');
@@ -315,8 +299,6 @@ test('a place in line in words; a price as times what Quick release pays, one de
     assert.equal(timesOf(0, 48), null);
 });
 
-// the Animal pane's tooltips, one short sentence about this animal with its own numbers, filled in
-// from what priced it. The groups as pricing.js comparables builds them
 const TIPS = { rule: { kind: 'recommended', pct: -3 }, cheapestPct: -5, name: 'Ayo', species: 'Warthog' };
 const other = (medal, sex, maturity, price, score, over = {}) => {
     const e = { ...entry(medal, sex, price, score), maturity, ...over };
@@ -346,7 +328,6 @@ test('the tooltips: Ayo\'s own numbers in each Price steps, Prices, Quick action
     const held = paneTips(ANIMAL, BOOK, { ...TIPS, limits: { min: 100, max: 1600 } });
     assert.equal(held.limits, 'The game won\'t let you list Ayo below 100 CC or above 1,600 CC.');
     assert.equal(held.recommended, 'The fitted price, rounded and kept inside the allowed range and the game\'s limits.');
-    // too few
     const few = paneTips(ANIMAL, SILVER.slice(0, 3), TIPS);
     assert.equal(few.count, 'Fewer than 6 Warthog listings like Ayo, so there\'s no price.');
     assert.equal(few.level, 'Fewer than 6 listings, so there\'s no price.');
@@ -381,7 +362,6 @@ test('the Scaled and Guessed step tooltips name what was adjusted or guessed for
     const white = paneTips({ ...ANIMAL, colourMorph: 'White' }, SILVER, TIPS);
     assert.equal(white.scaled, 'Fewer than 6 listings share Ayo\'s colour morph, so normal ones were priced up to match.');
     assert.equal(white.guessed, 'No listings to compare colour morphs with normal ones, so a colour morph was taken as 2× a normal price.');
-    // six of another morph
     const black = SILVER.map(l => ({ ...l, colourMorph: 'Black' }));
     assert.equal(paneTips({ ...ANIMAL, colourMorph: 'White' }, [...black, ...GOLD], TIPS).scaled,
         'Fewer than 6 listings share Ayo\'s colour morph, so other colour morphs were used.');
@@ -491,7 +471,6 @@ test('the margin holds the default price to the 10,000 listing cap', () => {
     assert.equal(fixed.price, 10000, 'a Fixed default too');
 });
 
-// every species the game lists, the ones in Animal Storage first, each group A to Z
 test('the species list: every species, the ones in storage first, each group A to Z; a species only in storage or the book shown too', () => {
     const names = { '[Animal_Aardvark]': 'Aardvark', '[Animal_Wolf_Grey]': 'Grey Wolf', '[Animal_Cheetah]': 'Cheetah', '[Animal_Zebra]': 'Plains Zebra', '[Animal_Okapi]': 'Okapi' };
     const all = [{ id: 'Zebra', raw: '[Animal_Zebra]' }, { id: 'Aardvark', raw: '[Animal_Aardvark]' }, { id: 'Wolf_Grey', raw: '[Animal_Wolf_Grey]' }, { id: 'Cheetah', raw: '[Animal_Cheetah]' }];

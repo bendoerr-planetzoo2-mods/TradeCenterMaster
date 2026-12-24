@@ -1,4 +1,3 @@
-// The price book.
 // With PZ2QOL set to a PZ2QoL fork checkout at d9e56bf, the key is compared with PZ2QoL's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +8,6 @@ import { parity } from './parity.mjs';
 
 const PLAYER = ['hubAnimalsData', 'marketListPlayers', 3];
 
-// a market row from a player, CC, with overrides
 function listing(over = {}) {
     return {
         id: 'animal_1', name: 'Bailey', species: 'Warthog_Common', gender: 0, maturity: 2,
@@ -38,7 +36,6 @@ test('Frontier Zoo\'s own listing: the source names it and no player is attached
 });
 
 test('the player\'s own listing: the seller profile\'s flag, else its name against the player\'s own', () => {
-    // the game's DataStore as path/field -> value
     const reader = values => (path, field) => values[`${path.join('/')}/${field}`];
     const seller = PLAYER.join('/');
     assert.deepEqual(OWN_PLAYER, ['player']);
@@ -187,7 +184,6 @@ test('parity: the key matches PZ2QoL\'s listingKey at d9e56bf', { skip: REF.skip
     t.diagnostic(`parity: ${KEYED.length} of ${KEYED.length} compared against PZ2QoL ${head}`);
 });
 
-// a listing keeps its portrait's file name, as the Market's own row draws it, for the species list
 test('readListing keeps the row\'s portrait file name; anything that isn\'t a plain file name is left out', () => {
     assert.equal(readListing(row(listing({ animalIconSource: 'thumbnail_Wolf_Grey_f_normal' }))).icon, 'thumbnail_Wolf_Grey_f_normal');
     assert.equal(readListing(row(listing({ animalIconSource: '../x.png' }))).icon, undefined);

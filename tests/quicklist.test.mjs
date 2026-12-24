@@ -1,4 +1,3 @@
-// Quick List (quicklist.js), with its row in a stand-in of the game's storage panel.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -9,8 +8,6 @@ import { fingerprint } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm
 import { createPriceBook } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricebook.js';
 import { priceBy, DEFAULT_RULE } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/pricing.js';
 import { readAnimal, Sex, Maturity } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
-
-// ------------------------------------------------------------------ a stand-in DOM (only what quicklist.js uses)
 
 class ClassList {
     constructor() { this.set = new Set(); }
@@ -106,12 +103,8 @@ function panel({ trade = true } = {}) {
     return { root: el(ROOT, '', [host]), host, send };
 }
 
-// ------------------------------------------------------------------ the game's data
-
 const STORE = 'hubAnimalsData/animalStorageData';
-// the game's DataStore as a flat map: path parts and field joined by "/"
 const store = values => (path, field) => values[[...path, field].join('/')];
-// a storage row: a silver adult female warthog, genes 0.62
 function row(key, over = {}) {
     const r = `${STORE}/list/${key}`;
     return {
@@ -128,7 +121,6 @@ const rowAnimal = (read, key) => {
 };
 
 let n = 0;
-// book entries (pricebook.js readListing's shape) that compare with row(): count of them, prices and scores spread
 function entries(count, price = 1000) {
     return Array.from({ length: count }, (_, i) => {
         n += 1;
@@ -138,7 +130,6 @@ function entries(count, price = 1000) {
     });
 }
 
-// a fake engine: run() as the page's engine (engine.js), states sent by the test
 function fakeEngine() {
     const fns = new Set();
     const e = {
@@ -161,7 +152,6 @@ function fakeEngine() {
     return e;
 }
 
-// a Quick List on a panel, with the game's data, a fake engine and market, a real price book
 function setup({ values = {}, settings = {}, listings = entries(8), trade = true } = {}) {
     doc.body = new El('body');
     let clock = 1_000_000;
@@ -193,7 +183,6 @@ function setup({ values = {}, settings = {}, listings = entries(8), trade = true
         timers,
         runFirstTimer() { timers.shift()(); },
         looks,
-        // RECHECK_MS later: the looks due run, then what they scheduled
         look() { for (const fn of looks.splice(0)) fn(); this.flush(); },
         async settle() {
             for (let i = 0; i < 5; i++) await Promise.resolve();
@@ -203,8 +192,6 @@ function setup({ values = {}, settings = {}, listings = entries(8), trade = true
     };
 }
 const rowOf = host => host.children.find(c => c.classList.contains(ROW_CLASS));
-
-// ------------------------------------------------------------------ the settings
 
 test('ruleOf: the default price rule from the settings; Recommended -3% when unset', () => {
     const get = v => k => v[k];
@@ -218,7 +205,6 @@ test('ruleOf: the default price rule from the settings; Recommended -3% when uns
     assert.deepEqual(ruleOf(get({ priceRule: 'cutMine', recommendedPct: NaN })), DEFAULT_RULE, 'Cut mine by % needs a listing: not a default');
     assert.deepEqual([ruleOf(get({ priceRule: 'place', placePct: 10 })), ruleOf(get({ priceRule: 'place' }))], [{ kind: 'place', pct: 10 }, { kind: 'place', pct: 25 }]);
     assert.deepEqual([ruleOf(get({ priceRule: 'releaseTimes', releaseTimes: 15 })), ruleOf(get({ priceRule: 'releaseTimes' }))], [{ kind: 'release', times: 15 }, { kind: 'release', times: 10 }]);
-    // what Quick release pays: the game's figure for the selected animal
     const read = v => (paths, f) => (paths[0] === 'animalTradeListingData' && f === 'quickReleasePrice' ? v : undefined);
     assert.deepEqual([releaseOf(read(128)), releaseOf(read(0)), releaseOf(read(undefined))], [128, undefined, undefined]);
 });
@@ -257,8 +243,6 @@ test('priceText and ago', () => {
     assert.equal(ago(48 * 3600_000), '2 d ago');
 });
 
-// ------------------------------------------------------------------ the model
-
 const READ = store(row('animal_7'));
 const ANIMAL = rowAnimal(READ, 'animal_7');
 const LISTINGS = entries(8);
@@ -266,7 +250,6 @@ const base = over => quickModel({ animal: ANIMAL, listings: LISTINGS, rule: DEFA
     busy: false, refreshing: false, online: true, refreshedAt: 0, now: 120_000, ...over });
 
 test('quickModel: the default rule\'s price and the confidence; enabled when it can list', () => {
-    // Quick release ×: what the game pays for the selected animal, so many times; nothing while the game hasn't said
     assert.deepEqual([base({ rule: { kind: 'release', times: 10 }, release: 128 }).price, base({ rule: { kind: 'release', times: 10 } }).price], [1280, 0]);
     const m = base();
     assert.ok(m.price > 0);
@@ -281,7 +264,6 @@ test('quickModel: the default rule\'s price and the confidence; enabled when it 
     assert.equal(base({ rule: { kind: 'fixed', price: 9000 }, limits: { max: 500 } }).ask, 9000, 'the job\'s price is not held here');
     assert.equal(base({ rule: { kind: 'fixed', price: 9000 }, limits: { min: 9500 } }).ask, 9000);
     assert.equal(base({ animal: null }).ask, 0);
-    // the badge is the job's price held to the limits as read: what the engine lists, not the rule taken off a held price
     const ask = base().ask;
     const max = ask - 100;
     assert.equal(base({ limits: { max } }).price, max, 'Recommended -3% over the maximum lists at the maximum');
@@ -317,8 +299,6 @@ test('quickModel: the button shows its own run: working, then the result', () =>
     assert.equal(base({ run: { state: 'done', status: 'skipped' } }).label, NOT_LISTED);
     assert.equal(base({ run: { state: 'done', status: '' } }).label, NOT_LISTED);
 });
-
-// ------------------------------------------------------------------ the row
 
 test('the row: built from the panel\'s own buttons, last in its actions, with the price, the dot and Refresh prices', () => {
     const s = setup();
@@ -492,7 +472,6 @@ test('Listed, then the game listed view, then Cancel Trade: the button reads Qui
     s.flush();
     s.q.keep(el(ROOT));
     s.flush();
-    // Cancel Trade: the storage view back
     s.keep();
     assert.equal(label(), LABEL);
     assert.equal(rowOf(s.p.host).children[0].title, '');
@@ -559,7 +538,6 @@ test('the Quick trade confirm in place of the buttons, with no hook call: the ro
     assert.equal(r.style.display, '', 'until the next look');
     s.look();
     assert.equal(r.style.display, 'none');
-    // X: the buttons back
     s.p.host.removeChild(confirm);
     for (const b of buttons.reverse()) s.p.host.insertBefore(b, s.p.host.firstChild);
     s.look();
@@ -653,7 +631,6 @@ test('another animal at a refused animal key: Quick List, not Refused; the refus
 test('a click while the row still shows the last animal at the same key: it redraws first and lists nothing', () => {
     const s = setup();
     s.keep();
-    // the game rebuilt its list: another animal at animal_7, before any look or hook call
     Object.assign(s.data, row('animal_7', { [`${STORE}/list/animal_7/name`]: 'Tina', [`${STORE}/list/animal_7/ratings`]: 'Gold' }));
     rowOf(s.p.host).children[0].click();
     assert.equal(s.engine.runs.length, 0, 'nothing listed on that click');

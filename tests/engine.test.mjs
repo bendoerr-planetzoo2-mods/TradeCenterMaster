@@ -1,4 +1,3 @@
-// The listing engine's page side (engine.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -6,7 +5,6 @@ import {
     MARKET_WATCH, marketPrint, marketReportText,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js';
 
-// the game's DataStore as a flat map: path parts and field joined by "/"
 function store(values) {
     return (path, field) => values[[...path, field].join('/')];
 }
@@ -100,7 +98,6 @@ test('the report: an unreadable selection is "?", unknowns are "-", separators n
     assert.equal(reportText(store({ [SEL]: 'x' }), 'k', 'p').split('|')[2], '?');
 });
 
-// a fake page: the engine's events, timers on a clock the test moves
 function page(values = {}) {
     let t = 0;
     let nextId = 1;
@@ -123,7 +120,6 @@ function page(values = {}) {
     };
     return {
         env, sent,
-        // Lua sends an event to the page
         lua(name, ...args) {
             inHandler = true;
             try {
@@ -279,7 +275,6 @@ test('listedHours: the length of each listing a list run of this page made, by i
     const e = createEngine(p.env);
     e.start();
     const { req } = e.run('list', [{ key: 'animal_2', print: 'pB', price: 800, hours: 'max' }, { key: 'animal_1', print: 'pA', price: 900, hours: 'default' }]);
-    // pB refused, with hours named; the engine found pA at another slot
     p.lua(EVENTS.state, JSON.stringify({ req, phase: 'running', results: [{ key: 'animal_2', status: 'working' }, { key: 'animal_9', status: 'listed', hours: 6 }] }));
     assert.equal(e.listedHours('pA'), undefined, 'kept only at the run\'s end');
     p.lua(EVENTS.state, JSON.stringify({ req, phase: 'done', results: [{ key: 'animal_2', status: 'refused', hours: 12 }, { key: 'animal_9', status: 'listed', hours: 6 }] }));
@@ -301,7 +296,6 @@ test('listedHours: the length of each listing a list run of this page made, by i
     assert.deepEqual(seenByListener, [12], 'recorded before the listeners hear the state');
 });
 
-// Buy: a Market row's print and report, as tcm.engine.lua's buy job reads them
 const MROW = 'hubAnimalsData/animalMarketData/list/animal_3';
 function offer(over = {}) {
     return {

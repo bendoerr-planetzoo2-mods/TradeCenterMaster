@@ -1,4 +1,3 @@
--- The registration (AddBEASTMod).
 local nFailed = 0
 local function check(bOk, sWhat)
 	if bOk then
@@ -9,7 +8,6 @@ local function check(bOk, sWhat)
 	end
 end
 
--- the game's module(...): a table kept in package.loaded under the name
 function module(sName)
 	local t = package.loaded[sName] or {}
 	package.loaded[sName] = t
@@ -68,7 +66,6 @@ check(tMod.pages[1].width == 98 and tMod.pages[2].width == 98 and tMod.pages[3].
 check(tMod.hub.css ~= nil and tMod.hub.css[1] == "css/mods/tcm.css", "its stylesheet")
 check(type(tMod.onPage) == "function", "onPage is a function")
 
--- the global defaults: the keys, their starting values and choices
 local tSet = {}
 for _, f in ipairs(tMod.settings or {}) do
 	tSet[f.key] = f
@@ -87,7 +84,6 @@ check(tSet.ifRefused and tSet.ifRefused.default == "leave" and table.concat(tSet
 	"If refused: Leave it to start")
 check(tSet.bargainPct and tSet.bargainPct.default == 30 and tSet.bargainPct.type == "number", "Bargains: 30% under Recommended to start")
 check(tSet.deepRefresh and tSet.deepRefresh.type == "boolean" and tSet.deepRefresh.default == false, "Deep Market Refresh: an on/off setting, off to start (owner)")
--- what the hooks and onPage reach: the engine and Refresh prices, in that order, Refresh prices first at closing
 local tSeen = {}
 local function stub(sName)
 	return setmetatable({}, { __index = function(_, sFn) return function() tSeen[#tSeen + 1] = sName .. "." .. sFn end end })
@@ -110,8 +106,7 @@ for sFunc, sWant in pairs({ TransitionIn = "Engine.OnStorageIn,Peek.OnStorageIn"
 	check(table.concat(tSeen, ",") == sWant, sFunc .. " reaches " .. sWant)
 end
 
--- BEAST's own Settings.Check, loaded the way the game loads it (tests/lua/beast.lua says when this runs). Last: standins.lua
--- replaces require, module and api, so every check above runs the same with or without BEAST
+-- Last: standins.lua replaces require, module and api, so every check above runs the same with or without BEAST
 local sBeast = dofile("tests/lua/beast.lua")("skip parity: SKIPPED (BEAST not set), 0 of 1 compared")
 if sBeast then
 	local S = dofile(sBeast .. "/tests/standins.lua")

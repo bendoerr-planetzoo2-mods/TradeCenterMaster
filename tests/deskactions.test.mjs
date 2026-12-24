@@ -1,4 +1,3 @@
-// The Sales Desk's actions (deskactions.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -59,7 +58,6 @@ test('List N: each sellable animal at its rule\'s price, by its slot and print n
     assert.deepEqual(RULES.map(x => x.kind), ['recommended', 'suggested', 'cheapest', 'fixed', 'place', 'release'], 'no Cut mine on the Sales Desk');
 });
 
-// the desks' stepper holds a rule's % to what its setting allows (deskparts.js PCT_RANGE): the two can't drift apart
 test('each % rule\'s range on the desks is its setting\'s range', async () => {
     const { readFileSync } = await import('node:fs');
     const { PCT_RANGE } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/deskparts.js');
