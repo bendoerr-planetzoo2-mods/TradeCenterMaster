@@ -1,5 +1,3 @@
-// The Sales Desk's rows, species counts, filters and columns.
-//
 // Game facts, from PZ2QoL's market desk (d9e56bf):
 //  - a storage row is on the market while its auctionTimerSeconds is over 0;
 //  - its age is the text "[AnimalExchange_Animal_Age:Years=(4.8)]" (or a number of years);
@@ -22,7 +20,6 @@ const AGE_OF = Object.freeze({
 });
 const FERTILE = new Set([Maturity.youngAdult, Maturity.adult, Maturity.elderly]);
 
-// what a row's State column says, and why it isn't sellable
 export const STATE_WORDS = Object.freeze({
     listed: 'On the market',
     moving: 'Being moved',
@@ -35,7 +32,6 @@ export const STATE_WORDS = Object.freeze({
 });
 
 export const SHOW = Object.freeze({ all: 'All', sellable: 'Sellable', quick: 'Quick trade', rehome: 'Rehome', listed: 'On the market', blocked: 'Blocked' });
-// Show's choices that need saying: Blocked is every block the others leave out (STATE_WORDS)
 export const SHOW_TIPS = Object.freeze({ blocked: 'Being moved, pregnant, juvenile, elderly and infertile, or refused everything by the game' });
 
 export const FILTERS = Object.freeze({
@@ -47,7 +43,6 @@ export const FILTERS = Object.freeze({
     geneMin: 0,
     geneMax: 100,
     show: 'all',        // SHOW
-    // More filters
     vMin: 0, vMax: 100, lMin: 0, lMax: 100, fMin: 0, fMax: 100, iMin: 0, iMax: 100,
     geneJoin: 'and',    // the gene ranges set (Genes, V, L, F, I): 'and' all of them, 'or' any one
     pregnant: 'any',    // 'any' | 'hide' | 'only'
@@ -57,7 +52,7 @@ export const FILTERS = Object.freeze({
     keepBest: 0,        // over 0: only what is left after the best N of each species and sex
     priceMin: 0,        // Recommended, CC; 0: no bound
     priceMax: 0,
-    text: '',           // the name contains (any case)
+    text: '',
 });
 const GENE_LETTERS = Object.freeze({ v: 'size', l: 'longevity', f: 'fertility', i: 'immunity' });
 const MAIN = ['sex', 'ages', 'fertile', 'medals', 'gene', 'show'];
@@ -74,7 +69,6 @@ export function ageYears(raw) {
 export const ageOf = animal => AGE_OF[animal.maturity] || null;
 export const isFertile = animal => FERTILE.has(animal.maturity);
 
-// a row of BEAST's data layer ({ key, context, values }) as readAnimal reads one
 export function rowReader(values) {
     const v = values || {};
     return {
@@ -83,7 +77,6 @@ export function rowReader(values) {
     };
 }
 
-// why the market won't take it now, from the row alone; null when it would
 export function blockOf(animal, extra) {
     if (extra.timer > 0) return 'listed';
     if (extra.moving) return 'moving';
@@ -125,12 +118,10 @@ function stateText(r, translate) {
     }
     return STATE_WORDS[r.block];
 }
-// the game's cap on an animal's listing price, from its check (the verdict's price limits), or null
 export function capOf(v) {
     const max = v && typeof v === 'object' ? Number(v.priceMax) : NaN;
     return Number.isFinite(max) && max > 0 ? max : null;
 }
-// the game's least listing price, from its check, or null
 export function floorOf(v) {
     const min = v && typeof v === 'object' ? Number(v.priceMin) : NaN;
     return Number.isFinite(min) && min > 0 ? min : null;
@@ -182,8 +173,7 @@ export function geneOf(animal, id) {
     return typeof g === 'number' && Number.isFinite(g) ? Math.round(g * 100) : null;
 }
 
-// the left column: each species with its counts, most sellable first. sellable: the market takes it now; quick:
-// Quick trade only
+// sellable: the market takes it now; quick: Quick trade only
 export function speciesCounts(rows) {
     const m = new Map();
     for (const r of rows) {
@@ -201,7 +191,6 @@ const clampPct = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
 const oneOf = (v, list, def) => (list.includes(v) ? v : def);
 const listOf = (v, list) => (Array.isArray(v) ? [...new Set(v.filter(x => list.includes(x)))] : []);
 
-// any filter object, complete and valid
 export function normalize(f) {
     const o = { ...FILTERS, ages: [], medals: [], tags: [], notTags: [] };
     if (!f || typeof f !== 'object') return o;
@@ -238,7 +227,6 @@ function isSet(f, k) {
     return Array.isArray(d) ? f[k].length > 0 : f[k] !== d;
 }
 
-// how many filters are set: on the main bar, under More filters, in all
 export function activeCount(filters) {
     const f = normalize(filters);
     const main = MAIN.filter(k => isSet(f, k)).length;
@@ -246,7 +234,6 @@ export function activeCount(filters) {
     return { main, more, total: main + more };
 }
 
-// Reset: every filter back, the species kept
 export function reset(filters) {
     return { ...normalize(null), species: normalize(filters).species };
 }
@@ -279,7 +266,6 @@ export function nameMatch(text) {
     return r => !t || nameOf(r).toLowerCase().includes(t);
 }
 
-// the rows the filters show. A row's displayName (the game's text) is what the name filter matches, when set
 export function filterRows(rows, filters) {
     const f = normalize(filters);
     const beyond = f.keepBest > 0 ? beyondBest(rows, f.keepBest) : null;
@@ -293,7 +279,7 @@ export function filterRows(rows, filters) {
         if (f.fertile === 'yes' && !isFertile(a)) return false;
         if (f.fertile === 'no' && isFertile(a)) return false;
         if (f.medals.length && !(r.medal !== undefined && f.medals.includes(r.medal))) return false;
-        // the gene ranges moved off 0-100, each held or not; an unknown value holds none
+        // an unknown value holds none
         const held = [];
         for (const [k, value] of [['gene', () => a.score], ...Object.entries(GENE_LETTERS).map(([letter, id]) => [letter, () => geneOf(a, id)])]) {
             const lo = f[`${k}Min`];
@@ -321,7 +307,6 @@ export function filterRows(rows, filters) {
     });
 }
 
-// the desk's order: sellable first, then the best genes, then the name
 export function sortRows(rows) {
     return rows.slice().sort((x, y) => (!!x.block - !!y.block)
         || ((y.animal.score ?? -1) - (x.animal.score ?? -1))
@@ -337,16 +322,15 @@ export function tickable(r, filters) {
 
 const pctText = v => (v == null ? '–' : String(v));
 
-// The game's look for a row's facts (BEAST DESIGN.md: the game's icons, the game's traffic light), as the trade
-// centre's list draws them (MarketAnimalListItem.js, AnimalStatusIcons.js; build 27123509)
+// the look of the trade centre's list: MarketAnimalListItem.js, AnimalStatusIcons.js (build 27123509)
 const icon = name => `img/icons/${name}.svg`;
-// sex: the game's icon on a badge, blue for male and pink for female (IconBadge.css genderColors; GameTypes.js)
+// IconBadge.css genderColors; GameTypes.js
 export const SEX_LOOK = Object.freeze({
     [Sex.male]: Object.freeze({ icon: icon('IconMale'), cls: 'male' }),
     [Sex.female]: Object.freeze({ icon: icon('IconFemale'), cls: 'female' }),
     [Sex.unisex]: Object.freeze({ icon: icon('IconUnisex'), cls: 'unisex' }),
 });
-// maturity: the game's age dial, by its maturity value (ManagementDataTypes.js getMaturityIconFromEnum)
+// ManagementDataTypes.js getMaturityIconFromEnum
 export const MATURITY_ICONS = Object.freeze({
     [Maturity.infant]: icon('Icon_AgeDial_Child'),
     [Maturity.youngAdult]: icon('Icon_AgeDial_YoungAdult'),
@@ -356,7 +340,7 @@ export const MATURITY_ICONS = Object.freeze({
     [Maturity.adultInfertile]: icon('Icon_AgeDial_AdultInfertile'),
     [Maturity.elderlyInfertile]: icon('Icon_AgeDial_ElderlyInfertile'),
 });
-// the genetics medal: the game's medal icon; none is its neutral dash (GameTypes.js getAppealIconAndMod)
+// GameTypes.js getAppealIconAndMod
 export const MEDAL_ICONS = Object.freeze({
     gold: icon('Icon_Genetics_Gold'), silver: icon('Icon_Genetics_Silver'), bronze: icon('Icon_Genetics_Bronze'),
     none: icon('Icon_Trend_Neutral'),
@@ -379,12 +363,9 @@ export function geneLevel(value) {
 // _female. A label in no such form is neither
 export const isColourMorph = raw => /_variation_colou?rmorph\d/i.test(String(raw == null ? '' : raw));
 export const isCommonMorph = raw => /_variation_/i.test(String(raw == null ? '' : raw)) && !isColourMorph(raw);
-// confidence on the same three colours
 export const CONFIDENCE_LEVELS = Object.freeze({ high: 'good', medium: 'warn', low: 'bad', none: null });
 
-// the table's cells: Animal, Species, Age, Rating, Genes, V, L, F, I, Colour morph, Price, Confidence,
-// State. names: { animal(raw), species(raw), morph(raw), problem(symbol) }, the game's text. look: the icons and traffic-light levels
-// the game would show for them
+// names: { animal(raw), species(raw), morph(raw), problem(symbol) }, the game's text
 export function cells(r, names = {}) {
     const a = r.animal;
     const t = (fn, raw) => (typeof fn === 'function' ? fn(raw) : String(raw == null ? '' : raw));
@@ -396,7 +377,6 @@ export function cells(r, names = {}) {
             age: MATURITY_ICONS[a.maturity] || null,
             medal: r.medal === undefined ? null : MEDAL_ICONS[r.medal],
             v: level('size'), l: level('longevity'), f: level('fertility'), i: level('immunity'),
-            // a price held to the game's cap shows its confidence in red
             confidence: capped ? 'bad' : CONFIDENCE_LEVELS[r.confidence] ?? null,
             capped,
             commonMorph: isCommonMorph(a.colourMorph),
@@ -411,9 +391,7 @@ export function cells(r, names = {}) {
         f: pctText(geneOf(a, 'fertility')),
         i: pctText(geneOf(a, 'immunity')),
         morph: a.colourMorph ? t(names.morph, a.colourMorph) : '',
-        // the price the market would take: held to the game's cap once a check knows it
         price: r.price > 0 ? String(Math.round(heldToCap(r.price, r.cap, r.floor))).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '–',
-        // a price held to the cap: one bar, in red
         confidence: capped ? 'low' : r.confidence,
         state: stateText(r, names.problem),
     };

@@ -6,7 +6,6 @@
 // the row's own symbol when it sends one in brackets, else the text symbol Animal_<id>.
 const BRACKETED = /^\[([^\]]*)\]/;
 
-// "Warthog_Common" from any of the three forms.
 export function speciesId(raw) {
     let s = raw == null ? '' : String(raw).trim();
     const own = BRACKETED.exec(s);
@@ -16,7 +15,6 @@ export function speciesId(raw) {
     return s.startsWith('Animal_') ? s.slice('Animal_'.length) : s;
 }
 
-// The internal name, readable: "Warthog Common".
 export function internalName(raw) {
     return speciesId(raw).split('_').filter(Boolean).join(' ') || 'Unknown species';
 }
@@ -44,7 +42,6 @@ export function createSpeciesNames(text, onFail = () => {}) {
             return found.get(id);
         }
         try {
-            // the row's own symbol first ("[X]"), then Animal_<id>
             const own = BRACKETED.exec(raw == null ? '' : String(raw).trim());
             const symbols = own && own[1] ? [own[1], `Animal_${id}`] : [`Animal_${id}`];
             for (const symbol of new Set(symbols)) {

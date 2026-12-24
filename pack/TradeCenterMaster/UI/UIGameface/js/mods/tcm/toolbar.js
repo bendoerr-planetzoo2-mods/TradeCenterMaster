@@ -1,9 +1,7 @@
-// The toolbar buttons that open TCM's pages, at the right of the Storage and Trading tabs' headers.
-//
 // - Storage: first in the header's right side (AnimalMarketStorage_rightSideHeader), before the location toggle.
 // - Trading: the header has no right side, so after its filters, pushed to its right end.
-// Each button is a copy of the header's own Reset filters button (`round40 white`), with the game's `hover` class and tooltip
-// (quicklist.js buildTip).
+// Each button is a copy of the header's own Reset filters button (`round40 white`), with the game's `hover` class and
+// tooltip (quicklist.js buildTip).
 // The game's differ keeps a mod's element at the end of a container and may drop one in the middle (BEAST hookcore.js).
 // On Storage it removes the group, first in its container, on every update of the tab (preact.js:333-334, a plain
 // removeChild that leaves the group whole). So the group is kept per header and the same element is put back, with its
@@ -36,7 +34,6 @@ export const PLACES = Object.freeze({
     [MARKET_ROOT]: Object.freeze({ filters: 'AnimalMarketMarket_headerFilters', host: 'AnimalMarketMarket_header', first: false }),
 });
 
-// the three buttons, in their order on screen
 export const KINDS = Object.freeze({
     sales: Object.freeze({ cls: BUTTON_CLASS, icon: 'img/icons/IconTrade.svg', tip: 'Sales Desk' }),
     trades: Object.freeze({ cls: TRADES_BUTTON_CLASS, icon: 'img/icons/TimeRemaining.svg', tip: 'Trades Desk' }),
@@ -50,13 +47,11 @@ function each(el, fn) {
     for (const c of Array.from(el.children || [])) each(c, fn);
 }
 
-// a direct child of el with the class, or null
 function child(el, cls) {
     for (const c of Array.from(el.children || [])) if (c.classList && c.classList.contains(cls)) return c;
     return null;
 }
 
-// the header's own white round button (Reset filters), or null while the header hasn't drawn it
 export function template(root, place) {
     const filters = root.querySelector(`.${place.filters}`);
     if (!filters) return null;
@@ -64,7 +59,6 @@ export function template(root, place) {
         .find(b => b.classList.contains('round40') && b.classList.contains('white')) || null;
 }
 
-// a copy of the game's button with its transient states cleared and the kind's icon
 export function copyButton(t, kind) {
     const b = t.cloneNode(true);
     each(b, e => { if (e.classList) for (const s of TRANSIENT) e.classList.remove(s); });
@@ -150,7 +144,6 @@ export function createToolbar(env) {
         env.setTimeout(look, STORAGE_WAIT_MS);
     }
 
-    // after each update of a tab's component: the group in its place, and this kind's button in it, in order
     function keep(root, kind, open) {
         const place = PLACES[[STORAGE_ROOT, MARKET_ROOT].find(c => root.classList && root.classList.contains(c))];
         if (!place) return false;
@@ -192,7 +185,6 @@ export function createToolbar(env) {
         fromTrading = trip;
     }
 
-    // a page closed (BEAST's onHide reason): back to the Trading tab when the page was opened from there
     function back(why) {
         if (!fromTrading || why === 'another') return;
         fromTrading = false;

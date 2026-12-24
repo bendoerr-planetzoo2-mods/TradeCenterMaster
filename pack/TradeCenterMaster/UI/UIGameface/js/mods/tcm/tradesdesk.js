@@ -1,7 +1,5 @@
-// The Trades Desk page: the player's own live listings (reprice.js).
-//
-// Ticks are kept by BEAST's row key, as the Sales Desk's. A job takes each animal's slot from the desk's last read and its
-// print from the row.
+// Ticks are kept by BEAST's row key, as the Sales Desk's. A job takes each animal's slot from the desk's last read and
+// its print from the row.
 import { cells, CONFIDENCE_LEVELS, deskRow } from './deskrows.js';
 import { byPlace, doneCount, moneyText, resultText } from './deskactions.js';
 import { hoursOf, ruleOf } from './quicklist.js';
@@ -18,13 +16,9 @@ import {
 
 export const PAGE = 'TradesDesk';
 export const REDRAW_MS = 250;
-// the actions' icons, the game's: Reprice lists again, as the Sales Desk's List on market (IconTrade); Unlist is the
-// game's own Cancel on a listed storage animal (AnimalStorageInfoPanel.js, onSelectCancelMoveOrTrade). They mark the
-// cards' values too, as the Sales Desk's
+// the game's: IconTrade as List on market's; its own Cancel on a listed storage animal (AnimalStorageInfoPanel.js,
+// onSelectCancelMoveOrTrade)
 export const ACTION_ICONS = Object.freeze({ reprice: 'img/icons/IconTrade.svg', unlist: 'img/icons/Icon_Close.svg' });
-// the table's columns: the animal's in the shared look (look.js), the listing's own after them, with their
-// heading word and weight
-// the Sales Desk's order for the animal's columns, then the listing's own
 // no V, L, F, I: the room goes to the listing's own
 export const COLUMNS = [
     ['species', 'Species'], ['animal', 'Animal'], ['sex', 'Sex'], ['age', 'Maturity'], ['rating', 'Rating'], ['genes', 'Genes'],
@@ -35,8 +29,7 @@ export const COLUMNS = [
 // the name columns' widths (tcm.css) and weights, their names cut to them with "…" (deskparts.js fitCell). The
 // listing's own columns hold their longest text at fixed widths, so tcm.css sizes them; tests/css.test.mjs measures each against its longest text
 export const NAME_CELLS = Object.freeze({ animal: Object.freeze([8.13, 'bold']), species: Object.freeze([5, 'regular']) });
-// Staleness as a dot in the game's traffic-light colours: Stale bad, Watch a warning, Healthy good;
-// Underpriced a warning too (its asking price can go up); No data the dash
+// Underpriced is a warning: its asking price can go up
 export const STALE_LEVEL = Object.freeze({ stale: 'bad', watch: 'warn', under: 'warn', ok: 'good' });
 const OWN_WEIGHT = Object.freeze({ asking: 'BEAST_strong', vs: 'BEAST_soft', line: 'BEAST_soft', market: 'BEAST_soft', stale: 'BEAST_soft', new: 'BEAST_strong' });
 const RUN_WORDS = { unlist: 'Unlisting', off: 'Taking off', settle: 'Waiting', relist: 'Listing' };
@@ -50,12 +43,12 @@ export function createTradesDesk(env) {
     let filters = { species: null, show: 'all', expiring: false, text: '' };
     let rows = [];                  // [{ row (desk row), a (assessed) }], listings only
     let opts = { rule: { kind: 'recommended', pct: -3 }, hours: 'max' };
-    let pricingOpen = false;        // Market Pricing's menu
-    let wellScroll = 0;             // the cards, scrolled
+    let pricingOpen = false;
+    let wellScroll = 0;
     let run = null;                 // { mode, phase, req, rowKeys (in the order sent), total, done, want, off, hours, timer }
     let lastResult = '';
     let scroll = 0;
-    let speciesScroll = 0;         // the species list's place, kept across redraws
+    let speciesScroll = 0;
     let pending = false;
     let redrawTimer = null;
     let ui = null;                  // the drawn desk's parts redrawn in place: { middle, table, shown, wrap, side }
@@ -67,8 +60,6 @@ export function createTradesDesk(env) {
     };
 
     const look = createLook(doc);
-    // the parts the Sales Desk draws (deskparts.js), so the desks look and behave alike; a box left reads the rows that
-    // came while it was typed in
     const parts = createDeskParts({
         doc, env, look,
         leave: () => {
@@ -80,7 +71,6 @@ export function createTradesDesk(env) {
         },
     });
     const { el, chip, action, toggle } = parts;
-    // Refresh prices as the Sales Desk's: the species shown, one after another; its progress in the panel
     const refresher = createPriceRefresh({
         env, parts, look, who: 'Trades Desk',
         idle: () => !run,
@@ -95,7 +85,6 @@ export function createTradesDesk(env) {
         },
     });
 
-    // the listings among BEAST's storage rows, each assessed against its species' last refresh
     function refresh() {
         const out = [];
         for (const d of env.data()) {
@@ -125,13 +114,9 @@ export function createTradesDesk(env) {
         scroll = 0;
         render();
     }
-    // the species shown now: the search redraws the table without the band, so Refresh prices reads them at the press
-    // and its tooltip at the hover, as the Sales Desk's
     const shownRows = () => filterRows(rows, filters);
     const shownSpecies = () => [...new Set(shownRows().map(x => x.row.species))];
 
-    // the species list, Market Insights' (specieslist.js): All species on top, then the species listed; one count,
-    // the listings, as the Sales Desk's; the rest in its tooltip
     const zooIcons = () => (env.market && typeof env.market.zoopediaIcons === 'function' ? env.market.zoopediaIcons() : null);
     function speciesColumn() {
         return deskSpeciesColumn(doc, env, {
@@ -161,9 +146,6 @@ export function createTradesDesk(env) {
     // Reprice; a row click selects any listing, for Unlist
     const tickable = x => priceOf(x) > 0;
 
-    // the band: Refresh prices first and the search field, as the Sales Desk's; Show and Expiring;
-    // at the right the shown count with the selected count under it (as the Sales Desk's), then
-    // Select stale
     function filterBar(shown) {
         const bar = el('div', 'TradeCenterMaster_filters');
         bar.appendChild(refresher.button(shownSpecies));
@@ -200,7 +182,6 @@ export function createTradesDesk(env) {
         if (ui.shown) ui.shown.textContent = `${shown.length} shown`;
     }
 
-    // Staleness: a dot in its verdict's colour, the score and the verdict in its tooltip; No data the dash
     function staleCell(a) {
         const level = STALE_LEVEL[a.verdict];
         if (!level) return el('div', 'TradeCenterMaster_cell TradeCenterMaster_c_stale BEAST_text BEAST_soft', '–');
@@ -217,7 +198,6 @@ export function createTradesDesk(env) {
         const next = priceOf(x);
         return {
             ...c,
-            // the listing's own confidence (reprice.js), on the shared look's bars
             confidence: a.confidence,
             look: { ...c.look, confidence: CONFIDENCE_LEVELS[a.confidence] ?? null },
             asking: a.asking > 0 ? groups(a.asking) : '–',
@@ -229,9 +209,6 @@ export function createTradesDesk(env) {
         };
     }
 
-    // the table in the shared look (look.js): the animal's columns as on the Sales Desk, the listing's own as words
-    // each line: its tick box outside the row's pill, as the game's Storage list; the heading's box ticks every shown
-    // listing that can be ticked, or unticks the shown ones when they all are
     function table(shown) {
         const t = el('div', 'TradeCenterMaster_table');
         const can = shown.filter(tickable);
@@ -276,7 +253,6 @@ export function createTradesDesk(env) {
                 else cell = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_text ${OWN_WEIGHT[k] || ''}`, c[k]);
                 if (NAME_CELLS[k]) fitCell(cell, NAME_CELLS[k][0], NAME_CELLS[k][1], env.addTip);
                 if (k === 'confidence') env.addTip(cell, `${CONFIDENCE_WORDS[x.a.confidence] || 'None'}: ${x.a.count} comparable listings`);
-                // the time up and the length only where this page made the listing; else the time left alone
                 if (k === 'market') env.addTip(cell, x.a.clock.up == null ? `${spanText(x.a.clock.left)} left`
                     : `${spanText(x.a.clock.up)} up, ${spanText(x.a.clock.left)} left of ${Math.round(x.a.clock.duration / 3600)} h`);
                 if (k === 'morph' && c.morph && c.morph !== '–') env.addTip(cell, c.morph);
@@ -296,14 +272,11 @@ export function createTradesDesk(env) {
         return t;
     }
 
-    // a refresh paging the Market, this desk's or another's: no run starts meanwhile
     const marketBusy = () => refresher.busy();
     const cc = n => moneyText({ amount: n, cash: false });
     const nameOf = r => r.displayName ?? String(r.animal.name ?? '');
     const planOf = list => planReprice(list.map(x => ({ row: x.row, a: x.a, next: priceOf(x) })));
 
-    // Market Pricing and its pill (deskparts.js), as the Sales Desk's, with this desk's six rules: each
-    // change redraws the cards, the New price column and Reprice's value; a rule picked starts on its global default
     const pricingModel = {
         rules: RULES,
         rule: () => opts.rule,
@@ -315,7 +288,6 @@ export function createTradesDesk(env) {
         },
     };
 
-    // the right panel: Bulk Actions as the Sales Desk's. While Refresh prices runs, its progress instead
     function rightPanel() {
         const p = el('div', 'TradeCenterMaster_side');
         if (refresher.going()) refresher.view(p);
@@ -323,10 +295,6 @@ export function createTradesDesk(env) {
         return p;
     }
 
-    // the title "Bulk Actions" on the dark strip; a card for each selected listing, a click on it deselecting it; a
-    // run's progress with Stop, or the last result; in the strip at the foot Market Pricing and its pill, then Reprice
-    // (the asking total and the total after, as the game's ButtonWithValue: the number with the CC icon) and Unlist (how
-    // many). Each greys with its reason as a tooltip
     function actionsView(p) {
         const chosen = tickedRows();
         p.appendChild(parts.heading('Bulk Actions'));
@@ -350,8 +318,6 @@ export function createTradesDesk(env) {
         p.appendChild(strip);
     }
 
-    // a selected listing's card: its name, its species at the right; under them its asking price and the price Reprice
-    // lists it at, in the listing's confidence's colour (as the Sales Desk's)
     function card(x) {
         const next = priceOf(x);
         const level = next > 0 ? CONFIDENCE_LEVELS[x.a.confidence] : null;
@@ -414,7 +380,6 @@ export function createTradesDesk(env) {
             run = {
                 mode: 'reprice', phase: 'off', req: started.req, rowKeys: started.items.map(it => it.rowKey),
                 total: started.items.length, done: 0, hours: opts.hours,
-                // what each listing is listed again at, and its print to find it by
                 want: started.items.map(it => ({ rowKey: it.rowKey, print: it.print, price: next.get(it.rowKey) })),
             };
             env.report('info', `Trades Desk: Reprice ${started.items.length} (${opts.rule.kind}, ${opts.hours}); ${plan.noPrice} with no price, ${plan.same} unchanged`);
@@ -454,7 +419,6 @@ export function createTradesDesk(env) {
         render();
     }
 
-    // every storage row as the desk reads it, for finding a listing taken off again
     function allRows() {
         const out = [];
         for (const d of env.data()) {
@@ -507,7 +471,6 @@ export function createTradesDesk(env) {
             render();
             return;
         }
-        // the relist's end
         finish([resultText(results), resultText(run.offOther), run.missing ? `${run.missing} off the market` : ''].filter(Boolean).join(', '));
     }
 
@@ -524,7 +487,6 @@ export function createTradesDesk(env) {
         }, ms);
     }
 
-    // the desk opens on the global defaults
     function show() {
         if (typeof env.hideTip === 'function') env.hideTip();
         if (typeof env.setting === 'function') opts = { rule: ruleOf(env.setting), hours: hoursOf(env.setting) };
@@ -550,12 +512,10 @@ export function createTradesDesk(env) {
         setFilters,
         go,
         stop,
-        // Refresh prices for the species shown, as its button
         refreshPrices: () => refresher.start(shownSpecies()),
     };
 }
 
-// BEAST calls it once the script has imported (beast.js)
 export async function start(mod) {
     if (!mod.pages) throw new Error('no pages on the handle (BEAST 0.1 with mod pages needed)');
     const page = mod.pages.get(PAGE);
@@ -589,7 +549,6 @@ export async function start(mod) {
         engine: engineMod.tcmEngine(),
         market: marketMod.tcmMarket(),
         printOf: printOfRow,
-        // the Sales Desk's check of an animal: what Quick release pays for it
         verdictOf: rowKey => deskVerdict(rowKey),
         setting: key => (mod.settings ? mod.settings.get(key) : undefined),
         report: (level, text) => report('TradeCenterMaster', level, text),

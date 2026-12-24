@@ -1,9 +1,9 @@
-// Refresh prices, the page side. "Reference" in these comments means PZ2QoL's lister.js at d9e56bf, the source of the game
-// facts.
+// "Reference" in these comments means PZ2QoL's lister.js at d9e56bf, the source of the game facts.
 //
-// Lua (tcm.marketpeek.lua) shows one species' CC listings in the Market's data and says "ready" once the server has answered.
-// This page reads the rows on show, asks for the next page, and so on, then lets Lua put the Market back. Only a refresh that
-// read every page the Market shows replaces the species in the price book; one that stopped early changes nothing.
+// Lua (tcm.marketpeek.lua) shows one species' CC listings in the Market's data and says "ready" once the server has
+// answered. This page reads the rows on show, asks for the next page, and so on, then lets Lua put the Market back.
+// Only a refresh that read every page the Market shows replaces the species in the price book; one that stopped early
+// changes nothing.
 import { createPriceBook, readListing } from './pricebook.js';
 import { speciesId } from './species.js';
 import { zoopediaIcons } from './specieslist.js';
@@ -35,8 +35,8 @@ export const CATEGORY_NAMES = Object.freeze(['speciesCategory', 'genderCategory'
     'appealCategory', 'sizeCategory', 'longevityCategory', 'fertilityCategory', 'immunityCategory', 'timeCategory', 'priceCategory']);
 export const PAGE_GAP_MS = 400;     // between two pages, as a player pages
 export const REFRESH_GAP_MS = 3500; // between two species' refreshes on a desk: Lua refuses one within 3 s of the last
-export const ANSWER_MS = 3000;      // for Lua's first answer
-export const LOAD_MS = 30000;       // for a page to load
+export const ANSWER_MS = 3000;
+export const LOAD_MS = 30000;
 export const RELEASE_MS = 8000;     // for Lua to put the Market back: after paging, page 0's request first (at most 5 s)
 export const READ_TRIES = 10;       // a page's rows reach this page a frame or two after Lua's "ready"
 export const READ_GAP_MS = 150;
@@ -46,7 +46,6 @@ export const UID_TRIES = 10;        // the species list fills a moment after it'
 // fills its 120 at about 350 listings a species; no edge sits on a value, so how the game counts an edge can't drop
 // one. As the game's Fertility slider sends them, 0 to 100
 export const FERTILITY_RANGES = Object.freeze([[0, 55], [56, 75], [76, 90], [91, 100]].map(r => Object.freeze(r)));
-// the range a listing's Fertility (genes.fertility, 0 to 1) is in, or null without one (a shoal)
 export function fertilityRangeOf(genes) {
     const f = genes ? genes.fertility : undefined;
     if (typeof f !== 'number' || !Number.isFinite(f)) return null;
@@ -101,7 +100,6 @@ export function createMarket(env) {
         return undefined;
     }
 
-    // a market row as BEAST's row helper gives one (get, getAt), for readAnimal and readListing
     const rowOf = ctx => ({
         get: field => env.read(ctx, field),
         getAt: (path, field) => env.read(ctx.concat(path), field),
@@ -115,7 +113,6 @@ export function createMarket(env) {
         env.read(ctx.concat(['genetics', 'longevity']), 'value'),
     ].join(',')).join('|');
 
-    // a column's state in the Market's header
     const column = name => {
         const at = CATEGORIES.concat([name]);
         return { column: name, id: env.read(at, 'id'), isSelected: env.read(at, 'isSelected') === true, isUp: env.read(at, 'isUp') };
@@ -171,7 +168,6 @@ export function createMarket(env) {
             env.engine.trigger(EVENTS.start, req, uid, sort, beforeId, !!(before && before.isUp === true));
             started = true;
             let r = await reply;
-            // Lua says whether it made the sort calls (tcm.marketpeek.lua: loading "sorted"), and the range it set
             const sorted = r.state === 'loading' && madeSort(r.detail);
             // a range asked for and not set: the read would be the whole Market, not the range (never kept)
             if (range && r.state === 'loading' && !setRange(r.detail, range)) return { complete: false, reason: 'norange', detail: r.detail, pages: 0 };
@@ -183,7 +179,7 @@ export function createMarket(env) {
             const entries = [];
             let pagesRead = 0;
             let rowsRead = 0;
-            const pageRows = [];                 // each page's row count
+            const pageRows = [];
             let shown = null;                    // the sort's column on page 0: selected, and its isUp
             let lastSig = null;
             let known;
@@ -258,15 +254,14 @@ export function createMarket(env) {
         }
     }
 
-    // Refresh prices for one species: { complete, kept, dropped, pages, listings, truncated, deep, parts, reason }.
-    // onProgress({ page, pages, listings, part, parts, range }), if given, after each page read: the pages read and to
-    // read of the read going, the listings so far; with Deep Market Refresh also the read's place (part of parts) and
-    // its Fertility range. complete: every read was whole and the book now holds them; else the book
-    // is as it was.
-    // Deep Market Refresh (a global setting, off at first): the Market holds at most 120 listings a species, so
-    // the refresh reads it four times, each filtered to a Fertility range (FERTILITY_RANGES), and keeps them all, up
-    // to 480. A shoal has no genes to filter on: a species the book knows as shoals is read once, unfiltered, and so is
-    // one whose four reads all came back empty (shoals the book hasn't seen yet, or a species with none listed)
+    // { complete, kept, dropped, pages, listings, truncated, deep, parts, reason }. onProgress({ page, pages, listings,
+    // part, parts, range }), if given, after each page read: the pages read and to read of the read going, the listings
+    // so far; with Deep Market Refresh also the read's place (part of parts) and its Fertility range. complete: every
+    // read was whole and the book now holds them; else the book is as it was.
+    // Deep Market Refresh: the Market holds at most 120 listings a species, so the refresh reads it four times, each
+    // filtered to a Fertility range (FERTILITY_RANGES), and keeps them all, up to 480. A shoal has no genes to filter
+    // on: a species the book knows as shoals is read once, unfiltered, and so is one whose four reads all came back
+    // empty (shoals the book hasn't seen yet, or a species with none listed)
     async function refresh(species, onProgress) {
         if (going) return { complete: false, reason: 'busy', pages: 0 };
         going = { species };
@@ -294,7 +289,6 @@ export function createMarket(env) {
                 parts.push({ ...part, range: reads[i] });
                 merged += part.entries.length;
             }
-            // all four Fertility reads empty: shoals or none listed; once more unfiltered decides
             if (deep && parts.every(p => p.entries.length === 0)) {
                 const part = await read(null, 0, 1);
                 if (!part.complete) return { ...part, complete: false };
@@ -310,12 +304,11 @@ export function createMarket(env) {
     // the reads of one refresh into the book: each listing once (a listing is in one Fertility range, its key once
     // across them); a read cut at 120 is kept only from a known sort (below). { complete, ... } as refresh says
     function keep(species, parts, deep) {
-        // a capped read is kept only from a known 120, the newest listings: only when Lua made the sort calls, which
-        // Measured in the game to sort as asked (two calls). No id to ask with, or a game without the call, and the book
-        // stays as it was. The header (shown) is a record only: the game leaves the column marked
-        // sorted from an earlier refresh, so it can't confirm this one. So the gate trusts the game to sort as
-        // measured on build 1.0.14.1067620; a first-row check would catch a later build that doesn't, and is left as
-        // an option. A read of 120 or fewer is whole, whatever the order
+        // a capped read is kept only from a known 120, the newest listings: only when Lua made the sort calls, two of
+        // them, measured in the game to sort as asked. The header (shown) is a record only: the game leaves the column
+        // marked sorted from an earlier refresh, so it can't confirm this one. A later build that sorts otherwise isn't
+        // caught (measured on 1.0.14.1067620); a first-row check would. A read of 120 or fewer is whole, whatever the
+        // order
         const cut = parts.find(p => p.truncated && !p.sorted);
         if (cut) return { complete: false, reason: 'sortmismatch', pages: parts.reduce((a, p) => a + p.pages, 0), sort: cut.sortInfo };
         const seen = new Set();
@@ -420,7 +413,6 @@ export function createMarket(env) {
         },
         refresh,
         find,
-        // a refresh or a find going: the Market is TCM's
         busy: () => going !== null,
         // every species the game lists (its Market's species list, the one the species filter takes): [{ id, raw }],
         // once each (Market Insights' species list)
@@ -436,13 +428,11 @@ export function createMarket(env) {
             }
             return out;
         },
-        // the Zoopedia's pictures, species id in lower case -> file name (specieslist.js): the adult in the usual coat
         zoopediaIcons: () => zoopediaIcons(env.children, env.read),
         book: () => book,
     };
 }
 
-// the page's refresh and price book, once BEAST has started the mod
 let current = null;
 const sharedBook = createPriceBook();
 export function tcmMarket() {
@@ -452,7 +442,6 @@ export function priceBook() {
     return sharedBook;
 }
 
-// BEAST calls it once the script has imported (beast.js): a rejection fails the mod, reported
 export async function start(mod) {
     const DS = await import('/js/common/core/DataStore.js');
     const { DataStoreCollection } = await import('/js/common/data/DataStoreCollection.js');
@@ -478,7 +467,6 @@ export async function start(mod) {
         engine: globalThis.engine, read, children, book: sharedBook, now: () => Date.now(),
         setTimeout: (fn, n) => globalThis.setTimeout(fn, n), clearTimeout: id => globalThis.clearTimeout(id),
         pageId: Math.random().toString(36).slice(2, 7),
-        // Deep Market Refresh, TCM's global setting (off at first)
         deep: () => !!(mod && mod.settings && mod.settings.get('deepRefresh') === true),
     });
     current.start();

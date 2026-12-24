@@ -1,5 +1,3 @@
-// The Market Insights page.
-//
 // - The price book holds only other players' CC listings that Refresh prices read: a species not refreshed shows no market.
 // - Bargains are listings at least bargainPct% under their own Recommended, at Medium or High confidence. A listing's margin
 //   is what it would list at under the default price, less its asking price.
@@ -32,7 +30,6 @@ export const TABS = Object.freeze({ storage: 'Storage', mine: 'My listings', mar
 const CONFIDENCE_WORDS = { high: 'High', medium: 'Medium', low: 'Low', none: 'None' };
 const OWN_WEIGHT = Object.freeze({ price: 'BEAST_strong', quick: 'BEAST_strong', asking: 'BEAST_strong', vs: 'BEAST_soft', margin: 'BEAST_strong' });
 const pctText = f => (f == null ? '–' : `${f > 0 ? '+' : f < 0 ? '−' : '±'}${Math.abs(Math.round(f * 100))}%`);
-// the list's columns per tab: the animal's in the shared look (look.js), the tab's own as words
 export const COLUMNS = {
     storage: [['animal', 'Animal'], ['sex', 'Sex'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'], ['v', 'V'], ['l', 'L'], ['f', 'F'],
         ['i', 'I'], ['morph', 'Colour morph'], ['price', 'Recommended'], ['confidence', 'Confidence'], ['quick', 'Quick trade']],
@@ -41,30 +38,24 @@ export const COLUMNS = {
     market: [['animal', 'Animal'], ['sex', 'Sex'], ['age', 'Age'], ['rating', 'Rating'], ['genes', 'Genes'], ['v', 'V'], ['l', 'L'], ['f', 'F'],
         ['i', 'I'], ['morph', 'Colour morph'], ['asking', 'Asking'], ['vs', 'vs curve'], ['margin', 'Margin']],
 };
-// "+450 · +35%", "−120 · −8%", "–"
 const marginText = b => (b.margin == null ? '–'
     : `${b.margin > 0 ? '+' : b.margin < 0 ? '−' : '±'}${b.margin ? cc(Math.abs(b.margin)) : '0'} · ${pctText(b.marginPct)}`);
-// a buy's end on its button (words, not sentences); the game's reasons come as its own text. A timeout comes
-// only after the Adopt, which may have gone through: it reads as unconfirmed
+// a timeout comes only after the Adopt, which may have gone through: it reads as unconfirmed
 const BUY_WORDS = Object.freeze({ bought: 'Bought', notfound: 'Not found', noanswer: 'No answer', timeout: 'Check the trade centre',
     refused: 'Refused', unconfirmed: 'Check the trade centre', stopped: 'Stopped', failed: 'Failed' });
 // the ends after which the CC may be spent: the button stays off for that listing
 const SPENT = Object.freeze(['bought', 'timeout', 'unconfirmed']);
 const SKIP_WORDS = Object.freeze({ adopted: 'Adopted', notallowed: 'Not allowed', noanswer: 'No answer', changed: 'Not found',
     gone: 'Not found', busy: 'Busy', unselectable: 'No answer' });
-// the Animal pane's icons, the game's own: Average genetics' (the Market filter's Genetics row, AnimalOverviewCard.js);
-// Buy's, as the game's Adopt (AnimalMarketInfoPanel.js: IconTrade, the CC cutout before the price); Quick trade's and
-// Quick release's, the icons the game's trade options show for each (AnimalStorageInfoPanel.js tradeCompleteIcon)
+// AnimalOverviewCard.js; AnimalMarketInfoPanel.js (IconTrade, the CC cutout); AnimalStorageInfoPanel.js tradeCompleteIcon
 const GENETICS_ICON = 'img/icons/IconGenetics.svg';
 const BUY_ICON = 'img/icons/IconTrade.svg';
 const CC_CUTOUT = 'img/icons/Icon_ConservationCutout.svg';
 const QUICK_ICONS = Object.freeze({ trade: 'img/icons/IconTrade.svg', release: 'img/icons/IconReleaseToWild.svg' });
-// the gene rows in the list's order, V L F I, as the approved mock-up (the game's Compare Mates puts Longevity first)
+// the list's order; the game's Compare Mates puts Longevity first
 const GENE_ROWS = Object.freeze([['size', 'Vitality', 'v'], ['longevity', 'Longevity', 'l'], ['fertility', 'Fertility', 'f'], ['immunity', 'Immunity', 'i']]);
-// the price steps that are CC amounts: the game's CC leaf before them
 const CC_STEPS = Object.freeze(['median', 'fitted', 'range', 'limits']);
 
-// a book entry as the desk rows' cells read an animal
 export function listingRow(l) {
     return {
         key: l.key, species: l.species, age: typeof l.age === 'number' ? l.age : null, medal: l.medal, price: l.price, confidence: 'none', block: null,
@@ -78,28 +69,24 @@ export function listingRow(l) {
 //        selected slot, limits() -> the game's limits for it { min, max, def }, buy(listing, onUpdate) -> a buy's end
 //        (buy.js buyListing), running() -> an engine run goes, engine (tcmEngine: run), printOf(row) -> the print of the
 //        row's animal, addTip, hideTip, report, now(), setTimeout }
-// when a scrolling box measures itself again after a draw, ms (look.js)
 export { LAYOUT_RECHECK_MS };
 
 export function createInsights(env) {
     const doc = env.document;
-    let species = null;             // the species id shown
+    let species = null;
     let axis = 'score';
     let tab = 'storage';
     let focus = null;               // { kind: 'storage', rowKey } | { kind: 'market', listing }
-    let bargainsOnly = false;       // the Bargains filter, on the chart and in the Market tab
+    let bargainsOnly = false;
     let group = 'all';              // the chart's group (marketstats.js CHART_GROUPS): its dots, typical price and the stats
     // the rows that fold: open or not while the page is open; closed again each time it opens
     const folds = { genetics: false, prices: false };
     let buying = null;             // the buy going: { key, price } (price: the live one, once the game selected it)
     const outcomes = new Map();     // listing key -> its last buy's end (buy.js)
-    let rowsSig = '';              // what the page shows of storage, at the last redraw
+    let rowsSig = '';
     const scrolls = { market: 0, animal: 0, list: 0, species: 0 };
-    let speciesSearch = '';         // Species Search's text
+    let speciesSearch = '';
     let plotRatio = 0;              // the chart's plot, its height over its width as last measured (chart.js fit)
-    // a storage animal chosen is checked, as ticking one on the Sales Desk checks it: the engine selects
-    // it in the game's list and reads what the game allows and pays. Its verdict kept here by the row's key, beside the
-    // Sales Desk's
     const verdicts = new Map();     // row key -> the engine's verdict, from this page's checks
     const tried = new Set();        // row keys checked or refused since last chosen: not again until chosen again
     let wanted = null;              // the row key waiting for its check (a run or a refresh going)
@@ -113,24 +100,19 @@ export function createInsights(env) {
     }
     const div = (cls, text) => el('div', cls, text);
     const look = createLook(doc);
-    // the desks' parts: Refresh prices' button below, Species Search
     const parts = createDeskParts({ doc, env, look });
-    // Refresh prices as the desks' (deskparts.js): the game's Refresh List button with its icon and
-    // words, its tooltip how old the species' prices are, faded while a refresh pages the Market; here it refreshes the
-    // one species shown. The page has no panel for its progress: the button says it is refreshing
+    // the page has no panel for its progress: the button says it is refreshing
     const refresher = createPriceRefresh({
         env, parts, look, who: 'Market Insights',
         idle: () => !check,
         render: () => render(),
         renderPanel: () => {},
         typing: () => false,
-        // a check that waited for the Market
         ended: () => startCheck(),
         done: () => render(),
     });
     const refreshing = () => refresher.going();
 
-    // a choice: an option of the game's segmented toggle, Rose Pink when chosen (as the desks')
     function chip(label, on, fn) {
         const c = div(`BEAST_option TradeCenterMaster_pick${on ? ' BEAST_on TradeCenterMaster_on' : ''}`, label);
         c.addEventListener('click', fn);
@@ -142,10 +124,7 @@ export function createInsights(env) {
         return t;
     }
 
-    // a box whose content scrolls by the wheel (Gameface scrolls an overflow: hidden box by scrollTop), with the game's
-    // scrollbar at its right edge while its content is taller than it (look.js). root takes the box's
-    // place in the pane. A tooltip shown goes when the box scrolls: its element moves away under it and never gets its
-    // mouseleave, so the colour morph's stayed while the Animal pane scrolled to Prices
+    // a tooltip shown goes when the box scrolls: its element moves away under it and never gets its mouseleave
     function scroller(cls, which) {
         return scrollWell(doc, env, cls, { get: () => scrolls[which], set: top => { scrolls[which] = top; } });
     }
@@ -172,11 +151,9 @@ export function createInsights(env) {
         if (l) return l.species;
         const r = deskRows().find(x => speciesId(x.species) === species);
         if (r) return r.species;
-        // a species with no listing and no animal: its name in the game's species list
         const g = allSpecies().find(x => x.id === species);
         return g ? g.raw : species;
     };
-    // every species the game lists (market.js speciesAll), or none before the Market's module has started
     const allSpecies = () => (env.market && typeof env.market.speciesAll === 'function' ? env.market.speciesAll() : []);
     const rule = () => (typeof env.setting === 'function' ? ruleOf(env.setting) : { kind: 'recommended', pct: -3 });
     // the game's limits for a storage row, when it is the storage panel's selected animal (the only one the game gives them
@@ -209,13 +186,11 @@ export function createInsights(env) {
     const flipFold = k => { folds[k] = !folds[k]; render(); };
     const bargainsChip = () => chip('Bargains', bargainsOnly, flipBargains);
 
-    // ----- checks
     const verdictFor = r => (r ? verdicts.get(r.key) || env.verdictOf(r.key) : undefined);
     // what a check can read: not on the market, not moving (the Sales Desk's check skips the same)
     const checkable = r => !!r && !isListing(r) && r.block !== 'listed' && r.block !== 'moving';
     const checking = r => !!r && !verdictFor(r) && ((check && check.rowKey === r.key) || wanted === r.key);
-    // the animal in the Animal pane, checked once: queued behind a run or a refresh going. Not the game's selected animal
-    // while the game gives its quick prices: the pane shows the game's own (seen in the game)
+    // not the game's selected animal while the game gives its quick prices: the pane shows the game's own (seen in the game)
     function ensureChecked(r) {
         if (!env.engine || !checkable(r) || verdictFor(r) || tried.has(r.key)) return;
         const lim = limitsFor(r);
@@ -238,7 +213,6 @@ export function createInsights(env) {
         check = { req: started.req, rowKey: r.key };
         env.report('info', `Market Insights: checking ${r.displayName}`);
     }
-    // the engine's state: this page's check's verdict, and its end; another's run ended lets a waiting check go
     function onState(s) {
         if (!s) return;
         if (check && s.req === check.req) {
@@ -258,18 +232,12 @@ export function createInsights(env) {
             render();
         }
     }
-    // a storage animal chosen again may be checked again
     function choose(f) {
         focus = f;
         if (f && f.kind === 'storage') tried.delete(f.rowKey);
     }
 
-    // ----- the left column: every species, as the game's Zoopedia lists them: Species Search over a
-    // well of rows, the species in Animal Storage first ("In storage"), then "All species", each group A to Z. A row is
-    // the Zoopedia's (AnimalListButton): the species' small portrait over the pill's left end, its name bold, cut with
-    // "…" to its width (specieslist.js; the game draws none), how many are in storage under it, and at the right its
-    // listings known ("–" until refreshed; the median and the age in the tooltip). Its picture the
-    // Zoopedia's, the adult in the usual coat. The search redraws only the list, so the box keeps its caret
+    // a row is the Zoopedia's (AnimalListButton); the search redraws only the list, so its box keeps its caret
     function speciesColumn() {
         const col = div('TradeCenterMaster_species TradeCenterMaster_spList');
         col.appendChild(parts.searchField(() => speciesSearch, v => {
@@ -283,7 +251,7 @@ export function createInsights(env) {
         drawSpecies();
         return col;
     }
-    let speciesBox = null;          // the list's scroller, so the search redraws only it
+    let speciesBox = null;
     function drawSpecies() {
         if (!speciesBox) return;
         const { content, vp, bar } = speciesBox;
@@ -328,7 +296,6 @@ export function createInsights(env) {
         });
     }
 
-    // ----- the Market pane
     function focusAnimal() {
         if (!focus) return null;
         if (focus.kind === 'market') return { ...focus.listing, isCC: true };
@@ -336,8 +303,6 @@ export function createInsights(env) {
         return r ? r.animal : null;
     }
 
-    // a group's row's icon, the game's own: the sex badge; the medal coin in its colours, none the
-    // game's dash in ink; the colour morph's icon, the usual coat the dash; the age dial; Yours the trade icon; All none
     function groupIcon(r) {
         const slot = div('TradeCenterMaster_groupIcon');
         if (r.sex != null && SEX_LOOK[r.sex]) {
@@ -355,8 +320,7 @@ export function createInsights(env) {
         }
         return slot;
     }
-    // a group's row's name: a colour morph's short name, its whole name in a tooltip, cut with "…" to
-    // its column's characters (fitName; the game draws no "…" itself). Prices by group's name column is wider
+    // each name column's room in characters (fitName)
     const NAME_FIT = { TradeCenterMaster_gtName: 40, TradeCenterMaster_moreName: 27 };
     function groupName(r, cls) {
         const full = r.morph ? env.names.morph(r.morph) : r.label;
@@ -365,11 +329,6 @@ export function createInsights(env) {
         return name;
     }
 
-    // Prices by group, open: the headings over fixed columns, each with its words in a tooltip,
-    // Median the one in full ink, Genes the game's Genetics icon; then the rows on cream in their groups (All and
-    // Yours, Sex and age, Medal, Colour morph), each group's heading over it. Every value column a fixed width and the
-    // name the rest, cut if it must be, so each column's values stand in one line. Only Median bold; the names
-    // in full ink; Yours faint while you list none
     const STAT_HEADS = ['Count', 'Min', 'P25', 'Median', 'Average', 'P75', 'Max', 'Genes'];
     function groupTable(groups) {
         const t = div('TradeCenterMaster_groupTable');
@@ -400,9 +359,6 @@ export function createInsights(env) {
         return t;
     }
 
-    // What lists for more: each group's rows against its base row, the base last with a fainter bar:
-    // the icon, the name, how many are listed, a bar for the median (every bar on one scale), the median after the CC
-    // leaf, then the multiple of the base's median ("4.7× No medal"), "–" when either side has too few listings to say
     function listsPanel(groups) {
         const p = look.panel('What lists for more');
         p.classList.add('TradeCenterMaster_more');
@@ -445,7 +401,6 @@ export function createInsights(env) {
         const list = listings();
         const b = book();
         const at = b && species ? b.refreshedAt(species) : undefined;
-        // your live listings of the species: their count in the pane's head, their prices as Prices by group's Yours
         const mine = ofSpecies(deskRows()).filter(isListing).map(r => r.animal);
         const yours = mine.length ? `${mine.length} yours` : 'none yours';
         const head = div('TradeCenterMaster_paneHead');
@@ -456,8 +411,6 @@ export function createInsights(env) {
         pane.appendChild(head);
         const { root, content } = scroller('TradeCenterMaster_paneBody', 'market');
         if (list.length) {
-            // the chart in a tan panel as the Animal pane's, "Market prices" and its controls in the heading row: the axis
-            // choice, then Bargains as the game's on/off toggle
             const panel = look.panel('Market prices');
             const head = panel.firstChild;
             head.classList.add('TradeCenterMaster_chartHead');
@@ -465,8 +418,6 @@ export function createInsights(env) {
             const bargains = look.toggleSwitch('Bargains', bargainsOnly);
             bargains.addEventListener('click', flipBargains);
             head.appendChild(bargains);
-            // the group shown: All, Female adult, Male adult, Elderly, as the game's toggle chips in a row
-            // under the heading; it filters the dots, the typical price and Prices by group together
             const groups = div('TradeCenterMaster_chartGroups');
             groups.appendChild(toggle(Object.entries(CHART_GROUPS).map(([k, label]) => chip(label, group === k, () => { group = k; render(); }))));
             panel.appendChild(groups);
@@ -479,7 +430,6 @@ export function createInsights(env) {
             const chart = buildChart(doc, {
                 listings: shown, axis,
                 ring: animal && Number.isFinite(ringX) ? { x: ringX, y: ringY, name: env.names.animal(animal.name) } : null,
-                // its own price line, from Recommended's comparables
                 own: animal && Number.isFinite(ringX) ? priceLine(animal, list, axis) : null,
                 highlight: new Set(comps.map(c => c.key)),
                 only: bargainsOnly ? new Set(marketRows(list).filter(x => x.b.bargain).map(x => x.l.key)) : null,
@@ -496,8 +446,6 @@ export function createInsights(env) {
                     if (r) plotRatio = r;
                 }, ms);
             }
-            // Prices by group: one row, as the Animal pane's genetics, the median of the listings shown
-            // at its right; open, the table. It follows the chart's group, as the dots do
             const byGroup = priceGroups(shown, mine.filter(a => inGroup(a, group)));
             const all = byGroup[0].rows[0];
             const tablePanel = look.panel();
@@ -508,7 +456,6 @@ export function createInsights(env) {
             if (f.body) f.body.appendChild(groupTable(byGroup));
             tablePanel.appendChild(f.el);
             content.appendChild(tablePanel);
-            // What lists for more, from all the species' listings
             const more = listsForMore(list);
             if (more.length) content.appendChild(listsPanel(more));
         }
@@ -516,13 +463,6 @@ export function createInsights(env) {
         return pane;
     }
 
-    // ----- the Animal pane, as the game's animal panel: its header band (the name, the species in
-    // italics, the sex badge), then in its scrolling body the game's panels: the Timeline (the life stage, the age and
-    // the animal's place on the stages' bar), its genetics folded into one row (Average genetics with the medal; open,
-    // the genes as Compare Mates shows them and the colour morph). Then, for a storage animal, Price
-    // steps, Prices with their place in line, Quick actions and Confidence, each figure once: Recommended and the default
-    // in Prices, the comparables and their group in Price steps. For a market listing, the Listing panel and Buy as the
-    // game's Adopt. No portrait: the list's row names the animal
     function animalPane() {
         const pane = div('TradeCenterMaster_pane TradeCenterMaster_animalPane');
         const animal = focusAnimal();
@@ -545,7 +485,7 @@ export function createInsights(env) {
         return pane;
     }
 
-    // the header band (InfoPanelContainer.css InfoPanelTopBar): the name, the species in the game's italics, the sex badge
+    // InfoPanelContainer.css InfoPanelTopBar
     function animalHead(c) {
         const head = div('TradeCenterMaster_animalHead');
         const name = div('TradeCenterMaster_animalName', c.animal);
@@ -564,8 +504,7 @@ export function createInsights(env) {
         return head;
     }
 
-    // the Timeline (look.js timelineOf): the species' stage ages from the game's data (species.js); a
-    // shoal has no bar, as in the game. Its tooltip gives the stage ages and the species' lifespan
+    // a shoal has no bar, as in the game
     function lifePanel(r) {
         const p = look.panel();
         const t = timelineOf(r.animal.maturity, r.age, lifeStagesOf(r.species));
@@ -578,11 +517,6 @@ export function createInsights(env) {
         return p;
     }
 
-    // the genetics, one row as the game's Market filter's Genetics row: the caret, the game's Genetics
-    // icon, "Average genetics", then at the right the medal in its own colours (none the game's dash in ink; "Genetic
-    // Rating: Gold" in its tooltip) and the gene score in %. Open, the genes the game shows for the animal (none for a
-    // shoal; Longevity and Fertility for an exhibit animal), each as a pill in the traffic light's colour, then the colour
-    // morph as the game's morph row
     function genesPanel(r, c) {
         const p = look.panel();
         const value = [];
@@ -608,7 +542,6 @@ export function createInsights(env) {
         return p;
     }
 
-    // a storage animal's prices: Price steps, Prices with their place in line, Quick actions, Confidence
     function storagePanels(r, animal, list) {
         // the game's limits, price and quick prices only for the animal selected in its own list
         const slot = r.context[r.context.length - 1];
@@ -616,8 +549,6 @@ export function createInsights(env) {
         const name = env.names.animal(animal.name);
         const cheapestPct = (env.setting && env.setting('cheapestPct')) ?? 0;
         const placePct = (env.setting && env.setting('placePct')) ?? 25, releaseTimes = (env.setting && env.setting('releaseTimes')) ?? 10;
-        // each row's tooltip, one sentence about this animal with its own numbers: on its label, and on
-        // its value where the value is a word (Scaled, Level, Guessed step)
         const tips = paneTips(animal, list, { rule: rule(), limits: lim, cheapestPct, placePct, releaseTimes, name, species: env.names.species(animal.species) });
         const tipped = (row, text, value = false) => {
             if (!text) return row;
@@ -639,8 +570,6 @@ export function createInsights(env) {
         const quick = v ? { tradeCash: typeof v.quickTradePrice === 'number' ? v.quickTradePrice / 100 : null,
             releaseCC: typeof v.quickReleasePrice === 'number' ? v.quickReleasePrice : null } : {};
         const all = everyPrice(animal, list, { rule: rule(), cheapestPct, placePct, releaseTimes, limits: lim, quick });
-        // each price's place among the comparables, then as a multiple of what Quick release pays, "–"
-        // until that is known; each heading and value with its tooltip in words
         const release = quick.releaseCC > 0 ? quick.releaseCC : null;
         const comps = all.find(p => p.of > 0);
         const prices = look.panel('Prices', 'In line', { text: '× Release', cls: 'TradeCenterMaster_colTimes' });
@@ -680,8 +609,6 @@ export function createInsights(env) {
         return [steps, prices, actions, conf];
     }
 
-    // a market listing against the curve: its asking price, against its own Recommended, the default price, the
-    // margin, whether a bargain; a good reading in the game's positive colour
     function listingPanel(listing, list) {
         const b = bargainOf(listing, list, rule(), bargainPct());
         const p = look.panel('Listing');
@@ -695,8 +622,7 @@ export function createInsights(env) {
         return p;
     }
 
-    // ----- Buy, as the game's Adopt (AnimalMarketInfoPanel.js: rust for a CC listing, its trade icon, the price at
-    // its right): the live price once the game has told it, never the book's; the end of a buy in its words
+    // the live price once the game has told it, never the book's
     function buyButton(listing) {
         const out = outcomes.get(listing.key);
         const mine = buying && buying.key === listing.key;
@@ -749,7 +675,6 @@ export function createInsights(env) {
         render();
     }
 
-    // ----- the animal list
     function listRows() {
         const list = listings();
         if (tab === 'market') {
@@ -771,7 +696,6 @@ export function createInsights(env) {
         });
     }
 
-    // the list under the panes: the tabs as the game's toggle, the table in the shared look; the chosen row Rose Pink
     function animalList() {
         const box = div('TradeCenterMaster_insBottom');
         const tabs = div('TradeCenterMaster_sideLine TradeCenterMaster_paneTools');
@@ -834,7 +758,6 @@ export function createInsights(env) {
         // a tooltip up on an element this redraw takes away never gets its mouseleave
         if (typeof env.hideTip === 'function') env.hideTip();
         rowsSig = storageSig();
-        // the animal in the Animal pane checked; one waiting that left the pane isn't
         if (wanted && !(focus && focus.kind === 'storage' && focus.rowKey === wanted)) wanted = null;
         ensureChecked(focusRow());
         const body = env.page.body;
@@ -851,12 +774,10 @@ export function createInsights(env) {
         body.appendChild(wrap);
     }
 
-    // the species shown, as its button does (deskparts.js createPriceRefresh); a click while one goes does nothing
     async function refreshPrices() {
         if (species) await refresher.start([rawSpecies()]);
     }
 
-    // no species chosen: the book's first, else the first of Storage's rows, else none yet
     function chooseSpecies() {
         const b = book();
         const first = b ? speciesRows(b)[0] : null;
@@ -868,7 +789,6 @@ export function createInsights(env) {
     // toolbar: the storage panel's selected animal, else the species shown last, else the book's first)
     function open(target = {}) {
         if (typeof env.hideTip === 'function') env.hideTip();
-        // the folded rows closed again, as the game's filter pop-up opens
         Object.keys(folds).forEach(k => { folds[k] = false; });
         const slot = target.slot || env.selectedSlot();
         const row = slot ? deskRows().find(r => r.context[r.context.length - 1] === slot) : null;
@@ -884,13 +804,11 @@ export function createInsights(env) {
     return {
         open,
         render,
-        // storage's rows changed: a redraw only when what the page shows of them did
         onRows() {
             if (!env.page.isShown() || storageSig() === rowsSig) return;
             if (!species) chooseSpecies();
             render();
         },
-        // the price book changed (a refresh): a listing in the Animal pane the refresh no longer has goes
         onBook() {
             if (focus && focus.kind === 'market' && !listings().some(l => l.key === focus.listing.key)) focus = null;
             if (env.page.isShown()) render();
@@ -917,7 +835,6 @@ export function createInsights(env) {
     };
 }
 
-// the page's Market Insights, once BEAST has started the mod: Quick List's magnifier opens it for an animal
 let current = null;
 let currentPage = null;
 export function openInsights(target) {
@@ -927,7 +844,6 @@ export function openInsights(target) {
     return true;
 }
 
-// BEAST calls it once the script has imported (beast.js)
 export async function start(mod) {
     if (!mod.pages) throw new Error('no pages on the handle (BEAST 0.1 with mod pages needed)');
     const page = mod.pages.get(PAGE);
@@ -975,7 +891,7 @@ export async function start(mod) {
                 const v = read(['animalTradeListingData'], f);
                 return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
             };
-            // the game's default listing price, and what its quick actions pay (Quick trade in hundredths, seen in the game)
+            // Quick trade in hundredths (seen in the game)
             return { ...l, def: num('tradePriceDefault'), quickTrade: num('quickTradePrice'), quickRelease: num('quickReleasePrice') };
         },
         buy: (listing, onUpdate) => buyListing({

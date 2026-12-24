@@ -1,13 +1,11 @@
-// The look TCM's tables and panes share: facts drawn as the game's trade centre and its animal info panel draw them
-// (BEAST DESIGN.md). deskrows.js cells() gives the values and the look; this file turns them into elements.
+// BEAST DESIGN.md. deskrows.js cells() gives the values and the look; this file turns them into elements.
 import { Maturity } from './animal.js';
 
-// a column: its heading (the game's icon, else its word), its width class, the weight of its text
-// (strong: the facts a desk is read by; soft: supporting facts)
+// weight: strong, the facts a desk is read by; soft, supporting facts
 export const COLUMN_LOOK = Object.freeze({
     animal: Object.freeze({ head: 'Name', weight: 'BEAST_strong' }),
     species: Object.freeze({ head: 'Species', weight: 'BEAST_soft' }),
-    // the Storage tab's own headings (AnimalMarketStorage.js getStorageColumns): sex and medal by icon, Maturity by word
+    // AnimalMarketStorage.js getStorageColumns
     sex: Object.freeze({ headIcon: 'img/icons/IconGender.svg', tip: 'Sex' }),
     age: Object.freeze({ head: 'Maturity' }),
     rating: Object.freeze({ headIcon: 'img/icons/IconMedalStandard.svg', tip: 'Genetic Ratings' }),
@@ -16,8 +14,7 @@ export const COLUMN_LOOK = Object.freeze({
     l: Object.freeze({ headIcon: 'img/icons/IconLongevity.svg', tip: 'Longevity' }),
     f: Object.freeze({ headIcon: 'img/icons/IconFertility.svg', tip: 'Fertility' }),
     i: Object.freeze({ headIcon: 'img/icons/IconImmunity.svg', tip: 'Immunity' }),
-    // the colour morph as the game's icon for it (the Trading filter's Colour morph, AppealFilterModal.js:34; the info
-    // panel's, HabitatAndExhibitInfo.js:41), its name in a tooltip; the species' common colouring faint
+    // AppealFilterModal.js:34, HabitatAndExhibitInfo.js:41
     morph: Object.freeze({ headIcon: 'img/icons/Icon_ColourVariant.svg', tip: 'Colour morph' }),
     price: Object.freeze({ head: 'Price', weight: 'BEAST_strong' }),
     confidence: Object.freeze({ head: 'Confidence' }),
@@ -27,11 +24,10 @@ const LEVEL_CLASS = Object.freeze({ good: 'BEAST_good', warn: 'BEAST_warn', bad:
 export const CONFIDENCE_BARS = Object.freeze({ high: 3, medium: 2, low: 1, none: 0 });
 export const CONFIDENCE_WORDS = Object.freeze({ high: 'High', medium: 'Medium', low: 'Low', none: 'None' });
 export const MORPH_ICON = 'img/icons/Icon_ColourVariant.svg';
-// a price held to the game's cap: the game's lock before it
 export const CAP_ICON = 'img/icons/IconLock.svg';
-// a CC amount: the game's CC leaf before it (AnimalStorageInfoPanel.js listItemInfoIcon)
+// AnimalStorageInfoPanel.js listItemInfoIcon
 export const CC_ICON = 'img/icons/Icon_ConservationCredits.svg';
-// the game's square for a Timeline mark (AnimalLifeTime.css timelineNodeIcon)
+// AnimalLifeTime.css timelineNodeIcon
 export const TIMELINE_MARK = 'img/icons/Timeline_Square.svg';
 // the Timeline row's icon (GameTypes.js getAnimalAgeData: the same for every stage)
 export const TIMELINE_ICON = 'img/icons/IconJuvenile.svg';
@@ -62,7 +58,7 @@ export function timelineOf(maturity, age, stages) {
     const now = LIFE_OF_MATURITY[maturity];
     const stage = now == null ? null : LIFE[now];
     const y = typeof age === 'number' && Number.isFinite(age) && age >= 0 ? age : null;
-    // the game's row: "Elderly, 7.4 years old", the years rounded down to a tenth (AnimalLife.js)
+    // the game rounds the years down to a tenth (AnimalLife.js)
     const old = y == null ? null : `${(Math.floor(y * 10) / 10).toFixed(1)} years old`;
     const words = stage ? (old ? `${stage.words}, ${old}` : stage.words) : (old || '–');
     const scaled = !!(stages && stages.max > 0);
@@ -80,9 +76,7 @@ export function timelineOf(maturity, age, stages) {
     return { stage: stage ? stage.id : null, words, scaled, parts, fill, arrow, marks, tip };
 }
 
-// a gene's pill as the game's Compare Mates draws it (ParentDisplay.js NeedsBarListItem; NeedsBar.css): its colour the
-// traffic light's (deskrows.js geneLevel), a white bar for the value in a dark track, the value with %. pct: 0 to 100,
-// or null; level: 'good', 'warn', 'bad' or null
+// ParentDisplay.js NeedsBarListItem; NeedsBar.css. pct: 0 to 100, or null; level: 'good', 'warn', 'bad' or null
 export function pillOf(pct, level) {
     const known = typeof pct === 'number' && Number.isFinite(pct);
     return { cls: `TradeCenterMaster_pill_${known && level ? level : 'none'}`, width: known ? `${Math.max(0, Math.min(100, pct))}%` : '0%', text: known ? `${pct}%` : '–' };
@@ -102,7 +96,6 @@ export function createLook(doc) {
         return i;
     }
 
-    // a heading cell: the game's icon, else the word, in Label style
     function headCell(k, extra = '') {
         const look = COLUMN_LOOK[k] || { head: k };
         const cell = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k} BEAST_label${extra ? ` ${extra}` : ''}`);
@@ -111,7 +104,7 @@ export function createLook(doc) {
         return { cell, tip: look.tip || null };
     }
 
-    // the game's checkbox: its frame at 20% brown, filled pink when ticked (Tick.css, smallTick)
+    // Tick.css smallTick
     function tickBox(on, cls = '') {
         const box = el('div', `TradeCenterMaster_cell TradeCenterMaster_tick${cls ? ` ${cls}` : ''}`);
         const t = el('div', 'TradeCenterMaster_tickBox');
@@ -121,8 +114,7 @@ export function createLook(doc) {
         return box;
     }
 
-    // a body cell for a shared column, from deskrows.js cells(): c[k] is its text, c.look its icons and levels. A
-    // text cell carries its text and weight itself; an icon cell holds the icon (and the age its years)
+    // c: deskrows.js cells(): c[k] is its text, c.look its icons and levels
     function bodyCell(k, c) {
         const cell = el('div', `TradeCenterMaster_cell TradeCenterMaster_c_${k}`);
         const text = (cls, value) => {
@@ -146,11 +138,11 @@ export function createLook(doc) {
             return cell;
         }
         if (k === 'rating') {
-            // a medal in its own colours, none as the game's dash in ink (GameTypes.js getAppealIconAndMod: textFilter)
+            // GameTypes.js getAppealIconAndMod: textFilter
             if (L.medal) cell.appendChild(icon(L.medal, `TradeCenterMaster_medal${c.rating === 'None' ? '' : ' TradeCenterMaster_noFilter'}`));
             return cell;
         }
-        // a gene's value bold in its traffic-light colour, as the game's (MiniGeneticStatItem.css: 1.1111em bold)
+        // MiniGeneticStatItem.css: 1.1111em bold
         if (k === 'v' || k === 'l' || k === 'f' || k === 'i') return text(`BEAST_strong ${L[k] ? LEVEL_CLASS[L[k]] : 'BEAST_faint'}`, c[k]);
         // the icon, its name for the table's tooltip (the desk adds it: this file has no tooltips); none without a name
         if (k === 'morph') {
@@ -173,8 +165,7 @@ export function createLook(doc) {
         return text(look.weight, c[k]);
     }
 
-    // the game's on/off toggle (ToggleButton.js, ToggleButton.css): its label, then the switch, the game's frame at 20%
-    // brown and the thumb, brown at the left, pink at the right when on. The caller adds the click
+    // ToggleButton.js. The caller adds the click
     function toggleSwitch(label, on) {
         const t = el('div', `TradeCenterMaster_switch${on ? ' TradeCenterMaster_on' : ''}`);
         t.appendChild(el('div', 'TradeCenterMaster_switchLabel BEAST_text', label));
@@ -185,9 +176,8 @@ export function createLook(doc) {
         return t;
     }
 
-    // ----- the game's info panel pieces
-    // a panel as the game's InnerPanel: paper shade 20, rounded, its heading bold at the title size; colHeads: the
-    // headings of the columns at its right, in order ("In line", { text: '× Release', cls: 'TradeCenterMaster_colTimes' })
+    // colHeads: the headings of the columns at its right, in order ("In line", { text: '× Release', cls:
+    // 'TradeCenterMaster_colTimes' })
     function panel(title, ...colHeads) {
         const p = el('div', 'TradeCenterMaster_panel');
         if (title) {
@@ -204,10 +194,8 @@ export function createLook(doc) {
         return p;
     }
 
-    // an information row as the game's ListItem: cream, rounded, no outline (an outlined pill means "click me" in the
-    // game); its icon, its label taking the room left, its value bold at the right, a CC amount after the game's CC leaf;
-    // place: the column at its right ("4 of 7"), '' for an empty one, undefined for none; times: the column after it
-    // ("48×"), the same. valueCls: the value's colour
+    // No outline: an outlined pill means "click me" in the game. place: the column at its right ("4 of 7"), '' for an
+    // empty one, undefined for none; times: the column after it ("48×"), the same. valueCls: the value's colour
     function infoRow({ icon: src, label, value, cc, place, times, valueCls, cls }) {
         const row = el('div', `TradeCenterMaster_infoRow${cls ? ` ${cls}` : ''}`);
         if (src) row.appendChild(icon(src, 'TradeCenterMaster_infoIcon'));
@@ -223,7 +211,6 @@ export function createLook(doc) {
         return row;
     }
 
-    // a gene's row as the game's Compare Mates: its icon and name, then its pill (pillOf)
     function geneRow(src, label, pct, level) {
         const row = infoRow({ icon: src, label, cls: 'TradeCenterMaster_gene' });
         const p = pillOf(pct, level);
@@ -238,8 +225,7 @@ export function createLook(doc) {
         return row;
     }
 
-    // the Timeline's two pieces (AnimalLife.js): the row with the game's icon in its green circle and the words, and the
-    // card with the bar (t: timelineOf). The caller adds the card's tooltip
+    // AnimalLife.js. t: timelineOf. The caller adds the card's tooltip
     function timeline(t) {
         const row = infoRow({ label: '', value: t.words, cls: 'TradeCenterMaster_tlRow' });
         const badge = el('div', 'TradeCenterMaster_tlIcon');
@@ -252,8 +238,6 @@ export function createLook(doc) {
             if (to != null) e.style.width = `${((to - from) * 100).toFixed(2)}%`;
             return e;
         };
-        // the track, each stage a part with a gap after it but the last; then the fill over it, a gap after each stage
-        // passed whole
         t.parts.forEach((p, i) => bar.appendChild(at(el('div', `TradeCenterMaster_tlSeg${i === t.parts.length - 1 ? ' TradeCenterMaster_tlLast' : ''}`), p.from, p.to)));
         for (const f of t.fill) {
             bar.appendChild(at(el('div', `TradeCenterMaster_tlFill TradeCenterMaster_tl_${f.colour}${f.whole && f.to < 1 ? '' : ' TradeCenterMaster_tlLast'}`), f.from, f.to));
@@ -266,12 +250,8 @@ export function createLook(doc) {
         return { row, card };
     }
 
-    // a row that opens, as the game's ListItem with expanded (ListItem.js; the Market filter's
-    // Genetics row, SpeciesHabitatFilterModal.js): a cream pill with the list item's outline, the outline that says
-    // "click me" (ButtonOutline.css listItem), Rose Pink at its edge on hover; inside it the caret (ArrowComponent:
-    // shapes_caretfill.svg, down while closed, up while open) before the icon, the label, the value bold at the right.
-    // value: text, or elements to put there. Open, the rows under it go in body, indented as the filter's sub-rows. The
-    // caller keeps the state and redraws on the click (onToggle). { el, row, body }: body null while closed
+    // The game's ListItem with expanded (ListItem.js, SpeciesHabitatFilterModal.js). value: text, or elements to put
+    // there. The caller keeps the state and redraws on the click (onToggle). { el, row, body }: body null while closed
     function fold({ icon: src, label, value, open, onToggle }) {
         const root = el('div', `TradeCenterMaster_fold${open ? ' TradeCenterMaster_open' : ''}`);
         const row = el('div', 'TradeCenterMaster_foldRow');

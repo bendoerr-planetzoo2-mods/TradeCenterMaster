@@ -1,5 +1,3 @@
-// The Trades Desk's listings, their staleness, the new prices and the jobs.
-//
 // Game facts, from PZ2QoL's My listings (d9e56bf):
 //  - the player's own listings are the storage rows on the market (auctionTimerSeconds over 0), asking the row's
 //    auctionPrice; the game's Market never shows them (seen in the game), so the price book holds none of them;
@@ -11,7 +9,7 @@ import { nameMatch } from './deskrows.js';
 
 export const MAX_HOURS = 12;
 export const DEFAULT_HOURS = 6;
-export const EXPIRING_S = 3600;        // Expiring < 1h
+export const EXPIRING_S = 3600;
 export const STALE_AT = 50;
 export const WATCH_AT = 25;
 export const PREMIUM_FROM = -0.05;
@@ -25,7 +23,6 @@ export const BACK_WAIT_MS = 30000;     // and for how long, before it lists thos
 export const VERDICTS = Object.freeze({ stale: 'Stale', watch: 'Watch', under: 'Underpriced', ok: 'Healthy', nodata: 'No data' });
 export const SHOW = Object.freeze({ all: 'All', ...VERDICTS });
 export const TABS = Object.freeze({ reprice: 'Reprice', unlist: 'Unlist' });
-// the Trades Desk's price rules: the Sales Desk's six and Cut mine by %
 export const RULES = Object.freeze([
     Object.freeze({ kind: 'recommended', label: 'Recommended ±%' }),
     Object.freeze({ kind: 'suggested', label: 'Suggested' }),
@@ -35,12 +32,10 @@ export const RULES = Object.freeze([
     Object.freeze({ kind: 'release', label: 'Quick release ×' }),
     Object.freeze({ kind: 'cutMine', label: 'Cut mine by %' }),
 ]);
-// the staleness formula, the Staleness column's tooltip
 export const FORMULA = 'Staleness = 100 × (½ premium + ½ place in line) × (½ + ½ time up). Premium: 0 at 5% under Recommended, 1 at 30% over. Stale ≥ 50, Watch ≥ 25. Underpriced: 15% under Recommended and the cheapest. Time up not known (a listing made in the game\'s own dialog): counted as none';
 
 const clamp01 = x => Math.max(0, Math.min(1, x));
 
-// a desk row (deskrows.js deskRow) that is one of the player's listings
 export const isListing = r => r.timer > 0;
 
 // how long it has been up: { left, duration, up, frac } in seconds. hours: its length when known, a listing this page's
@@ -55,7 +50,6 @@ export function clockOf(left, hours) {
     return { left: l, duration, up, frac: duration > 0 ? clamp01(up / duration) : 0 };
 }
 
-// "4h 10m", "35m", "<1m"
 export function spanText(seconds) {
     if (!(seconds > 0)) return '0m';
     const m = Math.floor(seconds / 60);
@@ -129,7 +123,6 @@ export function planReprice(rows) {
     };
 }
 
-// The left column: each species with its listings, stale, watch and expiring counts, most listings first.
 export function speciesCounts(rows) {
     const m = new Map();
     for (const x of rows) {
@@ -154,13 +147,11 @@ export function filterRows(rows, f) {
 }
 
 const ORDER = ['stale', 'watch', 'under', 'ok', 'nodata'];
-// most urgent first, then the highest score, then the least time left
 export function sortRows(rows) {
     return rows.slice().sort((p, q) => ORDER.indexOf(p.a.verdict) - ORDER.indexOf(q.a.verdict)
         || ((q.a.score ?? -1) - (p.a.score ?? -1)) || (p.a.clock.left - q.a.clock.left));
 }
 
-// The unlist job: each listing by its slot and the print of the animal its row shows. slotOf(row), printOf(row)
 export function unlistJob(rows, slotOf, printOf) {
     return { items: rows.map(x => ({ key: slotOf(x.row), print: printOf(x.row), rowKey: x.row.key })) };
 }
@@ -192,7 +183,6 @@ export function relistJob(off, rows, hours, slotOf, printOf) {
     return { items, missing };
 }
 
-// "+12%", "−8%", "±0%", "–" with no Recommended
 export function vsText(a) {
     if (a.premium == null) return '–';
     const p = Math.round(a.premium * 100);

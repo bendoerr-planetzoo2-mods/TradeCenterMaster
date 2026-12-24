@@ -1,5 +1,3 @@
-// The Sales Desk page.
-//
 // - Rows come from BEAST's data layer (the Storage list's rows, deskrows.js). Recommended prices come from the price book,
 //   which only Refresh prices fills.
 // - Check storage runs the engine's check job on the shown species' animals the market might take: the engine selects each
@@ -23,25 +21,22 @@ import { speciesId } from './species.js';
 import { createRange, dragging as sliderDragging, letGo } from './slider.js';
 import { createDeskParts, createPriceRefresh, fitCell, ICON_CC, ICON_TICK, LEVEL_TEXT, NO_ENGINE, WHEEL_ROWS } from './deskparts.js';
 
-// the parts this desk shares with the Trades Desk (deskparts.js), as this desk named them
 export { ICON_CC, ICON_EXPAND, ICON_PRICING, ICON_REFRESH_PRICES, ICON_TICK, SEARCH_MS, WHEEL_ROWS } from './deskparts.js';
 export const PAGE = 'SalesDesk';
 export const ICON_CHECK = 'img/icons/IconInspect.svg';
 // Read storage again: not Icon_Cycle, which is Refresh prices' on the other pages
 export const ICON_REREAD = 'img/icons/Icon_CircleWithArrows.svg';
-// the actions' icons, the game's own (AnimalStorageInfoPanel.js: Quick trade's cash, Quick release's credits, Rehome's;
-// the toolbar's Sales Desk gavel for the market); they mark the cards' values too
+// the game's own: AnimalStorageInfoPanel.js
 export const ACTION_ICONS = Object.freeze({
     list: 'img/icons/IconTrade.svg', quicktrade: 'img/icons/Icon_Cash_Symbol.svg',
     release: 'img/icons/Icon_ConservationCredits.svg', rehome: 'img/icons/IconRehome.svg',
 });
-// the value chips' currency icons, the game's ButtonWithValue's (AnimalStorageInfoPanel.js:320-321); CC's is deskparts.js's
+// AnimalStorageInfoPanel.js:320-321
 export const ICON_CASH = 'img/icons/Icon_Cash.svg';
-// the actions' words: no count
 export const ACTION_WORDS = Object.freeze({ list: 'List on market', quicktrade: 'Quick trade', release: 'Quick release', rehome: 'Rehome' });
 const QUICK = ['quicktrade', 'release', 'rehome'];
 export const REDRAW_MS = 250;      // a run's results redraw the desk at most this often
-// the band's round buttons, the game's (AnimalMarketMarket.js: the round filter and reset buttons)
+// AnimalMarketMarket.js
 export const ICON_FILTER = 'img/icons/Icon_Filter.svg';
 export const ICON_RESET = 'img/icons/reset.svg';
 // what Check storage leaves out: an animal listed or being moved, as the engine's check does (tcm.engine.lua). A pregnant,
@@ -50,10 +45,7 @@ const CHECK_SKIPS = new Set(['listed', 'moving']);
 const AGE_LABELS = { juvenile: 'Juvenile', young: 'Young', adult: 'Adult', elderly: 'Elderly' };
 const MEDAL_LABELS = { none: 'None', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
 const TAG_LABELS = ['No tag', 'Sell', 'Release', 'Move', 'Keep'];
-// the gene ranges' And and Or: each choice's words and tooltip
 const GENE_JOIN = Object.freeze({ and: ['And', 'In all the ranges you set'], or: ['Or', 'In any range you set'] });
-// the table's columns, in order: their look is look.js's; a small gap
-// before the medal and after the colour morph (tcm.css)
 export const COLUMNS = ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'v', 'l', 'f', 'i', 'morph', 'price', 'confidence', 'state'];
 // the name columns' widths (tcm.css) and weights, their names cut to them with "…" (deskparts.js fitCell)
 export const NAME_CELLS = Object.freeze({ animal: Object.freeze([9.5, 'bold']), species: Object.freeze([5.5, 'regular']) });
@@ -62,7 +54,6 @@ export const NAME_CELLS = Object.freeze({ animal: Object.freeze([9.5, 'bold']), 
 // printOf in the game
 export const printOfRow = r => printOfValues(r.values);
 
-// the check job's animals: the shown species' rows a check can read (not checked yet or checked)
 export function checkItems(rows, species, printOf) {
     return rows
         .filter(r => (!species || r.species === species) && !CHECK_SKIPS.has(r.block))
@@ -80,19 +71,18 @@ export function createSalesDesk(env) {
     const look = createLook(doc);
     let filters = normalize(null);
     let rows = [];
-    let filtersOpen = false;      // the filter pop-up
+    let filtersOpen = false;
     let run = null;                 // the run going: { req, mode, rowKeys (in the order sent), total, done }
-    let wellScroll = 0;             // the actions view's well, scrolled
-    let pricingOpen = false;        // Market Pricing's menu
+    let wellScroll = 0;
+    let pricingOpen = false;
     const checkQueue = new Set();   // ticked rows waiting for their check (ticking checks an animal at once)
     let opts = { rule: { kind: 'recommended', pct: -3 }, hours: 'max', onRefused: 'leave' };
-    let lastResult = '';            // the last run's results, counted
+    let lastResult = '';
     let scroll = 0;
-    let speciesScroll = 0;         // the species list's place, kept across redraws
+    let speciesScroll = 0;
     let pending = false;            // rows changed while a box was being typed in
     let redrawTimer = null;
     let ui = null;                  // the drawn desk's parts the search redraws in place: { middle, table, shown, reset }
-    // a box typed in, or a range dragged: redraws wait
     const typing = () => (typeof env.typing === 'function' && env.typing()) || sliderDragging();
     // Ticks and verdicts are kept by BEAST's row key, which the data layer builds from the animal's values (species,
     // name, sex, the four genes, colour morph, source; BEAST datacore.js), not the game's slot (animal_N): a rebuild,
@@ -101,7 +91,6 @@ export function createSalesDesk(env) {
     const ticked = new Set();
     const verdicts = new Map();     // row key -> the engine's verdict
 
-    // the parts both desks draw (deskparts.js); a box left reads the rows that came while it was typed in
     const parts = createDeskParts({
         doc, env, look,
         leave: () => {
@@ -113,14 +102,12 @@ export function createSalesDesk(env) {
         },
     });
     const { el, chip, toggle, divider, box, iconButton } = parts;
-    // Refresh prices: every species shown, one after another; its progress in the panel
     const refresher = createPriceRefresh({
         env, parts, look, who: 'Sales Desk',
         idle: () => !run,
         render: () => render(),
         renderPanel: () => renderPanel(),
         typing,
-        // the selected animals' checks that waited for the Market
         ended: () => startChecks(),
         done: text => {
             lastResult = text;
@@ -129,14 +116,11 @@ export function createSalesDesk(env) {
             else render();
         },
     });
-    // a refresh paging the Market, this desk's or another's: no run starts meanwhile, as the Trades Desk keeps them
-    // apart
     const marketBusy = () => refresher.busy();
 
     function setFilters(patch) {
         filters = normalize({ ...filters, ...patch });
         scroll = 0;
-        // rows that came while a range was dragged or a box typed in are read now
         if (pending && !typing()) {
             pending = false;
             refresh();
@@ -146,7 +130,6 @@ export function createSalesDesk(env) {
 
     const toggleIn = (list, v) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
 
-    // the rows from BEAST's data layer, made desk rows
     function refresh() {
         const out = [];
         for (const d of env.data()) {
@@ -161,10 +144,8 @@ export function createSalesDesk(env) {
         for (const k of [...ticked]) if (!keys.has(k)) ticked.delete(k);
     }
 
-    // the species list, Market Insights' (specieslist.js): All species on top, then the species in storage, most
-    // sellable first; each its count of sellable animals and the Quick trade only ones ("6 · 2"), told in its tooltip
+    // a species' count: its sellable animals and the Quick trade only ones ("6 · 2")
     const zooIcons = () => (env.market && typeof env.market.zoopediaIcons === 'function' ? env.market.zoopediaIcons() : null);
-    // under a species' name, its market's size: the listings its last Refresh prices read, as Market Insights counts them
     function marketLine(k) {
         if (!k) return { sub: 'Not refreshed', subNever: true, subTip: 'Refresh prices reads its listings' };
         return { sub: listingsText(k.count), subTip: `${listingsText(k.count)}, median ${cc(k.median)} CC, ${ago(env.now() - k.at)}` };
@@ -189,7 +170,6 @@ export function createSalesDesk(env) {
         });
     }
 
-    // a group of filters in the pop-up: its label, then its options as the game's toggle
     function group(label, ...items) {
         const g = el('div', 'TradeCenterMaster_group');
         g.appendChild(el('div', 'TradeCenterMaster_groupLabel BEAST_label BEAST_soft', label));
@@ -197,7 +177,6 @@ export function createSalesDesk(env) {
         return g;
     }
 
-    // a min-max range in whole points, the game's way to pick a span
     const range = (prefix, label) => createRange({
         doc, label, lo: filters[`${prefix}Min`], hi: filters[`${prefix}Max`],
         commit: (lo, hi) => setFilters({ [`${prefix}Min`]: lo, [`${prefix}Max`]: hi }),
@@ -207,8 +186,6 @@ export function createSalesDesk(env) {
     const popupCount = f => activeCount(f).total - (f.text.trim() ? 1 : 0);
     const anyFilter = f => activeCount(f).total > 0;
 
-    // the band above the table: Refresh prices, the search field, then the game's round
-    // Filters and Reset buttons, each with its tooltip; the shown count and the tick commands at the right
     function filterBar(shown) {
         const bar = el('div', 'TradeCenterMaster_filters');
         bar.appendChild(refresher.button(shownSpecies));
@@ -228,14 +205,12 @@ export function createSalesDesk(env) {
         }, !anyFilter(filters), `TradeCenterMaster_pick TradeCenterMaster_reset${anyFilter(filters) ? ' BEAST_on' : ''}`, true);
         bar.appendChild(reset);
         bar.appendChild(el('div', 'TradeCenterMaster_grow'));
-        // the shown count, and under it what is selected ("selected", not "ticked")
         const counts = parts.counts(shown.length, ticked.size);
         bar.appendChild(counts.root);
         ui = { ...(ui || {}), shown: counts.shown, reset };
         return bar;
     }
 
-    // every filter back to its start; the species chosen stays (the left column)
     const resetFilters = f => ({ ...reset(f), species: f.species });
 
     // the table and what follows it redrawn in place, the band kept (the search typing)
@@ -258,14 +233,9 @@ export function createSalesDesk(env) {
         }
     }
 
-    // the species shown now, for Refresh prices (deskparts.js createPriceRefresh): the search redraws the table without
-    // the band, so the button reads them at the press and its tooltip at the hover
     const shownSpecies = () => [...new Set(filterRows(rows, filters).map(r => r.species))];
 
-    // the pop-up under Filters: the game's filter pop-up frame (FiltersPopup.js): its
-    // green header with the filter icon, "Filters" and an X; the filters in a well (InnerPanel's background); a footer
-    // strip with Reset Filters and Apply. One filter a row, toggles and ranges, Genes
-    // first. A pick changes the table at once, as the game's; Apply only closes
+    // FiltersPopup.js. A pick changes the table at once, as the game's; Apply only closes
     function filterPopup() {
         const pop = el('div', 'TradeCenterMaster_filterPopup');
         const head = el('div', 'TradeCenterMaster_popupHead');
@@ -311,7 +281,6 @@ export function createSalesDesk(env) {
         genes.appendChild(range('l', 'Longevity'));
         genes.appendChild(range('f', 'Fertility'));
         genes.appendChild(range('i', 'Immunity'));
-        // beside them, whether an animal must be in all the ranges set or in any one
         const join = el('div', 'TradeCenterMaster_geneJoin');
         join.appendChild(el('div', 'TradeCenterMaster_groupLabel BEAST_label BEAST_soft', 'Ranges'));
         join.appendChild(toggle(Object.entries(GENE_JOIN).map(([k, [label, tip]]) => {
@@ -360,16 +329,12 @@ export function createSalesDesk(env) {
         return pop;
     }
 
-    // the table: the game's checkbox, then the columns in the game's look (look.js); the sorted column
-    // tinted pink, as the game's (the desk's order: sellable first, then genes)
-    // a row a tick can take: any some action can (not on the market, not moving); each action's button counts the
-    // ones it takes. Tick all leaves the Keep tag alone unless the player filtered to it, as before
+    // any some action can take (not on the market, not moving). Tick all leaves the Keep tag alone unless the player
+    // filtered to it
     const pickable = r => r.block !== 'listed' && r.block !== 'moving';
     const canTick = list => list.filter(r => pickable(r) && !(r.tag === TAG_KEEP && !filters.tags.includes(TAG_KEEP)));
 
-    // each line: its tick box outside the row's pill, as the game's Storage list; the heading's box
-    // ticks every shown row that can be ticked, or unticks the shown ones when they all are (Tick all shown and
-    // Untick shown, as the game's select-all box, ManagementListHeadingContainer.js)
+    // the heading's box as the game's select-all box (ManagementListHeadingContainer.js)
     function table(shown) {
         const t = el('div', 'TradeCenterMaster_table');
         const can = canTick(shown);
@@ -403,7 +368,6 @@ export function createSalesDesk(env) {
         const content = el('div', 'TradeCenterMaster_content');
         vp.appendChild(content);
         for (const r of shown) {
-            // the Price column follows Market Pricing: the price the panel would list at, held to the cap
             const priced = { ...r, price: rulePriceOf(r) };
             const c = cells(priced, env.names);
             const on = ticked.has(r.key);
@@ -444,15 +408,13 @@ export function createSalesDesk(env) {
 
 
     const nameOf = r => r.displayName ?? String(r.animal.name ?? '');
-    // what an animal lists for at the price set, held to the game's cap once a check knows it
     const rulePriceOf = r => Number(env.listPrice(opts.rule, r.animal, (quickValue(r, 'release') || {}).amount)) || 0;
     // what the panel shows a row listing at; the run sends the rule's own price, which the engine holds to the limits it
     // reads at the run
     const listPriceOf = r => heldToCap(rulePriceOf(r), r.cap, r.floor);
-    // why a price shows lower than the rule gives
     const capTip = (price, cap) => `Held to the game's cap of ${moneyText({ amount: cap, cash: false })}; the price set is ${moneyText({ amount: price, cash: false })}`;
 
-    // ticking checks an animal at once: a check job for the ticked rows with no verdict, queued behind a run going. Each takes about half a second
+    // a check takes about half a second
     function ensureChecked(list) {
         if (!env.checkOnTick) return;
         for (const r of list) if (!verdicts.has(r.key) && pickable(r)) checkQueue.add(r.key);
@@ -471,10 +433,9 @@ export function createSalesDesk(env) {
     }
     const checking = r => !verdicts.has(r.key) && (checkQueue.has(r.key) || !!(run && run.mode === 'check' && run.rowKeys.includes(r.key)));
 
-    // a quick action for the ticked rows it takes: its count, how many still wait for their check, its total and why it
-    // can't run now (the game greys its own button with a reason, AnimalStorageInfoPanel.js quickReleaseDisallowedReason)
     // waiting: animals a check is going for or queued; unchecked: animals with no verdict and no check coming (a check
-    // stopped, refused or that found nothing), which only Check storage or a fresh tick can check
+    // stopped, refused or that found nothing), which only Check storage or a fresh tick can check. The game greys its
+    // own button with a reason too (AnimalStorageInfoPanel.js quickReleaseDisallowedReason)
     function quickState(mode) {
         const rowsFor = tickedRows().filter(r => eligible(r, mode));
         const waiting = rowsFor.filter(checking).length;
@@ -491,29 +452,20 @@ export function createSalesDesk(env) {
         return { n: rowsFor.length, waiting, unchecked, total: sheet.total, reason };
     }
 
-    // one of the game's stacked action buttons (deskparts.js), with its action's icon
     const actionButton = (mode, label, value, reason, fn) => parts.actionButton(mode, ACTION_ICONS[mode], label, value, reason, fn);
 
-    // a run's progress and Stop, or the last run's result
     function runLine(p) {
         parts.runLine(p, run ? `${RUN_WORDS[run.mode] || 'Working'} ${run.done} of ${run.total}` : null, () => {
             if (run && env.engine) env.engine.stop();
         }, lastResult);
     }
 
-    // the Bulk Actions panel: a card for each selected animal with what it
-    // lists for and what the quick actions pay, a click on it deselecting it; the price to list at (Market Pricing and the
-    // pill under it, opening on the settings' defaults); the actions stacked, each with its total at the right, no counts;
-    // Check storage and Read storage again at the foot, under Rehome. List on market lists at once: Duration and If
-    // refused are the settings'
     function actionsView(p) {
         const all = tickedRows();
         p.appendChild(parts.heading('Bulk Actions'));
-        // every selected animal, the wheel scrolling them as the table's
         p.appendChild(parts.cardList(all.map(card), () => wellScroll, top => { wellScroll = top; }));
         p.appendChild(el('div', 'TradeCenterMaster_grow'));
         runLine(p);
-        // Market Pricing and its pill in the actions' strip
         const strip = el('div', 'TradeCenterMaster_paneStrip');
         strip.appendChild(parts.pricing(pricingModel));
         const job = listJob(all, listPriceOf, opts.hours, slotOf, () => 'x');
@@ -546,14 +498,10 @@ export function createSalesDesk(env) {
         p.appendChild(strip);
     }
 
-    // a selected animal's card: its name, its species at the right; under them what it lists for at the price set, and
-    // what Quick trade and Quick release pay (its check's verdict); a click deselects it
     function card(r) {
         const values = [];
         const rule = eligible(r, 'list') ? rulePriceOf(r) : 0;
         const price = heldToCap(rule, r.cap, r.floor);
-        // in the confidence's colour, as the table's bars; the lock when the cap holds it down,
-        // and then red
         const capped = price > 0 && r.cap != null && rule > r.cap;
         const level = !(price > 0) ? null : capped ? 'bad' : CONFIDENCE_LEVELS[r.confidence];
         values.push(cardValue('list', price > 0 ? moneyText({ amount: price, cash: false }) : '–', level ? LEVEL_TEXT[level] : '', capped ? capTip(rule, r.cap) : null));
@@ -566,11 +514,8 @@ export function createSalesDesk(env) {
             render();
         });
     }
-    // a card's value with its action's icon (deskparts.js)
     const cardValue = (mode, text, cls = '', capTipText = null) => parts.cardValue(mode, ACTION_ICONS[mode], text, cls, capTipText);
 
-    // Market Pricing and its pill (deskparts.js) with this desk's five rules: each change redraws the
-    // cards' prices and List on market's total; a rule picked starts on its global default
     const pricingModel = {
         rules: RULES,
         rule: () => opts.rule,
@@ -603,7 +548,6 @@ export function createSalesDesk(env) {
         render();
     }
 
-    // the Bulk Actions panel, laid out as the game's right panel for a selected storage animal (AnimalStorageInfoPanel.js)
     function rightPanel() {
         const p = el('div', 'TradeCenterMaster_side');
         if (refresher.going()) refresher.view(p);
@@ -662,7 +606,6 @@ export function createSalesDesk(env) {
         render();
     }
 
-    // the engine's state: the check's verdicts as they come, and its end
     function onState(s) {
         if (!run || !s || s.req !== run.req || s.refused) {
             if (run && s && s.req === run.req && s.refused) {
@@ -673,7 +616,6 @@ export function createSalesDesk(env) {
                 run = null;
                 render();
             } else if (!run && s && s.phase !== 'running' && checkQueue.size) {
-                // another page's run has ended: the queued checks start now
                 startChecks();
             }
             return;
@@ -690,11 +632,9 @@ export function createSalesDesk(env) {
             } else {
                 lastResult = resultText(results);
                 env.report('info', `Sales Desk: ${run.mode} ended (${s.phase}): ${lastResult}`);
-                // what this run took is done: its ticks go
                 for (const rowKey of run.rowKeys) ticked.delete(rowKey);
             }
             run = null;
-            // the next ticked animals' checks, queued while this ran
             startChecks();
             redrawSoon(0);
             return;
@@ -716,7 +656,6 @@ export function createSalesDesk(env) {
         }, ms);
     }
 
-    // the desk opens on the global defaults
     function show() {
         if (typeof env.hideTip === 'function') env.hideTip();
         if (typeof env.setting === 'function') {
@@ -743,7 +682,6 @@ export function createSalesDesk(env) {
             render();
         },
         state: () => ({ filters, ticked: [...ticked], verdicts: new Map(verdicts), run, rows, opts, pricingOpen, lastResult }),
-        // Check storage's verdict for a row key, for Market Insights' quick prices
         verdictOf: rowKey => verdicts.get(rowKey),
         go,
         setFilters,
@@ -752,7 +690,6 @@ export function createSalesDesk(env) {
     };
 }
 
-// a tooltip under an element, on the page's own layer
 export function createTips(doc) {
     let tip = null;
     const hide = () => {
@@ -780,7 +717,7 @@ export function createTips(doc) {
     return addTip;
 }
 
-// a box on the desk has the keyboard. The tag name's case isn't relied on: Gameface may give it in lower case
+// the tag name's case isn't relied on: Gameface may give it in lower case
 export function typingIn(doc, body) {
     const active = doc.activeElement;
     for (let n = active; n; n = n.parentNode) {
@@ -789,7 +726,6 @@ export function typingIn(doc, body) {
     return false;
 }
 
-// the game's text for a name or a colour morph token; the raw text when the game has none
 function gameText(translate, raw) {
     const s = raw == null ? '' : String(raw);
     if (!s.startsWith('[')) return s;
@@ -801,11 +737,9 @@ function gameText(translate, raw) {
     }
 }
 
-// the page's Sales Desk, once BEAST has started the mod: its verdicts for Market Insights
 let currentDesk = null;
 export const deskVerdict = rowKey => (currentDesk ? currentDesk.verdictOf(rowKey) : undefined);
 
-// BEAST calls it once the script has imported (beast.js)
 export async function start(mod) {
     if (!mod.pages) throw new Error('no pages on the handle (BEAST 0.1 with mod pages needed)');
     const page = mod.pages.get(PAGE);

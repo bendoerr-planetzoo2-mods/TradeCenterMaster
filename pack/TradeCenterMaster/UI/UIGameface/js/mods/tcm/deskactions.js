@@ -1,5 +1,3 @@
-// The Sales Desk's actions: the tabs, which rows each one takes, what the game pays for a quick action, and the jobs.
-//
 // Game facts, from PZ2QoL's market desk (d9e56bf):
 //  - a quick action's price is known only for an animal the game has selected: Check storage's or an earlier run's
 //    verdict carries it. Quick trade pays cash in hundredths (356305 is $3,563.05), Quick release whole CC (seen in the game);
@@ -8,7 +6,6 @@
 //    goes, so an animal not checked yet can be ticked.
 
 export const TABS = Object.freeze({ list: 'List on market', quicktrade: 'Quick trade', release: 'Quick release', rehome: 'Quick rehome' });
-// the price rules the Sales Desk offers (Cut mine by % is the Trades Desk's)
 export const RULES = Object.freeze([
     Object.freeze({ kind: 'recommended', label: 'Recommended ±%' }),
     Object.freeze({ kind: 'suggested', label: 'Suggested' }),
@@ -19,13 +16,10 @@ export const RULES = Object.freeze([
 ]);
 export const DURATIONS = Object.freeze({ max: 'Longest', default: 'Game default' });
 export const REFUSED = Object.freeze({ leave: 'Leave it', quicktrade: 'Quick trade', release: 'Release' });
-// what a run's button and progress say
 export const RUN_WORDS = Object.freeze({
     check: 'Checking', list: 'Listing', quicktrade: 'Quick trading', release: 'Releasing', rehome: 'Rehoming',
 });
 
-// a row a tab takes: List on market the sellable ones; a quick tab any not on the market or moving whose verdict
-// allows its action, or that has none yet (the run checks it)
 export function eligible(r, tab) {
     if (tab === 'list') return !r.block;
     if (r.block === 'listed' || r.block === 'moving') return false;
@@ -51,7 +45,6 @@ export function quickValue(r, tab) {
 }
 
 const groups = n => n.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-// "$3,563.05", "185 CC", or "–"
 export function moneyText(value) {
     if (!value) return '–';
     if (value.cash) {
@@ -61,7 +54,6 @@ export function moneyText(value) {
     return `${groups(String(Math.round(value.amount)))} CC`;
 }
 
-// the quick tab's preview: one line per ticked row it takes, and the total of the known prices
 export function quickSheet(rows, tab, nameOf) {
     const lines = rows.filter(r => eligible(r, tab)).map(r => ({ key: r.key, name: nameOf(r), value: quickValue(r, tab) }));
     const known = lines.filter(l => l.value);
@@ -69,10 +61,9 @@ export function quickSheet(rows, tab, nameOf) {
     return { lines, total, unknown: lines.length - known.length };
 }
 
-// List N's job: each ticked sellable row at its rule's price; a price of 0 is no price, so the row is left out.
-// priceOf(row) -> the rule's price; slotOf(row) -> the row's slot; printOf(row) -> the print of the animal
-// the row shows. Each item carries its row key: the engine sends nothing for it, and the run's results
-// come back in the items' order
+// A price of 0 is no price, so the row is left out. Each item carries its row key: the engine sends nothing for it, and
+// the run's results come back in the items' order. priceOf(row) -> the rule's price; slotOf(row) -> the row's slot;
+// printOf(row) -> the print of the animal the row shows
 export function listJob(rows, priceOf, hours, slotOf, printOf) {
     const items = [];
     let left = 0;
@@ -89,7 +80,6 @@ export function listJob(rows, priceOf, hours, slotOf, printOf) {
     return { items, left, total };
 }
 
-// a quick tab's job: each ticked row it takes, by its slot and the print of the animal it shows
 export function quickJob(rows, tab, slotOf, printOf) {
     return { items: rows.filter(x => eligible(x, tab)).map(r => ({ key: slotOf(r), print: printOf(r), rowKey: r.key })) };
 }
@@ -104,7 +94,6 @@ export const doneCount = results => (Array.isArray(results) ? results : [])
     .filter(r => r && r.status !== 'pending' && r.status !== 'working').length;
 
 
-// a finished run's results counted by status, for the panel: "2 listed, 1 refused"
 export function resultText(results) {
     const counts = new Map();
     for (const r of Array.isArray(results) ? results : []) {

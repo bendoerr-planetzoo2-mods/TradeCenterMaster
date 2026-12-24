@@ -3,8 +3,7 @@
 // (tcm.engine.lua).
 import { marketPrint } from './engine.js';
 
-export const QUIET_MS = 5000;   // the engine sends its state at least every second while it runs: this long without one
-                                // and the page stops waiting
+export const QUIET_MS = 5000;   // the engine sends its state at least every second while it runs
 
 // One listing (a price book entry). env: { market (find), engine (run, onState), read(path, field), setTimeout,
 // clearTimeout }; onUpdate(state) gets each engine state of the buy. Resolves { status, kind, detail, price }: the

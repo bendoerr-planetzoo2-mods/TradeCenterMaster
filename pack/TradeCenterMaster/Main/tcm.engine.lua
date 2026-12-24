@@ -1,29 +1,25 @@
--- TCM.Engine: lists, checks, unlists, quick trades, releases, rehomes and buys animals, one run and
--- one animal at a time.
+-- "Reference" in these comments, and line numbers such as (:98-102), mean PZ2QoL's pz2qol.lister.lua at d9e56bf, the
+-- source of the game facts.
 --
--- "Reference" in these comments, and line numbers such as (:98-102), mean PZ2QoL's
--- pz2qol.lister.lua at d9e56bf, the source of the game facts.
---
--- It runs from Animal Storage's Advance. Lua never sees the storage selection, so while the engine
--- watches a row (TCM_EngineWatch), the hub page reports every 100 ms what is selected, what the
--- game allows for it, the price limits and the row count (TCM_EngineSeen; js/mods/tcm/engine.js).
+-- It runs from Animal Storage's Advance. Lua never sees the storage selection, so while the engine watches a row
+-- (TCM_EngineWatch), the hub page reports every 100 ms what is selected, what the game allows for it, the price limits
+-- and the row count (TCM_EngineSeen; js/mods/tcm/engine.js).
 --
 -- - A price is the job's, held to the game's limits, never the game's default.
--- - Quick trade, release and rehome can't be undone, so such a run stops on anything unexpected.
---   Only "notallowed", "rehome" and a "nopage", unless it is the second in a row, skip an animal
---   and go on. All its animals are checked first, then go together, up to BATCH_MAX a call.
--- - Only the page's Start starts a run. It ends when every animal is done, on Stop (after a quick
---   call already made), or when Animal Storage opens or closes: row keys mean nothing outside it.
--- - Franchise only, except a check. Quick, unlist and If refused runs take only the reports of the
---   page that started them.
--- - A buy runs inside Refresh prices' Market session (TCM.MarketPeek), on the page that shows the
---   listing.
+-- - Quick trade, release and rehome can't be undone, so such a run stops on anything unexpected. Only "notallowed",
+--   "rehome" and a "nopage", unless it is the second in a row, skip an animal and go on. All its animals are checked
+--   first, then go together, up to BATCH_MAX a call.
+-- - Only the page's Start starts a run. It ends when every animal is done, on Stop (after a quick call already made),
+--   or when Animal Storage opens or closes: row keys mean nothing outside it.
+-- - Franchise only, except a check. Quick, unlist and If refused runs take only the reports of the page that started
+--   them.
+-- - A buy runs inside Refresh prices' Market session (TCM.MarketPeek), on the page that shows the listing.
 --
--- Row keys are positions, which the game reassigns when it rebuilds the list, and reading the list
--- during a rebuild crashes the game. So the engine reads single rows by key. It reads the list as a
--- table only just before a quick call, once after the page shows its rebuild over, and to find an
--- animal whose key moved. It reads nothing while the list loads, within REMOVE_QUIET of its own
--- quick call or Cancel, or within GAME_REMOVE_QUIET of the game's own quick trade, release or rehome.
+-- Row keys are positions, which the game reassigns when it rebuilds the list, and reading the list during a rebuild
+-- crashes the game. So the engine reads single rows by key. It reads the list as a table only just before a quick call,
+-- once after the page shows its rebuild over, and to find an animal whose key moved. It reads nothing while the list
+-- loads, within REMOVE_QUIET of its own quick call or Cancel, or within GAME_REMOVE_QUIET of the game's own quick
+-- trade, release or rehome.
 --
 -- State is global: the game can rerun this file, which empties its locals (seen in the game).
 
@@ -73,13 +69,12 @@ local QUICK = {
 }
 Engine.QUICK = QUICK
 local CANCEL = "StorageUICancelAnimalAuction"
--- the game's Market calls (startscreen.globe.animalmarkethubmode.lua:274-281): select a row, adopt the selected one
+-- startscreen.globe.animalmarkethubmode.lua:274-281
 local BUY = { "MarketUISelectItem", "MarketUIBuyAnimal" }
 local LIST = { "hubAnimalsData", "animalStorageData", "list" }
 local GENES = { "size", "longevity", "fertility", "immunity" }
--- the fingerprint's separator: byte 31, the unit separator. Player names carry "|"
--- ("[STRING_LITERAL:Value=|Zeinab|]", seen in the game), which split such a name into more fields. A
--- byte 31 in a field becomes a space, as on the page (engine.js PRINT_SEP)
+-- byte 31, the unit separator. Player names carry "|" ("[STRING_LITERAL:Value=|Zelda|]", seen in the game), which split
+-- such a name into more fields. A byte 31 in a field becomes a space, as on the page (engine.js PRINT_SEP)
 local PRINT_SEP = "\31"
 Engine.PRINT_SEP = PRINT_SEP
 local function printField(s)
@@ -97,9 +92,6 @@ if type(S.tEngine) ~= "table" then
 end
 local E = S.tEngine
 
------------------------------------------------------------------------
--- Small helpers
------------------------------------------------------------------------
 local function now()
 	local bOk, n = pcall(function()
 		return api.time.PerformanceTimeToMilliseconds(api.time.GetPerformanceTimer()) / 1000
@@ -107,7 +99,6 @@ local function now()
 	return (bOk and type(n) == "number") and n or 0
 end
 
--- no row read now: within 1 s of the engine's own row-removing call, or 10 s of the game's
 local function quiet()
 	return now() < E.nQuietUntil
 end
@@ -152,7 +143,7 @@ local function split(s, sSep)
 	end
 end
 
--- JSON for the page (Lua has no decoder; the page sends plain text)
+-- Lua has no JSON decoder, so the page sends plain text
 local ARRAY = {}
 local NULL = {}
 local function array(t)
@@ -198,10 +189,6 @@ local function json(v)
 end
 Engine.Json = json
 
------------------------------------------------------------------------
--- The game: its DataStore (single values; the list as a table only as the
--- crash guards allow), its storage calls and the franchise API
------------------------------------------------------------------------
 local function context(tPath)
 	local bOk, c = pcall(api.ui2.GetNoCreateDataStoreContext, table.unpack(tPath))
 	if bOk and c ~= nil then
@@ -239,7 +226,6 @@ local function rowPath(sKey, ...)
 	return t
 end
 
--- a row of the Market's list on show (Buy)
 local function marketPath(sKey, ...)
 	local t = { "hubAnimalsData", "animalMarketData", "list", sKey }
 	for _, s in ipairs({ ... }) do
@@ -329,7 +315,6 @@ end
 
 local REQUIRED = { "StorageUISelectItem", "StorageUIClearSelectedItems", "StorageUIStartAnimalAuction" }
 
--- the game calls a job needs that this game lacks (without a job: what every run needs)
 local function missing(tJob)
 	local t = array()
 	local tNeed, tUi = {}, { "GetNoCreateDataStoreContext", "GetDataStoreElement" }
@@ -363,9 +348,6 @@ local function missing(tJob)
 	return t
 end
 
------------------------------------------------------------------------
--- The page: the hub view, its events, its reports
------------------------------------------------------------------------
 local function send(sEvent, ...)
 	local oView = E.oView
 	if oView == nil then
@@ -468,11 +450,7 @@ local function watch(sKey)
 	send("TCM_EngineWatch", sKey and tRun.sWatch or "", sKey or "")
 end
 
------------------------------------------------------------------------
--- The storage list as a table: keys are positions the game reassigns on
--- a rebuild (pz2qol.lister.lua:8-12); read only as the guards allow
------------------------------------------------------------------------
--- a row of the list table's fingerprint, as rowPrint reads it
+-- the same print as rowPrint's, from a row of the list table
 local function printOf(tRow)
 	if type(tRow) ~= "table" then
 		return nil
@@ -595,9 +573,7 @@ local function locate(tItem, bList)
 	return nil, n == 0 and "gone" or "ambiguous"
 end
 
------------------------------------------------------------------------
--- The job (engine.js encodeJob)
------------------------------------------------------------------------
+-- The job (engine.js encodeJob):
 --   tcm1 <mode>[ onrefused=quicktrade|release]   (the option for list only)
 --   <key> <fingerprint%> <price|-> <hours: max|default|number>   (quick and unlist: "- max"; buy: one
 --   line, the Market row's key, the listing's print and asking price, "max")
@@ -668,9 +644,6 @@ local function parseJob(sJob)
 end
 Engine.ParseJob = parseJob
 
------------------------------------------------------------------------
--- The run's state, for the page
------------------------------------------------------------------------
 local function verdictJson(v)
 	if v == nil then
 		return NULL
@@ -709,11 +682,8 @@ local function emit()
 	end
 end
 
------------------------------------------------------------------------
--- Runs
------------------------------------------------------------------------
--- seconds between animals: BEAST's action pause (never under 1); none for a check, which sends nothing and reads
--- each animal's data in its select's own call
+-- BEAST's action pause, never under 1 s; none for a check, which sends nothing and reads each animal's data in its
+-- select's own call
 Engine.PaceSeconds = function(tRun)
 	if tRun ~= nil and tRun.sMode == "check" then
 		return T.CHECK_PACE
@@ -734,7 +704,6 @@ local function step(tRun, sStep)
 	end
 end
 
--- the quick action this animal takes: the run's, or If refused's after its listing was refused; else nil
 local function quickOf(tRun, tItem)
 	if tItem ~= nil and tItem.sQuick ~= nil then
 		return tItem.sQuick
@@ -816,7 +785,6 @@ local function finish(tRun, sPhase, sMessage)
 	log("info", "run " .. tRun.nId .. " " .. sPhase .. (sMessage and (": " .. sMessage) or ""))
 end
 
--- the animal is done: a result, then the next (after the pause when it reached the server)
 local function result(tRun, sStatus, sKind, sDetail)
 	local tItem = tRun.tItems[tRun.nIndex]
 	tItem.sStatus, tItem.sKind, tItem.sDetail = sStatus, sKind, sDetail
@@ -850,7 +818,6 @@ local function skip(tRun, sKind, sDetail)
 		local bStop = not QUICK_SKIPS[sKind] or (tRun.nMiss or 0) >= T.QUICK_MISS_STOP
 		local sWhy = sDetail or sKind
 		if tItem.bAfterRefusal then
-			-- the listing stays refused, and nothing more is sent for it
 			tItem.sStatus, tItem.sKind = "refused", "refused"
 			tItem.sDetail = (tItem.sListRefused or "refused") .. "; not " .. QUICK[sQuick].sDone .. ": " .. sWhy
 		else
@@ -888,7 +855,6 @@ local function refusedThenQuick(tRun, sDetail)
 	step(tRun, "pause")
 end
 
--- why the server isn't idle now, or nil
 local function busy(tRun)
 	local f = franchise()
 	if f ~= nil then
@@ -998,7 +964,6 @@ local function dataComplete(tRun, tItem, tSeen)
 	return tSeen
 end
 
--- the page's report on the watched row: selection exactly this key, and what the job needs known
 local function selectionData(tRun, tItem)
 	local tSeen = tRun.tSeen
 	if not fresh(tSeen, tRun.nSelectAt) or tSeen.sKey ~= tItem.sKey or tRun.sSeenWatch ~= tRun.sWatch then
@@ -1010,11 +975,10 @@ local function selectionData(tRun, tItem)
 	return dataComplete(tRun, tItem, tSeen)
 end
 
--- The game's own data for the selection, read by Lua: what the page reports (engine.js reportText), from the same
--- places. The game writes a selected storage animal's values, flags and listing limits during StorageUISelectItem
--- itself: read in the same call, they equal the page's later report (measured in the game on 20 animals). A field as
--- the game holds it: false
--- stays false (value() turns it into nil)
+-- The game's own data for the selection: what the page reports (engine.js reportText), from the same places. The game
+-- writes a selected storage animal's values, flags and listing limits during StorageUISelectItem itself: read in the
+-- same call, they equal the page's later report (measured in the game on 20 animals). A field stays as the game holds
+-- it: value() would turn false into nil
 local SELECTION = { "hubAnimalsData", "animalStorageData" }
 local SELECTION_ACTIONS = { "hubAnimalsData", "animalStorageData", "actions" }
 local SELECTION_LISTING = { "animalTradeListingData" }
@@ -1117,7 +1081,6 @@ local function checkNow(tRun, tItem)
 	return t, sHow
 end
 
--- a fresh report that came after this step began, of the watched row selected alone; nil and why
 local function reportSince(tRun, tItem)
 	local tSeen = tRun.tSeen
 	if tSeen == nil or tRun.sSeenWatch ~= tRun.sWatch or not fresh(tSeen) or tSeen.nAt <= tRun.nStepAt then
@@ -1129,7 +1092,6 @@ local function reportSince(tRun, tItem)
 	return tSeen
 end
 
--- a quick call that won't be read: every animal of it gets this result, and the run stops
 local function batchStop(tRun, bSent, sKind, sDetail)
 	local tCall = tRun.tCall
 	for _, b in ipairs(tCall and tCall.tItems or {}) do
@@ -1154,7 +1116,6 @@ local tSteps = {}
 
 tSteps.next = function(tRun)
 	local tItem = tRun.tItems[tRun.nIndex]
-	-- an animal whose listing was refused goes again, as the If refused quick action
 	if tItem == nil or not tItem.bRequeue then
 		if tRun.nIndex <= #tRun.tItems then
 			tRun.nIndex = tRun.nIndex + 1
@@ -1253,7 +1214,6 @@ tSteps.find = function(tRun)
 			return
 		end
 	end
-	-- a check reads the game's data in the select's own call; the page's report only when that isn't sure (checkNow)
 	if tRun.sMode == "check" then
 		local tNow, sHow = checkNow(tRun, tItem)
 		if tNow ~= nil then
@@ -1376,7 +1336,6 @@ tSteps.settle = function(tRun)
 	if sQuick ~= nil then
 		local q = QUICK[sQuick]
 		if sQuick ~= "rehome" and tData.bRehome == true then
-			-- the game offers only Rehome for it
 			skip(tRun, "rehome")
 			return
 		end
@@ -1415,7 +1374,6 @@ tSteps.settle = function(tRun)
 	return true
 end
 
--- the data again before acting on it: settled again on a change, at most 3 times; true when unchanged
 local function dataHolds(tRun, tItem)
 	local tData = selectionData(tRun, tItem)
 	if tData ~= nil and tData.sPrint == tItem.sDataPrint then
@@ -1796,7 +1754,6 @@ tSteps.pause = function(tRun)
 	end
 end
 
--- Buy: the Market row at the job's key still shows the listing, its print and its asking price; else why
 local function listingHere(tItem)
 	if context(marketPath(tItem.sKey)) == nil then
 		return false, "gone"
@@ -1809,7 +1766,6 @@ local function listingHere(tItem)
 	return true
 end
 
--- a fresh page report since the select, of this listing selected, the game's market actions filled; else nil
 local function buyReport(tRun, tItem)
 	local tSeen = tRun.tSeen
 	if not fresh(tSeen, tRun.nSelectAt) or tRun.sSeenWatch ~= tRun.sWatch or not tSeen.bMarket then
@@ -1866,7 +1822,6 @@ tSteps.bselect = function(tRun)
 	if now() - tRun.nGateAt < T.SETTLE then
 		return
 	end
-	-- the live price, for the button
 	tItem.nPrice = tSeen.nPrice or tItem.nPrice
 	tRun.bDirty = true
 	if tSeen.bAdopted == true then
@@ -1904,7 +1859,6 @@ tSteps.bbuy = function(tRun)
 	end
 	local tSeen = buyReport(tRun, tItem)
 	if tSeen == nil or tSeen.sGate ~= tItem.sGate then
-		-- the game's answer moved: through the gate again, at most 3 times
 		tItem.nResettles = tItem.nResettles + 1
 		if tItem.nResettles > T.RESETTLES then
 			skip(tRun, "unselectable", "its data kept changing")
@@ -1954,7 +1908,6 @@ Engine.Tick = function(oMode)
 	E.oStorage = oMode or E.oStorage
 	if E.nCheckClearAt ~= nil and now() >= E.nCheckClearAt then
 		E.nCheckClearAt = nil
-		-- a check run's second clear, unless a new run has started
 		if E.tRun == nil then
 			pcall(planetHub("StorageUIClearSelectedItems") or function() end)
 		end
@@ -1982,7 +1935,6 @@ Engine.Tick = function(oMode)
 			end
 			break
 		end
-		-- on to the next step this frame only when the step says so, or to take the next animal
 		if vMore ~= true and tRun.sStep ~= "next" then
 			break
 		end
@@ -1999,16 +1951,12 @@ Engine.Tick = function(oMode)
 	end
 end
 
------------------------------------------------------------------------
--- From the page
------------------------------------------------------------------------
 Engine.Hello = function(sReq)
 	local tMissing = missing()
 	local bOnline = online()
 	if bOnline == nil then
 		bOnline = NULL
 	end
-	-- the jobs beyond list and check this game can run
 	local tCan = {}
 	for sQuick, q in pairs(QUICK) do
 		tCan[sQuick] = planetHub(q.sNative) ~= nil
@@ -2126,7 +2074,6 @@ Engine.OnSeen = function(sWatch, sText)
 	end
 end
 
--- the hub view (BEAST onPage): its listeners, once per view; the latest view is the one the engine talks to
 Engine.Attach = function(oView)
 	E.oView = oView
 	if E.tAttached[oView] then
@@ -2155,9 +2102,6 @@ Engine.Attach = function(oView)
 	on("TCM_EngineSeen", 2, function(sWatch, sText) Engine.OnSeen(sWatch, sText) end)
 end
 
------------------------------------------------------------------------
--- From the game (BEAST hooks) and BEAST (the handle)
------------------------------------------------------------------------
 Engine.OnStorageIn = function(oMode)
 	if E.tRun ~= nil then
 		finish(E.tRun, "closed", "Animal Storage opened again")
@@ -2174,7 +2118,6 @@ Engine.OnStorageOut = function(oMode)
 	end
 end
 
--- the game's own quick trade, release or rehome: it removes rows; no row read for 10 s
 Engine.OnGameRemoves = function()
 	E.nQuietUntil = math.max(E.nQuietUntil, now() + T.GAME_REMOVE_QUIET)
 end
@@ -2211,7 +2154,6 @@ Engine.OnServerError = function(nError, sName, nRequestType)
 	tRun.bDirty = true
 end
 
--- the mod's handle (AddBEASTMod): the pause and the server's errors
 Engine.Setup = function(handle)
 	E.handle = handle
 	if type(handle) == "table" and type(handle.AddServerErrorListener) == "function" and not E.bListening then
@@ -2222,7 +2164,6 @@ Engine.Setup = function(handle)
 	end
 end
 
--- for tests and BEAST Debug
 Engine.State = function()
 	return E
 end

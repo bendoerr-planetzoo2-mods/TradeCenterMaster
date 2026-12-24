@@ -1,9 +1,6 @@
-// Quick List: one row in the game's storage panel, after its last action button, with Refresh prices and the magnifier that
-// opens Market Insights beside it.
-//
-// The row goes in through BEAST's component hooks and is made of clones of the panel's own buttons, so it looks native. It
-// shows only beside the game's own trade actions: not in the rehome-only view, nor while the panel shows its trade options.
-// Its tooltips are elements, as Gameface draws no `title`.
+// The row goes in through BEAST's component hooks and is made of clones of the panel's own buttons, so it looks native.
+// It shows only beside the game's own trade actions: not in the rehome-only view, nor while the panel shows its trade
+// options. Its tooltips are elements, as Gameface draws no `title`.
 import { readAnimal } from './animal.js';
 import { recommend, priceBy, withinLimits } from './pricing.js';
 import { speciesId } from './species.js';
@@ -16,13 +13,11 @@ export const ROW_CLASS = 'TradeCenterMaster_quickList';
 export const ICON_LIST = 'img/icons/IconTrade.svg';
 export const ICON_CC = 'img/icons/Icon_ConservationCutout.svg';
 export const ICON_REFRESH = 'img/icons/Icon_Cycle.svg';
-export const ICON_LENS = 'img/icons/IconInspect.svg';   // the magnifier: Market Insights for the animal
+export const ICON_LENS = 'img/icons/IconInspect.svg';
 export const TRADE_ICON = 'IconTrade.svg';   // the game's Send to Trading, known by its icon
 export const HELLO_MS = 60000;      // how long the engine's "online" holds before it's asked again
-export const TIP_MS = 3000;         // a tooltip hides after this, as the game's (Tooltip.js TooltipAutoHide): a panel
-                                    // closed under the mouse sends no mouseleave
-export const RECHECK_MS = 250;      // while the row is in the panel, it looks at the panel's actions again this often:
-                                    // the hook misses some of the game's changes there (seen in the game)
+export const TIP_MS = 3000;         // as the game's (Tooltip.js TooltipAutoHide): a panel closed under the mouse sends no mouseleave
+export const RECHECK_MS = 250;      // the hook misses some of the game's changes to the panel's actions (seen in the game): look again this often
 const STORAGE = ['hubAnimalsData', 'animalStorageData'];
 const LISTING = ['animalTradeListingData'];
 const TRANSIENT = ['hover', 'down', 'focused', 'disabled', 'toggled'];
@@ -56,17 +51,14 @@ export function releaseOf(read) {
     return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
 }
 
-// the game's price limits for the selected animal, as pricing.js takes them
 export function limitsOf(read) {
     const min = read(LISTING, 'tradePriceMin');
     const max = read(LISTING, 'tradePriceMax');
     return { min: typeof min === 'number' ? min : undefined, max: typeof max === 'number' ? max : undefined };
 }
 
-// 9000 -> "9,000"
 export const priceText = p => String(Math.round(p)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-// "12 min ago", from ms
 export function ago(ms) {
     const m = Math.floor(ms / 60000);
     if (m < 1) return 'just now';
@@ -81,10 +73,8 @@ export function clickLine(key, m, req) {
     const n = v => (typeof v === 'number' ? String(v) : '-');
     return `Quick List ${key} (${req}): badge ${n(m.price)}, sent ${n(m.ask)}, limits ${n(m.limits.min)} to ${n(m.limits.max)}`;
 }
-// and for a click that only redrew the row, as it still showed another animal
 export const redrawLine = (k, shown) => `Quick List ${k}: the click redrew first (the row showed ${shown})`;
 
-// what the run's result shows on the button
 export const RESULT_LABEL = Object.freeze({ listed: 'Listed', refused: 'Refused', traded: 'Quick traded', released: 'Released' });
 export const LABEL = 'Quick List';
 export const WORKING = 'Listing';
@@ -119,9 +109,6 @@ export function quickModel(i) {
     };
 }
 
-// ------------------------------------------------------------------ the DOM
-
-// every element of a tree, the root first
 function each(el, fn) {
     fn(el);
     for (const c of Array.from(el.children || [])) each(c, fn);
@@ -136,7 +123,6 @@ export function templates(host) {
     return value && round ? { value, round } : null;
 }
 
-// a copy of a game button with its transient states cleared
 function copy(button) {
     const c = button.cloneNode(true);
     each(c, e => { if (e.classList) for (const t of TRANSIENT) e.classList.remove(t); });
@@ -148,7 +134,6 @@ function setIcon(button, sel, src) {
     if (icon && icon.style) icon.style.backgroundImage = `url(${src})`;
 }
 
-// the row, built once from the panel's buttons
 export function buildRow(doc, t) {
     const row = doc.createElement('div');
     row.className = `AnimalStorageInfoPanel_actionButtonsRow ${ROW_CLASS}`;
@@ -185,14 +170,12 @@ export function buildRow(doc, t) {
     return { row, list, label, valueText, dot, refresh, lens };
 }
 
-// el is inside own, looking up no further than host
 function inside(el, host, own) {
     for (let e = el; e && e !== host; e = e.parentNode) if (e === own) return true;
     return false;
 }
 
-// a tooltip as the game draws one (Tooltip.js TooltipContent, its classes), above a point: the row's own, as the game's
-// is a preact component
+// Tooltip.js TooltipContent's classes; the row's own, as the game's is a preact component
 export function buildTip(doc) {
     const el = (tag, cls) => {
         const e = doc.createElement(tag);
@@ -213,7 +196,6 @@ export function buildTip(doc) {
     return { root, label };
 }
 
-// a button's disabled look, as the game marks it: the class on the button and its parts
 function setDisabled(button, on) {
     each(button, e => {
         if (e.classList && !e.classList.contains('TradeCenterMaster_dot')) {
@@ -225,22 +207,21 @@ function setDisabled(button, on) {
 
 // env: { doc, read(path, field), engine, market, book, settings: { get, onChange }, now(), setTimeout(fn, ms), report }
 export function createQuickList(env) {
-    let ui = null;              // the built row
-    let key = null;             // the selected animal's row key
+    let ui = null;
+    let key = null;
     let drawnPrint = '';        // and the print of the animal at it, as the row shows it
-    let drawnFor = '';          // the selection, its animal, price limits and Send to Trading's state the row was last
-                                // worked out for
+    let drawnFor = '';          // the selection, its animal, price limits and Send to Trading's state the row was last worked out for
     let tradeOff = false;       // the game's Send to Trading is greyed out
-    let run = null;             // this row's run: { req, state, status, detail, key, print, away }; away: the row was
-                                // out of view for any reason (the listed view, trade options, a move, a rebuild). It
-                                // belongs to the animal it listed, its key and print: row keys change hands when the
-                                // game rebuilds the list (in the game, animal_39), so a key alone would hand "Refused" to the
-                                // next animal at it
-    let online;                 // the engine's last "online"
+    // this row's run: { req, state, status, detail, key, print, away }. away: the row was out of view for any reason (the
+    // listed view, trade options, a move, a rebuild). The run belongs to the animal it listed, its key and print: row keys
+    // change hands when the game rebuilds the list (seen in the game), so a key alone would hand "Refused" to the next
+    // animal at it
+    let run = null;
+    let online;
     let helloAt = -Infinity;
     let scheduled = false;
     let lastEl = null;          // the panel the hook last ran on, while its actions are there
-    let rechecking = false;     // a look again is due
+    let rechecking = false;
     let lookFailed = false;     // a look threw: no more looks on this page
     const get = k => (env.settings ? env.settings.get(k) : undefined);
 
@@ -306,7 +287,6 @@ export function createQuickList(env) {
         env.setTimeout(render, 0);
     }
 
-    // the result of this row's run, from the engine's states
     function onState(s) {
         if (!run || !s || s.req !== run.req) return;
         if (s.refused) {
@@ -360,7 +340,6 @@ export function createQuickList(env) {
         ui = buildRow(env.doc, t);
         ui.list.addEventListener('click', list);
         ui.refresh.addEventListener('click', refresh);
-        // the magnifier opens Market Insights on this animal
         ui.lens.addEventListener('click', () => {
             if (key && animalOf(key) && typeof env.openInsights === 'function') env.openInsights(key);
         });
@@ -371,7 +350,6 @@ export function createQuickList(env) {
         return true;
     }
 
-    // a hovered button: the game's hover look, and its tooltip (the game draws no `title`)
     let tip = null;
     let tipSeq = 0;
     function hover(b, on) {
@@ -407,7 +385,6 @@ export function createQuickList(env) {
         return Array.from(host.querySelectorAll('.ButtonWithValue_buttonInfo')).some(b => !inside(b, host, own));
     }
 
-    // the game's own Send to Trading is greyed out: Quick List is too (in the game: an infant)
     function gameTradeOff(host, own) {
         for (const b of Array.from(host.querySelectorAll('.Button_root'))) {
             const icon = inside(b, host, own) ? null : b.querySelector('.Button_icon');
@@ -440,7 +417,6 @@ export function createQuickList(env) {
         }, RECHECK_MS);
     }
 
-    // the component hook's after(el), and each look's: any throw ends the looks, and goes on to the caller (recheck)
     function keep(el) {
         try {
             keepRow(el);
@@ -450,9 +426,8 @@ export function createQuickList(env) {
         }
     }
 
-    // keep the row at the end of the panel's actions, shown only beside the game's own trade actions; work out the row
-    // again when the selection changed. Cheap: a few DOM reads, and it must stay so: it also runs every RECHECK_MS while
-    // the panel is open (recheck), not only on the game's updates
+    // Cheap: a few DOM reads, and it must stay so: it also runs every RECHECK_MS while the panel is open (recheck), not
+    // only on the game's updates
     function keepRow(el) {
         lastEl = el;
         const host = el.querySelector(ACTIONS);

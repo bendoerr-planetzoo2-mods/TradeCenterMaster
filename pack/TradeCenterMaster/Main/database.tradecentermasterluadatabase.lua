@@ -1,7 +1,5 @@
--- Registers Trade Center Master with BEAST.
---
--- The game runs this file without catching errors: take every global from _G before module(...),
--- and only build tables at the top level.
+-- The game runs this file without catching errors: take every global from _G before module(...), and only build tables
+-- at the top level.
 
 local global = _G
 local pcall  = global.pcall
@@ -18,7 +16,6 @@ local function need(sModule)
 	return (bOk and type(t) == "table") and t or nil
 end
 
--- the engine's function sName (TCM.Engine)
 local function call(sName, ...)
 	local Engine = need("TCM.Engine")
 	if Engine ~= nil then
@@ -26,7 +23,6 @@ local function call(sName, ...)
 	end
 end
 
--- Refresh prices' function sName (TCM.MarketPeek)
 local function peek(sName, ...)
 	local Peek = need("TCM.MarketPeek")
 	if Peek ~= nil then
@@ -50,9 +46,8 @@ local BEASTEntry = {
 				{ name = "TradesDesk", title = "TCM Trades Desk", icon = "img/icons/TimeRemaining.svg", width = 98 },
 				{ name = "MarketInsights", title = "TCM Market Insights", icon = "img/icons/Icon_AnimalMarket.svg", width = 98 },
 			},
-			-- the global defaults every screen lists with: the default price's rule and its value, Duration
-			-- and If refused; and Bargains' threshold. BEAST's settings page changes them.
-			-- It shows a choice as it is: Quick release ×'s is releaseTimes, apart from If refused's release
+			-- BEAST's settings page shows a choice as it is, so Quick release ×'s is releaseTimes, apart from If
+			-- refused's release
 			settings = {
 				{ key = "priceRule", type = "choice", options = { "recommended", "suggested", "cheapest", "fixed", "place", "releaseTimes" },
 					default = "recommended", help = "Default price" },
@@ -82,8 +77,7 @@ local BEASTEntry = {
 			call("Setup", handle)
 		end
 	end,
-	-- the storage mode: the engine's and Refresh prices' frame, their opening and closing (the Market put
-	-- back before Animal Storage closes), and the game's own row-removing calls
+	-- at TransitionOut the Market is put back first, before Animal Storage closes
 	AddBEASTHooks = function(fnAdd)
 		fnAdd({ module = STORAGE, func = "TransitionIn", before = function(oMode) call("OnStorageIn", oMode); peek("OnStorageIn", oMode) end })
 		fnAdd({ module = STORAGE, func = "TransitionOut", before = function(oMode) peek("OnStorageOut", oMode); call("OnStorageOut", oMode) end })

@@ -1,5 +1,3 @@
-// A min-max range slider. Dragging a handle moves it at once; letting go commits the range.
-
 // a handle being dragged, on any range: a page holds its redraws meanwhile, as it does while a box is typed in, since a
 // redraw takes the dragged range off the page and its track would measure nothing. A drag ends when
 // the mouse is let go; one let go outside the game's window ends when its page hides (letGo), else every TCM page
@@ -10,7 +8,6 @@ export function letGo() {
     for (const end of Array.from(held)) end(false);
 }
 
-// the value at a point on the track: x in pixels, the track's left and width, rounded to whole steps and kept in range
 export function valueAt(x, left, width, min = 0, max = 100) {
     if (!(width > 0)) return min;
     const t = Math.max(0, Math.min(1, (x - left) / width));
@@ -23,7 +20,6 @@ export function nearer(v, lo, hi) {
     return Math.abs(v - lo) <= Math.abs(v - hi) ? 'lo' : 'hi';
 }
 
-// opts: { doc, lo, hi, min, max, label, commit(lo, hi) }; returns the element
 export function createRange(opts) {
     const { doc } = opts;
     const min = opts.min ?? 0;
@@ -41,7 +37,7 @@ export function createRange(opts) {
     const loText = el('TradeCenterMaster_rangeValue BEAST_text BEAST_strong');
     const track = el('TradeCenterMaster_rangeTrack');
     const fill = el('TradeCenterMaster_rangeFill');
-    // a handle as the game's (Slider.css): a cream wonky-circle ring round a brown one
+    // Slider.css
     const handle = cls => {
         const h = el(`TradeCenterMaster_rangeHandle ${cls}`);
         h.appendChild(el('TradeCenterMaster_rangeRing'));
@@ -71,7 +67,6 @@ export function createRange(opts) {
         if (root.classList) root.classList[lo > min || hi < max ? 'add' : 'remove']('BEAST_on');
     }
 
-    // a press on the track or a handle takes the nearer handle; moves follow the mouse until it is let go
     let dragging = null;
     const rect = () => (track.getBoundingClientRect ? track.getBoundingClientRect() : { left: 0, width: 0 });
     function moveTo(x) {
