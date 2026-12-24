@@ -25,8 +25,8 @@
 -- animal whose key moved. It reads nothing while the list loads, within REMOVE_QUIET of its own
 -- quick call or Cancel, or within GAME_REMOVE_QUIET of the game's own quick trade, release or rehome.
 --
--- The state is in the global TCMState, because the game can run a module's file more than once and
--- its locals start empty each time.
+-- The state is in the global TCMState, because the game can run a module's file more than once
+-- (seen in the game), and its locals start empty each time.
 
 local global       = _G
 local api          = global.api
@@ -1246,7 +1246,7 @@ tSteps.find = function(tRun)
 			return
 		end
 		local nMaturity = value(r, "maturity")
-		if nMaturity == 6 then
+		if nMaturity == 6 then    -- elderly and infertile; a fertile elderly animal is 3
 			skip(tRun, "elderly")
 			return
 		elseif nMaturity == 0 then

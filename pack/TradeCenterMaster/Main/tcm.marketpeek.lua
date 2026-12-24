@@ -22,8 +22,8 @@
 -- refresh waits. Each answer carries the page's request id, so a late one can't be taken for the
 -- next refresh's.
 --
--- The state is in the global TCMState, because the game can run a module's file more than once and
--- its locals start empty each time.
+-- The state is in the global TCMState, because the game can run a module's file more than once
+-- (seen in the game), and its locals start empty each time.
 
 local global       = _G
 local api          = global.api
