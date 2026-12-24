@@ -1,8 +1,3 @@
-// The Trades Desk page (tradesdesk.js) on a small fake DOM: only the player's listings,
-// the columns, Reprice in two phases (off, a wait, on again at the new price, found by row key), a 0 never taken off,
-// Stop lists nothing again, Unlist, Refresh prices species by species; the band and the Bulk Actions panel as the
-// Sales Desk's.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTradesDesk, COLUMNS, ACTION_ICONS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/tradesdesk.js';
@@ -62,15 +57,12 @@ function setup(list, settings = {}, over = {}) {
     });
     desk.show();
     const q = sel => body.all(sel);
-    // the table's rows: the middle's first scrolling box (the species list has its own, on the left)
     const rows = () => q('.TradeCenterMaster_middle')[0].all('.TradeCenterMaster_content')[0].children;
     const chips = label => q('.TradeCenterMaster_pick').filter(c => c.textContent === label);
-    // the panel's action buttons: Reprice, Unlist
     const go = (mode = 'reprice') => q(`.TradeCenterMaster_go_${mode}`)[0];
     const cell = (row, k) => row.all(`.TradeCenterMaster_c_${k}`)[0].textContent;
     return { desk, body, runs, stops, refreshed, q, rows, chips, go, cell };
 }
-// a stacked action button's words, its value chip's text, and whether it is greyed
 const label = b => b.all('.TradeCenterMaster_buttonLabel')[0].textContent;
 const valueOf = b => (b.all('.TradeCenterMaster_valueText')[0] || { textContent: '' }).textContent;
 const off = b => b.classList.contains('TradeCenterMaster_disabled');
@@ -82,7 +74,6 @@ test('only the listings; the columns; the species counts', () => {
     const w = s.rows().find(r => s.cell(r, 'species') === 'Warthog');
     assert.equal(s.cell(w, 'asking'), '1,500');
     assert.match(s.cell(w, 'vs'), /^[+−±]\d+%$/);
-    // the owner: In line "X/N", Remaining the time left, Staleness a dot in its verdict's colour
     assert.equal(s.cell(w, 'line'), '6/7');
     assert.equal(s.cell(w, 'market'), '6h');
     const dot = w.all('.TradeCenterMaster_staleDot')[0];
@@ -111,7 +102,6 @@ test('Reprice: off, a wait, then on again at the new price, found by its row key
     s.go().fire('click');
     assert.equal(s.runs[0].mode, 'unlist');
     assert.deepEqual(s.runs[0].items, [{ key: a.context.at(-1), print: printOfRow(a), rowKey: a.key }]);
-    // back in storage at another slot
     const slot = a.context.at(-1);
     a.context = ['hubAnimalsData', 'animalStorageData', 'list', 'animal_500'];
     a.values = { ...a.values, auctionTimerSeconds: -1 };
@@ -124,7 +114,6 @@ test('Reprice: off, a wait, then on again at the new price, found by its row key
     assert.deepEqual(s.desk.state().ticked, [b.key], 'the repriced one unticked');
 });
 
-// Kitten on #51: with no engine both buttons looked live and a press did nothing, without a word
 test('no engine yet: Reprice and Unlist greyed, saying why; a press does nothing', () => {
     const tips = new Map();
     const s = setup([data({ auctionPrice: 1500 })], { priceRule: 'fixed', fixedPrice: 2000 }, { tips, engine: null });
@@ -187,20 +176,19 @@ test('Refresh prices: each listed species in turn, or the one picked', async () 
     assert.deepEqual(s.refreshed.slice(2), ['Cheetah']);
 });
 
-test('Reprice: a listing the engine found at another slot comes back under that slot, and is still listed again (Old Man on #26)', () => {
+test('Reprice: a listing the engine found at another slot comes back under that slot, and is still listed again', () => {
     const a = data({ auctionPrice: 1500 });
     const s = setup([a], { priceRule: 'fixed', fixedPrice: 2000 });
     s.rows()[0].fire('click');
     s.go().fire('click');
     a.context = ['hubAnimalsData', 'animalStorageData', 'list', 'animal_777'];
     a.values = { ...a.values, auctionTimerSeconds: -1 };
-    // the result names the slot it was found at, not the one sent
     s.desk.onState({ req: 'R1', phase: 'done', results: [{ key: 'animal_777', status: 'unlisted' }] });
     assert.equal(s.runs.length, 2, 'listed again');
     assert.deepEqual(s.runs[1].items.map(i => [i.key, i.price]), [['animal_777', 2000]]);
 });
 
-test('Reprice waits for each listing to read back in storage, 30 s at most; progress counts only what is done (Old Man on #26)', () => {
+test('Reprice waits for each listing to read back in storage, 30 s at most; progress counts only what is done', () => {
     const a = data({ auctionPrice: 1500 });
     const b = data({ auctionPrice: 1500 });
     const timers = [];
@@ -212,7 +200,6 @@ test('Reprice waits for each listing to read back in storage, 30 s at most; prog
     assert.equal(s.desk.state().run.done, 1, 'one done, one pending');
     s.desk.onState({ req: 'R1', phase: 'done', results: [{ key: a.context.at(-1), status: 'unlisted' }, { key: b.context.at(-1), status: 'unlisted' }] });
     const next = () => { const t = timers.filter(x => x.ms >= 500).shift(); timers.splice(timers.indexOf(t), 1); return t; };
-    // the data layer hasn't read the list again: both still read as listed
     clock.t = 5000;
     next().fn();
     assert.equal(s.runs.length, 1, 'nothing listed yet');
@@ -228,8 +215,6 @@ test('Reprice waits for each listing to read back in storage, 30 s at most; prog
     assert.equal(s.desk.state().lastResult, '1 listed, 1 off the market');
 });
 
-// the owner: Remaining shows the time left; its tooltip has the time up and the length only where this page made
-// the listing, never a guessed 12 h (a listing made in the game's dialog read "6h 20m up" 20 minutes in)
 test('Remaining: the time left; the time up and length in its tooltip only where this page made the listing', () => {
     const tips = new Map();
     const a = data({ auctionTimerSeconds: 6 * 3600 });
@@ -241,7 +226,7 @@ test('Remaining: the time left; the time up and length in its tooltip only where
     assert.equal(tips.get(row(b.values.name).all('.TradeCenterMaster_c_market')[0]), '6h left', 'made in the game: the time left alone');
 });
 
-test("a length on record goes once the desk sees the animal back in storage, so a later listing doesn't inherit it (Lilith on #27)", () => {
+test("a length on record goes once the desk sees the animal back in storage, so a later listing doesn't inherit it", () => {
     const a = data({ auctionTimerSeconds: -1 });
     const forgotten = [];
     setup([a], {}, { listedHours: () => 6, forgetListed: print => forgotten.push(print) });
@@ -252,8 +237,6 @@ test('the Trades Desk\'s animal columns in the Sales Desk\'s order without V, L,
     assert.deepEqual(COLUMNS.slice(0, 7).map(([k]) => k), ['species', 'animal', 'sex', 'age', 'rating', 'genes', 'morph']);
     assert.deepEqual(COLUMNS.filter(([k]) => ['v', 'l', 'f', 'i'].includes(k)), [], 'no gene columns');
 });
-
-// ----- the band as the Sales Desk's -----
 
 test('the band: Refresh prices first, then the search field, Show, Expiring, the counts with "N selected" under "N shown", Select stale', () => {
     const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi' })]);
@@ -275,7 +258,6 @@ test('the band: Refresh prices first, then the search field, Show, Expiring, the
 
 test('the search: the table follows the name SEARCH_MS after the last key; only the table redraws, the band kept; its X clears; Select stale takes the rows shown', () => {
     const timers = [];
-    // all three stale: far over Recommended
     const list = [data({ name: 'Ayo', auctionPrice: 5000 }), data({ name: 'Bisi', auctionPrice: 5000 }), data({ name: 'Bola', auctionPrice: 5000 })];
     const s = setup(list, { priceRule: 'fixed', fixedPrice: 900 }, { setTimeout: (fn, ms) => timers.push({ fn, ms }) });
     const input = s.q('.TradeCenterMaster_search')[0];
@@ -351,8 +333,6 @@ test('while Refresh prices runs the panel shows its progress; Stop ends it after
     assert.equal(s.desk.state().lastResult, 'Refresh stopped after 1 of 2 species');
     assert.equal(s.q('.TradeCenterMaster_progress')[0].textContent, 'Refresh stopped after 1 of 2 species', 'as the last result');
 });
-
-// ----- the right panel as the Sales Desk's -----
 
 test('Bulk Actions: the title on the dark strip; a card for each selected listing, its asking price and the new one in its confidence\'s colour; a click deselects', () => {
     const tips = new Map();
@@ -495,7 +475,6 @@ test('Reprice and Unlist are stacked buttons with their values; no Duration: Rep
     assert.equal(u.q('.TradeCenterMaster_progress')[0].textContent, 'Unlisting 0 of 2');
 });
 
-// a tooltip shown goes when the table scrolls
 test('a wheel over the table takes down a tooltip shown', () => {
     let hidden = 0;
     const s = setup([data(), data()], {}, { hideTip: () => { hidden += 1; } });
@@ -504,7 +483,6 @@ test('a wheel over the table takes down a tooltip shown', () => {
     assert.equal(hidden, before + 1);
 });
 
-// the Trades Desk's species list is Market Insights' (specieslist.js), as the Sales Desk's
 test('the species list is Market Insights\': All species with the animals icon, the Zoopedia\'s pictures, the well', () => {
     const s = setup([data(), data({ species: 'Cheetah', auctionPrice: 900 })], {}, {
         market: { refresh: async () => ({ complete: true }), busy: () => false, zoopediaIcons: () => new Map([['cheetah', 'thumbnail_Cheetah_m_normal']]) },

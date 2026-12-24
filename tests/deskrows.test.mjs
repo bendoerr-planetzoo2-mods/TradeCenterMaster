@@ -1,5 +1,3 @@
-// The Sales Desk's rows, counts, filters and cells (deskrows.js).
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -11,7 +9,6 @@ import { genesOf } from './rows.mjs';
 import { Maturity, Sex } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/animal.js';
 
 let n = 0;
-// a storage row of BEAST's data layer
 function data(over = {}) {
     n += 1;
     const values = {
@@ -57,7 +54,7 @@ test('the State: the row\'s own blocks first, then Check storage\'s verdict', ()
     assert.equal(cells(deskRow(d, { verdicts })).state, STATE_WORDS.quick);
 });
 
-// the game's refusal of an injured animal, as the game gave it (BEAST#91)
+// the game's refusal of an injured animal, as the game gave it
 const INJURED = {
     trade: false, quickTrade: false, quickRelease: false, rehome: false,
     tradeWhy: '[AnimalExchange_Conditions_Concatenate:first=[AnimalExchange_Conditions_Concatenate:first=[AnimalList_SelectionCannotTrade]:second=[AnimalExchange_Conditions_NewLine]]:second=[AnimalList_Problem_SeriouslyInjured]]',
@@ -99,7 +96,6 @@ test('the main filters: species, sex, age, fertile, rating, genes, show', () => 
         row({ gender: Sex.female, maturity: Maturity.youngAdultInfertile, ratings: 'Bronze', ...genesOf(0.3, 0.3, 0.3, 0.3) }),
         row({ gender: Sex.female, maturity: Maturity.elderly, ratings: 'None', ...genesOf(0.5, 0.5, 0.5, 0.5), auctionTimerSeconds: 100 }),
         row({ species: '[Animal_Warthog]', gender: Sex.male, maturity: Maturity.infant }),
-        // a check found the game takes it only to rehome
         deskRow(rehomed, { verdicts: new Map([[rehomed.key, { trade: false, quickTrade: false, quickRelease: false, rehome: true }]]) }),
     ];
     const names = f => filterRows(rows, f).map(r => r.key);
@@ -135,7 +131,6 @@ test('More filters: one gene, pregnancy, colour morphs, tags, the best N kept ou
     assert.deepEqual([keys({ morph: 'only' }), keys({ morph: 'hide' })], [['Ayo'], ['Bisi', 'Chidi', 'Dayo']], 'Colormorph: a shade of the usual coat is no morph');
     assert.deepEqual(keys({ tags: [1] }), ['Ayo']);
     assert.deepEqual(keys({ notTags: [1] }), ['Bisi', 'Chidi', 'Dayo'], 'Exclude storage tag: every tag but those');
-    // the gene ranges set: all of them, or any one; a range at 0-100 isn't set
     assert.deepEqual(keys({ vMin: 90, lMin: 50 }), []);
     assert.deepEqual(keys({ vMin: 90, lMin: 50, geneJoin: 'or' }), ['Ayo', 'Bisi', 'Dayo']);
     assert.deepEqual(keys({ vMin: 90, geneJoin: 'or' }), ['Ayo'], 'one range: the same either way');
@@ -222,7 +217,7 @@ test("a gene's traffic light at the game's thresholds: under 0.33 bad, from 0.66
     assert.deepEqual([undefined, null, NaN, '0.7'].map(geneLevel), [null, null, null, null]);
 });
 
-test('Past the best: a blocked animal takes no kept place, so the best sellable one is kept out (Lilith on #24)', () => {
+test('Past the best: a blocked animal takes no kept place, so the best sellable one is kept out', () => {
     const rows = [
         row({ name: 'BestPregnant', gender: Sex.female, isPregnant: true, ...genesOf(0.99, 0.99, 0.99, 0.99) }),
         row({ name: 'Good', gender: Sex.female, ...genesOf(0.8, 0.8, 0.8, 0.8) }),
@@ -259,7 +254,7 @@ test('the game\'s cap: from a check\'s verdict; a price over it is shown held to
     assert.equal(cells(under).look.capped, false);
     const low = deskRow(d, { verdicts: new Map([[d.key, { trade: true, priceMin: 800, priceMax: 10000 }]]), price: () => ({ price: 500, confidence: 'high', count: 9 }) });
     assert.equal(low.floor, 800);
-    assert.equal(cells(low).price, '800', 'a price under the game\'s least shows the least (Lilith on #50)');
+    assert.equal(cells(low).price, '800', 'a price under the game\'s least shows the least');
     assert.equal(c.look.confidence, 'bad', 'a capped price: its confidence in red');
     assert.equal(c.confidence, 'low', 'and one bar');
     assert.equal(cells(under).confidence, 'high', 'under the cap: its own bars');

@@ -1,5 +1,3 @@
-// The listing engine's page side: node --test tests/engine.test.mjs
-// The row's fingerprint, the job and the report as tcm.engine.lua reads them; the watch; hello; the state.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -7,7 +5,6 @@ import {
     MARKET_WATCH, marketPrint, marketReportText,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js';
 
-// the game's DataStore as a flat map: path parts and field joined by "/"
 function store(values) {
     return (path, field) => values[[...path, field].join('/')];
 }
@@ -15,7 +12,7 @@ function store(values) {
 const ROW = 'hubAnimalsData/animalStorageData/list/animal_7';
 function animal(over = {}) {
     return {
-        [`${ROW}/species`]: 'Warthog_Common', [`${ROW}/name`]: 'Fola Baingana', [`${ROW}/gender`]: 1,
+        [`${ROW}/species`]: 'Warthog_Common', [`${ROW}/name`]: 'Flora Bailey', [`${ROW}/gender`]: 1,
         [`${ROW}/maturity`]: 2, [`${ROW}/ratings`]: 'Silver', [`${ROW}/colormorphLabel`]: 'Normal',
         [`${ROW}/genetics/size/value`]: 0.33, [`${ROW}/genetics/longevity/value`]: 0.5,
         [`${ROW}/genetics/fertility/value`]: 1, [`${ROW}/genetics/immunity/value`]: 0.12345,
@@ -24,16 +21,16 @@ function animal(over = {}) {
 }
 
 test('the fingerprint: six fields, then the genes x 10,000 rounded; a missing gene is empty', () => {
-    assert.equal(fingerprint(store(animal()), 'animal_7'), ['Warthog_Common', 'Fola Baingana', '1', '2', 'Silver', 'Normal', '3300', '5000', '10000', '1235'].join(PRINT_SEP));
+    assert.equal(fingerprint(store(animal()), 'animal_7'), ['Warthog_Common', 'Flora Bailey', '1', '2', 'Silver', 'Normal', '3300', '5000', '10000', '1235'].join(PRINT_SEP));
     assert.equal(fingerprint(store(animal({ [`${ROW}/genetics/size/value`]: undefined, [`${ROW}/ratings`]: undefined })), 'animal_7'),
-        ['Warthog_Common', 'Fola Baingana', '1', '2', '', 'Normal', '', '5000', '10000', '1235'].join(PRINT_SEP));
+        ['Warthog_Common', 'Flora Bailey', '1', '2', '', 'Normal', '', '5000', '10000', '1235'].join(PRINT_SEP));
     assert.equal(fingerprint(store({}), 'animal_7'), PRINT_SEP.repeat(9), 'a row that is not there: ten empty fields');
 });
 
 test('the fingerprint keeps a player name\'s "|" inside its field, and turns a byte 31 into a space', () => {
     assert.equal(PRINT_SEP, '\x1f');
-    const named = fingerprint(store(animal({ [`${ROW}/name`]: '[STRING_LITERAL:Value=|Zeinab|]' })), 'animal_7');
-    assert.deepEqual(named.split(PRINT_SEP), ['Warthog_Common', '[STRING_LITERAL:Value=|Zeinab|]', '1', '2', 'Silver', 'Normal', '3300', '5000', '10000', '1235']);
+    const named = fingerprint(store(animal({ [`${ROW}/name`]: '[STRING_LITERAL:Value=|Zelda|]' })), 'animal_7');
+    assert.deepEqual(named.split(PRINT_SEP), ['Warthog_Common', '[STRING_LITERAL:Value=|Zelda|]', '1', '2', 'Silver', 'Normal', '3300', '5000', '10000', '1235']);
     const odd = fingerprint(store(animal({ [`${ROW}/name`]: 'a\x1fb' })), 'animal_7');
     assert.equal(odd.split(PRINT_SEP)[1], 'a b');
     assert.equal(odd.split(PRINT_SEP).length, 10);
@@ -41,12 +38,12 @@ test('the fingerprint keeps a player name\'s "|" inside its field, and turns a b
 
 test('the job: a line per animal; no price, 0 or under is "-"; hours max, default or a number', () => {
     const job = encodeJob('list', [
-        { key: 'animal_1', print: 'W|Fola Baingana|1', price: 1234.4, hours: 'max' },
+        { key: 'animal_1', print: 'W|Flora Bailey|1', price: 1234.4, hours: 'max' },
         { key: 'animal_2', print: 'p', price: 0, hours: 'default' },
         { key: 'animal_3', print: 'p', hours: 6 },
         { key: 'animal_4', print: 'p', price: -5 },
     ]);
-    assert.equal(job.text, 'tcm1 list\nanimal_1 W%7CFola%20Baingana%7C1 1234 max\nanimal_2 p - default\nanimal_3 p - 6\nanimal_4 p - max');
+    assert.equal(job.text, 'tcm1 list\nanimal_1 W%7CFlora%20Bailey%7C1 1234 max\nanimal_2 p - default\nanimal_3 p - 6\nanimal_4 p - max');
     assert.deepEqual(job.skipped, []);
 });
 
@@ -101,7 +98,6 @@ test('the report: an unreadable selection is "?", unknowns are "-", separators n
     assert.equal(reportText(store({ [SEL]: 'x' }), 'k', 'p').split('|')[2], '?');
 });
 
-// a fake page: the engine's events, timers on a clock the test moves
 function page(values = {}) {
     let t = 0;
     let nextId = 1;
@@ -124,7 +120,6 @@ function page(values = {}) {
     };
     return {
         env, sent,
-        // Lua sends an event to the page
         lua(name, ...args) {
             inHandler = true;
             try {
@@ -202,7 +197,7 @@ test('the watch stops on an empty id, a state that is not running, and after a m
     assert.equal(p.seen().length, m);
 });
 
-test('a refused second Start leaves the running run\'s watch going (Kitten on #12)', () => {
+test('a refused second Start leaves the running run\'s watch going', () => {
     const p = page();
     const e = createEngine(p.env);
     e.start();
@@ -259,7 +254,7 @@ test('run and stop: the job goes to Lua with a request id; state listeners hear 
     assert.equal(p.sent.at(-1).name, EVENTS.stop);
 });
 
-test("printOfValues: a row's values as BEAST's data layer reads them give the DataStore's fingerprint (Kitten on #25)", () => {
+test("printOfValues: a row's values as BEAST's data layer reads them give the DataStore's fingerprint", () => {
     const flat = animal();
     const values = {};
     for (const [k, v] of Object.entries(flat)) values[k.slice(ROW.length + 1)] = v;
@@ -268,7 +263,7 @@ test("printOfValues: a row's values as BEAST's data layer reads them give the Da
     assert.equal(printOfValues(null), fingerprint(store({}), 'x'), 'no values: every field empty');
 });
 
-test("encodeJob: a slot the job already holds is left out and named, so the items sent are the job's lines (Old Man on #26)", () => {
+test("encodeJob: a slot the job already holds is left out and named, so the items sent are the job's lines", () => {
     const job = encodeJob('unlist', [{ key: 'animal_1', print: 'a' }, { key: 'animal_1', print: 'b' }, { key: 'animal_2', print: 'c' }]);
     assert.deepEqual(job.items.map(i => i.print), ['a', 'c']);
     assert.deepEqual(job.skipped, ['animal_1']);
@@ -280,21 +275,20 @@ test('listedHours: the length of each listing a list run of this page made, by i
     const e = createEngine(p.env);
     e.start();
     const { req } = e.run('list', [{ key: 'animal_2', print: 'pB', price: 800, hours: 'max' }, { key: 'animal_1', print: 'pA', price: 900, hours: 'default' }]);
-    // pB refused, with hours named; the engine found pA at another slot
     p.lua(EVENTS.state, JSON.stringify({ req, phase: 'running', results: [{ key: 'animal_2', status: 'working' }, { key: 'animal_9', status: 'listed', hours: 6 }] }));
     assert.equal(e.listedHours('pA'), undefined, 'kept only at the run\'s end');
     p.lua(EVENTS.state, JSON.stringify({ req, phase: 'done', results: [{ key: 'animal_2', status: 'refused', hours: 12 }, { key: 'animal_9', status: 'listed', hours: 6 }] }));
-    assert.equal(e.listedHours('pA'), 6, 'by place: the second item (Lilith on #27)');
-    assert.equal(e.listedHours('pB'), undefined, 'listed only (Lilith on #27)');
+    assert.equal(e.listedHours('pA'), 6, 'by place: the second item');
+    assert.equal(e.listedHours('pB'), undefined, 'listed only');
     const other = e.run('unlist', [{ key: 'animal_3', print: 'pC' }]);
     p.lua(EVENTS.state, JSON.stringify({ req: other.req, phase: 'done', results: [{ key: 'animal_3', status: 'unlisted', hours: 12 }] }));
     assert.equal(e.listedHours('pC'), undefined, 'only list runs record');
     const failed = e.run('unlist', [{ key: 'animal_9', print: 'pA' }]);
     p.lua(EVENTS.state, JSON.stringify({ req: failed.req, phase: 'done', results: [{ key: 'animal_9', status: 'timeout' }] }));
-    assert.equal(e.listedHours('pA'), 6, 'an unlist that failed keeps it (Lilith on #27)');
+    assert.equal(e.listedHours('pA'), 6, 'an unlist that failed keeps it');
     const off = e.run('unlist', [{ key: 'animal_9', print: 'pA' }]);
     p.lua(EVENTS.state, JSON.stringify({ req: off.req, phase: 'done', results: [{ key: 'animal_9', status: 'unlisted' }] }));
-    assert.equal(e.listedHours('pA'), undefined, 'an unlist drops it (Old Man on #27)');
+    assert.equal(e.listedHours('pA'), undefined, 'an unlist drops it');
     const seenByListener = [];
     e.onState(() => seenByListener.push(e.listedHours('pD')));
     const last = e.run('list', [{ key: 'animal_4', print: 'pD', price: 700, hours: 'max' }]);
@@ -302,7 +296,6 @@ test('listedHours: the length of each listing a list run of this page made, by i
     assert.deepEqual(seenByListener, [12], 'recorded before the listeners hear the state');
 });
 
-// Buy: a Market row's print and report, as tcm.engine.lua's buy job reads them
 const MROW = 'hubAnimalsData/animalMarketData/list/animal_3';
 function offer(over = {}) {
     return {

@@ -12,7 +12,6 @@ export function parity(envName, jsDir, commit, count) {
     const dir = root && path.join(root, ...jsDir.split('/'));
     return {
         skip: !root && `parity: SKIPPED (${envName} not set), 0 of ${count} compared`,
-        // checks the checkout and its commit; returns the commit it is at
         check(assert) {
             assert.ok(existsSync(dir), `${envName}=${root} is not the reference checkout (no ${jsDir})`);
             const head = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();

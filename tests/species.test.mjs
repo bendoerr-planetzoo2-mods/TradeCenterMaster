@@ -1,9 +1,7 @@
-// Species names: node --test tests/species.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSpeciesNames, internalName, lifeStagesOf, speciesId } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/species.js';
 
-// a stand-in for the game's text lookup, counting the lookups
 function textOf(table) {
     const text = {
         asked: 0,

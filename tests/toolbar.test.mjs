@@ -1,7 +1,3 @@
-// TCM's toolbar (js/mods/tcm/toolbar.js): Sales Desk, Trades Desk, Market Insights, in
-// that order, copies of the header's own round button, on the Storage tab before the location toggle and on the
-// Trading tab at the header's right end; put back after the game's redraws; hover is the game's class; a click opens.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -9,7 +5,6 @@ import {
     STORAGE_TRIES, TAB_LIST, TRADE_ROOT,
 } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/toolbar.js';
 
-// a DOM stand-in: classes, children, one-class queries, cloneNode, listeners
 class El {
     constructor(cls = '', children = []) {
         this.classList = {
@@ -72,7 +67,6 @@ const gameButton = (mods, extra = '') => new El(`Button_root ${mods} ${extra}`, 
     new El(`Button_bg ${mods} ${extra}`), new El(`ButtonOutline_root ${mods}`), new El(`Button_icon ${mods} ${extra}`),
 ]);
 
-// the Storage tab's header (AnimalMarketStorage.js): its filters with Reset filters, and its right side
 function storage() {
     const reset = gameButton('round40 white roundInputIconOutsideTop', 'disabled');
     const filters = new El('AnimalMarketStorage_headerFilters', [new El('Icon_root'), new El('InputField_root'), reset]);
@@ -82,7 +76,6 @@ function storage() {
     return { root, right, toggle, reset };
 }
 
-// the Trading tab's header (AnimalMarketMarket.js): its filters with the heart, the lock and Reset filters; no right side
 function market() {
     const filters = new El('AnimalMarketMarket_headerFilters', [
         new El('Icon_root'), gameButton('autoWidth white altProgress'), gameButton('white round'), gameButton('white round'),
@@ -172,7 +165,7 @@ test('the game\'s redraw: a group moved off its place goes back; a dropped butto
     assert.equal(m.header.lastChild, mg, 'Trading: back at the end, after a tag the game added');
 });
 
-test('Storage: the game\'s differ removing the group on an update puts back the same group, its buttons and their hover (Lilith on #32)', () => {
+test('Storage: the game\'s differ removing the group on an update puts back the same group, its buttons and their hover', () => {
     const s = setup();
     const st = storage();
     s.all(st.root);
@@ -280,7 +273,7 @@ test('a page opened from the Trading tab puts the player back on Trading when it
     const doc = { createElement: () => new El(), body, querySelector: sel => body.querySelector(sel) };
     const tb = createToolbar({ doc, setTimeout: fn => timers.push(fn), mouse: (el, type) => sent.push([el, type]) });
     const m = market();
-    tb.keep(m.root, KINDS.sales, () => tb.shown());     // the page's onShow, which BEAST runs on every show
+    tb.keep(m.root, KINDS.sales, () => tb.shown());
     const toTab = () => sent.filter(([, type]) => type === 'click').map(([el]) => (el === tradingLabel ? 'trading' : 'storage'));
     m.header.lastChild.children[0].fire('click');
     timers.shift()();
@@ -302,7 +295,7 @@ test('a page opened from the Trading tab puts the player back on Trading when it
     tb.back('esc');
     assert.deepEqual(toTab(), ['storage', 'trading', 'storage'], 'opened from Storage: it stays on Storage');
     // another mod's page takes the place of a page opened from Trading, then closes: TCM never hears of it, so the
-    // trip is still set. The next TCM page opened another way drops it (the Old Man on #35)
+    // trip is still set. The next TCM page opened another way drops it
     m.header.lastChild.children[0].fire('click');
     timers.shift()();
     tb.back('another');

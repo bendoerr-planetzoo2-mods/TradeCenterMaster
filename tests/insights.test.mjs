@@ -1,7 +1,3 @@
-// The Market Insights page (insights.js) on a small fake DOM: it opens on the
-// storage panel's selected animal, its species column, the Market pane (chart, stats), the Animal pane (the game's price,
-// the price steps, every price, a market listing against the curve), the list's tabs, Refresh prices.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInsights, LAYOUT_RECHECK_MS, listingRow, openInsights } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/insights.js';
@@ -52,9 +48,7 @@ function setup(rows, over = {}) {
         market: {
             refresh: async sp => { refreshed.push(sp); return over.refresh ? over.refresh(sp) : { complete: true, listings: 6 }; },
             busy: () => !!over.busy,
-            // the game's species list (market.js speciesAll)
             speciesAll: () => over.allSpecies || [],
-            // the Zoopedia's pictures (market.js zoopediaIcons)
             zoopediaIcons: () => over.zooIcons || new Map(),
         },
         iconOf: over.iconOf,
@@ -77,8 +71,6 @@ function setup(rows, over = {}) {
     return { ins, body, q, texts, refreshed, hidden, book, reports, page };
 }
 
-// the Animal pane: its panels' titles, and its information rows as { label, value, place, cc, row },
-// all of them or one panel's
 const animalPane = s => s.q('.TradeCenterMaster_animalPane')[0];
 const panelTitles = s => animalPane(s).all('.TradeCenterMaster_panelTitle').map(t => t.textContent);
 function paneRows(s, panel) {
@@ -94,12 +86,9 @@ function paneRows(s, panel) {
     });
 }
 const paneValue = (s, label) => (paneRows(s).find(r => r.label === label) || {}).value;
-// Buy as the game's Adopt: its words, then the price at its right, read as one line
 const buyText = b => [b.all('.TradeCenterMaster_buttonLabel')[0].textContent, ...b.all('.TradeCenterMaster_valueText').map(v => v.textContent)].join(' ');
-// a folded row by its label, and a click on it
 const foldOf = (s, label) => s.q('.TradeCenterMaster_fold').find(f => f.all('.TradeCenterMaster_foldLabel')[0].textContent === label);
 const flip = (s, label) => foldOf(s, label).all('.TradeCenterMaster_foldRow')[0].fire('click');
-// Prices by group's rows, open: { name, cells, row }
 const groupRows = s => s.q('.TradeCenterMaster_gtRow').map(row => ({
     name: row.all('.TradeCenterMaster_gtName')[0].textContent, cells: row.all('.TradeCenterMaster_gtCell').map(c => c.textContent), row,
 }));
@@ -110,7 +99,6 @@ test('opens on the storage panel\'s selected animal: its species, the chart, the
     s.ins.open();
     assert.equal(s.ins.state().species, 'Warthog_Common');
     assert.deepEqual(s.ins.state().focus, { kind: 'storage', rowKey: a.key });
-    // both in storage: one group, A to Z
     assert.deepEqual(s.texts('.TradeCenterMaster_spHead'), ['In storage']);
     assert.deepEqual(s.texts('.TradeCenterMaster_spName'), ['Cheetah', 'Warthog'], 'the species in storage, A to Z');
     assert.deepEqual(s.texts('.TradeCenterMaster_spSub'), ['1 in storage', '1 in storage']);
@@ -194,14 +182,13 @@ test('colour morphs in the game’s words; the quick prices from the game for th
     s.ins.open();
     flip(s, 'Prices by group');
     assert.ok(s.texts('.TradeCenterMaster_gtName').includes('m:[Wolf_Variation_ColourMorph1]'), 'its row in Prices by group');
-    // What lists for more's name column is narrower: the name cut to it with "…" (the game draws none itself)
     assert.ok(s.texts('.TradeCenterMaster_moreName').includes(fitName('m:[Wolf_Variation_ColourMorph1]', 27)), 'and in What lists for more, cut to its column');
     assert.ok(fitName('m:[Wolf_Variation_ColourMorph1]', 27).endsWith('…'));
     assert.equal(paneValue(s, 'Quick trade pays'), '$739.44', 'no Check storage yet: the game’s own, in hundredths');
     assert.equal(paneValue(s, 'Quick release pays'), '48');
 });
 
-test("a listing's countdown redraws nothing; a change to what the page shows of storage does (Kitten on #28)", () => {
+test("a listing's countdown redraws nothing; a change to what the page shows of storage does", () => {
     const listed = data({ auctionTimerSeconds: 3600, auctionPrice: 2400 });
     const rows = [data(), listed];
     const s = setup(rows, {});
@@ -218,7 +205,7 @@ test("a listing's countdown redraws nothing; a change to what the page shows of 
     assert.notEqual(s.q('.TradeCenterMaster_chart')[0], again, 'a refresh redraws');
 });
 
-test('the selected animal’s Recommended under its game limits in the list too; a redraw hides a tip; a listing a refresh drops leaves the pane (Old Man on #28)', () => {
+test('the selected animal’s Recommended under its game limits in the list too; a redraw hides a tip; a listing a refresh drops leaves the pane', () => {
     const a = data();
     const b = data();
     const s = setup([a, b], { selected: a.context.at(-1), limits: { min: 100, max: 1000 } });
@@ -235,7 +222,6 @@ test('the selected animal’s Recommended under its game limits in the list too;
     assert.equal(s.ins.state().focus, null, 'gone from the book: gone from the pane');
 });
 
-// Bargains, the margin, Buy
 const CHEAP = entry('silver', 1000, 63);
 const OWN = { ...entry('silver', 900, 64), isOwn: true };
 const T12_BOOK = [...BOOK, CHEAP, OWN];
@@ -286,8 +272,6 @@ test('Bargains: the game\'s on/off toggle in the chart\'s heading and a chip in 
     assert.equal(marketRowsOf(strict).length, 0, 'bargainPct 60: none');
 });
 
-// the chart in a tan panel as the Animal pane's, headed "Market prices", the axis choice and Bargains
-// at the right of the heading row; no row of controls over it
 test('the chart in a tan "Market prices" panel, the axis choice and Bargains as the game\'s toggle in its heading row', () => {
     const s = setup([data()]);
     s.ins.open();
@@ -305,7 +289,6 @@ test('the chart in a tan "Market prices" panel, the axis choice and Bargains as 
     assert.ok(axes.classList.contains('BEAST_toggle'));
     assert.deepEqual(axes.children.map(c => c.textContent), ['Gene score', 'Vitality', 'Longevity']);
     assert.deepEqual(axes.children.map(c => c.classList.contains('BEAST_on')), [true, false, false]);
-    // Bargains: the game's ToggleButton, its label, then the frame and the thumb
     assert.ok(bargains.classList.contains('TradeCenterMaster_switch'));
     assert.equal(bargains.all('.TradeCenterMaster_switchLabel')[0].textContent, 'Bargains');
     assert.equal(bargains.all('.TradeCenterMaster_switchFrame').length + bargains.all('.TradeCenterMaster_switchThumb').length, 2);
@@ -317,7 +300,6 @@ test('the chart in a tan "Market prices" panel, the axis choice and Bargains as 
     assert.match(s.q('.TradeCenterMaster_point')[0].tip, /^[\d,]+ CC · Vitality \d+$/, 'the dots across Vitality');
 });
 
-// the ring's tooltip names the Animal pane's animal, its price and its place across
 test('the ring\'s tooltip: the Animal pane\'s animal, its price, its place across', () => {
     const a = data();
     const s = setup([a], { selected: a.context.at(-1) });
@@ -325,8 +307,7 @@ test('the ring\'s tooltip: the Animal pane\'s animal, its price, its place acros
     assert.match(s.q('.TradeCenterMaster_ring')[0].tip, /^n:A\d+ · [\d,]+ CC · Average genetics \d+$/);
 });
 
-// the ring is placed across as the dots are, at the medal score on the gene score, so a market
-// listing in the Animal pane is ringed on its own dot. This one's gene score is 71, its medal score 70.75 (Bronze)
+// this one's gene score is 71, its medal score 70.75 (Bronze)
 test('the ring across at the medal score, as the dots: a listing in the Animal pane ringed on its own dot', () => {
     const e = { ...entry('bronze', 1750, 71), genes: { size: 6 / 12, longevity: 8 / 12, fertility: 5 / 6, immunity: 5 / 6 } };
     const odd = { ...e, key: listingKey({ ...e, isCC: true }) };
@@ -340,14 +321,11 @@ test('the ring across at the medal score, as the dots: a listing in the Animal p
     assert.equal(ring.style.top, dot.style.top);
 });
 
-// the median lines are turned to the plot's shape once the game has laid the page out, as the
-// scrolling boxes measure their bars; the next redraw starts from the shape measured
 test('the lines turned to the plot\'s shape as the game lays the page out; the next redraw starts from it', () => {
     const later = [];
     const a = data();
     const s = setup([a], { selected: a.context.at(-1), setTimeout: (fn, ms) => later.push({ fn, ms }) });
     s.ins.open();
-    // the animal's own price line, rising 100 CC a point
     const turn = () => s.q('.TradeCenterMaster_s_own')[0].style.transform;
     const before = turn();
     s.q('.TradeCenterMaster_plot')[0].getBoundingClientRect = () => ({ width: 800, height: 100 });
@@ -435,7 +413,7 @@ test("Buy: the game's reason in its own words; a listing not found can be tried 
     assert.ok(!s.q('.TradeCenterMaster_buy')[0].classList.contains('TradeCenterMaster_disabled'));
 });
 
-test('Buy: after an Adopt that may have gone, the button stays off (Old Man on #29)', async () => {
+test('Buy: after an Adopt that may have gone, the button stays off', async () => {
     let calls = 0;
     const outs = [{ status: 'timeout', kind: 'timeout' }, { status: 'unconfirmed', detail: 'check the trade centre' }];
     const other = entry('silver', 1100, 62);
@@ -500,7 +478,6 @@ test('opened before Storage\'s rows came (from the Trading tab right after a sta
     assert.equal(s.q('.TradeCenterMaster_spRow').length, 2);
 });
 
-// the Market pane's head as the desks' band, its stats table's headings over their values
 test('the Market pane: its title, its note, the desks\' Refresh prices for the species shown, greyed while busy', async () => {
     let finish;
     const s = setup([data()], { refresh: () => new Promise(r => { finish = r; }) });
@@ -534,13 +511,8 @@ test('the Market pane: its title, its note, the desks\' Refresh prices for the s
     assert.deepEqual(busy.refreshed, []);
 });
 
-// Prices by group, one row closed at first, the median of the listings shown at its right; open, the
-// table in groups: the headings over fixed columns (each with its words in a tooltip), only Median bold, a colour
-// morph's short name with its whole name in a tooltip, Yours faint while none is yours. Every row the same cells in the
-// same order, so the fixed widths (tcm.css) line the values up
 const KING = '[Springbok_Variation_ColourMorph5]';
 const MORPH_BOOK = [...BOOK, entry('silver', 3000, 61), entry('silver', 3200, 62)].map((e, i) => (i >= 6 ? { ...e, colourMorph: KING } : e));
-// the game's words for the colour morph: its short name, then its coat
 const morphNames = s => (s === KING ? 'King springbok: White pied coat' : `m:${s}`);
 test('Prices by group: one row with the median, closed at first; open, the table in its groups, only Median bold', () => {
     const a = data();
@@ -563,7 +535,6 @@ test('Prices by group: one row with the median, closed at first; open, the table
     assert.deepEqual(heads.map(c => c.textContent), ['Count', 'Min', 'P25', 'Median', 'Average', 'P75', 'Max', '']);
     assert.equal(iconOf(heads[7].children[0]), 'url(/img/icons/IconGenetics.svg)', 'Genes as the game\'s Genetics icon');
     assert.deepEqual(heads.map(c => c.classList.contains('BEAST_soft')), [true, true, true, false, true, true, true, true], 'Median\'s heading in full ink');
-    // the groups: All and Yours, then each group's heading over its rows
     const titles = s.q('.TradeCenterMaster_groupTable')[0].children.filter(c => c.classList.contains('TradeCenterMaster_groupHead')).map(c => c.textContent);
     assert.deepEqual(titles, ['Sex and age', 'Medal', 'Colour morph']);
     const rows = groupRows(s);
@@ -579,7 +550,6 @@ test('Prices by group: one row with the median, closed at first; open, the table
     assert.ok(rows[0].row.classList.contains('TradeCenterMaster_gtAll'), 'All\'s name bold (tcm.css)');
     const morph = rows[4].row.all('.TradeCenterMaster_gtName')[0];
     assert.equal(morph.tip, 'King springbok: White pied coat', 'the whole name in its tooltip');
-    // the icons: none for All, the trade icon for Yours, the sex badge, the medal coin in its colours, the morph's
     const icons = rows.map(r => r.row.all('.TradeCenterMaster_groupIcon')[0]);
     assert.equal(icons[0].children.length, 0);
     assert.equal(iconOf(icons[1].children[0]), 'url(/img/icons/IconTrade.svg)');
@@ -587,7 +557,6 @@ test('Prices by group: one row with the median, closed at first; open, the table
     assert.equal(iconOf(icons[3].children[0]), 'url(/img/icons/Icon_Genetics_Silver.svg)');
     assert.ok(icons[3].children[0].classList.contains('TradeCenterMaster_ownColours'));
     assert.equal(iconOf(icons[4].children[0]), 'url(/img/icons/Icon_ColourVariant.svg)');
-    // none yours: Yours faint, its figures dashes
     const none = setup([data()], { book: MORPH_BOOK, morph: morphNames });
     none.ins.open();
     flip(none, 'Prices by group');
@@ -597,8 +566,6 @@ test('Prices by group: one row with the median, closed at first; open, the table
     assert.equal(animalPane(s).all('.TradeCenterMaster_groupTable').length, 0, 'the Animal pane\'s figures in the game\'s rows');
 });
 
-// What lists for more, each group against one base row, in place of the premiums' line and the price
-// histogram, which are gone; your listings' count in the pane's head
 test('What lists for more: each group against its base row, a bar each on one scale, the multiple of the base\'s median; no premiums\' line, no histogram', () => {
     const males = [0, 1, 2].map(i => relist(entry('silver', 1000 + 50 * i, 60 + i), { sex: Sex.male }));
     const s = setup([data()], { book: [...MORPH_BOOK, ...males], morph: morphNames });
@@ -629,7 +596,6 @@ test('What lists for more: each group against its base row, a bar each on one sc
         assert.equal(s.q(gone).length, 0, `${gone}: gone`);
     }
     assert.ok(!s.texts('.TradeCenterMaster_paneNote').some(t => t.startsWith('Yours:')), 'no footprint line');
-    // too few on one side: "–", its tooltip says so
     const one = setup([data()], { book: [...MORPH_BOOK.slice(0, 7), ...males], morph: morphNames });
     one.ins.open();
     const king = one.q('.TradeCenterMaster_moreRow')[0];
@@ -678,8 +644,6 @@ test('the Animal pane names the gene score "Average genetics", for a storage ani
     assert.deepEqual(labels(), ['Average genetics'], 'a market listing\'s too');
 });
 
-// a tooltip shown goes when its pane scrolls (the colour morph's stayed while the Animal pane scrolled
-// to Prices), and when a redraw takes its element away (a fold opened)
 test('a wheel over the Market pane, the Animal pane or the list takes down a tooltip shown; so does a redraw', () => {
     const a = data();
     const s = setup([a, data()], { selected: a.context.at(-1) });
@@ -695,8 +659,6 @@ test('a wheel over the Market pane, the Animal pane or the list takes down a too
     assert.ok(s.hidden.n > before, 'a redraw too');
 });
 
-// the Market pane, the Animal pane and the list each scroll in a box with the game's scrollbar, its
-// thumb following the wheel
 test('the panes and the list each scroll with the game\'s scrollbar beside them, the thumb following the wheel', () => {
     const a = data();
     const s = setup([a, data(), data()], { selected: a.context.at(-1) });
@@ -729,8 +691,6 @@ test('the list\'s headings in a line over the rows\' well, as the desks\'', () =
     assert.deepEqual(line.children[0].children.map(c => c.textContent).filter(Boolean), ['Name', 'Maturity', 'Genes', 'Price', 'Confidence', 'Quick trade']);
 });
 
-// choosing a storage animal checks it, as ticking one on the Sales Desk does; the quick prices fill from
-// the check's verdict, "checking…" while it runs
 function fakeEngine() {
     const runs = [];
     return {
@@ -846,7 +806,6 @@ test('a waiting check goes only for the animal still in the pane, and only while
     assert.equal(engine.runs[0].items[0].rowKey, b.key);
 });
 
-// the Animal pane as the game's animal panel (the owner's approved mock-up)
 const content = s => animalPane(s).all('.TradeCenterMaster_content')[0];
 const iconOf = e => e.style.backgroundImage;
 
@@ -904,10 +863,6 @@ test('the Timeline: the stage and age in the game\'s words; the bar from the spe
     assert.equal(animalPane(unknown).all('.TradeCenterMaster_tlRow')[0].all('.TradeCenterMaster_infoText')[0].textContent, 'Adult, 4.0 years old');
 });
 
-// the genetics fold into one row as the game's Market filter's Genetics row: the caret, the Genetics
-// icon, "Average genetics", the medal in its own colours and the gene score at the right; closed at first, a click opens
-// the genes as the game's pills and the colour morph; the Genetic Rating and Average genetics cards gone. The row keeps
-// its state while the page is open, through other animals; the page opened again starts closed
 test('the genetics: one row, Average genetics with the medal and %, closed at first; open, the genes as the game\'s pills; no cards', () => {
     const a = data({ ...genesOf(1, 0.66, 0.65, 0.32), colormorphLabel: '[Wolf_Variation_ColourMorph1]' });
     const s = setup([a, data()], { selected: a.context.at(-1) });
@@ -941,17 +896,14 @@ test('the genetics: one row, Average genetics with the medal and %, closed at fi
     const morph = body.children.at(-1);
     assert.ok(morph.classList.contains('TradeCenterMaster_dim'), 'then the colour morph\'s row');
     assert.equal(morph.all('.TradeCenterMaster_infoLabel')[0].textContent, 'm:[Wolf_Variation_ColourMorph1]');
-    // kept open through another animal and a market listing, while the page is open
     s.ins.pick({ kind: 'storage', rowKey: s.ins.state().focus.rowKey === a.key ? data().key : a.key });
     s.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children[1].fire('click');
     assert.ok(foldOf(s, 'Average genetics').all('.TradeCenterMaster_foldBody').length === 1, 'another animal: still open');
     s.ins.pick({ kind: 'market', listing: BOOK[0] });
     assert.ok(foldOf(s, 'Average genetics').all('.TradeCenterMaster_foldBody').length === 1, 'a listing: still open');
-    // the page opened again: closed, as the game's filter pop-up
     s.ins.open();
     assert.equal(s.ins.state().folds.genetics, false);
     assert.equal(foldOf(s, 'Average genetics').all('.TradeCenterMaster_foldBody').length, 0);
-    // no medal: the game's dash in the ink; an exhibit animal: the genes the game shows for it
     const none = setup([data({ ratings: 'None', ...genesOf(0.33, 0.5, 0.5, 0.5) })], {});
     none.ins.open();
     none.q('.TradeCenterMaster_insBottom')[0].all('.TradeCenterMaster_content')[0].children[0].fire('click');
@@ -1009,8 +961,6 @@ test('Quick actions: "checking…" without a leaf while the check runs, then the
     assert.deepEqual(quick(), [['$3,563.05', false], ['185', true]]);
 });
 
-// Prices' In line and × Release, each heading and each value with its tooltip in words; × Release
-// "–" until what Quick release pays is known, or when it pays nothing. The Quick actions panel has neither column
 const pricesPanel = s => animalPane(s).all('.TradeCenterMaster_panel').find(p => (p.all('.TradeCenterMaster_panelTitle')[0] || {}).textContent === 'Prices');
 const cellOfRow = (r, k) => r.row.all(`.TradeCenterMaster_info${k}`)[0];
 test('Prices: In line and × Release, each heading and value with a tooltip in words; × Release "–" until Quick release is known', () => {
@@ -1038,21 +988,17 @@ test('Prices: In line and × Release, each heading and value with a tooltip in w
         assert.match(cellOfRow(r, 'Times').textContent, /^\d+(\.\d)?×$/, `${r.label}: a multiple`);
     }
     assert.ok(paneRows(s, 'Quick actions').every(r => !cellOfRow(r, 'Times') && !cellOfRow(r, 'Place')), 'the quick actions: neither column');
-    // not yet known: every multiple "–", no value tooltips
     const b = data();
     const u = setup([b], { selected: b.context.at(-1) });
     u.ins.open();
     assert.ok(paneRows(u, 'Prices').every(r => cellOfRow(r, 'Times').textContent === '–' && cellOfRow(r, 'Times').tip === undefined));
     assert.equal(pricesPanel(u).all('.TradeCenterMaster_colTimes')[0].tip, `Each price as a multiple of what Quick release pays for n:${b.values.name}, once that is known.`);
-    // Quick release pays nothing: "–"
     const c = data();
     const z = setup([c], { selected: c.context.at(-1), verdicts: { [c.key]: { ...VERDICT, quickReleasePrice: 0 } } });
     z.ins.open();
     assert.ok(paneRows(z, 'Prices').every(r => cellOfRow(r, 'Times').textContent === '–'));
 });
 
-// each row's tooltip on its label, and on its value where the value is a word (Scaled, Level, Guessed
-// step); "×0.75 – ×1.25" is now "Allowed range"; the stats table's headings each with theirs
 test('the Animal pane\'s tooltips on each row\'s label, and on the value where it is a word; the stats headings\'', () => {
     const a = data();
     const s = setup([a], { selected: a.context.at(-1), verdicts: { [a.key]: VERDICT } });
@@ -1086,8 +1032,6 @@ test('the Animal pane\'s tooltips on each row\'s label, and on the value where i
     ]);
 });
 
-// the chart's groups as the game's toggle chips under its heading, filtering the dots, the typical price
-// and the stats table together; the Animal pane's animal's own price line
 const relist = (e, over) => {
     const x = { ...e, ...over };
     return { ...x, key: listingKey({ ...x, isCC: true }) };
@@ -1128,14 +1072,11 @@ test('the Animal pane\'s animal\'s own price line, in pink, from Recommended\'s 
     assert.equal(own().length, 1);
     assert.equal(own()[0].tip, `n:${a.values.name}'s price line from its 6 comparables: +100 CC per point`);
     assert.ok(own()[0].children[0].classList.contains('TradeCenterMaster_l_own'));
-    // on Vitality: the comparables' Vitality
     s.q('.TradeCenterMaster_chartHead')[0].children[1].children[1].fire('click');
     assert.equal(s.ins.state().axis, 'size');
     assert.equal(own().length, 1);
-    // a market listing picked: its own line too
     s.ins.pick({ kind: 'market', listing: BOOK[2] });
     assert.equal(s.q('.TradeCenterMaster_ring').length, 1);
-    // three listings: no fit, no line; the ring stays
     const b = data();
     const t = setup([b], { selected: b.context.at(-1), book: BOOK.slice(0, 3) });
     t.ins.open();
@@ -1174,8 +1115,7 @@ test('a market listing: the Listing panel with the good readings in the positive
     assert.deepEqual(paneRows(dear, 'Listing').map(good), [false, false, false, false, false, false], 'over the curve, a loss, no bargain: plain');
 });
 
-// every species the game lists, as the Zoopedia lists them, the ones in storage first; Species Search
-// redraws only the list, so the box keeps its caret; a species never refreshed asks for its name in the game's list
+// Species Search redraws only the list, so the box keeps its caret
 test('the species list: every species, the ones in storage first; Species Search filters it, the box kept; one never refreshed refreshes by its game name', async () => {
     const names = { '[Animal_Aardvark]': 'Aardvark', '[Animal_Cheetah]': 'Cheetah', '[Animal_Okapi]': 'Okapi' };
     const s = setup([data({ species: '[Animal_Cheetah]' })], {
@@ -1188,8 +1128,6 @@ test('the species list: every species, the ones in storage first; Species Search
     assert.deepEqual(s.texts('.TradeCenterMaster_spName'), ['Cheetah', 'Aardvark', 'Okapi', 'Warthog'], 'storage\'s, then every other species A to Z');
     assert.deepEqual(s.texts('.TradeCenterMaster_spSub'), ['1 in storage'], 'how many in storage, only where there are some');
     assert.deepEqual(s.texts('.TradeCenterMaster_speciesCount'), ['–', '–', '–', '6'], 'the listings known');
-    // the portrait, with no Zoopedia picture filled in: the Zoopedia's by the game's naming, the adult male in the usual
-    // coat, never the storage animal's
     const arts = s.q('.TradeCenterMaster_spArt').map(a => a.style.backgroundImage);
     assert.equal(arts[0], 'url(/img/AnimalThumbnails/Textures/thumbnail_Cheetah_m_normal.png)');
     assert.equal(arts[1], 'url(/img/AnimalThumbnails/Textures/thumbnail_Aardvark_m_normal.png)');
@@ -1210,8 +1148,6 @@ test('the species list: every species, the ones in storage first; Species Search
     assert.deepEqual(s.refreshed, ['[Animal_Aardvark]'], 'its name in the game\'s species list');
 });
 
-// a name cut to its width in the game's bold font beside a three-figure count, the whole name in its tooltip; a
-// name that fits stays whole and has none
 test('the species list cuts a name to its width, the whole name in its tooltip', () => {
     const names = { '[Animal_Hippo]': 'Common Hippopotamus', '[Animal_Thomsons]': 'Thomson\'s Gazelle' };
     const s = setup([data({ species: '[Animal_Cheetah]' })], {
@@ -1226,8 +1162,6 @@ test('the species list cuts a name to its width, the whole name in its tooltip',
     assert.equal(row('Thomson').tip, undefined, 'no tooltip for a whole name');
 });
 
-// the list's pictures as the Zoopedia's, the adult in the usual coat, never the first storage
-// animal's (a juvenile, a colour morph): the picture the game filled in, else by the game's naming
 test('the species list\'s pictures are the Zoopedia\'s, over a storage animal\'s', () => {
     const names = { '[Animal_Cheetah]': 'Cheetah', '[Animal_Okapi]': 'Okapi' };
     const s = setup([data({ species: '[Animal_Cheetah]' })], {

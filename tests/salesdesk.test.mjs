@@ -1,6 +1,3 @@
-// The Sales Desk page (salesdesk.js) on a small fake DOM: the species column,
-// the filters, the table and its ticks, More filters, Check storage's verdicts and Read storage again, the toolbar
-// button. Run from the repo root:  node --test "tests/**/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkItems, COLUMNS, createSalesDesk, printOfRow, typingIn, REDRAW_MS, SEARCH_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/salesdesk.js';
@@ -59,7 +56,6 @@ function setup(list, opts = {}) {
     });
     desk.show();
     const q = sel => body.all(sel);
-    // the table's rows: the middle's first scrolling box (the species list has its own, on the left)
     const rows = () => q('.TradeCenterMaster_middle')[0].all('.TradeCenterMaster_content')[0].children;
     const chips = label => q('.TradeCenterMaster_pick').filter(c => c.textContent === label);
     return { desk, body, page, runs, reports, q, rows, chips };
@@ -291,7 +287,7 @@ test('Check storage: the shown species\' animals a check can read, by their row 
     assert.equal(s.rows()[0].all('.TradeCenterMaster_c_state')[0].textContent, '');
 });
 
-test("a verdict and a tick stay with the animal when a rebuild hands the game's slots to other animals (Old Man on #24)", () => {
+test("a verdict and a tick stay with the animal when a rebuild hands the game's slots to other animals", () => {
     const a = data({ name: 'Ayo' });
     const b = data({ name: 'Bisi' });
     const list = [a, b];
@@ -327,7 +323,7 @@ test('nothing is drawn while the page is closed; rows that left drop their ticks
     assert.deepEqual(s.desk.state().ticked, []);
 });
 
-test('rows that change while a box is typed in wait for the box to be left (Kitten on #24)', () => {
+test('rows that change while a box is typed in wait for the box to be left', () => {
     const list = [data({ name: 'Ayo' }), data({ name: 'Bisi' })];
     const s = setup(list);
     const name = s.q('.TradeCenterMaster_search')[0];
@@ -343,7 +339,7 @@ test('rows that change while a box is typed in wait for the box to be left (Kitt
     assert.equal(s.desk.state().rows.length, 3);
 });
 
-test('a data read while the Genes range is dragged waits for the release; the dragged range is what commits (Kitten on #33)', () => {
+test('a data read while the Genes range is dragged waits for the release; the dragged range is what commits', () => {
     const list = [data({ name: 'Ayo', ...genesOf(0.9, 0.9, 0.9, 0.9) }), data({ name: 'Bisi', ...genesOf(0.3, 0.3, 0.3, 0.3) })];
     const listeners = {};
     const s = setup(list, { docListeners: listeners });
@@ -362,14 +358,14 @@ test('a data read while the Genes range is dragged waits for the release; the dr
         'and the rows that came meanwhile, read at the release');
 });
 
-test('leaving the name box unchanged redraws nothing, so a press that took its focus keeps its button (the Old Man on #33)', () => {
+test('leaving the name box unchanged redraws nothing, so a press that took its focus keeps its button', () => {
     const s = setup([data({ name: 'Ayo' })]);
     const reset = s.q('.TradeCenterMaster_reset')[0];
     s.q('.TradeCenterMaster_search')[0].fire('blur');
     assert.equal(s.q('.TradeCenterMaster_reset')[0], reset, 'the same button: its click still lands');
 });
 
-test("a run's burst of states redraws once in REDRAW_MS, and not while a box is typed in (Lilith on #24)", () => {
+test("a run's burst of states redraws once in REDRAW_MS, and not while a box is typed in", () => {
     const list = [data({ name: 'Ayo' }), data({ name: 'Bisi' }), data({ name: 'Chidi' })];
     const timers = [];
     const s = setup(list, { setTimeout: (fn, ms) => { timers.push({ fn, ms }); } });
@@ -391,13 +387,13 @@ test("a run's burst of states redraws once in REDRAW_MS, and not while a box is 
     assert.equal(redraws().length, 2, 'fired: the next state queues another');
     typingNow = false;
     name.fire('blur');
-    // the blur's step runs after the click that took the focus (Kitten on #39)
+    // the blur's step runs after the click that took the focus
     for (const t of timers.filter(x => x.ms === 0).splice(0)) t.fn();
     assert.equal(progress(), 'Checking 3 of 3', 'left: redrawn');
     assert.equal(s.rows().length, 1, 'the filter taken');
 });
 
-test("typing: an input inside the desk has the keyboard, whatever the tag name's case (Lilith on #24)", () => {
+test("typing: an input inside the desk has the keyboard, whatever the tag name's case", () => {
     const body = node();
     const input = body.appendChild(node('input'));
     for (const tagName of ['input', 'INPUT']) {
@@ -413,13 +409,9 @@ test("typing: an input inside the desk has the keyboard, whatever the tag name's
     assert.equal(typingIn({ activeElement: null }, body), false);
 });
 
-// ----- the actions -----
-
-// the pane's parts
 const label = b => b.all('.TradeCenterMaster_buttonLabel')[0].textContent;
 const valueOf = b => (b.all('.TradeCenterMaster_valueText')[0] || { textContent: '' }).textContent;
 const off = b => b.classList.contains('TradeCenterMaster_disabled');
-// Check storage's verdicts for the rows, as the engine's results give them
 function checked(s, verdict) {
     s.desk.checkStorage();
     const run = s.runs.at(-1);
@@ -453,7 +445,6 @@ test('List on market lists at once at the panel\'s price, with the settings\' Du
     assert.deepEqual(s.desk.state().ticked, [list[2].key], 'the run\'s selections go; the pregnant one stays selected');
     settings = { priceRule: 'recommended', recommendedPct: -3, duration: 'longest', ifRefused: 'leave' };
 });
-// Kitten on #51: with no engine the desks' buttons looked live and a press did nothing, without a word
 test('no engine yet: List on market and the quick actions greyed, saying why; a press does nothing', () => {
     const tips = new Map();
     const s = setup([data({ name: 'A1' })], { tips, engine: null });
@@ -517,7 +508,6 @@ test('Market Pricing: its menu has the five rules; the pill under it follows the
     price.value = '2000';
     price.fire('keydown', { key: 'Enter' });
     assert.deepEqual(listed(), ['2,000 CC', '2,000 CC'], 'the cards follow the price');
-    // Esc while typing: the number typed is dropped, and the caret leaving commits nothing
     const again = s.q('.TradeCenterMaster_priceBox')[0];
     again.value = '20';
     again.fire('keydown', { key: 'Escape' });
@@ -615,7 +605,7 @@ test('a quick action waits, greyed with its reason, until its animals are checke
         'Read storage again: not Refresh prices\' icon');
 });
 
-test('a check that ends without a verdict (stopped, refused, not found) stops saying "Waiting": its animal is not checked (Lilith, Kitten on #41)', () => {
+test('a check that ends without a verdict (stopped, refused, not found) stops saying "Waiting": its animal is not checked', () => {
     const tips = new Map();
     const list = [data(), data()];
     const s = setup(list, { checkOnTick: true, tips });
@@ -631,8 +621,6 @@ test('a check that ends without a verdict (stopped, refused, not found) stops sa
     assert.equal(s.runs.length, 2, 'untick and tick again checks it');
 });
 
-// Kitten on #52: Market Insights checks its animal without a click; a selection's check started meanwhile is refused.
-// Its animals wait in the queue, still "checking…", and their check starts when the other run ends
 test('a selection\'s check refused while another page\'s run holds the engine waits, then starts when that run ends', () => {
     const list = [data(), data()];
     const s = setup(list, { checkOnTick: true });
@@ -667,7 +655,7 @@ test('ticking checks the animal at once; ticks made while a check runs wait for 
     assert.equal(s.runs.length, 2, 'an animal already checked isn\'t checked again');
 });
 
-test('Check storage asks about a pregnant animal too, so it no longer stays "not checked" (Kitten, Lilith on #45)', () => {
+test('Check storage asks about a pregnant animal too, so it no longer stays "not checked"', () => {
     const tips = new Map();
     const list = [data(), data({ isPregnant: true }), data({ auctionTimerSeconds: 3600 })];
     const s = setup(list, { tips });
@@ -694,7 +682,7 @@ test('a tick queued while Check storage runs isn\'t checked again when Check sto
     s.desk.onState({ req: 'R1', phase: 'done', results: s.runs[0].items.map(it => ({ key: it.key, verdict: ALL })) });
     assert.equal(s.runs.length, 1, 'Check storage gave it its verdict: no second check');
 });
-test("a job's print is the ticked row's animal, whoever the game has put in its slot since (Kitten on #25)", async () => {
+test("a job's print is the ticked row's animal, whoever the game has put in its slot since", async () => {
     const { printOfValues } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js');
     const ayo = data({ name: 'Ayo' });
     const bisi = data({ name: 'Bisi' });
@@ -702,7 +690,6 @@ test("a job's print is the ticked row's animal, whoever the game has put in its 
     checked(s, ALL);
     s.rows().find(r => r.all('.TradeCenterMaster_c_animal')[0].textContent === 'n:Ayo').fire('click');
     const slot = ayo.context.at(-1);
-    // the game rebuilds: Bisi now sits in Ayo's slot; the desk hasn't read the list again
     [ayo.context, bisi.context] = [bisi.context, ayo.context];
     const go = () => s.q('.TradeCenterMaster_go_release')[0];
     go().fire('click');
@@ -711,7 +698,7 @@ test("a job's print is the ticked row's animal, whoever the game has put in its 
     assert.deepEqual(s.runs[1].items, [{ key: slot, print: printOfValues(ayo.values), rowKey: ayo.key }], "Ayo's print: the engine finds Ayo, or stops");
     assert.equal(s.runs[1].items[0].print.split('\x1f')[1], 'Ayo');
 });
-test('a list read that drops a selected row: the button totals the rows left and runs only them (Kitten on #25)', () => {
+test('a list read that drops a selected row: the button totals the rows left and runs only them', () => {
     const list = [data(), data()];
     const s = setup(list);
     checked(s, ALL);
@@ -725,7 +712,7 @@ test('a list read that drops a selected row: the button totals the rows left and
     assert.equal(s.runs.length, 2);
     assert.equal(s.runs[1].items.length, 1, 'the one left');
 });
-test("the desk's print in the game is the row's values, whatever its slot (Kitten on #25)", async () => {
+test("the desk's print in the game is the row's values, whatever its slot", async () => {
     const { printOfValues } = await import('../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/engine.js');
     const ayo = data({ name: 'Ayo' });
     const moved = { ...ayo, context: ['hubAnimalsData', 'animalStorageData', 'list', 'animal_999'] };
@@ -744,12 +731,11 @@ test('Stop beside a run\'s progress asks the engine to stop', () => {
     assert.equal(s.q('.TradeCenterMaster_pick').find(c => c.textContent === 'Stop'), undefined, 'gone with the run');
 });
 
-test("Check storage: a verdict found at another slot goes to its own row; done counts only what's done (Old Man on #26)", () => {
+test("Check storage: a verdict found at another slot goes to its own row; done counts only what's done", () => {
     const list = [data({ name: 'Ayo' }), data({ name: 'Bisi' })];
     const s = setup(list, { setTimeout: () => {} });
     s.desk.checkStorage();
     const sent = s.runs[0].items.map(i => i.key);
-    // the engine found Ayo at a third slot; Bisi not done yet
     s.desk.onState({ req: 'R1', phase: 'running', results: [
         { key: 'animal_999', status: 'checked', verdict: { trade: false, quickTrade: true } },
         { key: sent[1], status: 'pending' },
@@ -758,7 +744,7 @@ test("Check storage: a verdict found at another slot goes to its own row; done c
     assert.deepEqual([...s.desk.state().verdicts.keys()], [list[0].key], "Ayo's verdict, by its place in the job");
 });
 
-test('no run starts while Refresh prices pages the Market, this desk\'s or another\'s (Kitten on #39)', async () => {
+test('no run starts while Refresh prices pages the Market, this desk\'s or another\'s', async () => {
     let release;
     const s = setup([data({ name: 'A1' }), data()], {
         market: { refresh: () => new Promise(res => { release = res; }), busy: () => false },
@@ -778,7 +764,7 @@ test('no run starts while Refresh prices pages the Market, this desk\'s or anoth
     assert.equal(other.runs.length, 0, 'another page\'s refresh going: none either');
 });
 
-test('after a search, Refresh prices refreshes only the species shown now (Lilith on #39)', async () => {
+test('after a search, Refresh prices refreshes only the species shown now', async () => {
     const asked = [];
     const s = setup([data({ name: 'Ayo' }), data({ name: 'Bisi', species: '[Animal_Warthog]' })], {
         market: { refresh: async sp => { asked.push(sp); return { complete: true }; }, busy: () => false },
@@ -791,7 +777,7 @@ test('after a search, Refresh prices refreshes only the species shown now (Lilit
     assert.deepEqual(asked, ['[Animal_Warthog]']);
 });
 
-test('the table: the owner\'s column order, the colour morph as the game\'s icon with its name as a tooltip, faint for the common colouring', () => {
+test('the table: the column order, the colour morph as the game\'s icon with its name as a tooltip, faint for the common colouring', () => {
     const tips = new Map();
     // named, so the rows' order (sellable, genes, then name) doesn't hang on the generated names' counter
     const s = setup([data({ name: 'Ayo', colormorphLabel: '[Cheetah_colourmorph1]' }), data({ name: 'Bisi', colormorphLabel: '[Cheetah_variation_default]' }), data({ name: 'Chidi' })], { tips });
@@ -858,8 +844,6 @@ test('while Refresh prices runs the panel shows its progress; Stop ends it after
     assert.equal(s.desk.state().lastResult, 'Refresh stopped after 1 of 2 species');
 });
 
-// Deep Market Refresh (owner): the panel names the read going, of four, and its Fertility range; a read not whole is
-// named in the species' "not refreshed" tooltip
 test('Deep Market Refresh in the panel: the Fertility read going, of four; a read not whole named in the tooltip', async () => {
     const tips = new Map();
     let progress = null;
@@ -906,7 +890,7 @@ test('a price over the game\'s cap shows the cap with the lock; a card lists at 
     assert.ok(listed.classList.contains('BEAST_bad'), 'held to the cap: red, whatever the confidence');
     assert.equal(valueOf(s.q('.TradeCenterMaster_go_list')[0]), '1,000 CC', 'and List on market\'s total');
     s.q('.TradeCenterMaster_go_list')[0].fire('click');
-    assert.deepEqual(s.runs.at(-1).items.map(i => i.price), [1500], 'the run sends the rule\'s price; the engine holds it to the limits it reads (#17)');
+    assert.deepEqual(s.runs.at(-1).items.map(i => i.price), [1500], 'the run sends the rule\'s price; the engine holds it to the limits it reads');
     s.q('.TradeCenterMaster_filterButton')[0].fire('click');
     assert.ok(s.q('.TradeCenterMaster_groupLabel').some(l => l.textContent === 'Recommended price'), 'the price filter says what it reads');
     const strip = s.q('.TradeCenterMaster_paneStrip')[0];
@@ -939,7 +923,6 @@ test('the Price column follows Market Pricing, held to each cap with the lock; a
     assert.equal(cardList.all('.TradeCenterMaster_capIcon').length, 1, 'the card\'s value has the lock too');
     assert.equal(tips.get(cardList), 'Held to the game\'s cap of 1,000 CC; the price set is 2,000 CC');
     assert.equal(s.q('.TradeCenterMaster_card')[1].all('.TradeCenterMaster_capIcon').length, 0, 'none where the cap is higher');
-    // a capped price shows red: the card's value and the row's bars
     assert.ok(cardList.all('.TradeCenterMaster_cardText')[0].classList.contains('BEAST_bad'), 'the capped card value in red');
     assert.ok(!s.q('.TradeCenterMaster_card')[1].all('.TradeCenterMaster_cardText')[0].classList.contains('BEAST_bad'), 'B2\'s, under its cap, not red');
     assert.equal(s.rows()[0].all('.TradeCenterMaster_bad').length, 1, 'the capped row\'s bars in red');
@@ -961,8 +944,6 @@ test('a wheel over the table takes down a tooltip shown', () => {
     assert.ok(vp.scrollTop > 0, 'and it scrolls');
 });
 
-// the Sales Desk's species list is Market Insights' (specieslist.js): All species with the animals
-// icon, then the species in storage with the Zoopedia's pictures, in the list's scrolling well
 test('the species list is Market Insights\': All species with the animals icon, the Zoopedia\'s pictures, the well', () => {
     const s = setup([data(), data({ species: '[Animal_Warthog]' })], {
         market: { refresh: async () => ({ complete: true }), busy: () => false, zoopediaIcons: () => new Map([['cheetah', 'thumbnail_Cheetah_m_normal']]) },

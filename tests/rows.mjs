@@ -1,4 +1,4 @@
-// Test rows: a BEAST row over a flat map. A field is its name; a nested field
+// A BEAST row over a flat map. A field is its name; a nested field
 // is its path and name joined by "/", e.g. "genetics/size/value".
 
 export function row(values) {
@@ -8,7 +8,6 @@ export function row(values) {
     };
 }
 
-// The four genes as row values.
 export function genesOf(size, longevity, fertility, immunity) {
     return {
         'genetics/size/value': size,

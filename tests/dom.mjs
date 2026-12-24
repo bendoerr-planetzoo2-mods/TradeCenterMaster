@@ -1,4 +1,3 @@
-// A small fake DOM for the desks' page tests: elements with classes, children, listeners and a class query.
 export function node(tag = 'div') {
     const classes = new Set();
     const listeners = {};

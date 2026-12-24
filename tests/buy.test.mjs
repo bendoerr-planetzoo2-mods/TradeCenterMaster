@@ -1,6 +1,3 @@
-// Buy, the page side (buy.js): the listing found on the Market's pages, then
-// the engine's buy job on the row found, its states passed on, its end read. A fake market (find) and a fake engine.
-// Run from the repo root:  node --test "tests/**/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buyListing, QUIET_MS } from '../pack/TradeCenterMaster/UI/UIGameface/js/mods/tcm/buy.js';
@@ -17,7 +14,6 @@ const read = (path, field) => {
     return VALUES[[...path.slice(4), field].join('/')];
 };
 
-// a fake engine: run() records the job and answers with the states given, each a tick later
 function setup(states, opts = {}) {
     const timers = [];
     const fns = new Set();
@@ -40,7 +36,6 @@ function setup(states, opts = {}) {
             if (opts.notFound) return { found: false, reason: 'gone' };
             acts += 1;
             const p = act(ROW);
-            // a state from another run, then this one's
             for (const fn of [...fns]) fn({ req: 'Rother_1', phase: 'done', results: [{ status: 'bought' }] });
             while (timers.length) timers.shift()();
             if (opts.quiet) quietTimer();
@@ -85,7 +80,7 @@ test('the game\'s gate, the engine refusing, a listing not found, no answer', as
     assert.equal(s.jobs.length, 0, 'nothing sent');
     s = setup([{ phase: 'running', results: [{ status: 'working' }] }], { quiet: true });
     assert.deepEqual(await buyListing(s.env, LISTING), { status: 'unconfirmed', detail: 'check the trade centre' },
-        'quiet after a state: the Adopt may have gone (Old Man on #29)');
+        'quiet after a state: the Adopt may have gone');
     s = setup([], { quiet: true });
     assert.deepEqual(await buyListing(s.env, LISTING), { status: 'noanswer' }, 'no state at all: the run never started');
 });

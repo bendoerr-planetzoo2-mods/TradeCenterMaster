@@ -1,4 +1,3 @@
-// The price book: node --test tests/pricebook.test.mjs
 // With PZ2QOL set to a PZ2QoL fork checkout at d9e56bf, the key is compared with PZ2QoL's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,20 +8,19 @@ import { parity } from './parity.mjs';
 
 const PLAYER = ['hubAnimalsData', 'marketListPlayers', 3];
 
-// a market row from a player, CC, with overrides
 function listing(over = {}) {
     return {
-        id: 'animal_1', name: 'Baingana', species: 'Warthog_Common', gender: 0, maturity: 2,
+        id: 'animal_1', name: 'Bailey', species: 'Warthog_Common', gender: 0, maturity: 2,
         ratings: 'Silver', colormorphLabel: ' Normal ', auctionPrice: 1200, auctionIsConservationCredits: true,
-        auctionSource: 'Halcyon Kalahari Cradle', auctionSourcePlayerContext: PLAYER,
+        auctionSource: 'Sunnyside Zoo', auctionSourcePlayerContext: PLAYER,
         ...genesOf(0.5, 0.6, 0.7, 0.8),
         ...over,
     };
 }
 
 test('the key: the row\'s species, name, sex, maturity, shoal, exhibit, genes × 10,000, price and CC', () => {
-    assert.equal(listingKey(readAnimal(row(listing()))), 'Warthog_Common|Baingana|0|2|0|0|5000|6000|7000|8000|1200|1');
-    assert.equal(listingKey(readAnimal(row(listing({ 'genetics/size/value': undefined })))), 'Warthog_Common|Baingana|0|2|0|0||6000|7000|8000|1200|1');
+    assert.equal(listingKey(readAnimal(row(listing()))), 'Warthog_Common|Bailey|0|2|0|0|5000|6000|7000|8000|1200|1');
+    assert.equal(listingKey(readAnimal(row(listing({ 'genetics/size/value': undefined })))), 'Warthog_Common|Bailey|0|2|0|0||6000|7000|8000|1200|1');
     assert.notEqual(listingKey(readAnimal(row(listing()))), listingKey(readAnimal(row(listing({ auctionPrice: 1100 })))), 'a new price is a new key');
     assert.equal(listingKey(readAnimal(row(listing({ species: undefined })))), undefined);
     assert.equal(listingKey(readAnimal(row(listing({ auctionPrice: 0 })))), undefined);
@@ -38,7 +36,6 @@ test('Frontier Zoo\'s own listing: the source names it and no player is attached
 });
 
 test('the player\'s own listing: the seller profile\'s flag, else its name against the player\'s own', () => {
-    // the game's DataStore as path/field -> value
     const reader = values => (path, field) => values[`${path.join('/')}/${field}`];
     const seller = PLAYER.join('/');
     assert.deepEqual(OWN_PLAYER, ['player']);
@@ -50,7 +47,7 @@ test('the player\'s own listing: the seller profile\'s flag, else its name again
     assert.equal(own({ [`${seller}/name`]: 'Mira#20417' }), false, 'another name');
     assert.equal(own({ [`${seller}/name`]: 'glyph#36311' }), false, 'names compared exactly');
     assert.equal(own({ [`${seller}/name`]: 'Glyph' }), false, 'the discriminator kept');
-    assert.equal(own({ [`${seller}/name`]: '[STRING_LITERAL:Value=|Glyph#36311|]' }), true, 'the game\'s literal wrapper on one side (Old Man on #15)');
+    assert.equal(own({ [`${seller}/name`]: '[STRING_LITERAL:Value=|Glyph#36311|]' }), true, 'the game\'s literal wrapper on one side');
     assert.equal(own({ [`${seller}/name`]: '[STRING_LITERAL:Value=|Glyph#36311|]', 'player/name': '[STRING_LITERAL:Value=|Glyph#36311|]' }), true, 'on both');
     assert.equal(own({ [`${seller}/name`]: '[STRING_LITERAL:Value=|Mira#20417|]' }), false, 'a wrapped other name');
     assert.equal(own({ [`${seller}/name`]: '[STRING_LITERAL:Value=||]' }), undefined, 'a wrapped empty name: unknown');
@@ -86,13 +83,13 @@ test('readListing leaves out cash listings, Frontier Zoo\'s, and rows without a 
 test('a refresh replaces its species\' listings and no other species\'', () => {
     let t = 1000;
     const book = createPriceBook({ now: () => t });
-    book.replace('Warthog_Common', [readListing(row(listing())), readListing(row(listing({ id: 'animal_2', name: 'Fola', auctionPrice: 900 })))]);
+    book.replace('Warthog_Common', [readListing(row(listing())), readListing(row(listing({ id: 'animal_2', name: 'Flora', auctionPrice: 900 })))]);
     book.replace('[Animal_Meerkat]', [readListing(row(listing({ species: 'Meerkat', id: 'animal_3' })))]);
     assert.equal(book.forSpecies('Warthog_Common').length, 2);
     assert.equal(book.refreshedAt('Warthog_Common'), 1000);
     t = 5000;
-    book.replace('[Animal_Warthog_Common]', [readListing(row(listing({ id: 'animal_4', name: 'Abeo', auctionPrice: 1500 })))]);
-    assert.deepEqual(book.forSpecies('Warthog_Common').map(l => l.name), ['Abeo'], 'what the earlier refresh saw is gone');
+    book.replace('[Animal_Warthog_Common]', [readListing(row(listing({ id: 'animal_4', name: 'Abel', auctionPrice: 1500 })))]);
+    assert.deepEqual(book.forSpecies('Warthog_Common').map(l => l.name), ['Abel'], 'what the earlier refresh saw is gone');
     assert.equal(book.refreshedAt('Animal_Warthog_Common'), 5000);
     assert.equal(book.forSpecies('Meerkat').length, 1, 'another species keeps its own');
     assert.equal(book.refreshedAt('Meerkat'), 1000);
@@ -187,7 +184,6 @@ test('parity: the key matches PZ2QoL\'s listingKey at d9e56bf', { skip: REF.skip
     t.diagnostic(`parity: ${KEYED.length} of ${KEYED.length} compared against PZ2QoL ${head}`);
 });
 
-// a listing keeps its portrait's file name, as the Market's own row draws it, for the species list
 test('readListing keeps the row\'s portrait file name; anything that isn\'t a plain file name is left out', () => {
     assert.equal(readListing(row(listing({ animalIconSource: 'thumbnail_Wolf_Grey_f_normal' }))).icon, 'thumbnail_Wolf_Grey_f_normal');
     assert.equal(readListing(row(listing({ animalIconSource: '../x.png' }))).icon, undefined);
