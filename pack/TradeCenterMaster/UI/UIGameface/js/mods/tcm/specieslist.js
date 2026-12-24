@@ -1,7 +1,6 @@
-// The species list (on the Sales Desk and the Trades Desk too): the game's Zoopedia list
-// (AnimalListButton): for each species a white pill, its small portrait at the pill's left end, its name bold, a line
-// under it, a count at the right; Rose Pink when chosen. Market Insights lists every species the game lists; the desks
-// list theirs under an All species row. The rows' look is tcm.css's TradeCenterMaster_sp* block.
+// The species list of Market Insights and both desks, drawn as the game's Zoopedia list (AnimalListButton). Market Insights
+// lists every species the game lists; the desks list theirs under an All species row. Its look is tcm.css's
+// TradeCenterMaster_sp* block.
 
 import { boldEm, fitNameEm } from './marketstats.js';
 import { scrollWell } from './look.js';

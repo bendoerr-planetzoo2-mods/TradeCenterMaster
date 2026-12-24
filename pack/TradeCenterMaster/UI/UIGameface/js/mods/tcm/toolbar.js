@@ -1,15 +1,14 @@
-// Trade Center Master: the toolbar buttons that open its pages. Sales Desk, Trades Desk
-// and Market Insights, in that order, at the right of the Storage and Trading tabs' headers:
+// The toolbar buttons that open TCM's pages, at the right of the Storage and Trading tabs' headers. No game imports at the
+// top, so Node can test it.
+//
 // - Storage: first in the header's right side (AnimalMarketStorage_rightSideHeader), before the location toggle.
 // - Trading: the header has no right side, so after its filters, pushed to its right end.
-// Each button is a copy of the header's own white round button (its Reset filters button, `round40 white`), as Quick
-// List copies the storage panel's buttons: the game's look, sizes and colours (BEAST DESIGN.md: follow the game). Its
-// hover look is the game's `hover` class; its tooltip the game's (quicklist.js buildTip).
+// Each button is a copy of the header's own Reset filters button (`round40 white`), with the game's `hover` class and tooltip
+// (quicklist.js buildTip).
 // The game's differ keeps a mod's element at the end of a container and may drop one in the middle (BEAST hookcore.js).
 // On Storage it removes the group, first in its container, on every update of the tab (preact.js:333-334, a plain
 // removeChild that leaves the group whole). So the group is kept per header and the same element is put back, with its
 // buttons, their listeners and their hover state; a missing button is built again.
-// No game imports at the top, so Node tests it.
 import { buildTip, TIP_MS } from './quicklist.js';
 
 export const STORAGE_ROOT = 'AnimalMarketStorage_root';
@@ -25,9 +24,9 @@ export const TAB_LIST = 'TabBar_content';       // the trade centre's tabs, in i
 export const TRADING_TAB = 0;                   // Trading, then Storage
 export const STORAGE_TAB = 1;
 // a page opened from the Trading tab puts the player back there when it closes, as Refresh prices puts back the tab it
-// started on (owner: TCM puts you back where you were). Not when another page took its place (it closes later) or the
+// started on. Not when another page took its place (it closes later) or the
 // trade centre itself closed. 'mod' (the page hiding itself) goes back too: no TCM code hides its own page today, and
-// a path that hides one to show the player something on the Storage tab must drop the trip first (Lilith on #35)
+// a path that hides one to show the player something on the Storage tab must drop the trip first
 export const BACK_ON = Object.freeze(['x', 'esc', 'mod', 'lua']);
 export const STORAGE_WAIT_MS = 50;              // how often it looks for the Storage list after the tab click
 export const STORAGE_TRIES = 40;                // and how many times: 2 s
@@ -123,7 +122,7 @@ export function createToolbar(env) {
 
     // open a page from the Trading tab: the Storage tab first, then the page once the Storage list is no longer hidden.
     // A list that doesn't show in time opens nothing: the player is on the Storage tab, whose buttons open the page with
-    // its rows; an empty page would be the bug this path fixes (Lilith, the Old Man on #33). Clicks while it waits wait
+    // its rows; an empty page would be the bug this path fixes. Clicks while it waits wait
     // with it
     let waiting = false;
     let trip = false;               // a page is being opened from the Trading tab, for shown()
@@ -189,7 +188,7 @@ export function createToolbar(env) {
 
     // a TCM page showed (BEAST's onShow, which every way of opening it runs): it was opened from the Trading tab only
     // when the Trading path opened it. Any other open (the Storage tab's buttons, Quick List's magnifier, Lua) drops
-    // the trip, so the flag always describes the page showing now (the Old Man and Kitten on #35)
+    // the trip, so the flag always describes the page showing now
     function shown() {
         fromTrading = trip;
     }

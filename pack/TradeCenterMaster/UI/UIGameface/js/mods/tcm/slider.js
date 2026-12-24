@@ -1,11 +1,10 @@
-// Trade Center Master: a min-max range slider: a track, the chosen span filled, two handles,
-// the values beside it. Dragging a handle moves it at once; letting go commits the range. No game imports, so Node
-// tests it.
+// A min-max range slider. Dragging a handle moves it at once; letting go commits the range. No game imports, so Node can
+// test it.
 
 // a handle being dragged, on any range: a page holds its redraws meanwhile, as it does while a box is typed in, since a
-// redraw takes the dragged range off the page and its track would measure nothing (Kitten on #33). A drag ends when
+// redraw takes the dragged range off the page and its track would measure nothing. A drag ends when
 // the mouse is let go; one let go outside the game's window ends when its page hides (letGo), else every TCM page
-// would hold its redraws until the next mouseup (Kitten on #34)
+// would hold its redraws until the next mouseup
 const held = new Set();     // each drag in progress: its end
 export const dragging = () => held.size > 0;
 export function letGo() {

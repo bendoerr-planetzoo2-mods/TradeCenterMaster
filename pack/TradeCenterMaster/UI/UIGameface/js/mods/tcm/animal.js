@@ -1,5 +1,4 @@
-// Trade Center Master: an animal as TCM sees it, read from a row of the game's storage or market
-// list. No game imports.
+// An animal, read from a row of the game's storage or market list. No game imports, so Node can test it.
 //
 // row: BEAST's row: row.get(field) and row.getAt(path, field).
 import { GENE_IDS, geneScore, readGenes, toNumber } from './genes.js';
@@ -12,7 +11,7 @@ export const Maturity = Object.freeze({
 });
 
 // The age groups prices are compared in: an infant is juvenile, an elderly animal elderly, any
-// other adult. An infertile elderly animal (elderlyInfertile) counts as adult, as in the reference
+// other adult. An infertile elderly animal (elderlyInfertile) counts as adult, as in PZ2QoL
 // (PZ2QoL's lifeStage), on purpose: the market refuses it anyway (isInfertileElderly), so it only
 // decides the group such an animal would compare in.
 export const Stage = Object.freeze({ juvenile: 'juvenile', adult: 'adult', elderly: 'elderly' });

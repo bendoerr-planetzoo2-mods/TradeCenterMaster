@@ -1,13 +1,12 @@
-// Trade Center Master: Refresh prices, the page side. Written new; PZ2QoL's
-// checkMarketFor (lister.js, d9e56bf) is the reference for the game facts only.
+// Refresh prices, the page side. "Reference" in these comments means PZ2QoL's lister.js at d9e56bf, the source of the game
+// facts.
 //
-// One species at a time: Lua (tcm.marketpeek.lua) shows the Market's data filtered to the species and to CC
-// listings, and says "ready" once the server has answered; this page reads the rows on show, asks for the next
-// page, and so on, then lets Lua put the Market back. Only a refresh that read every page the Market shows
-// replaces the species in the price book; one that stopped early changes nothing. Each listing's
-// seller profile says whether it's the player's own (isOwn). Animal Storage stays on screen throughout. With Deep
-// Market Refresh on (a global setting), a species is read four times, each filtered to a Fertility range.
-// No game imports at the top: the game's DataStore is loaded only in the game, so Node tests this.
+// Lua (tcm.marketpeek.lua) shows one species' CC listings in the Market's data and says "ready" once the server has answered.
+// This page reads the rows on show, asks for the next page, and so on, then lets Lua put the Market back. Only a refresh that
+// read every page the Market shows replaces the species in the price book; one that stopped early changes nothing. Each
+// listing's seller profile says whether it's the player's own (isOwn). With Deep Market Refresh on, a species is read four
+// times, each filtered to a Fertility range.
+// The game's DataStore is loaded only in the game, so Node can test this.
 import { createPriceBook, readListing } from './pricebook.js';
 import { speciesId } from './species.js';
 import { zoopediaIcons } from './specieslist.js';
@@ -25,7 +24,7 @@ export const MARKET_LIST = Object.freeze(['hubAnimalsData', 'animalMarketData', 
 export const SPECIES_LIST = Object.freeze(['hubAnimalsData', 'species']);
 // the reference's timings (lister.js:267-271)
 // The Market's data holds at most 10 pages of 12 rows: 120 listings, which ones depending on its sort (the cap
-// measured in the game; owner). The paginator's 20 is a display limit, not the data's (AnimalMarketMarket.js:279)
+// measured in the game). The paginator's 20 is a display limit, not the data's (AnimalMarketMarket.js:279)
 export const MAX_PAGES = 10;
 export const PAGE_ROWS = 12;
 // The sort a refresh asks for: Time Remaining, most time left first, the order the Market shows on a fresh visit.
@@ -45,8 +44,8 @@ export const RELEASE_MS = 8000;     // for Lua to put the Market back: after pag
 export const READ_TRIES = 10;       // a page's rows reach this page a frame or two after Lua's "ready"
 export const READ_GAP_MS = 150;
 export const UID_TRIES = 10;        // the species list fills a moment after it's first bound
-// Deep Market Refresh's reads (owner): Fertility takes 7 values, 0, 17, 33, 50, 67, 83 and 100%, and these four
-// ranges hold about 20%, 34%, 26% and 20% of listings (the medal survey's unfiltered reads, 128 listings), so each
+// Deep Market Refresh's reads: Fertility takes 7 values, 0, 17, 33, 50, 67, 83 and 100%, and these four
+// ranges hold about 20%, 34%, 26% and 20% of listings (counted on 128 listings), so each
 // fills its 120 at about 350 listings a species; no edge sits on a value, so how the game counts an edge can't drop
 // one. As the game's Fertility slider sends them, 0 to 100
 export const FERTILITY_RANGES = Object.freeze([[0, 55], [56, 75], [76, 90], [91, 100]].map(r => Object.freeze(r)));
@@ -136,7 +135,7 @@ export function createMarket(env) {
 
     // the page on show once its rows have reached this page and settled: rows of the species, fresh, and the same
     // rows and content on two reads in a row, READ_GAP_MS apart (Gameface may fill a list part-way: a page caught
-    // half-drawn would replace the species with part of it; Old Man and Kitten on #14). settled false if it never did
+    // half-drawn would replace the species with part of it). settled false if it never did
     async function readShown(species, isFresh) {
         let rows = [];
         let lastSig = null;
@@ -157,7 +156,7 @@ export function createMarket(env) {
     // entries, pages, truncated, sorted, sortInfo, oddPages, reason, detail }. onPage({ page, pages, listings }) after
     // each page read. complete: every page the Market showed was read. With a range, a Market that stays empty through
     // the reads and counts 0 pages is a range with no listings, read whole (Deep Market Refresh); without one, an empty
-    // Market changes nothing, as before (Lilith on #14)
+    // Market changes nothing
     async function readOnce(species, uid, range, onPage) {
         nReq += 1;
         const req = `P${env.pageId}_${nReq}`;
@@ -195,7 +194,7 @@ export function createMarket(env) {
                 const prev = lastSig;
                 const { rows, settled } = await readShown(species, () => {
                     // page 0: the Market is filtered to the species, so a row of another means the filter hasn't
-                    // taken yet (Kitten on #14)
+                    // taken yet
                     if (page === 0) return env.children(MARKET_LIST).every(ctx => speciesId(env.read(ctx, 'species')) === speciesId(species));
                     const index = env.read(MARKET_DATA, 'pageIndex');
                     return (typeof index !== 'number' || index === page) && signature() !== prev;
@@ -206,12 +205,11 @@ export function createMarket(env) {
                     return { complete: true, entries: [], pages: 0, truncated: false, sorted, oddPages: 0, sortInfo: { asked: sort || null, sorted, shown: null, before } };
                 }
                 // without the game's page count, the end can't be told from a slow page: never complete (the
-                // schema declares it, AnimalMarketAndStorageSchema.js:491; Old Man on #14)
+                // schema declares it, AnimalMarketAndStorageSchema.js:491)
                 if (!(typeof known === 'number' && known > 0)) return { complete: false, reason: 'nocount', detail: String(known), pages: pagesRead };
                 // a page that never settled changes nothing. Nothing of the species on page 0: the rows may
                 // not have come yet, or the Market may still show another filter's; taken as a page with none, a
                 // complete refresh would empty the species, so a species with none listed keeps its last prices
-                // (Lilith on #14)
                 if (!settled) {
                     const empty = page === 0 && env.children(MARKET_LIST).length === 0;
                     return { complete: false, reason: empty ? 'empty' : 'pagestale', pages: pagesRead };
@@ -243,10 +241,10 @@ export function createMarket(env) {
                 }
             }
             // truncated: the Market may hold more than it showed: 10 full pages (120 rows), or a page count over 10.
-            // 10 pages with fewer rows are the whole Market (Old Man on BEAST#69). oddPages: pages
+            // 10 pages with fewer rows are the whole Market. oddPages: pages
             // before the last whose row count isn't PAGE_ROWS, a sign the Market's page size changed and the 120-row
-            // test with it (Old Man on #16). sortInfo: the column asked for (its id, or null when the game named none)
-            // and the sort the Market showed, so a truncated result says which 120 it is (Kitten on #16)
+            // test with it. sortInfo: the column asked for (its id, or null when the game named none)
+            // and the sort the Market showed, so a truncated result says which 120 it is
             return {
                 complete: true, entries, pages: pagesRead, sorted,
                 truncated: known > MAX_PAGES || (pagesRead >= MAX_PAGES && rowsRead >= MAX_PAGES * PAGE_ROWS),
@@ -268,7 +266,7 @@ export function createMarket(env) {
     // read of the read going, the listings so far; with Deep Market Refresh also the read's place (part of parts) and
     // its Fertility range. complete: every read was whole and the book now holds them; else the book
     // is as it was.
-    // Deep Market Refresh (a global setting, off at first; owner): the Market holds at most 120 listings a species, so
+    // Deep Market Refresh (a global setting, off at first): the Market holds at most 120 listings a species, so
     // the refresh reads it four times, each filtered to a Fertility range (FERTILITY_RANGES), and keeps them all, up
     // to 480. A shoal has no genes to filter on: a species the book knows as shoals is read once, unfiltered, and so is
     // one whose four reads all came back empty (shoals the book hasn't seen yet, or a species with none listed)
@@ -317,10 +315,10 @@ export function createMarket(env) {
     function keep(species, parts, deep) {
         // a capped read is kept only from a known 120, the newest listings: only when Lua made the sort calls, which
         // Measured in the game to sort as asked (two calls). No id to ask with, or a game without the call, and the book
-        // stays as it was (Old Man on #16). The header (shown) is a record only: the game leaves the column marked
+        // stays as it was. The header (shown) is a record only: the game leaves the column marked
         // sorted from an earlier refresh, so it can't confirm this one. So the gate trusts the game to sort as
         // measured on build 1.0.14.1067620; a first-row check would catch a later build that doesn't, and is left as
-        // an option (Lilith on #16). A read of 120 or fewer is whole, whatever the order
+        // an option. A read of 120 or fewer is whole, whatever the order
         const cut = parts.find(p => p.truncated && !p.sorted);
         if (cut) return { complete: false, reason: 'sortmismatch', pages: parts.reduce((a, p) => a + p.pages, 0), sort: cut.sortInfo };
         const seen = new Set();
@@ -334,7 +332,7 @@ export function createMarket(env) {
         }
         const { kept, dropped } = book.replace(species, entries);
         // own: the player's own listings found; ownUnknown: listings whose seller couldn't be told, counted as other
-        // players' (Old Man on #14). parts: each read's Fertility range, listings and whether it was cut at 120
+        // players'. parts: each read's Fertility range, listings and whether it was cut at 120
         return {
             complete: true, kept, dropped, listings: entries.length, deep,
             pages: parts.reduce((a, p) => a + p.pages, 0),

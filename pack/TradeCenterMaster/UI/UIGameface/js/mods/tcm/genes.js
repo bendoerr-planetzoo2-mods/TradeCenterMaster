@@ -1,7 +1,5 @@
-// Trade Center Master: an animal's genes and its gene score.
-//
-// The score is the one Gene Lens Master's badges show, so a price fitted to it agrees with
-// the badge the player sees: the same read rule and the same formula. No game imports.
+// An animal's genes and its gene score, with the read rule and the formula of Gene Lens Master's badges, so a price fitted to
+// the score agrees with the badge the player sees. No game imports, so Node can test it.
 
 // The four genes as the game names them in a row. The game shows `size` as Vitality.
 export const GENE_IDS = Object.freeze(['size', 'longevity', 'fertility', 'immunity']);

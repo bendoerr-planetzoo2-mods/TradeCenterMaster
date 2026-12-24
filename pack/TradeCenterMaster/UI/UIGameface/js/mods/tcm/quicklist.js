@@ -1,15 +1,12 @@
-// Trade Center Master: Quick List. One row in the game's storage panel, after its last action
-// button (Send to Trading): Quick List lists the selected animal at the default price, with the default Duration
-// and If refused; its badge is that price with the CC icon, and the Recommended price's confidence as a dot; a
-// round button is Refresh prices for the animal's species, its tooltip how long ago. The magnifier comes with Market
-// Insights.
+// Quick List: one row in the game's storage panel, after its last action button. It lists the selected animal at the default
+// price, with the default Duration and If refused. Beside it are Refresh prices for the animal's species and the magnifier
+// that opens Market Insights. No game imports at the top, so Node can test it.
 //
-// The row goes in through BEAST's component hooks and is made of clones of the panel's own buttons (its Quick trade
-// button and a round one), so it looks native. It shows only beside the game's own trade actions: not in the
-// rehome-only view, nor while the panel shows its trade options. Disabled: no single animal selected, a price of 0,
-// a run or a refresh going, not in an online Franchise, or while the game greys out its own Send to Trading. The
-// button shows its own run: working, then the result. Its tooltips are drawn as the game's, as Gameface draws no `title`.
-// No status panel, no explanations. No game imports at the top, so Node tests it.
+// The row goes in through BEAST's component hooks and is made of clones of the panel's own buttons, so it looks native. It
+// shows only beside the game's own trade actions: not in the rehome-only view, nor while the panel shows its trade options.
+// It is disabled without a single animal selected, at a price of 0, while a run or a refresh goes, outside an online
+// Franchise, and while the game greys out its own Send to Trading. The button shows its own run: working, then the result.
+// Its tooltips are elements, as Gameface draws no `title`.
 import { readAnimal } from './animal.js';
 import { recommend, priceBy, withinLimits } from './pricing.js';
 import { speciesId } from './species.js';
@@ -36,7 +33,7 @@ const TRANSIENT = ['hover', 'down', 'focused', 'disabled', 'toggled'];
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 // the default price rule, from TCM's settings. Quick release ×'s choice there is releaseTimes: BEAST's settings
-// page shows a choice as it is, and If refused has a release of its own (Kitten on #63)
+// page shows a choice as it is, and If refused has a release of its own
 export function ruleOf(get) {
     switch (get('priceRule')) {
         case 'suggested': return { kind: 'suggested' };
@@ -83,12 +80,11 @@ export function ago(ms) {
 
 // BEAST's log line for a click: the badge and the price sent, and the limits the badge was worked out from (the
 // model's own reading), so a session can see whether a click came while the page still held the last animal's limits
-// (BEAST#73)
 export function clickLine(key, m, req) {
     const n = v => (typeof v === 'number' ? String(v) : '-');
     return `Quick List ${key} (${req}): badge ${n(m.price)}, sent ${n(m.ask)}, limits ${n(m.limits.min)} to ${n(m.limits.max)}`;
 }
-// and for a click that only redrew the row, as it still showed another animal: the event a0 looks for (Kitten on #21)
+// and for a click that only redrew the row, as it still showed another animal
 export const redrawLine = (k, shown) => `Quick List ${k}: the click redrew first (the row showed ${shown})`;
 
 // what the run's result shows on the button
@@ -100,9 +96,9 @@ export const NOT_LISTED = 'Not listed';
 // the row's model, from plain inputs. run: { state: 'working' | 'done', status, detail } of this row's own run, or null.
 // ask: the rule's price unheld, which the job sends: the engine holds the price to the limits it reads for the row it
 // selected (tcm.engine.lua priceFor), both ways. The game writes a selection's listing data, the limits and Quick
-// release's figure, during its own select call, in the same frame as the selected ID (measured in the game: BEAST#91, #58).
+// release's figure, during its own select call, in the same frame as the selected ID (measured in the game).
 // price: the badge's, ask held the same way to the limits as read now, so it is what the engine lists unless the limits
-// are stale (Old Man on #17)
+// are stale
 export function quickModel(i) {
     const animal = i.animal || null;
     const ask = animal ? priceBy(i.rule, animal, i.listings, { release: i.release }) : 0;
@@ -242,7 +238,7 @@ export function createQuickList(env) {
                                 // out of view for any reason (the listed view, trade options, a move, a rebuild). It
                                 // belongs to the animal it listed, its key and print: row keys change hands when the
                                 // game rebuilds the list (in the game, animal_39), so a key alone would hand "Refused" to the
-                                // next animal at it (follow-up i, Lilith on BEAST#74)
+                                // next animal at it
     let online;                 // the engine's last "online"
     let helloAt = -Infinity;
     let scheduled = false;
@@ -332,7 +328,7 @@ export function createQuickList(env) {
     }
 
     // the click lists only the animal the row shows: a selection the panel hasn't redrawn for yet, or another animal at
-    // the same key after the game rebuilt its list, is shown first (Kitten on #23)
+    // the same key after the game rebuilt its list, is shown first
     function list() {
         const k = selectedKey(env.read);
         const p = k ? fingerprint(env.read, k) : '';
@@ -431,7 +427,7 @@ export function createQuickList(env) {
     // out of the panel on unmount (preact.js:711, build 27123509), so keep finds none and returns before it looks again.
     // A look runs outside the hooks' guard, so any throw from keep, on either path, ends the looks for good (keep): a fault
     // can't repeat every RECHECK_MS, nor leave looks running once BEAST switches the hook off. A timed throw is reported
-    // once; a hook one still goes to BEAST's hooks, which count it (Old Man, Lilith on #22)
+    // once; a hook one still goes to BEAST's hooks, which count it
     function recheck() {
         if (rechecking || lookFailed) return;
         rechecking = true;
@@ -484,7 +480,7 @@ export function createQuickList(env) {
             return;
         }
         // before the build: a first hook call under Connecting or the confirm builds no row, and the look must still
-        // come, or the row never shows when the buttons come back (Lilith on #22)
+        // come, or the row never shows when the buttons come back
         recheck();
         if (!ui) {
             if (!actions || !build(host)) return;

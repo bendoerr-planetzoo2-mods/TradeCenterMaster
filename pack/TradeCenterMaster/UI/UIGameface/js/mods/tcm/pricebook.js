@@ -1,7 +1,5 @@
-// Trade Center Master: the price book. Each species' listings as its last Refresh
-// prices read them: CC listings from players only. Filled only by refreshes, each one
-// replacing its species; nothing is recorded from browsing. Kept in memory only: empty
-// after a restart. No game imports: the refresh reads the rows and hands them over.
+// The price book: each species' CC listings from players, as its last Refresh prices read them. Each refresh replaces its
+// species. Kept in memory only, so empty after a restart. No game imports: the refresh reads the rows and hands them over.
 import { medalOf, readAnimal } from './animal.js';
 import { ageYears } from './deskrows.js';
 import { speciesId } from './species.js';
@@ -10,7 +8,7 @@ import { speciesId } from './species.js';
 export const LISTING_FIELDS = Object.freeze(['age', 'auctionSource', 'auctionSourcePlayerContext']);
 
 // A listing's key: what the row shows, so a listing read twice in one refresh is one entry. Its
-// fields are the reference's: species, name, sex, maturity, shoal, exhibit, the four
+// fields are PZ2QoL's: species, name, sex, maturity, shoal, exhibit, the four
 // genes × 10,000, price, CC. Undefined without a species or a price above 0.
 export function listingKey(animal) {
     if (!animal.species || !(animal.price > 0)) {
@@ -45,7 +43,7 @@ export function isFrontierZoo(row) {
 export const OWN_PLAYER = Object.freeze(['player']);
 
 // a display name as compared: trimmed, without the game's literal wrapper ("[STRING_LITERAL:Value=|Glyph#36311|]"), so
-// a wrapper on one side only can't hide a match (Old Man on #15); case and the #discriminator kept
+// a wrapper on one side only can't hide a match; case and the #discriminator kept
 const LITERAL = /^\[STRING_LITERAL:Value=\|(.*)\|\]$/;
 const nameText = v => {
     if (typeof v !== 'string') return '';

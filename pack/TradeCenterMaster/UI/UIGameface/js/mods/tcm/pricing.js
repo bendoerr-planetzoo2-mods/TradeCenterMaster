@@ -1,10 +1,9 @@
-// Trade Center Master: prices. No game imports.
+// Prices. No game imports, so Node can test it.
 //
-// Recommended is the fitted market price of comparable listings (PZ2QoL's pricing, d9e56bf, less two steps): the
-// listings like this animal, scaled to its medal and colour morph where needed; their median
-// fitted to its gene score; kept within 0.75 x the cheapest and 1.25 x the dearest; rounded and
-// held to the game's limits. It needs 6 comparables: fewer, and it is 0, which is no price.
-// No hidden discount and no blend with the game's own price: the two steps left out (owner).
+// Recommended is the fitted market price of comparable listings: the listings like this animal, scaled to its medal and color
+// morph where needed; their median fitted to its gene score; kept within 0.75 x the cheapest and 1.25 x the dearest; rounded
+// and held to the game's limits. With fewer than 6 comparables it is 0, which is no price. It is PZ2QoL's pricing (d9e56bf)
+// without its hidden discount and its blend with the game's own price.
 //
 // listings: price book entries (pricebook.js readListing). animal: readAnimal's shape.
 import { medalOf, MEDALS, stageOf } from './animal.js';
@@ -13,7 +12,7 @@ import { speciesId } from './species.js';
 
 export const MIN_COMPARABLES = 6;
 
-// A medal step's price ratio when the book has none for it: guesses, as the reference's (Silver
+// A medal step's price ratio when the book has none for it: guesses, as PZ2QoL's (Silver
 // about 1.6 x Bronze, Gold about 3 x, Unranked a little under Bronze). A price that uses one is
 // Low confidence.
 export const DEFAULT_MEDAL_VALUE = Object.freeze({ none: 0.8, bronze: 1, silver: 1.6, gold: 3 });

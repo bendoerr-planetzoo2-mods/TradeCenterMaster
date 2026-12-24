@@ -1,33 +1,14 @@
-// Trade Center Master: the Market Insights page. A BEAST page opened from a
-// the third of TCM's buttons in the Storage and Trading tabs' headers (toolbar.js), or from Quick List's magnifier for
-// the selected animal.
-// BEAST draws the frame: the icon and title "TCM Market Insights", the gear and the X; Esc closes the page.
+// The Market Insights page: the species on the left, the Market pane (freshness, chart.js, Prices by group, What lists for
+// more) and the Animal pane on top, the animal list below. No game imports at the top, so Node can test it.
 //
-// One species at a time. On the left the species in the price book with their listings known (the median price and how
-// long ago they were checked in its tooltip), then the species in storage the book hasn't seen. On top the Market pane
-// (freshness, your listings' count and Refresh prices, the chart, Prices by group, What lists for more) and the Animal
-// pane (the animal, its genetics, the price steps, every price with its place in line, the confidence); below, the
-// animal list: Storage, My listings, Market.
-// - Prices by group and the Animal pane's genetics fold into one row each, as the game's Market filter's Genetics row;
-//   closed at first, each keeps its state while the page is open, nothing saved.
-// - The book holds CC listings from players only, the player's own never among them, and only what Refresh prices
-//   read: a species not refreshed shows no market.
-// - The chart (chart.js) in a tan "Market prices" panel as the Animal pane's, the axis choice and Bargains in its heading
-//   row.
-// - Bargains: a listing at least bargainPct% under its own Recommended, at Medium or High confidence; the game's
-//   on/off toggle in the chart's heading and a chip in the Market tab show only them. The Market tab has each listing's margin (what it would list at under the
-//   default price, less its asking price) and sorts by it, and leaves out the player's own.
-// - Buy: the Animal pane's button for a market listing (buy.js), one click for the player
-//   (agent notes: no second-click confirms); disabled while a run or a refresh goes and from the click until
-//   the game answers; the live price once the game has selected the listing.
-// - A storage animal chosen (in the list, or the selected one the page opens on) is checked, as a tick on the Sales Desk
-//   checks it: the engine's check job selects it in the game's list and reads what Quick trade and Quick release pay;
-//   "checking…" meanwhile.
-// - The Animal pane as the game's animal panel: its header band, the life-stage Timeline, the
-//   info cards, the gene pills, the price panels (look.js).
-// - Your past sales from the game's trade history wait for a check of its rows in the game.
-// - No explanations: labels, numbers and tooltips.
-// No game imports at the top, so Node tests it.
+// - The price book holds only other players' CC listings that Refresh prices read: a species not refreshed shows no market.
+// - Bargains are listings at least bargainPct% under their own Recommended, at Medium or High confidence. A listing's margin
+//   is what it would list at under the default price, less its asking price.
+// - Buy is one click, with no second one to confirm. It is disabled while a run or a refresh goes, and from the click until
+//   the game answers.
+// - A storage animal chosen here is checked, as a tick on the Sales Desk checks it: the engine's check job selects it in the
+//   game's list and reads what Quick trade and Quick release pay.
+// - The page has labels, numbers and tooltips, and no explaining text.
 import { cells, deskRow, geneOf, GENE_ICONS, MATURITY_ICONS, MEDAL_ICONS, SEX_LOOK } from './deskrows.js';
 import { byPlace, moneyText } from './deskactions.js';
 import { ago, ruleOf } from './quicklist.js';
@@ -68,7 +49,7 @@ export const COLUMNS = {
 const marginText = b => (b.margin == null ? '–'
     : `${b.margin > 0 ? '+' : b.margin < 0 ? '−' : '±'}${b.margin ? cc(Math.abs(b.margin)) : '0'} · ${pctText(b.marginPct)}`);
 // a buy's end on its button (words, not sentences); the game's reasons come as its own text. A timeout comes
-// only after the Adopt, which may have gone through: it reads as unconfirmed (Old Man on #29)
+// only after the Adopt, which may have gone through: it reads as unconfirmed
 const BUY_WORDS = Object.freeze({ bought: 'Bought', notfound: 'Not found', noanswer: 'No answer', timeout: 'Check the trade centre',
     refused: 'Refused', unconfirmed: 'Check the trade centre', stopped: 'Stopped', failed: 'Failed' });
 // the ends after which the CC may be spent: the button stays off for that listing
@@ -101,7 +82,7 @@ export function listingRow(l) {
 //        selected slot, limits() -> the game's limits for it { min, max, def }, buy(listing, onUpdate) -> a buy's end
 //        (buy.js buyListing), running() -> an engine run goes, engine (tcmEngine: run), printOf(row) -> the print of the
 //        row's animal, addTip, hideTip, report, now(), setTimeout }
-// when a scrolling box measures itself again after a draw, ms (look.js; in the game, #52: its bar showed only after the first wheel)
+// when a scrolling box measures itself again after a draw, ms (look.js)
 export { LAYOUT_RECHECK_MS };
 
 export function createInsights(env) {
@@ -203,7 +184,7 @@ export function createInsights(env) {
     const allSpecies = () => (env.market && typeof env.market.speciesAll === 'function' ? env.market.speciesAll() : []);
     const rule = () => (typeof env.setting === 'function' ? ruleOf(env.setting) : { kind: 'recommended', pct: -3 });
     // the game's limits for a storage row, when it is the storage panel's selected animal (the only one the game gives them
-    // for); so the ring, the list and the steps agree on its Recommended (Old Man on #28)
+    // for); so the ring, the list and the steps agree on its Recommended
     const limitsFor = r => (r && env.selectedSlot() === r.context[r.context.length - 1] ? env.limits() || {} : {});
     const focusRow = () => (focus && focus.kind === 'storage' ? ofSpecies(deskRows()).find(x => x.key === focus.rowKey) : null);
     const bargainPct = () => {
@@ -842,10 +823,10 @@ export function createInsights(env) {
     }
 
     // what the page shows of storage: the species in the left column, and each of the chosen species' animals, on the
-    // market or not, and its asking price. A listing's countdown isn't shown, so its 10 s re-read redraws nothing (Kitten
-    // on #28). The species too, by id: a page opened before Storage's rows came (from the Trading tab right after a
-    // start, with an empty book) has none, and their arrival must draw them (seen in the game); ids, not a count, so one species
-    // leaving as another comes redraws too (Lilith, Kitten on #37)
+    // market or not, and its asking price. A listing's countdown isn't shown, so its 10 s re-read redraws nothing.
+    // The species too, by id: a page opened before Storage's rows came (from the Trading tab right after a
+    // start, with an empty book) has none, and their arrival must draw them; ids, not a count, so one species
+    // leaving as another comes redraws too
     const storageSig = () => {
         const all = deskRows();
         return `${[...new Set(all.map(r => speciesId(r.species)))].sort().join(',')}#`
@@ -854,7 +835,7 @@ export function createInsights(env) {
 
     function render() {
         if (!env.page.isShown()) return;
-        // a tooltip up on an element this redraw takes away never gets its mouseleave (Old Man on #28)
+        // a tooltip up on an element this redraw takes away never gets its mouseleave
         if (typeof env.hideTip === 'function') env.hideTip();
         rowsSig = storageSig();
         // the animal in the Animal pane checked; one waiting that left the pane isn't
@@ -913,7 +894,7 @@ export function createInsights(env) {
             if (!species) chooseSpecies();
             render();
         },
-        // the price book changed (a refresh): a listing in the Animal pane the refresh no longer has goes (Old Man on #28)
+        // the price book changed (a refresh): a listing in the Animal pane the refresh no longer has goes
         onBook() {
             if (focus && focus.kind === 'market' && !listings().some(l => l.key === focus.listing.key)) focus = null;
             if (env.page.isShown()) render();

@@ -1,16 +1,16 @@
-// Trade Center Master: the Trades Desk's listings, their staleness, the new prices and the jobs.
-// Written new; PZ2QoL's My listings (d9e56bf: marketreprice.js, repricecore.js, repricerun.js) is
-// the reference for the game facts only:
+// The Trades Desk's listings, their staleness, the new prices and the jobs. No game imports, so Node can test it.
+//
+// Game facts, from PZ2QoL's My listings (d9e56bf):
 //  - the player's own listings are the storage rows on the market (auctionTimerSeconds over 0), asking the row's
-//    auctionPrice; the game's Market never shows them (seen in the game), so the price book holds none of them;
-//  - the game's longest listing is 12 h, its default 6 h (both seen in the game). A listing this page's engine made has its
-//    length on record (engine.js listedHours); any other is taken as 12 h, the desks' default;
+//    auctionPrice; the game's Market never shows them, so the price book holds none of them;
+//  - the game's longest listing is 12 h, its default 6 h. A listing this page's engine made has its length on record
+//    (engine.js listedHours); any other is taken as 12 h, the desks' default;
 //  - the game has no "change price": a reprice takes a listing off the market and lists it again, after a short wait
-//    (5 s) for the game to have it back in storage;
-//  - staleness: the price's premium over Recommended (0 at 5% under, 1 at 30% over) and its place in line among the
-//    comparable listings, half each, weighted by how long it has been up (half at the start, whole at the end);
-//    Stale from 50, Watch from 25; Underpriced is 15% or more under Recommended and cheaper than every comparable.
-// No game imports, so Node tests it.
+//    (5 s) for the game to have it back in storage.
+//
+// Staleness: the price's premium over Recommended (0 at 5% under, 1 at 30% over) and its place in line among the comparable
+// listings, half each, weighted by how long it has been up (half at the start, whole at the end). Stale from 50, Watch from
+// 25. Underpriced is 15% or more under Recommended and cheaper than every comparable.
 import { comparables, priceBy, recommend, suggested } from './pricing.js';
 import { nameMatch } from './deskrows.js';
 
@@ -172,7 +172,7 @@ export function unlistJob(rows, slotOf, printOf) {
 
 // A listing taken off, as it reads in storage now: the row with its row key, else the one row in storage with its print
 // (a key built from a value the listing changed would miss it). null while it still reads as listed, or isn't there:
-// BEAST's data layer reads the list on its own pace (Old Man on #26). want: { rowKey, print }
+// BEAST's data layer reads the list on its own pace. want: { rowKey, print }
 export function foundAgain(want, rows, printOf) {
     const r = rows.find(x => x.key === want.rowKey);
     if (r) return r.timer > 0 ? null : r;

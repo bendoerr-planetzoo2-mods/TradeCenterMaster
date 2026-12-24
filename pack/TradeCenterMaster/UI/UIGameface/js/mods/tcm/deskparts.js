@@ -1,12 +1,5 @@
-// Trade Center Master: the parts both desks draw, so the Sales Desk (salesdesk.js) and the Trades Desk (tradesdesk.js)
-// look and behave alike. The Sales Desk drew them first:
-// - the band's Refresh prices (the game's Refresh List button) and search field (the game's InputField in search mode),
-//   the shown and selected counts;
-// - Refresh prices itself, species by species, and the panel's view of its progress with Stop;
-// - the Bulk Actions panel's heading, its cards, Market Pricing with its pill, the stacked action buttons with their
-//   value chips, a run's progress line;
-// - the small pieces under them: the game's toggle options, small commands, round buttons and text boxes.
-// Each desk keeps its own state and passes what a part needs. No game imports, so Node tests it.
+// The parts the Sales Desk (salesdesk.js) and the Trades Desk (tradesdesk.js) share, so both look and behave alike. Each desk
+// keeps its own state and passes what a part needs. No game imports, so Node can test it.
 import { ago } from './quicklist.js';
 import { REFRESH_GAP_MS } from './market.js';
 import { CAP_ICON, wheelRows } from './look.js';
@@ -18,11 +11,11 @@ export const ICON_REFRESH_PRICES = 'img/icons/Icon_Info.svg';
 export const ICON_TICK = 'img/icons/Icon_Tick.svg';
 export const SEARCH_MS = 250;
 // a desk's action buttons greyed, with this reason, while TCM's engine bridge (engine.js tcmEngine) hasn't started: a
-// press would do nothing and say nothing (Kitten on #51)
+// press would do nothing and say nothing
 export const NO_ENGINE = 'Trade Center Master\'s engine hasn\'t started';
 // the value chips' CC icon, the game's ButtonWithValue's (AnimalStorageInfoPanel.js:320-321)
 export const ICON_CC = 'img/icons/Icon_ConservationCutout.svg';
-// Market Pricing's $ (the owner's mock-up: "Icon $"), its caret as the game's expand buttons (Button.js)
+// Market Pricing's $, its caret as the game's expand buttons (Button.js)
 export const ICON_PRICING = 'img/icons/Icon_Cash_Symbol.svg';
 export const ICON_EXPAND = 'img/shapes/shapes_caretfill.svg';
 export const WHEEL_ROWS = 3;       // rows a wheel step scrolls
@@ -119,7 +112,7 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
             if (e.key === 'Escape' || e.keyCode === 27) b.value = value == null ? '' : String(value);
         });
         // a blur commits only a changed value: a redraw for nothing would rebuild the band under the press that took
-        // the box's focus, and that button's click would be lost (the Old Man on #33)
+        // the box's focus, and that button's click would be lost
         b.addEventListener('blur', () => {
             if (b.value !== String(value == null ? '' : value)) go();
             leave();
@@ -188,10 +181,10 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
         });
         input.addEventListener('focus', () => root.classList.add('TradeCenterMaster_focused'));
         // leaving the box takes what it holds; a redraw only when rows came meanwhile (a blur that rebuilt the band
-        // would take the click that moved the focus, the Old Man on #33)
+        // would take the click that moved the focus)
         input.addEventListener('blur', () => {
             root.classList.remove('TradeCenterMaster_focused');
-            // after the click that took the focus: a redraw now would replace the table under it (Kitten on #39); then
+            // after the click that took the focus: a redraw now would replace the table under it; then
             // the rows that came while typing
             env.setTimeout(() => {
                 apply();
@@ -209,7 +202,7 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
     // the panel's title on the darker strip across its top
     const heading = text => el('div', 'TradeCenterMaster_paneHeading BEAST_title', text);
 
-    // the cards in their own box, the wheel scrolling them as the table's (Lilith on #41). top() -> the scroll kept;
+    // the cards in their own box, the wheel scrolling them as the table's. top() -> the scroll kept;
     // onScroll(top) keeps it
     function cardList(cards, top, onScroll) {
         const vp = el('div', 'TradeCenterMaster_cards');
@@ -321,7 +314,7 @@ export function createDeskParts({ doc, env, look, leave = () => {} }) {
             };
             a.appendChild(stepButton('−', () => set(pct - 1), 'TradeCenterMaster_stepDown'));
             a.appendChild(box(`${pct}%`, v => {
-                // the minus Market Insights writes (U+2212) is a minus here too: a paste would else flip it (Kitten on #62)
+                // the minus Market Insights writes (U+2212) is a minus here too: a paste would else flip it
                 const n = Number(String(v).replace(/\u2212/g, '-').replace(/[^\d.-]/g, ''));
                 set(Number.isFinite(n) ? n : pct);
             }, 'TradeCenterMaster_stepValue'));
@@ -368,7 +361,7 @@ export function createPriceRefresh(o) {
     const { env, parts, look } = o;
     const { el } = parts;
     let R = null;       // { species, done (the species now, its index), page, pages, listings, part, parts, range, results, stop }
-    // a refresh paging the Market, this desk's or another's: no run starts meanwhile (Kitten on #39)
+    // a refresh paging the Market, this desk's or another's: no run starts meanwhile
     const busy = () => !!R || !!(env.market && typeof env.market.busy === 'function' && env.market.busy());
 
     function tip(species) {
@@ -387,7 +380,7 @@ export function createPriceRefresh(o) {
     }
 
     // the band's button. species() -> the species shown now: the search redraws the table without the band, so the
-    // button reads them at the press and its tooltip at the hover (Lilith on #39)
+    // button reads them at the press and its tooltip at the hover
     function button(species) {
         const off = !o.idle() || !env.market || !species().length || busy();
         const label = R ? `Refreshing ${R.done + 1} of ${R.species.length}` : 'Refresh prices';
@@ -439,7 +432,7 @@ export function createPriceRefresh(o) {
         o.done(words.join('; '));
     }
 
-    // the panel while it runs (the owner's mock-up): the species now with its pages, the species
+    // the panel while it runs: the species now with its pages, the species
     // count, each species done with its listings (or "not refreshed", why in a tooltip), the one now with its listings
     // so far, the ones still to come; Stop ends it after the species now. The actions come back when it ends
     function view(p) {
