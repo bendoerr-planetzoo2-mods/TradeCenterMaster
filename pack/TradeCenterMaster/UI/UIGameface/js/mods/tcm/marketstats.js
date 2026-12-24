@@ -500,7 +500,7 @@ export function vsCurve(listing, listings) {
 // Bargains: a listing at least this many percent under its own Recommended, a TCM setting (bargainPct)
 export const BARGAIN_PCT = 30;
 // The game's listing cap a market animal's Recommended and margin are held to: the game gives an animal's own limits only once it is the
-// storage panel's selection. 10,000 is the usual cap; lower ones are rare
+// storage panel's selection. 10,000 is the cap on nearly every animal; a lower one, 4,100, was seen once
 export const LISTING_CAP = 10000;
 
 // A market listing as a buy: its own Recommended and confidence, with itself left out of its comparables (as

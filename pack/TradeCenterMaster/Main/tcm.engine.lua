@@ -10,8 +10,8 @@
 --
 -- - A price is the job's, held to the game's limits, never the game's default.
 -- - Quick trade, release and rehome can't be undone, so such a run stops on anything unexpected.
---   Only "notallowed", "rehome" and one "nopage" skip an animal and go on. All its animals are
---   checked first, then go together, up to BATCH_MAX a call.
+--   Only "notallowed", "rehome" and a "nopage", unless it is the second in a row, skip an animal
+--   and go on. All its animals are checked first, then go together, up to BATCH_MAX a call.
 -- - Only the page's Start starts a run. It ends when every animal is done, on Stop (after a quick
 --   call already made), or when Animal Storage opens or closes: row keys mean nothing outside it.
 -- - Franchise only, except a check. Quick, unlist and If refused runs take only the reports of the
