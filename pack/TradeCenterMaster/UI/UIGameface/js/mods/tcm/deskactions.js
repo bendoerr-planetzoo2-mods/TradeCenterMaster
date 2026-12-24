@@ -3,7 +3,7 @@
 //
 // Game facts, from PZ2QoL's market desk (d9e56bf):
 //  - a quick action's price is known only for an animal the game has selected: Check storage's or an earlier run's
-//    verdict carries it. Quick trade pays cash in hundredths (356305 is $3,563.05), Quick release whole CC;
+//    verdict carries it. Quick trade pays cash in hundredths (356305 is $3,563.05), Quick release whole CC (seen in the game);
 //  - the game has no value for Rehome;
 //  - quick actions can't take an animal on the market or being moved; the engine checks each one again before it
 //    goes, so an animal not checked yet can be ticked.

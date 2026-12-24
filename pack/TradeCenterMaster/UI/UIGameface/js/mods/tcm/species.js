@@ -2,7 +2,7 @@
 // lookup is passed in, so Node can test it.
 //
 // A row's species comes as "[Animal_Warthog_Common]", "Animal_Warthog_Common" or
-// "Warthog_Common". The game's species list adds text after the brackets ("[Animal_Cheetah]n"):
+// "Warthog_Common". The game's species list adds text after the brackets ("[Animal_Cheetah]n", seen in the game):
 // the key is what the first brackets hold, whatever follows. The game's name for it is
 // the row's own symbol when it sends one in brackets, else the text symbol Animal_<id>.
 const BRACKETED = /^\[([^\]]*)\]/;

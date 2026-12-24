@@ -2,8 +2,8 @@
 //
 // Game facts, from PZ2QoL's My listings (d9e56bf):
 //  - the player's own listings are the storage rows on the market (auctionTimerSeconds over 0), asking the row's
-//    auctionPrice; the game's Market never shows them, so the price book holds none of them;
-//  - the game's longest listing is 12 h, its default 6 h. A listing this page's engine made has its length on record
+//    auctionPrice; the game's Market never shows them (seen in the game), so the price book holds none of them;
+//  - the game's longest listing is 12 h, its default 6 h (seen in the game). A listing this page's engine made has its length on record
 //    (engine.js listedHours); any other is taken as 12 h, the desks' default;
 //  - the game has no "change price": a reprice takes a listing off the market and lists it again, after a short wait
 //    (5 s) for the game to have it back in storage.
