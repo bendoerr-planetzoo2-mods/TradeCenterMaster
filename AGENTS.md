@@ -62,6 +62,8 @@ Read this first. Updated: 2026-12-15.
 | Page tests (Node 22+) | `node --test "tests/**/*.test.mjs"` |
 | Parity (plan 3.10) | `GENELENS=<Gene Lens Master checkout at 738ad2a> node --test tests/genes.test.mjs`; `PZ2QOL=<PZ2QoL fork checkout at d9e56bf>` for the price book and prices. A missing checkout is a counted skip; one at another commit fails. `BEAST=<BEAST checkout>` for `tests/lua/test_engine.lua` (`needsBEAST`, by BEAST's own `VersionProblem`; plan deviation 11) and `tests/lua/test_registration.lua` (the settings, by BEAST's own `Settings.Check`). Without `BEAST` they skip, unless `CI` is set or `BEAST_REQUIRED=1`: then they fail. CI checks out BEAST's `main` and sets it |
 | Lua tests (Lua 5.3) | `<cobra-tools>\modules\formats\utils\luadec\lua.exe tests/lua/test_<name>.lua`; in CI, `lua5.3` |
+| Test builds | Every push to `main` whose tests pass publishes the pack as a pre-release, `v<version>.<yymmddhhmmss>` (the commit's time, UTC). The version in the game does not change (`.github/workflows/ci.yml`, job `pack`, which runs BEAST's `pack.yml`) |
+| Cut a release | 1. Bump `version` in `pack/TradeCenterMaster/Main/database.tradecentermasterluadatabase.lua` in a pull request and merge it. 2. Preview: `gh workflow run release.yml -f tag=vX.Y.Z`, then read the run summary. 3. The owner pushes the tag on `main`: `git fetch origin && git tag vX.Y.Z origin/main && git push origin vX.Y.Z`. The release publishes only once CI on that commit has passed, and waits up to 20 minutes for a run still going |
 
 ## 5. Layout
 
