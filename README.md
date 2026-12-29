@@ -54,7 +54,7 @@ The three pages open from buttons at the right of the Storage and Trading tabs' 
 > [!CAUTION]
 > **Compatibility:** Don't use it with other mods that change the game's interface, unless they're BEAST mods too. Those mods take over a whole game screen, and Trade Center Master won't show up on a screen another mod has taken.
 
-1. Install the newest [BEAST](https://github.com/bendoerr-planetzoo2-mods/BEAST). Trade Center Master needs it, and early test builds of BEAST 0.1 lack the settings and buttons it uses.
+1. Install [BEAST](https://github.com/bendoerr-planetzoo2-mods/BEAST) 1.0 or newer first.
 2. Close the game.
 3. Open the game's folder. In Steam, right-click Planet Zoo 2, then **Manage** > **Browse local files**.
 4. Put the `TradeCenterMaster` folder in `Win64\ovldata`, beside the `BEAST` folder.

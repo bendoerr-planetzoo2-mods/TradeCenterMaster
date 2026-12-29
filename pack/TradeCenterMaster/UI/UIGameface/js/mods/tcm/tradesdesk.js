@@ -517,7 +517,7 @@ export function createTradesDesk(env) {
 }
 
 export async function start(mod) {
-    if (!mod.pages) throw new Error('no pages on the handle (BEAST 0.1 with mod pages needed)');
+    if (!mod.pages) throw new Error('no pages on the handle');
     const page = mod.pages.get(PAGE);
     if (!page) throw new Error(`page ${PAGE} not declared`);
     const [{ addComponentHook }, data, { report }, Loc, species, engineMod, marketMod] = await Promise.all([
