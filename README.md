@@ -73,6 +73,10 @@ The Market actions work only in an online Franchise.
 - **A row says "The game won't trade it".** The game refuses it on the Market, and for Quick trade, Quick release and Rehome.
 - **Found a bug?** You can also [open an issue](https://github.com/bendoerr-planetzoo2-mods/TradeCenterMaster/issues) or talk to me on [Discord](https://discord.gg/xZvnJqwAX9).
 
+## Maintenance Commitment
+
+I am committing to maintain BEAST and its four mods for a minimum of 12 months (all of 2027), even if I stop playing. That means I'll make sure they continue to work with each game release, and I'll address issues and help troubleshoot.
+
 ## FAQ
 
 **Will it sell my animals on its own?**<br>
