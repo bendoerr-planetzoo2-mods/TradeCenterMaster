@@ -48,17 +48,15 @@ The three pages open from buttons at the right of the Storage and Trading tabs' 
 > [!NOTE]
 > **Questions or trouble?** Come and ask on [Discord](https://discord.gg/xZvnJqwAX9).
 
-> [!NOTE]
-> There is no download yet. Trade Center Master 0.2.0 is not released.
-
 > [!CAUTION]
 > **Compatibility:** Don't use it with other mods that change the game's interface, unless they're BEAST mods too. Those mods take over a whole game screen, and Trade Center Master won't show up on a screen another mod has taken.
 
 1. Install [BEAST](https://github.com/bendoerr-planetzoo2-mods/BEAST) first: 1.0 or a newer 1.x.
-2. Close the game.
-3. Open the game's folder. In Steam, right-click Planet Zoo 2, then **Manage** > **Browse local files**.
-4. Put the `TradeCenterMaster` folder in `Win64\ovldata`, beside the `BEAST` folder.
-5. Start the game. The line at the bottom left of the main menu names the mods that loaded.
+2. Download the `TradeCenterMaster` zip from the [latest release](https://github.com/bendoerr-planetzoo2-mods/TradeCenterMaster/releases/latest) and unzip it.
+3. Close the game.
+4. Open the game's folder. In Steam, right-click Planet Zoo 2, then **Manage** > **Browse local files**.
+5. Put the `TradeCenterMaster` folder in `Win64\ovldata`, beside the `BEAST` folder.
+6. Start the game. The line at the bottom left of the main menu names the mods that loaded.
 
 The Market actions work only in an online Franchise.
 
