@@ -36,7 +36,7 @@ local BEASTEntry = {
 		local handle = fnAdd({
 			name = "TradeCenterMaster",
 			version = "0.2.0",
-			needsBEAST = "0.1",
+			needsBEAST = "1.0",
 			overlay = "TradeCenterMaster/UI/TradeCenterMasterUI",
 			hub = { css = { "css/mods/tcm.css" }, scripts = { "js/mods/tcm/engine.js", "js/mods/tcm/market.js", "js/mods/tcm/quicklist.js",
 				"js/mods/tcm/salesdesk.js", "js/mods/tcm/tradesdesk.js", "js/mods/tcm/insights.js" } },
