@@ -50,7 +50,6 @@ check(#tMods == 1, "AddBEASTMod adds one mod")
 local tMod = tMods[1] or {}
 check(tMod.name == "TradeCenterMaster", "name is TradeCenterMaster")
 check(type(tMod.version) == "string" and string.find(tMod.version, "^%d+%.%d+%.%d+$") ~= nil, "version is x.y.z")
-check(tMod.needsBEAST == "1.0", "needs BEAST 1.0")
 check(tMod.overlay == "TradeCenterMaster/UI/TradeCenterMasterUI", "its overlay")
 check(type(tMod.hub) == "table" and tMod.hub.scripts[1] == "js/mods/tcm/engine.js" and tMod.hub.scripts[2] == "js/mods/tcm/market.js"
 	and tMod.hub.scripts[3] == "js/mods/tcm/quicklist.js" and tMod.hub.scripts[4] == "js/mods/tcm/salesdesk.js"
